@@ -199,6 +199,10 @@ function makeService(options: {
   deliveryRetryDelayMs?: number;
   /** 默认 child：本文件多数用例覆盖历史归档 child 任务的收尾路径。 */
   newTaskChannel?: QqTaskChannel;
+  /** 显式注入的绑定者 openid（模拟 SecretStorage 可读）；不传即凭据不可达。 */
+  binderOpenid?: string;
+  /** 显式管理员白名单。 */
+  adminOpenids?: readonly string[];
 } = {}): ServiceFixture {
   const config = makeConfig(options.config);
   const fixture = makeHost();
@@ -218,6 +222,8 @@ function makeService(options: {
     ...(options.deliveryRetryDelayMs !== undefined
       ? { deliveryRetryDelayMs: options.deliveryRetryDelayMs }
       : {}),
+    ...(options.binderOpenid !== undefined ? { binderOpenid: options.binderOpenid } : {}),
+    ...(options.adminOpenids !== undefined ? { adminOpenids: options.adminOpenids } : {}),
   });
   return { ...fixture, service, store, config };
 }
@@ -1469,12 +1475,12 @@ describe("QqService — 命令处理", () => {
   });
 
   it("unbind 需特权身份 + 二次确认；/qq bind 已不是命令（回未知子命令）", async () => {
-    const f = makeService();
+    const f = makeService({ binderOpenid: "u1" }); // SecretStorage 可读：显式绑定者
     await f.service.handleInboundMessage(inbound({ text: "/qq bind abcd12" }));
     expect(f.delivered.at(-1)?.text).toContain("未知子命令");
     expect(f.pendingUsers).toHaveLength(0);
 
-    // 第一步：白名单首项（扫码绑定者）可发起，但只拿到确认码，不真正解绑。
+    // 第一步：显式注入的绑定者（凭据可读）可发起，但只拿到确认码，不真正解绑。
     await f.service.handleInboundMessage(inbound({ text: "/qq unbind" }));
     expect(f.unbindCount.value).toBe(0);
     const prompt = f.delivered.at(-1)?.text ?? "";
@@ -2349,7 +2355,7 @@ describe("QqService — 待审核入队结果诚实化", () => {
 
 describe("QqService — 安全修复：unbind 权限边界", () => {
   it("白名单内非绑定者/非管理员不能解绑，host 不被调用", async () => {
-    const f = makeService({ config: { allowedUsers: ["u1", "u2"] } });
+    const f = makeService({ config: { allowedUsers: ["u1", "u2"] }, binderOpenid: "u1" });
     await f.service.handleInboundMessage(
       inbound({ senderId: "u2", chatId: "u2", text: "/qq unbind" }),
     );
@@ -2382,12 +2388,90 @@ describe("QqService — 安全修复：unbind 权限边界", () => {
   });
 
   it("确认码是一次性的：同一码第二次回复不会重复解绑", async () => {
-    const f = makeService();
+    const f = makeService({ binderOpenid: "u1" });
     await f.service.handleInboundMessage(inbound({ text: "/qq unbind" }));
     const code = /验证码 (\d{6})/u.exec(f.delivered.at(-1)?.text ?? "")?.[1] ?? "";
     await f.service.handleInboundMessage(inbound({ text: code, msgId: "m-c1" }));
     await f.service.handleInboundMessage(inbound({ text: code, msgId: "m-c2" }));
     expect(f.unbindCount.value).toBe(1);
+  });
+});
+
+describe("QqService — 安全修复：绑定者身份未知时拒绝特权操作", () => {
+  it("① SecretStorage 不可达 + 白名单首项发起 unbind → 拒绝并说明凭据不可读，host 不被调用", async () => {
+    // 不注入 binderOpenid：服务层读不到 SecretStorage，binderOpenid 退化为白名单首项 u1。
+    const f = makeService({ config: { allowedUsers: ["u1", "u2"] } });
+    await f.service.handleInboundMessage(inbound({ text: "/qq unbind" }));
+    const reply = f.delivered.at(-1)?.text ?? "";
+    expect(reply).toContain("没有权限解除绑定");
+    expect(reply).toContain("无法确定扫码绑定者身份");
+    expect(reply).toContain("拒绝解绑");
+    expect(f.unbindCount.value).toBe(0);
+    // 拒绝不得落下待确认槽位：随后回复任意验证码都不能解绑。
+    await f.service.handleInboundMessage(inbound({ text: "123456", msgId: "m-after-deny" }));
+    expect(f.unbindCount.value).toBe(0);
+  });
+
+  it("② SecretStorage 正常 + 绑定者发起 unbind → 二次确认后成功（保持原有行为）", async () => {
+    const f = makeService({ binderOpenid: "u1" });
+    await f.service.handleInboundMessage(inbound({ text: "/qq unbind" }));
+    expect(f.unbindCount.value).toBe(0);
+    const prompt = f.delivered.at(-1)?.text ?? "";
+    expect(prompt).toContain("确认请回复验证码");
+    const code = /验证码 (\d{6})/u.exec(prompt)?.[1] ?? "";
+    expect(code).toMatch(/^\d{6}$/u);
+    await f.service.handleInboundMessage(inbound({ text: code, msgId: "m-confirm" }));
+    expect(f.unbindCount.value).toBe(1);
+    expect(f.delivered.at(-1)?.text).toContain("已解绑");
+  });
+
+  it("③ 绑定者身份未知不影响普通聊天与派任务流程", async () => {
+    const f = makeService({ config: { allowedUsers: ["u1", "u2"] } }); // 无 binderOpenid
+    await f.service.handleInboundMessage(
+      inbound({
+        senderId: "u2",
+        chatId: "u2",
+        text: "/qq task 帮我修一下登录",
+        msgId: "m-normal",
+      }),
+    );
+    await waitFor(() => f.dispatches.length === 1);
+    expect(f.dispatches[0]?.task.payload.prompt).toContain("帮我修一下登录");
+    expect(f.delivered.some((item) => item.text.includes("没有权限解除绑定"))).toBe(false);
+    // 白名单外用户仍走原有的待审核入队流程（语义不变）。
+    await f.service.handleInboundMessage(
+      inbound({ senderId: "outsider", chatId: "outsider", text: "hi", msgId: "m-outsider" }),
+    );
+    expect(f.pendingUsers).toHaveLength(1);
+  });
+
+  it("④ 绑定者身份未知时，白名单首项不能替他人审批任务（发起者本人不受影响）", async () => {
+    // 无 binderOpenid → binderOpenid 退化为白名单首项 u1，但 u1 不是任务发起者。
+    const f = makeService({ config: { allowedUsers: ["u1", "u2"] } });
+    const decisions: SuperPermissionDecision[] = [];
+    f.host.dispatchTask = async (input) => {
+      f.dispatches.push(input);
+      decisions.push(await input.onPermission({ sessionId: "s", toolName: "A", summary: "A" }));
+      return { superSessionId: "super-approve-identity" };
+    };
+    await f.service.handleInboundMessage(
+      inbound({ senderId: "u2", chatId: "u2", msgId: "m-approve-req" }),
+    );
+    await waitFor(() => lastTask(f).status === "waiting_approval");
+    const task = lastTask(f);
+    const code = APPROVAL_CODE_PATTERN.exec(
+      f.delivered.find((item) => item.text.includes("/qq approve"))!.text,
+    )?.[1]!;
+
+    // 白名单首项 u1 借退化绑定者身份替 u2 审批 → 拒绝。
+    await f.service.handleTaskAction(task.taskId, "approve", code, { actorOpenid: "u1" });
+    expect(decisions).toHaveLength(0);
+    expect(f.delivered.at(-1)?.text).toContain("只能由发起者或管理员处理");
+
+    // 发起者本人 u2 仍可正常审批。
+    await f.service.handleTaskAction(task.taskId, "approve", code, { actorOpenid: "u2" });
+    await waitFor(() => decisions.length === 1);
+    expect(decisions[0]).toBe("allow_once");
   });
 });
 

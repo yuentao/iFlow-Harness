@@ -389,9 +389,13 @@ export interface QqServiceOptions {
   monotonicNow?: () => number;
   /**
    * 扫码绑定者 openid（凭据 `userOpenid`）。`/qq unbind` 仅允许本人或
-   * {@link adminOpenids} 执行。服务层读不到 SecretStorage，缺省时退化为
-   * `config.allowedUsers` 的首项（面板在扫码成功时把扫码者放在白名单里）——
-   * 这是无凭据访问权时的保守近似，仍比「任一白名单用户」严格得多。
+   * {@link adminOpenids} 执行。服务层读不到 SecretStorage 时，缺省值会退化为
+   * `config.allowedUsers` 的首项（面板在扫码成功时把扫码者放在白名单里）。
+   *
+   * 安全约束：这个退化值**只能用于 notifyBoundUser 的通知目标**，绝不作为
+   * 特权身份依据——白名单首项可能是面板人工放行的普通用户，一旦当成绑定者
+   * 就会拿到「全局下线 + 清空授权」的解绑特权。只有显式注入的 openid 才被
+   * 视为可信绑定者；无法确定时的特权操作一律拒绝。
    */
   binderOpenid?: string;
   /** 与扫码绑定者等价的解绑 / 审批管理员白名单（openid）。 */
@@ -1208,8 +1212,16 @@ export class QqService {
   }
   /** 等待二次确认的 `/qq unbind`（发起者 openid → 确认槽位）。 */
   private readonly pendingUnbindConfirms = new Map<string, PendingUnbindConfirm>();
-  /** 扫码绑定者 openid（解绑/审批特权身份）。 */
+  /**
+   * 扫码绑定者 openid。
+   *
+   * 注意：该值在 SecretStorage 不可达时退化为白名单首项，仅用于
+   * notifyBoundUser 的通知目标，**不是**可信的特权身份。特权判定必须结合
+   * {@link binderIdentityKnown} 区分它是否来自显式注入。
+   */
   private readonly binderOpenid: string;
+  /** binderOpenid 是否来自显式注入（真实凭据），而非白名单首项近似。 */
+  private readonly binderIdentityKnown: boolean;
   /** 解绑/审批管理员白名单。 */
   private readonly adminOpenids: ReadonlySet<string>;
   /**
@@ -1319,10 +1331,13 @@ export class QqService {
         : QQ_ANSWER_TIMEOUT_MS;
     const explicitBinder = typeof options.binderOpenid === "string" ? options.binderOpenid.trim() : "";
     // 服务层读不到 SecretStorage 里的凭据；面板扫码时把绑定者写进白名单，
-    // 因此白名单首项是无注入时的保守近似（仍比「任一白名单用户」严格）。
+    // 因此白名单首项作为无注入时「通知目标」的保守近似。关键：这个近似
+    // 绝不授予特权——首项可能是面板人工放行的普通用户，当成绑定者会让它
+    // 拿到「全局下线 + 清空授权」的能力。
     const fallbackBinder = this.config.allowedUsers.find((id) => typeof id === "string" && id.trim())
       ?.trim();
     this.binderOpenid = explicitBinder || fallbackBinder || "";
+    this.binderIdentityKnown = explicitBinder.length > 0;
     this.adminOpenids = new Set(
       (options.adminOpenids ?? [])
         .filter((id): id is string => typeof id === "string" && id.trim().length > 0)
@@ -2672,7 +2687,8 @@ export class QqService {
     return (
       (entry.requesterOpenid.length > 0 && id === entry.requesterOpenid) ||
       this.adminOpenids.has(id) ||
-      (this.binderOpenid.length > 0 && id === this.binderOpenid)
+      // 绑定者分支必须来自显式凭据：白名单首项退化值不能替他人审批任务。
+      (this.binderIdentityKnown && this.binderOpenid.length > 0 && id === this.binderOpenid)
     );
   }
 
@@ -3735,13 +3751,37 @@ export class QqService {
     }
   }
 
-  /** openid 是否属于扫码绑定者本人或解绑管理员白名单。 */
-  private isUnbindPrivileged(openid: string): boolean {
+  /**
+   * unbind 特权判定（结果带明确中文拒绝原因，供既有 deliver 通道回执）。
+   *
+   * 安全约束：binderOpenid 在 SecretStorage 不可达时退化为白名单首项，仅用于
+   * notifyBoundUser 的消息目标。该退化值**不得**授予「全局下线 + 清空授权」：
+   * 首项可能是面板人工放行的普通用户。绑定者分支因此要求 binderIdentityKnown，
+   * 只有显式注入的绑定者或显式管理员才放行；身份未知时给出专门拒绝原因。
+   */
+  private checkUnbindPrivilege(
+    openid: string,
+  ): { ok: true } | { ok: false; reason: string } {
     const id = typeof openid === "string" ? openid.trim() : "";
-    if (!id) return false;
-    return (
-      (this.binderOpenid.length > 0 && id === this.binderOpenid) || this.adminOpenids.has(id)
-    );
+    if (!id) return { ok: false, reason: "缺少发送者标识，无法解绑。" };
+    if (this.adminOpenids.has(id)) return { ok: true };
+    if (this.binderIdentityKnown && this.binderOpenid.length > 0 && id === this.binderOpenid) {
+      return { ok: true };
+    }
+    if (!this.binderIdentityKnown && this.binderOpenid.length > 0 && id === this.binderOpenid) {
+      return {
+        ok: false,
+        reason:
+          "无法确定扫码绑定者身份（绑定凭据暂不可读），出于安全考虑拒绝解绑。" +
+          "请在面板直接解除绑定，或恢复凭据后重试。",
+      };
+    }
+    return { ok: false, reason: "仅扫码绑定者或管理员可执行 /qq unbind。" };
+  }
+
+  /** openid 是否可用于解绑（布尔包装，供二次确认入口复用）。 */
+  private isUnbindPrivileged(openid: string): boolean {
+    return this.checkUnbindPrivilege(openid).ok;
   }
 
   /** 解绑二次确认码：6 位密码学随机（比 4 位审批码更高的一性强度）。 */
@@ -3811,11 +3851,13 @@ export class QqService {
         return;
       case "unbind": {
         const openid = typeof msg.senderId === "string" ? msg.senderId.trim() : "";
-        if (!this.isUnbindPrivileged(openid)) {
+        const privilege = this.checkUnbindPrivilege(openid);
+        if (!privilege.ok) {
           // 白名单只授权「派任务」，不授权拆掉整条通道：只有扫码者本人或
-          // 显式管理员可以发起解绑，其他人均不回执差异（避免探测特权）。
-          this.log(`QQ 拒绝非特权用户 ${maskQqOpenId(openid)} 的 unbind 请求`);
-          await this.deliver(msg, "没有权限解除绑定：仅扫码绑定者或管理员可执行 /qq unbind。");
+          // 显式管理员可以发起解绑。绑定者身份未知时 reason 会明确说明
+          // 「凭据不可读」，走同一条 deliver 通道如实回执拒绝原因。
+          this.log(`QQ 拒绝 ${maskQqOpenId(openid)} 的 unbind 请求：${privilege.reason}`);
+          await this.deliver(msg, `没有权限解除绑定：${privilege.reason}`);
           return;
         }
         // 二次确认：第一步只发一次性确认码，绝不直接调用 host.unbindAccount()。
