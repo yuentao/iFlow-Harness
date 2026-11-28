@@ -24,14 +24,11 @@ export default defineConfig({
     include: ["test/**/*.test.{ts,tsx}"],
     testTimeout: 5000,
     hookTimeout: 5000,
-    // 固定 fork 并发上限：默认每文件 spawn 一个 worker（约 249 个），
+    // 固定 worker 并发上限：默认每文件 spawn 一个 worker（约 249 个），
     // Windows 上偶发 worker 启动超时导致文件假红。限制到 4 个同时存活的
-    // fork，保留默认 per-file 隔离（禁止 --no-isolate，会让 vi.mock 跨文件泄漏）。
-    poolOptions: {
-      forks: {
-        maxForks: 4,
-      },
-    },
+    // worker，保留默认 per-file 隔离（禁止 --no-isolate，会让 vi.mock 跨文件泄漏）。
+    // Vitest 4+ 已移除 poolOptions，顶层 maxWorkers 才是有效的并发上限。
+    maxWorkers: 4,
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
