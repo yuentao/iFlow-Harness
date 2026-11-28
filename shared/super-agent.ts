@@ -4221,7 +4221,7 @@ const SUPER_DIGEST_FOOTER = [
  * 看板标记（**协议哨兵，不是文案**）。
  *
  * 这段 token 跨三个文件联动，改一处就会静默坏掉：
- *  - `prompts/system-prompt.md`：系统提示用「输入里有没有 [子会话看板]」区分
+ *  - `prompts/system-prompt.md`：系统提示用「输入里有没有 [child session board]」区分
  *    主会话与子会话（没有 = 子会话 = 忽略编排指令，只做自己的任务）；
  *  - `src/panel/panel.ts`：提示注入按它判定这一轮是不是主会话；
  *  - `test/*`：断言它在。
@@ -4242,7 +4242,7 @@ const SUPER_BOARD_LABEL_EN = "[child-session board]";
  * 只能靠用户转述。内容刻意做成逐行结构化文本 —— id 可被管理动作逐字引用，
  * 摘要按字符预算截断，保证每轮的固定成本可控。
  *
- * **空看板也必须带 `[子会话看板]` 标记**：系统提示用「输入里有没有这块看板」
+ * **空看板也必须带 `[child session board]` 标记**：系统提示用「输入里有没有这块看板」
  * 来区分主会话与子会话（没有 = 子会话 = 忽略编排指令，只做自己的任务）。
  * 首轮还没有任何子会话，若这里返回空串，主会话就会被误判成子会话而自己
  * 动手干活 —— 委派根本没机会发生，模型还「看起来一切正常」。
@@ -4721,7 +4721,7 @@ export function superReportLabel(state: SuperReportState): string {
  *
  * **正文是英文**：子会话跑的是同一份英文系统提示，汇报提示词是发给主会话
  * 的一次真实 prompt —— 中途翻语言会让模型读着别扭。协议标记
- * （`[子会话状态上报]`）保持原样：宿主与模型约定用它识别「这是状态上报」。
+ * （`[child session status report]`）保持原样：宿主与模型约定用它识别「这是状态上报」。
  */
 export function buildSuperReportPrompt(
   entries: SuperReportEntry[],
@@ -4774,7 +4774,7 @@ export function buildSuperReportPrompt(
   });
   const head = [
     "[child session status report]",
-    // 角色锚点：系统提示用「输入里有没有 [子会话看板]」区分主会话与子会话，而
+    // 角色锚点：系统提示用「输入里有没有 [child session board]」区分主会话与子会话，而
     // 汇报回合**不再附加看板摘要**（那份额外开销约 1,000 tokens/回合，逐个
     // 即时汇报会按回合数线性叠加）。这里如实声明这是主会话才有的通道，避免
     // 主 Agent 因为看不到看板标记而把自己误判成子会话（那会让它放弃派发
@@ -4949,7 +4949,7 @@ const SUPER_ACTION_LABEL_EN: Record<SuperActionReceipt["action"], string> = {
  * 主会话的上下文，让它当场知道「这次生效了，别再发」。
  *
  * **正文是英文**：与子会话汇报提示词同款约定（子会话跑的是同一份英文系统提示）。
- * 协议标记（`[子会话动作回执]`）保持原样：宿主与模型约定用它识别「这是回执」。
+ * 协议标记（`[child session action receipt]`）保持原样：宿主与模型约定用它识别「这是回执」。
  */
 export function buildSuperActionReceiptPrompt(
   receipts: readonly SuperActionReceipt[],
@@ -5018,7 +5018,7 @@ export function buildSuperActionReceiptPrompt(
  * 解决不了就 `git merge --abort`，绝不能把仓库留在半合并状态。
  *
  * **正文是英文**：合并子会话跑的是同一份英文系统提示，任务书里混中文会让
- * 模型读着别扭。协议标记（`[合并任务]`）保持原样 —— 它是宿主与模型约定的
+ * 模型读着别扭。协议标记（`[merge task]`）保持原样 —— 它是宿主与模型约定的
  * 「这是一条合并任务书」标识。
  */
 export function buildSuperMergeRequestPrompt(

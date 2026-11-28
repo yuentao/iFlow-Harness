@@ -3500,7 +3500,7 @@ export class SuperAgentHost {
    * dispatch and then be blind until the user narrates the board.
    *
    * Never empty: the system prompt tells the agent that a turn WITHOUT a
-   * `[子会话看板]` section is a CHILD session, so an empty board on the first
+   * `[child session board]` section is a CHILD session, so an empty board on the first
    * turn would make the main agent classify itself as a child and do the work
    * itself instead of delegating. The board marker is the role signal.
    */
@@ -3882,7 +3882,7 @@ export class SuperAgentHost {
           hidden: true,
           // **internal：纯内部回灌，不附加看板摘要。**
           //
-          // 汇报回合的正文已经自带这一批子会话的终态（[子会话状态上报] + 逐条
+          // 汇报回合的正文已经自带这一批子会话的终态（[child session status report] + 逐条
           // 汇报 + 「还有 N 个在跑」），而 sendPrompt 在每个主会话回合开头还会
           // 再注入一份**完整看板摘要**（id / 状态 / 分支 / 集成结果 / 派发
           // 提示 / 管理动作说明，约 1,000 tokens）。逐个即时汇报意味着子会话
@@ -3940,7 +3940,7 @@ export class SuperAgentHost {
         // 由 sendPrompt 收尾的 deliverQqMainFinalAnswer 作为最终结果投递。
         //
         // 来源判别（2026-11-19 重复转发修复）：本批若全是「被中断」的子会话
-        // （用户点了取消 / 面板关闭），这条 [子会话状态上报] 是宿主注入的纯
+        // （用户点了取消 / 面板关闭），这条 [child session status report] 是宿主注入的纯
         // host-state 通知，主 Agent 对它的确认 / 复述不是给用户的新结论 ——
         // 一次取消会连带 interrupted 状态上报 + cancel 动作回执两条通知，旧实现
         // 把每条的 assistant 正文都当进度转发，QQ 上连续收到多条相近回复。
