@@ -74,6 +74,11 @@ import {
   type ContextRefUi,
   type WebviewToHost,
 } from "../../shared/messages.js";
+import {
+  SUPER_ARCHIVE_THROTTLE_MS,
+  SUPER_HEARTBEAT_MS,
+} from "../../shared/panel-constants.js";
+import { swallow } from "../../shared/swallow.js";
 import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
@@ -134,10 +139,6 @@ import type { QqHost } from "./qq-host.js";
 import { isWithin } from "../memory/files.js";
 import { attachmentSessionDir } from "./attachments.js";
 
-/** 子会话归档的节流写窗口（毫秒）。Mirrors the panel constant (阶段 6). */
-const SUPER_ARCHIVE_THROTTLE_MS = 800;
-/** Child-wait heartbeat / merge wakeup interval (mirrors the panel constant). */
-const SUPER_HEARTBEAT_MS = 1_500;
 /** 已归档子会话迟到结论 toast 截断长度. */
 const SUPER_ARCHIVED_REPORT_MAX_CHARS = 480;
 
@@ -806,7 +807,10 @@ export class SuperAgentHost {
   async listSuperResidue(): Promise<SuperResidueItem[]> {
     const manager = this.deps.getSuperAgent();
     if (!manager || typeof manager.listResidueItems !== "function") return [];
-    return manager.listResidueItems().catch(() => []);
+    return manager.listResidueItems().catch((error: unknown) => {
+      swallow(this.deps.log, "super.listResidueItems", error);
+      return [];
+    });
   }
 
   /**
@@ -1371,7 +1375,9 @@ export class SuperAgentHost {
     this.lastSuperWorkspaceResolution = null;
     if (manager) {
       this.superAgent = null;
-      void manager.dispose().catch(() => undefined);
+      void manager.dispose().catch((error: unknown) =>
+        swallow(this.deps.log, "super.invalidateDefaultWorkspace.dispose", error),
+      );
     }
   }
 
@@ -1465,7 +1471,9 @@ export class SuperAgentHost {
       if (idle && typeof this.superAgent.dispose === "function") {
         const stale = this.superAgent;
         this.superAgent = null;
-        void stale.dispose().catch(() => undefined);
+        void stale.dispose().catch((error: unknown) =>
+          swallow(this.deps.log, "super.adoptDefaultWorkspaceRoot.dispose", error),
+        );
       } else {
         this.log.warn(
           `super agent: 默认工作区已改为 ${root}，但仍有子会话绑定旧根 ${previous ?? ""}，本次不切换`,
