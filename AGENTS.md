@@ -184,7 +184,7 @@ npm run package        # vendor:cli --force && build && vsce package --no-depend
 
 ## 测试
 
-- 框架 vitest 5，配置在 `vitest.config.ts`（`include: ["test/**/*.test.{ts,tsx}"]`，`testTimeout` / `hookTimeout` 5000ms）。用例数量以 `npm test` 输出为准，不要引用文档里的数字。
+- 框架 vitest 5，配置在 `vitest.config.ts`（`include: ["test/**/*.test.{ts,tsx}"]`，`testTimeout` / `hookTimeout` 10000ms）。并发/插桩负载下 jsdom 用例冷启动可能超 5s，故从 5000ms 提到 10000ms 以避免假红；不再上调到 20s 以上，保留快速失败能力。用例数量以 `npm test` 输出为准，不要引用文档里的数字。
 - `vscode` 模块通过 alias 指向 `test/vscode-stub.ts`（只提供 `l10n.t` 恒等实现）。`test/fixtures/` 放探针与复现脚本；`--record` 产物（`*.ndjson` / `*.json`）被 gitignore，不入库。
 - 约定：测纯逻辑，不起真实 CLI、不碰真实 SecretStorage；需要文件 I/O 用 `mkdtempSync` + `afterAll` 清理；UI 组件用 jsdom（`// @vitest-environment jsdom`）。
 - **vitest 参数口径**：**全量回归用 `npx vitest run`**（保持默认 per-file 隔离）。`--no-isolate` 会让 `vi.mock` 跨文件泄漏，产生大量假失败；`--no-file-parallelism --no-isolate --pool=forks` 只在单文件定向排查时用。
