@@ -900,22 +900,37 @@ export interface WorktreeCreateDeps {
 }
 
 /**
- * 创建串行化的模块级 promise 链。
+ * 按仓库根分锁的创建串行化表。
  *
  * 多个子会话同时 prepare 时会并发走到这里：并发 `git worktree add` 会在同一个
  * 仓库里争 index / 锁目录（实测同一瞬间三个任务失败，unique 后缀只差几毫秒），
  * 紧随其后的依赖预置还会并发建三万级硬链接。串起来以后每个 worktree 都是
  * 「建目录 → checkout → 预置依赖」完整跑完，下一个才开始。
  *
- * 链在失败后必须继续可用：`createLock` 接的是**吞掉错误**的 promise，某次
- * 创建失败不会让后续调用永久挂起（调用方拿到的 `run` 仍然如实 reject）。
- * 只读探测（`probeGitRepo` 等）不进这条链 —— 它们不写仓库，没有争用。
+ * **按仓库根分锁**：慢仓库 120s 超时不该阻塞其它仓库的创建。key 走
+ * `normalizePathKey`（`path.resolve` + 分隔符 / 大小写归一），win32 下同一目录的
+ * 不同写法不会被拆成两把锁。
+ *
+ * 链在失败后必须继续可用：表里的 tail 是**吞掉错误**的 promise，某次创建失败
+ * 不会让后续调用永久挂起（调用方拿到的 `run` 仍然如实 reject）。tail 结束（含
+ * 失败）后在 `finally` 里删掉对应 key，Map 不会无界增长；仅当自己仍是队尾时才
+ * 删，避免误删后来者的锁。只读探测（`probeGitRepo` 等）不进这条链 —— 它们不写仓库。
  */
-let createLock: Promise<unknown> = Promise.resolve();
+const createLocks = new Map<string, Promise<unknown>>();
 
-function withCreateLock<T>(task: () => Promise<T>): Promise<T> {
-  const run = createLock.then(task, task);
-  createLock = run.catch(() => undefined);
+function withCreateLock<T>(repoRoot: string, task: () => Promise<T>): Promise<T> {
+  const key = normalizePathKey(repoRoot);
+  const previous = createLocks.get(key) ?? Promise.resolve();
+  const run = previous.then(task, task);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  createLocks.set(key, tail);
+  // 成功 / 失败都清理；若后来者已入队，key 指向它的 tail，本次不得误删。
+  void tail.finally(() => {
+    if (createLocks.get(key) === tail) createLocks.delete(key);
+  });
   return run;
 }
 
@@ -1058,7 +1073,7 @@ export async function createWorktree(options: {
   const retryDelays = options.deps?.retryDelaysMs ?? WORKTREE_CREATE_RETRY_DELAYS_MS;
   const args = worktreeAddArgs(options, platform);
 
-  return withCreateLock(async () => {
+  return withCreateLock(options.repoRoot, async () => {
     await mkdir(path.dirname(options.targetPath), { recursive: true });
     let lastError: unknown = null;
     for (let attempt = 1; attempt <= WORKTREE_CREATE_MAX_ATTEMPTS; attempt += 1) {
@@ -1626,7 +1641,18 @@ export async function mergeBranch(options: {
     const ours =
       beforeMergeHead === null && afterMergeHead === branchTip && afterHead === beforeHead;
     if (ours) {
-      await d.run(options.repoRoot, ["merge", "--abort"], GIT_TIMEOUT_MS).catch(() => undefined);
+      // 自动 abort 失败绝不能静默吞掉：仓库会停在合并中间态，用户必须知情并亲自收尾。
+      // 沿用本模块 `{ ok: false, error }` 的上抛约定，把 abort 的原文一起带回去。
+      try {
+        await d.run(options.repoRoot, ["merge", "--abort"], GIT_TIMEOUT_MS);
+      } catch (abortError) {
+        return {
+          ok: false,
+          error:
+            `${errorMessage(error)}; automatic abort failed (${errorMessage(abortError)}); ` +
+            "please run git merge --abort manually to clean up the in-progress merge",
+        };
+      }
       return { ok: false, error: errorMessage(error) };
     }
     return {
@@ -1835,22 +1861,63 @@ export async function remoteOriginUrl(repoRoot: string): Promise<string | null> 
 }
 
 /**
- * gh CLI 是否可用。探测一次后缓存（AGENTS.md 陷阱 #18：外部进程探测必须
- * 异步，绝不在扩展宿主里同步阻塞 —— `where gh` 在 Windows 上可达数秒）。
+ * gh 探测失败后的缓存有效期（毫秒）。
+ *
+ * 成功结果永久缓存（gh 一旦可用就不会中途消失）；失败只缓存 TTL —— gh 可能是
+ * 会话途中才装上 / 才完成登录 / PATH 才刷新，永久缓存会让整个进程永远以为它
+ * 不存在（AGENTS.md 陷阱 #18 的纪律是「异步探测、失败不缓存」，这里给失败
+ * 一个短 TTL 兼顾不重复 spawn）。TTL 内仍复用上一次结果，并发去重保留。
  */
+export const GH_PROBE_FAILURE_TTL_MS = 60_000;
+
+/** gh 探测的可注入依赖（**仅供单测**；生产代码一律不传）。 */
+export interface GhProbeDeps {
+  /** 执行 `gh --version`；默认走异步 execFile（不阻塞扩展宿主）。 */
+  exec?: () => Promise<unknown>;
+  /** 时钟（毫秒）；默认 `Date.now`，单测注入可控时钟验证 TTL。 */
+  now?: () => number;
+}
+
 let ghProbe: Promise<boolean> | null = null;
-export function ghAvailable(): Promise<boolean> {
-  if (!ghProbe) {
-    ghProbe = execFileAsync("gh", ["--version"], {
-      timeout: GIT_TIMEOUT_MS,
-      windowsHide: true,
-      encoding: "utf8",
-    }).then(
-      () => true,
-      () => false,
-    );
+/** 最近一次**失败**的时间戳；成功永久缓存时保持 null。 */
+let ghProbeFailedAt: number | null = null;
+
+/** 仅供单测：清空 gh 探测缓存（生产代码不调用）。 */
+export function resetGhProbeForTests(): void {
+  ghProbe = null;
+  ghProbeFailedAt = null;
+}
+
+export function ghAvailable(deps?: GhProbeDeps): Promise<boolean> {
+  const now = deps?.now ?? Date.now;
+  // 成功（failedAt === null）永久缓存；失败只在 TTL 内复用。
+  if (
+    ghProbe !== null &&
+    (ghProbeFailedAt === null || now() - ghProbeFailedAt < GH_PROBE_FAILURE_TTL_MS)
+  ) {
+    return ghProbe;
   }
-  return ghProbe;
+  // TTL 到期 → 允许重试；并发调用共享同一个 probe，不会各自 spawn 一个 gh。
+  const exec =
+    deps?.exec ??
+    (() =>
+      execFileAsync("gh", ["--version"], {
+        timeout: GIT_TIMEOUT_MS,
+        windowsHide: true,
+        encoding: "utf8",
+      }));
+  ghProbeFailedAt = null;
+  const probe = exec().then(
+    () => true,
+    () => false,
+  );
+  ghProbe = probe;
+  void probe.then((available) => {
+    // 只有本次 probe 仍是缓存中的那一个才打失败时间戳，避免旧探测的迟到回包
+    // 污染后来重试的时间窗口。
+    if (!available && ghProbe === probe) ghProbeFailedAt = now();
+  });
+  return probe;
 }
 
 /** 推送分支到远程（不做 force push）。 */

@@ -25,6 +25,8 @@ import {
   detectInProgress,
   ensureSuperIsolationIgnored,
   externalSuperWorktreeRoot,
+  ghAvailable,
+  GH_PROBE_FAILURE_TTL_MS,
   homeSuperWorktreeRoot,
   inspectWorktreeState,
   inspectWorkingTree,
@@ -35,6 +37,7 @@ import {
   probeGitRepo,
   remoteOriginUrl,
   removeWorktree,
+  resetGhProbeForTests,
   resolveSuperWorktreeRoot,
   sanitizeWorktreeName,
   superBranchName,
@@ -1127,4 +1130,164 @@ describe("worktree · 创建可靠性（重试 / 串行 / 超时 / 清理）", (
     // 一次都没真正建出分支 —— 不该留下占着名字的空分支。
     expect(() => git(repo, "rev-parse", "--verify", "refs/heads/iflow/super/always-fails")).toThrow();
   }, 30000);
+
+  it("不同仓库的创建互不阻塞：一个仓库卡在 worktree add 时另一个照常进行", async () => {
+    const repoA = makeRepo();
+    const repoB = makeRepo();
+    const probeA = await probeGitRepo(repoA);
+    const probeB = await probeGitRepo(repoB);
+
+    // 可控闸门：注入 runner 进入 worktree add 才放行。旧代码的全进程全局锁会让
+    // 第二个仓库排在第一个后面，第一个不放闸门时它永远进不到自己的 add。
+    let releaseA!: () => void;
+    let releaseB!: () => void;
+    const gateA = new Promise<void>((resolve) => {
+      releaseA = resolve;
+    });
+    const gateB = new Promise<void>((resolve) => {
+      releaseB = resolve;
+    });
+    const started: string[] = [];
+    let bothStarted!: () => void;
+    const both = new Promise<void>((resolve) => {
+      bothStarted = resolve;
+    });
+    const runner = async (cwd: string, args: string[]) => {
+      if (isWorktreeAdd(args)) {
+        started.push(cwd);
+        if (started.length === 2) bothStarted();
+        await (cwd === repoA ? gateA : gateB);
+      }
+      return realGitRunner(cwd, args);
+    };
+
+    const taskA = createWorktree({
+      repoRoot: repoA,
+      targetPath: targetPath("wt-per-repo-a"),
+      branch: superBranchName("per-repo-a"),
+      baseRef: probeA.head!,
+      deps: { gitRunner: runner, retryDelaysMs: [] },
+    });
+    const taskB = createWorktree({
+      repoRoot: repoB,
+      targetPath: targetPath("wt-per-repo-b"),
+      branch: superBranchName("per-repo-b"),
+      baseRef: probeB.head!,
+      deps: { gitRunner: runner, retryDelaysMs: [] },
+    });
+
+    // A 的闸门还没放开就要求两个 add 都已进入 —— 这正是「不串行」的证据。
+    const timedOut = await Promise.race([
+      both.then(() => false),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 3000)),
+    ]);
+    releaseA();
+    releaseB();
+    expect(timedOut).toBe(false);
+    expect(started).toHaveLength(2);
+
+    const [a, b] = await Promise.all([taskA, taskB]);
+    expect(a.attempts).toBe(1);
+    expect(b.attempts).toBe(1);
+    expect(existsSync(path.join(a.path, "a.txt"))).toBe(true);
+    expect(existsSync(path.join(b.path, "a.txt"))).toBe(true);
+  }, 30000);
+});
+
+describe("worktree · gh 探测缓存（陷阱 #18：失败不永久缓存）", () => {
+  it("失败在 TTL 内复用、到期后重试；成功永久缓存", async () => {
+    resetGhProbeForTests();
+    let now = 1_000;
+    let calls = 0;
+    let fail = true;
+    const deps = {
+      now: () => now,
+      exec: () => {
+        calls += 1;
+        return fail
+          ? Promise.reject(new Error("gh not found"))
+          : Promise.resolve({ stdout: "gh version 2.0.0\n", stderr: "" });
+      },
+    };
+
+    expect(await ghAvailable(deps)).toBe(false);
+    now += GH_PROBE_FAILURE_TTL_MS - 1;
+    expect(await ghAvailable(deps)).toBe(false);
+    expect(calls).toBe(1); // TTL 内不重试
+
+    now += 1; // 刚好到期
+    fail = false;
+    expect(await ghAvailable(deps)).toBe(true);
+    expect(calls).toBe(2);
+
+    now += GH_PROBE_FAILURE_TTL_MS * 3;
+    expect(await ghAvailable(deps)).toBe(true);
+    expect(calls).toBe(2); // 成功永久缓存
+  });
+
+  it("并发探测共享同一个 promise，只 spawn 一次", async () => {
+    resetGhProbeForTests();
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const deps = {
+      now: () => 0,
+      exec: () => {
+        calls += 1;
+        return gate.then(() => ({ stdout: "gh version 2.0.0\n", stderr: "" }));
+      },
+    };
+    const first = ghAvailable(deps);
+    const second = ghAvailable(deps);
+    expect(second).toBe(first);
+    release();
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(calls).toBe(1);
+  });
+});
+
+describe("worktree · 自动 abort 失败必须可观测", () => {
+  it("merge --abort 抛错时，错误原文与手动恢复指引一并返回", async () => {
+    const branch = "iflow/super/abort-fails";
+    const head = "aaaaaaa\n";
+    const tip = "bbbbbbb\n";
+    let mergeAttempted = false;
+    const abortCalls: string[][] = [];
+    const run = async (_cwd: string, args: string[]) => {
+      if (args[0] === "rev-parse") {
+        if (args.includes("MERGE_HEAD")) {
+          // 合并前没有 MERGE_HEAD → null；合并失败后指向本次分支 tip。
+          if (!mergeAttempted) throw new Error("Command failed: git\nfatal: no MERGE_HEAD");
+          return { stdout: tip, stderr: "" };
+        }
+        if (args.includes(branch)) return { stdout: tip, stderr: "" };
+        return { stdout: head, stderr: "" };
+      }
+      if (args[0] === "merge" && args[1] === "--abort") {
+        abortCalls.push(args);
+        throw new Error("Command failed: git merge --abort\nfatal: abort failed unexpectedly");
+      }
+      if (args[0] === "merge") {
+        mergeAttempted = true;
+        throw new Error("Command failed: git merge\nAutomatic merge failed; fix conflicts");
+      }
+      throw new Error(`unexpected git args: ${args.join(" ")}`);
+    };
+
+    const result = await mergeBranch({
+      repoRoot: "/fake/repo",
+      branch,
+      deps: { run, marker: async () => false },
+    });
+
+    expect(result.ok).toBe(false);
+    const error = (result as { error?: string }).error ?? "";
+    expect(error).toContain("Automatic merge failed; fix conflicts");
+    expect(error).toContain("fatal: abort failed unexpectedly");
+    expect(error).toContain("automatic abort failed");
+    expect(error).toMatch(/git merge --abort/);
+    expect(abortCalls).toHaveLength(1);
+  });
 });
