@@ -1,4 +1,5 @@
 import { promptKey, renderPrompt } from "../prompts/index.js";
+import { digObject } from "./json-extract.js";
 import { sanitizeSuggestions } from "./session-state.js";
 
 /**
@@ -85,22 +86,6 @@ export function buildFollowupPrompt(input: FollowupInput): string {
     keys: kinds.map((kind) => promptKey("followup-keys", kind)).join("\n"),
     sections: sections.join("\n\n"),
   });
-}
-
-/** Dig the outermost JSON object out of a reply; null when it is not parseable. */
-function digObject(raw: string): Record<string, unknown> | null {
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw.slice(start, end + 1));
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    // Formatting drift — fall back to the per-key digs below.
-  }
-  return null;
 }
 
 /** Balanced-bracket dig for one array key (used when the envelope parse failed).

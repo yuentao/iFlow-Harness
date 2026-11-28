@@ -1,6 +1,7 @@
 import * as http from "node:http";
 import * as https from "node:https";
 import { errorMessage } from "./jsonrpc.js";
+import { ensureHttpScheme, normalizeBaseUrl, withPathSuffix } from "../../shared/url.js";
 import type { ActiveEndpoint } from "./models-query.js";
 
 /** Result of one direct gateway completion. */
@@ -33,9 +34,7 @@ export interface CompletionOptions {
  * slashes, defaults to https for scheme-less user-typed baseUrls — mirrors
  * normalizeModelsUrl in models-query.ts). */
 export function normalizeCompletionsUrl(baseUrl: string): string {
-  let trimmed = baseUrl.trim().replace(/\/+$/, "");
-  if (!/^https?:\/\//i.test(trimmed)) trimmed = `https://${trimmed}`;
-  return /\/chat\/completions$/.test(trimmed) ? trimmed : `${trimmed}/chat/completions`;
+  return withPathSuffix(ensureHttpScheme(normalizeBaseUrl(baseUrl)), "/chat/completions");
 }
 
 /**
