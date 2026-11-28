@@ -1024,7 +1024,7 @@ describe("super agent · 汇报", () => {
     expect(text).toContain("改完了");
     // 状态标签是英文（提示词正文面向模型）。
     expect(text).toContain("completed");
-    // 汇报回合走 internal 通道、不带 [子会话看板] 摘要（省 ~1,000 tokens/回合），
+    // 汇报回合走 internal 通道、不带 [child session board] 摘要（省 ~1,000 tokens/回合），
     // 所以提示词必须自带主会话角色锚点 —— 否则主 Agent 会因输入里没有看板标记
     // 而把自己误判成子会话（system prompt 的角色判定规则），放弃派发后续任务。
     expect(text).not.toContain("[child session board]");
@@ -1412,7 +1412,7 @@ describe("super agent · token 用量", () => {
 
 describe("super agent · 看板摘要", () => {
   it("没有超流体时仍注入看板标记（主/超流体的角色信号）", () => {
-    // 系统提示用「输入里有没有 [子会话看板]」区分主会话与子会话：
+    // 系统提示用「输入里有没有 [child session board]」区分主会话与子会话：
     // 空看板若返回空串，首轮主会话会被误判成子会话而自己动手干活。
     const digest = buildSuperDigest([]);
     expect(digest).toContain("[child session board]");
