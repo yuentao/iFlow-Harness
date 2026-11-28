@@ -24,5 +24,34 @@ export default defineConfig({
     include: ["test/**/*.test.{ts,tsx}"],
     testTimeout: 5000,
     hookTimeout: 5000,
+    // 固定 fork 并发上限：默认每文件 spawn 一个 worker（约 249 个），
+    // Windows 上偶发 worker 启动超时导致文件假红。限制到 4 个同时存活的
+    // fork，保留默认 per-file 隔离（禁止 --no-isolate，会让 vi.mock 跨文件泄漏）。
+    poolOptions: {
+      forks: {
+        maxForks: 4,
+      },
+    },
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "lcov"],
+      include: ["src/**/*.ts", "shared/**/*.ts", "webview/src/**/*.{ts,tsx}"],
+      exclude: [
+        "dist/**",
+        "node_modules/**",
+        "test/**",
+        "**/*.test.{ts,tsx}",
+        "**/*.d.ts",
+      ],
+      // 阈值随覆盖率提升逐步上调：当前设为略低于实测基线
+      // （lines 80.79 / functions 77.27 / statements 77.95 / branches 71.7），
+      // 各取整后向下留 2-3 个百分点，确保当前 CI 不打红。
+      thresholds: {
+        lines: 78,
+        functions: 74,
+        statements: 75,
+        branches: 68,
+      },
+    },
   },
 });
