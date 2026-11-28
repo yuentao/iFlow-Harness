@@ -55,9 +55,9 @@ webview/ (用户操作)   ──→ WebviewToHost 消息 ──→ src/panel/pan
 
 ```bash
 npm ci                 # 安装依赖
-npm run typecheck      # typecheck:host (tsc -p tsconfig.json --noEmit) + typecheck:webview (webview 独立 tsconfig)
+npm run typecheck      # typecheck:host (tsc -p tsconfig.json --noEmit) + typecheck:webview (webview 独立 tsconfig) + typecheck:test (tsc -p tsconfig.test.json --noEmit)
 npm test               # vitest run（单次，非 watch）
-npm run build          # icon + tsc + esbuild(host) + vite build webview
+npm run build          # l10n:check + icon + tsc + esbuild(host) + vite build(webview)
 npm run icon           # 仅重新生成 media/icon.png
 npm run webview:dev    # webview 增量构建（watch）
 npm run webview:serve  # 静态服务 webview/dist（scripts/serve-webview.mjs，默认 127.0.0.1:8791）
@@ -103,7 +103,7 @@ npm run package        # vendor:cli --force && build && vsce package --no-depend
 - `strict: true` + `noUncheckedIndexedAccess: true` + `noUnusedLocals: true`。数组索引访问必须显式处理 `undefined`。
 - `module: Node16` / `moduleResolution: Node16`，**import 必须带 `.js` 扩展名**（即使源文件是 `.ts`）。
 - 主 `tsconfig.json` include `src` + `shared` + `prompts`；webview 有独立 `tsconfig.json`（Bundler resolution、DOM lib、React JSX、noEmit），由 `typecheck:webview` 检查，不参与 host 编译。
-- `tsconfig.test.json` 存在但**有既有报错且未被任何 workflow 引用**，不在 CI 闸门内——修它属于独立任务，别混进发版。
+- `tsconfig.test.json` 经 `typecheck:test`（`tsc -p tsconfig.test.json --noEmit`）检查，已串联进 `npm run typecheck`，**属 CI 闸门、必须保持零报错**（`ci.yml` / `release.yml` 都跑 `npm run typecheck`）。
 - `shared/gpt-tokenizer.d.ts` 声明 `gpt-tokenizer` 模块（无官方类型）。
 
 ### 构建产物
@@ -189,7 +189,7 @@ npm run package        # vendor:cli --force && build && vsce package --no-depend
 - 约定：测纯逻辑，不起真实 CLI、不碰真实 SecretStorage；需要文件 I/O 用 `mkdtempSync` + `afterAll` 清理；UI 组件用 jsdom（`// @vitest-environment jsdom`）。
 - **vitest 参数口径**：**全量回归用 `npx vitest run`**（保持默认 per-file 隔离）。`--no-isolate` 会让 `vi.mock` 跨文件泄漏，产生大量假失败；`--no-file-parallelism --no-isolate --pool=forks` 只在单文件定向排查时用。
 - Windows 上 `test/attachments.test.ts` 的 broken-symlink 用例需要创建符号链接权限，非特权环境会 EPERM——属环境限制，不是回归。
-- 已知技术债：①`tsconfig.test.json` 有既有报错且不在 CI 闸门内；②测试会把 worktree 夹具写进真实的 `~/.iflow/super/worktrees/`（无界增长，体积可忽略）；③CLI 侧 `saveSettings` 仍是非原子整文件写——上游未根治，宿主只是不再放大成「永久丢键」。
+- 已知技术债：①测试会把 worktree 夹具写进真实的 `~/.iflow/super/worktrees/`（无界增长，体积可忽略）；②CLI 侧 `saveSettings` 仍是非原子整文件写——上游未根治，宿主只是不再放大成「永久丢键」。
 
 ## 联调与验证
 
