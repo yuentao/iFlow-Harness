@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Copy, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import type {
   AssetContentFields,
@@ -11,10 +11,8 @@ import { useChat } from "../store";
 import { t } from "../i18n";
 import { copyText } from "./Markdown";
 import { ActionRow, Button, Chip, ConfirmDialog, DisclosureButton, Field, FieldLabel, Hint, IconButton, ICON_INLINE, Segmented, TextArea, TextInput, ToolbarRow } from "./ui";
-import type { SectionHeader } from "./SettingsModal";
-
-/** Editor-state header override a section reports to the settings shell. */
-type SectionHeaderSetter = Dispatch<SetStateAction<SectionHeader | null>>;
+import type { SectionHeaderSetter } from "./settings-types";
+import { useSettingsHeader } from "./settings-header-context";
 
 /** createAsset name rule — mirrors the host's ASSET_NAME_RE (the host
  * re-validates; pre-checking here saves a doomed round trip). */
@@ -173,9 +171,10 @@ function RawSourcePanel({
  * a `conflict` reply means the file moved on disk since — nothing was
  * written, the user must refresh and re-edit (never silently overwrite).
  */
-export function AssetSection({ busy: _, onHeader }: { busy: boolean; onHeader: SectionHeaderSetter }) {
+export function AssetSection({ busy: _, onHeader }: { busy: boolean; onHeader?: SectionHeaderSetter }) {
   void _;
   const send = useChat((s) => s.send);
+  const setHeader = useSettingsHeader(onHeader);
   const [state, setState] = useState<AssetsStateUi | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // detail/edit subviews (one at a time); editLoading = read in flight.
@@ -339,7 +338,7 @@ export function AssetSection({ busy: _, onHeader }: { busy: boolean; onHeader: S
 
   // Sub-editor / detail-view → shell header (back arrow + contextual title).
   useEffect(() => {
-    onHeader(
+    setHeader(
       editing !== null
         ? {
             back: () => {
@@ -364,7 +363,7 @@ export function AssetSection({ busy: _, onHeader }: { busy: boolean; onHeader: S
               }
             : null,
     );
-  }, [editing, detail, creating, onHeader]);
+  }, [editing, detail, creating, setHeader]);
 
   function requestOpen(file: string, mode: "detail" | "edit"): void {
     editRequestRef.current = file;
