@@ -141,6 +141,40 @@ function isSystemStatusText(text: string): boolean {
 }
 
 /**
+ * Only the IN-PROGRESS compression status lines ("正在压缩...", "Compressing
+ * context…", ...). Failure lines ("压缩聊天历史失败...", "Failed to compress
+ * chat history") are deliberately excluded: a failed compression has no
+ * completion item, so its status line must survive verbatim. When a completed
+ * item arrives, only these in-progress lines are stale and safe to remove.
+ */
+const COMPRESSION_START_PREFIXES = [
+  "正在压缩",
+  "Compressing chat history",
+  "Compressing context",
+  "Compressing...",
+  "Compressing…",
+];
+
+function isCompressionStartLine(text: string): boolean {
+  const t = text.trimStart().toLowerCase();
+  return COMPRESSION_START_PREFIXES.some((p) => t.startsWith(p.toLowerCase()));
+}
+
+/**
+ * Strip in-progress compression status lines from a (system) text block,
+ * preserving every other line verbatim — including failure notes and any
+ * assistant prose merged into the same block. Returns null when nothing
+ * survives (the whole block is stale), otherwise the remaining text.
+ * `appendTextToLast` keeps status text in its own block (system is a merge
+ * boundary), so the mixed case is rare — but a deletion must never discard
+ * unrelated content.
+ */
+function stripCompressionStartLines(text: string): string | null {
+  const remaining = text.split("\n").filter((line) => !isCompressionStartLine(line)).join("\n");
+  return remaining.trim() ? remaining : null;
+}
+
+/**
  * Legacy backfill matcher: appendApprovalResolution's exact whole-text shape
  * (`*label — resolution*`). Only used for transcripts persisted before the
  * system flag existed — the live path flags notes explicitly at creation, so
@@ -768,6 +802,67 @@ function compressionSummaryOf(item: CompressionHistoryItem): string | null {
   return s || null;
 }
 
+/** Write a completed item's fields onto an existing compression card (in-place
+ * pending -> done upgrade). */
+function applyCompletedCompressionFields(
+  card: Extract<Block, { kind: "compression" }>,
+  item: CompressionHistoryItem,
+): void {
+  card.notice = formatCompressionNotice(item);
+  card.summary = compressionSummaryOf(item);
+  card.newTokenCount = typeof item.compression?.newTokenCount === "number" ? item.compression.newTokenCount : null;
+  card.isPending = false;
+}
+
+/**
+ * On a COMPLETED compression item, resolve the stale in-progress status that
+ * immediately precedes the new card. Two live shapes occur:
+ *   1. "正在压缩..." streamed as a system text block -> strip that line
+ *      (delete the block when nothing else survives);
+ *   2. a pending compression card (isPending:true) -> upgrade THAT card in
+ *      place (notice/summary/newTokenCount), never stack a second card.
+ * Failure paths (no completed item) never call this, so their status line is
+ * preserved verbatim. Returns the affected block index for change reporting.
+ */
+function resolveStaleCompressionStatus(
+  blocks: Block[],
+  completed: CompressionHistoryItem,
+): { index: number; upgradedCard: boolean } | undefined {
+  const last = lastBlock(blocks);
+  if (!last) return undefined;
+
+  if (last.kind === "compression" && last.isPending === true) {
+    applyCompletedCompressionFields(last, completed);
+    // The CLI also emits a "正在压缩..." text line alongside the pending card
+    // on some paths — strip it too, but never touch anything else.
+    const before = blocks[blocks.length - 2];
+    if (before?.kind === "text" && before.system === true) {
+      const remaining = stripCompressionStartLines(before.text);
+      if (remaining === null) {
+        blocks.splice(blocks.length - 2, 1);
+      } else if (remaining !== before.text) {
+        before.text = remaining;
+        before.tokens = estimateTokens(remaining);
+      }
+    }
+    return { index: blocks.length - 1, upgradedCard: true };
+  }
+
+  if (last.kind === "text" && last.system === true) {
+    const remaining = stripCompressionStartLines(last.text);
+    if (remaining === null) {
+      blocks.pop();
+      return { index: blocks.length, upgradedCard: false }; // former index of removed block
+    }
+    if (remaining !== last.text) {
+      last.text = remaining;
+      last.tokens = estimateTokens(remaining);
+      return { index: blocks.length - 1, upgradedCard: false };
+    }
+  }
+  return undefined;
+}
+
 /**
  * Append one streaming agent text chunk. Complete compression history items
  * become their own collapsible CompressionBlock (the summary is long — the
@@ -790,12 +885,28 @@ function appendAgentChunk(blocks: Block[], text: string): number | null {
     const parsed = parseCompressionItem(rest, idx);
     if (!parsed) break; // torn or foreign — remainder stays verbatim
     if (idx > 0) note(append(rest.slice(0, idx)));
+    // A completed item supersedes the "正在压缩..." info line emitted at
+    // compression start (or a pending card). Resolve it BEFORE pushing the
+    // card so the stale status never survives into the transcript.
+    if (parsed.item.compression?.isPending === false) {
+      const resolved = resolveStaleCompressionStatus(blocks, parsed.item);
+      if (resolved) {
+        note(resolved.index);
+        if (resolved.upgradedCard) {
+          // The pending card became the completed card in place — no second
+          // card. Continue parsing any text that follows the blob.
+          rest = rest.slice(parsed.end);
+          continue;
+        }
+      }
+    }
     blocks.push({
       kind: "compression",
       id: nextBlockId(),
       notice: formatCompressionNotice(parsed.item),
       summary: compressionSummaryOf(parsed.item),
       newTokenCount: typeof parsed.item.compression?.newTokenCount === "number" ? parsed.item.compression.newTokenCount : null,
+      isPending: parsed.item.compression?.isPending === true,
     });
     note(blocks.length - 1);
     rest = rest.slice(parsed.end);
@@ -2742,6 +2853,28 @@ export function reassignBlockIds(blocks: Block[]): void {
 }
 
 /**
+ * Restored transcripts: the CLI persists both the "正在压缩..." info line and
+ * the completed compression entry verbatim. Drop the stale status line that
+ * immediately precedes a completed compression card — render-only cleanup,
+ * the on-disk session file is never modified. Other content in a merged
+ * status block is preserved (see stripCompressionStartLines).
+ */
+function dropStaleCompressionStatusText(blocks: Block[]): void {
+  for (let i = blocks.length - 1; i >= 1; i--) {
+    const card = blocks[i]!;
+    if (card.kind !== "compression" || card.isPending === true) continue;
+    const status = blocks[i - 1]!;
+    if (status.kind !== "text" || status.system !== true) continue;
+    const remaining = stripCompressionStartLines(status.text);
+    if (remaining === null) blocks.splice(i - 1, 1);
+    else if (remaining !== status.text) {
+      status.text = remaining;
+      status.tokens = estimateTokens(remaining);
+    }
+  }
+}
+
+/**
  * Rebuild UI blocks from the CLI's persisted session file (NDJSON, one entry
  * per line: `{type:"user"|"assistant", message:{content}, isSidechain}`).
  * Tool results on user entries are noise; assistant `tool_use` becomes a
@@ -2947,6 +3080,9 @@ export function parseTranscriptJsonl(text: string): { blocks: Block[]; firstUser
     }
   }
   flushSidechain();
+  // Drop CLI-persisted "正在压缩..." lines that precede a completed card —
+  // the live reducer path already removes them; restore must agree.
+  dropStaleCompressionStatusText(blocks);
   // P4: parsed blocks (user/text/tool/subagent across both chains) get their
   // stable ids here — one call instead of threading nextBlockId() through
   // every creation site above.
