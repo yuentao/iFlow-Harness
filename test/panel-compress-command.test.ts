@@ -147,7 +147,7 @@ describe("slash 归属与主会话压缩", () => {
     const prompt = calls[0]!;
     expect(prompt[0]).toEqual({ type: "text", text: "/compress" });
     expect(prompt[1]?.type).toBe("text");
-    expect(prompt[1]?.text?.startsWith("[子会话看板]")).toBe(true);
+    expect(prompt[1]?.text?.startsWith("[child session board]")).toBe(true);
   });
 
   it("② 带上下文时：上下文块排在命令之后", async () => {
@@ -163,7 +163,7 @@ describe("slash 归属与主会话压缩", () => {
     const prompt = calls[0]!;
     expect(prompt[0]).toEqual({ type: "text", text: "/compress" });
     const rest = prompt.slice(1).map((b) => b.text ?? "").join("\n\n");
-    expect(rest.startsWith("[子会话看板]")).toBe(true);
+    expect(rest.startsWith("[child session board]")).toBe(true);
     expect(rest).toContain("export const answer = 42;");
   });
 

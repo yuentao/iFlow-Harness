@@ -4230,7 +4230,7 @@ const SUPER_DIGEST_FOOTER = [
  * 英文（标题见 {@link SUPER_BOARD_LABEL_EN}）；这个 token 只是协议标识，保留
  * 原样 —— 单独改它的语言会让主会话把自己当成子会话，委派直接失效。
  */
-const SUPER_BOARD_MARKER = "[子会话看板]";
+const SUPER_BOARD_MARKER = "[child session board]";
 
 /** 看板标题（模型面向：英文；用户看到的看板 UI 文案在 webview 侧，保持中文）。 */
 const SUPER_BOARD_LABEL_EN = "[child-session board]";
@@ -4773,7 +4773,7 @@ export function buildSuperReportPrompt(
     }
   });
   const head = [
-    "[子会话状态上报]",
+    "[child session status report]",
     // 角色锚点：系统提示用「输入里有没有 [子会话看板]」区分主会话与子会话，而
     // 汇报回合**不再附加看板摘要**（那份额外开销约 1,000 tokens/回合，逐个
     // 即时汇报会按回合数线性叠加）。这里如实声明这是主会话才有的通道，避免
@@ -4859,7 +4859,7 @@ export function buildDelegatedUserTurnPrompt(input: {
   missingCount?: number;
 }): string {
   const lines = [
-    "[补投用户消息]",
+    "[redelivered user message]",
     "This is a message the USER typed while the main session was generating. Because the main session was busy, the host dispatched it as a child session (it is already being handled there), so the main session never received it and no user bubble was recorded. The host is now backfilling it into your context as a fresh hidden turn.",
     "This is NOT a child-session status report, NOT something you said earlier, and NOT a new instruction to dispatch the same message to a child session again. Read it as the user's own words and continue the task; dispatch only genuinely new follow-up work to child sessions, as usual.",
     "",
@@ -4975,7 +4975,7 @@ export function buildSuperActionReceiptPrompt(
     return `- Child session #${session.id} "${session.title}" ${superReportLabel(report.state)} (cancelled by you)${where}`;
   });
   return [
-    "[子会话动作回执]",
+    "[child session action receipt]",
     "The host executed the child-session management actions from your previous message. This is not a user message, and it is not something you said earlier.",
     ...lines,
     ...(mergedLines.length > 0
@@ -5031,7 +5031,7 @@ export function buildSuperMergeRequestPrompt(
     // 没有自己的分支就没有可合并的目标 —— 如实说清楚，别让执行者对着
     // 一个空的 `git merge --no-ff` 猜。
     return [
-      "[合并任务]",
+      "[merge task]",
       `The child session "${session.title}" has no branch of its own (isolation: ${superIsolationLabelEn(session.isolation)}), so there is nothing to merge.`,
       "Do not run any git command and do not modify any file — just report faithfully that this child session has no mergeable branch.",
     ].join("\n");
@@ -5040,7 +5040,7 @@ export function buildSuperMergeRequestPrompt(
     ? `The changes of child session "${session.title}" could not be merged automatically into the current branch of the main repository${reason ? ` (${reason})` : ""}. Merge its branch ${branch} into the current branch of the main repository.`
     : `The user clicked "Let the agent merge" on the board: merge the branch ${branch} of child session "${session.title}" into the current branch of the main repository.`;
   return [
-    "[合并任务]",
+    "[merge task]",
     lead,
     "Working directory: the root of the main repository workspace (your current working directory) — a merge can only happen in the main repository workspace.",
     `The changes on branch ${branch} are already committed; you do not need to switch branches, and you do not need to work inside the child session's working directory.`,

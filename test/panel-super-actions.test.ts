@@ -232,11 +232,11 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     await waitFor(
       () =>
         sendPrompt.mock.calls.some(
-          (call) => typeof call[0] === "string" && call[0].includes("[子会话动作回执]"),
+          (call) => typeof call[0] === "string" && call[0].includes("[child session action receipt]"),
         ),
     );
     const receipt = sendPrompt.mock.calls.find(
-      (call) => typeof call[0] === "string" && call[0].includes("[子会话动作回执]"),
+      (call) => typeof call[0] === "string" && call[0].includes("[child session action receipt]"),
     );
     expect(receipt).toBeTruthy();
     expect((receipt?.[4] as { hidden?: boolean } | undefined)?.hidden).toBe(true);
@@ -294,9 +294,9 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     // 核心回归：一次 cancel 只有一条 assistant/hidden 回合，没有第二条汇报轮。
     expect(sendPrompt).toHaveBeenCalledTimes(1);
     const promptText = String(sendPrompt.mock.calls[0]?.[0]);
-    expect(promptText).toContain("[子会话动作回执]");
+    expect(promptText).toContain("[child session action receipt]");
     expect(promptText).toContain("停在登录跳转");
-    expect(promptText).not.toContain("[子会话状态上报]");
+    expect(promptText).not.toContain("[child session status report]");
     expect(p.pendingSuperReportPrompts).toHaveLength(0);
     expect(p.pendingSuperActionReceipts).toHaveLength(0);
     // 上报已确认出缓冲：不会被心跳再投一次。
@@ -355,7 +355,7 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     p.superHost.reconcileReportDelivery();
     expect(p.superHost.reportDeliveryUnacked.size).toBe(0);
     expect(p.pendingSuperActionReceipts).toHaveLength(1);
-    expect(String(p.pendingSuperActionReceipts[0]?.text)).toContain("[子会话动作回执]");
+    expect(String(p.pendingSuperActionReceipts[0]?.text)).toContain("[child session action receipt]");
     expect(p.pendingSuperReportPrompts).toHaveLength(0);
   });
 
@@ -419,7 +419,7 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     p.sendPrompt = sendPrompt as unknown as PanelInternals["sendPrompt"];
     const receiptCalls = () =>
       sendPrompt.mock.calls.filter(
-        (call) => typeof call[0] === "string" && call[0].includes("[子会话动作回执]"),
+        (call) => typeof call[0] === "string" && call[0].includes("[child session action receipt]"),
       ).length;
 
     const block = [

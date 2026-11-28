@@ -254,7 +254,7 @@ describe("ChatPanel edit & resend (P1-9 wiring)", () => {
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(userTexts()).toEqual(["first turn"]);
     const backfill = calls[1]!.prompt.map((b) => b.text ?? "").join("\n");
-    expect(backfill).toContain("[补投用户消息]");
+    expect(backfill).toContain("[redelivered user message]");
     expect(backfill).toContain("second turn");
     calls[1]!.resolve({ stopReason: "end_turn" });
     await flush();

@@ -213,7 +213,7 @@ describe("Super Agent · 结构化工具调用兜底", () => {
     await internals.drainDelegatedUserTurns();
     expect(p.sendPrompt).toHaveBeenCalledTimes(1);
     expect(p.sendPrompt).toHaveBeenCalledWith(
-      expect.stringContaining("[补投用户消息]"),
+      expect.stringContaining("[redelivered user message]"),
       undefined,
       undefined,
       undefined,
