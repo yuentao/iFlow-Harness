@@ -58,6 +58,7 @@
   "已取消正在进行的恢复，正在新建会话": "Cancelled the restore in progress — creating a new session",
   "恢复完成后将自动新建会话": "A new session will be created once the restore finishes",
   "恢复未完成，正在新建会话": "The restore did not complete — creating a new session",
+  "恢复未在 {0} 秒内结束，已继续新建会话（后台可能仍在进行）": "The restore did not finish within {0}s — continuing with the new session (it may still be running in the background)",
   "正在处理其他会话操作，请稍后再新建会话": "Another session operation is still running — start a new session once it finishes",
   "会话恢复失败：{0}。请重试，或新建一个会话。": "Session restore failed: {0}. Try again, or start a new session.",
   "会话记录写入失败（会话 {0}）：{1}。内容仍保留在当前窗口，请检查磁盘空间或权限后重试。": "Failed to write the session transcript (session {0}): {1}. The content is still in this window — check disk space or permissions and retry.",
