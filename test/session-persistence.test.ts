@@ -16,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   SessionPersistenceService,
+  TranscriptWriteFailureTracker,
   type PersistedTranscript,
   type SessionPersistenceDeps,
 } from "../src/panel/session-persistence.js";
@@ -57,6 +58,7 @@ describe("SessionPersistenceService", () => {
       sessionsKey: "iflow.recentSessions",
       activeSessionKey: "iflow.activeSessionId",
       maxRecentSessions: 20,
+      transcriptWriteFailures: new TranscriptWriteFailureTracker(() => {}),
     };
     svc = new SessionPersistenceService(deps);
   });

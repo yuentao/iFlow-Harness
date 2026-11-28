@@ -41,6 +41,8 @@ function makeDeps(): SessionRestoreDeps {
     readPersistedSessions: vi.fn(() => []),
     getState: vi.fn(() => ({ activeSessionId: null })),
     hasPersistedTranscript: vi.fn(() => true),
+    hadTranscriptWriteFailure: vi.fn(() => false),
+    getRecentlyRestoredIds: () => new Map<string, number>(),
     persistence: {
       ownTranscriptFileName: (id: string) => `${id}.json`,
       transcriptDir: () => "/virtual/transcripts",

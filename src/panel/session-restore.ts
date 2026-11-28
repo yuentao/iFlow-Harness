@@ -169,7 +169,15 @@ export interface SessionRestoreDeps {
   applyThinkLevel(client: AcpClient, sessionId: string, level: SessionState["thinkLevel"]): Promise<void>;
   cleanupEmptySession(sessionId: string | null): Promise<void>;
   recordSession(sessionId: string, label: string | null, roots?: readonly string[] | null): Promise<void>;
-  persistActiveTranscript(force?: boolean): void;
+  /** H4: awaited so a failed seed write can be observed (never a void toast). */
+  persistActiveTranscript(force?: boolean): Promise<void>;
+  /** H4: a transcript write failed in this process — prune must keep it. */
+  hadTranscriptWriteFailure(sessionId: string): boolean;
+  /**
+   * H4: ids restored in this process with their restore timestamp. The
+   * service mutates it on a successful restore; prune applies a TTL + cap.
+   */
+  getRecentlyRestoredIds(): Map<string, number>;
   restoreSuperSessions(sessionId: string): Promise<void>;
   postSound(kind: "done" | "error" | "child"): void;
   superStoreDir(): string;
@@ -428,7 +436,22 @@ export class SessionRestoreService {
       );
       await this.deps.cleanupEmptySession(outgoingId);
       await this.deps.recordSession(loadedId, restored.firstUserText ? clampSessionLabel(restored.firstUserText) : null, storedRoots);
-      this.deps.persistActiveTranscript(true); // seed the extension-owned copy
+      // H4: seed the extension-owned copy and AWAIT it. A failed write must
+      // never be reported as a successful restore — the outer catch keeps the
+      // session in the switcher for a retry instead of letting prune GC it.
+      try {
+        await this.deps.persistActiveTranscript(true);
+      } catch (error) {
+        const writeError = errorMessage(error);
+        this.deps.log.error(`restore: seed transcript write failed: ${writeError}`);
+        // The shared reporter already logged/toasted the raw error; repeat it
+        // in the restore context so the user knows THIS restore is not durable.
+        this.deps.sendToast(
+          "error",
+          vscode.l10n.t("会话记录写入失败：{0}。会话内容仍保留在当前窗口，请检查磁盘空间或权限后重试。", writeError),
+        );
+        throw error;
+      }
       // 该主会话当年派发的子会话（重启后进程已亡，但分支与工作目录还在）：
       // 把它们取回看板，用户才知道有哪些分支等着合并或清理。
       //
@@ -442,6 +465,9 @@ export class SessionRestoreService {
           vscode.l10n.t("超流体记录恢复失败（不影响会话）：{0}", errorMessage(error)),
         );
       });
+      // H4: remember this id for the prune guard — a just-restored session
+      // must not be GC'd while its seed write is still settling.
+      this.markRecentlyRestored(loadedId);
       void vscode.window.showInformationMessage(vscode.l10n.t("已恢复会话"));
       return true;
     } catch (error) {
@@ -469,6 +495,31 @@ export class SessionRestoreService {
       this.deps.setRestoreSettle(null);
       settleHandle?.resolve(this.deps.getLastRestoreOutcome());
     }
+  }
+
+  /** H4: TTL + cap for the "just restored" prune guard. */
+  private static readonly RECENT_RESTORE_TTL_MS = 60_000;
+  private static readonly RECENT_RESTORE_CAP = 16;
+
+  private markRecentlyRestored(sessionId: string): void {
+    const ids = this.deps.getRecentlyRestoredIds();
+    ids.set(sessionId, Date.now());
+    while (ids.size > SessionRestoreService.RECENT_RESTORE_CAP) {
+      const oldest = ids.keys().next().value;
+      if (oldest === undefined) return;
+      ids.delete(oldest);
+    }
+  }
+
+  private wasRestoredRecently(sessionId: string): boolean {
+    const ids = this.deps.getRecentlyRestoredIds();
+    const at = ids.get(sessionId);
+    if (at === undefined) return false;
+    if (Date.now() - at >= SessionRestoreService.RECENT_RESTORE_TTL_MS) {
+      ids.delete(sessionId);
+      return false;
+    }
+    return true;
   }
 
   /**
@@ -535,7 +586,17 @@ export class SessionRestoreService {
     // the orphan cleanup below deletes its transcript file on the next
     // refresh (close / profile switch) = total content loss.
     const liveActiveId = this.deps.getState().activeSessionId;
-    const kept = before.filter((s) => this.deps.hasPersistedTranscript(s.id) || s.id === liveActiveId);
+    // H4: a session whose transcript write failed in this process, or that
+    // was just restored, must NEVER be pruned — hasPersistedTranscript is a
+    // pure existence check and would otherwise misread a failed write as an
+    // unrestorable dead husk, then GC its remaining data.
+    const kept = before.filter(
+      (s) =>
+        this.deps.hasPersistedTranscript(s.id) ||
+        s.id === liveActiveId ||
+        this.deps.hadTranscriptWriteFailure(s.id) ||
+        this.wasRestoredRecently(s.id),
+    );
     if (kept.length !== before.length) {
       this.deps.log.info(`pruned ${before.length - kept.length} unrestorable session(s)`);
     }
