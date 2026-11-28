@@ -46,6 +46,13 @@ import {
   newSessionState,
   reassignBlockIds,
 } from "../../shared/session-state.js";
+import {
+  createRestoreMachine,
+  step as stepRestoreMachine,
+  type RestoreEvent,
+  type RestoreMachineState,
+  type RestoreStep,
+} from "../../shared/restore-machine.js";
 import { CheckpointManager } from "./checkpoints.js";
 import type { SessionPersistenceService } from "./session-persistence.js";
 import {
@@ -267,6 +274,10 @@ export class SessionRestoreService {
     const outgoingId = this.deps.getState().activeSessionId ?? this.deps.getState().sessionId;
     const tRestore = Date.now();
     this.deps.log.info(`restoring session ${sessionId} …`);
+    // The restore chain below is driven by the pure machine. It only decides
+    // the phase and the abort verdict at CP1–CP4; every side effect keeps its
+    // original order and timing (including the store writes after CP4).
+    let machine = stepRestoreMachine(createRestoreMachine(), { type: "RESTORE_REQUEST" }).state;
     this.deps.setRestoring(true);
     this.deps.setRestoringSessionId(sessionId);
     this.deps.setReplayTitle(null);
@@ -313,6 +324,7 @@ export class SessionRestoreService {
       // internally, only ~50ms of the ~1.5s overlap. The serial order stays:
       // no measurable win, and the probe's meta/modes ordering stays obvious.
       this.deps.setContextReportBaseline(Date.now());
+      machine = stepRestoreMachine(machine, { type: "PREPARE_DONE" }).state;
       const tProbe = Date.now();
       const probe = await client.newSession({
         cwd: workspaceRoot,
@@ -320,8 +332,13 @@ export class SessionRestoreService {
         settings: this.deps.getMainSessionSettings(restoreAddDirs),
       });
       this.deps.log.info(`restore: probe session/new ok in ${Date.now() - tProbe}ms`);
-      // Abort checkpoint 1 — nothing has been written to the store yet.
-      if (this.abortRestoreIfRequested(sessionId, outgoingId)) return false;
+      // Abort checkpoint 1 — the probe finished; no transcript/store commit yet.
+      const cp1 = this.machineCheckpoint(machine, { type: "PROBE_OK" });
+      machine = cp1.state;
+      if (cp1.next === "abandon") {
+        this.abandonRestore(sessionId, outgoingId);
+        return false;
+      }
       const probeMeta: NewSessionMeta | undefined = probe._meta;
       const tLoad = Date.now();
       const session = await client.loadSession({
@@ -331,8 +348,13 @@ export class SessionRestoreService {
         settings: this.deps.getMainSessionSettings(restoreAddDirs),
       });
       this.deps.log.info(`restore: session/load ok in ${Date.now() - tLoad}ms`);
-      // Abort checkpoint 2 — still nothing written to the store.
-      if (this.abortRestoreIfRequested(sessionId, outgoingId)) return false;
+      // Abort checkpoint 2 — session/load done, transcript not rebuilt yet.
+      const cp2 = this.machineCheckpoint(machine, { type: "LOAD_OK" });
+      machine = cp2.state;
+      if (cp2.next === "abandon") {
+        this.abandonRestore(sessionId, outgoingId);
+        return false;
+      }
       const meta: NewSessionMeta | undefined = probeMeta ?? session._meta;
       const modes = session.modes ?? probe.modes;
       endReplay(this.deps.getState());
@@ -342,8 +364,13 @@ export class SessionRestoreService {
       const tTranscript = Date.now();
       const restored = await this.deps.loadPersistedTranscript(loadedId);
       this.deps.log.info(`restore: transcript loaded in ${Date.now() - tTranscript}ms (${restored.blocks.length} blocks)`);
-      // Abort checkpoint 3 — the transcript is rebuilt but not yet written.
-      if (this.abortRestoreIfRequested(sessionId, outgoingId)) return false;
+      // Abort checkpoint 3 — transcript rebuilt, checkpoint index not loaded.
+      const cp3 = this.machineCheckpoint(machine, { type: "TRANSCRIPT_OK" });
+      machine = cp3.state;
+      if (cp3.next === "abandon") {
+        this.abandonRestore(sessionId, outgoingId);
+        return false;
+      }
       if (restored.blocks.length === 0) {
         restored.blocks.push({
           kind: "text",
@@ -364,11 +391,16 @@ export class SessionRestoreService {
       const tCheckpoint = Date.now();
       await this.deps.loadCheckpointIndex(loadedId);
       this.deps.log.info(`restore: checkpoint index loaded in ${Date.now() - tCheckpoint}ms`);
-      // Abort checkpoint 4 — the LAST await before the first store write
-      // (sessionStarted / replaceTranscript). Beyond this point the restore
-      // has already committed to the store and can no longer be abandoned;
-      // a 新会话 request waits for it to settle instead.
-      if (this.abortRestoreIfRequested(sessionId, outgoingId)) return false;
+      // Abort checkpoint 4 — the LAST abandonable point before the content
+      // store writes (sessionStarted / replaceTranscript). Once the machine
+      // enters `committing`, an abort request is a no-op and a 新会话 request
+      // waits for this restore to settle instead.
+      const cp4 = this.machineCheckpoint(machine, { type: "INDEX_OK" });
+      machine = cp4.state;
+      if (cp4.next === "abandon") {
+        this.abandonRestore(sessionId, outgoingId);
+        return false;
+      }
       const preRemintUserIds = restored.blocks
         .filter((b) => b.kind === "user" && b.id)
         .map((b) => b.id as string);
@@ -469,8 +501,10 @@ export class SessionRestoreService {
       // must not be GC'd while its seed write is still settling.
       this.markRecentlyRestored(loadedId);
       void vscode.window.showInformationMessage(vscode.l10n.t("已恢复会话"));
+      machine = stepRestoreMachine(machine, { type: "COMMIT_DONE" }).state;
       return true;
     } catch (error) {
+      machine = stepRestoreMachine(machine, { type: "FAIL" }).state;
       const message = errorMessage(error);
       endReplay(this.deps.getState());
       this.deps.log.error(`session restore failed: ${message} (after ${Date.now() - tRestore}ms)`);
@@ -523,25 +557,33 @@ export class SessionRestoreService {
   }
 
   /**
-   * Abort checkpoint of an in-flight restore.
-   *
-   * True → the restore was abandoned: the user asked for a 新会话 while the
-   * history was still being restored. Every store write of a restore happens
-   * AFTER the last checkpoint, so abandoning here leaves the store untouched:
-   * no sessionStarted, no replaceTranscript, no applyLiveModels, no
-   * restoreSuperSessions, no "已恢复会话" toast. The state is reset to a
-   * clean idle (the replay marker must not survive) and the abandoned
-   * session id is remembered so its late traffic cannot leak into the fresh
-   * session.
-   *
-   * False → no abort was requested: the restore continues.
+   * Feed one checkpoint event to the pure machine. Both abort flags are set
+   * together by the 新会话 flow: the abort REQUEST and the queued INTENT.
+   * The machine only abandons when the intent is really there — otherwise
+   * the request was stale. This is the exact condition the four hand-written
+   * checkpoints used before the machine extraction.
    */
-  private abortRestoreIfRequested(sessionId: string, outgoingId: string | null): boolean {
-    if (!this.deps.isRestoreAbort()) return false;
-    // Both flags are set together by the 新会话 flow: the abort REQUEST and
-    // the queued INTENT. The restore only gives up when the intent is really
-    // there — otherwise the request was stale.
-    if (!this.deps.isPendingNewSession()) return false;
+  private machineCheckpoint(machine: RestoreMachineState, event: RestoreEvent): RestoreStep {
+    if (this.deps.isRestoreAbort() && this.deps.isPendingNewSession()) {
+      machine = stepRestoreMachine(machine, { type: "ABORT_REQUEST" }).state;
+    }
+    return stepRestoreMachine(machine, event);
+  }
+
+  /**
+   * Roll an abandoned restore back to a clean idle.
+   *
+   * The content writes (sessionStarted / replaceTranscript / applyLiveModels /
+   * restoreSuperSessions / "已恢复会话" toast) all happen after CP4, so an
+   * abort at CP1–CP4 skips them. The setup-phase `replaceState(fresh)` and
+   * `beginReplay` DID already run before CP1: this handler explicitly undoes
+   * them — endReplay, sessionId=null, activeSessionId=outgoingId,
+   * initializing=false, replaceState — so no replay marker survives and the
+   * switcher points back at the session we came from (the 新会话 flow cleans
+   * THAT one up). The abandoned id is remembered so its late traffic cannot
+   * leak into the fresh session.
+   */
+  private abandonRestore(sessionId: string, outgoingId: string | null): void {
     this.deps.setRestoreAbort(false);
     this.deps.setLastRestoreOutcome("aborted");
     // The replayed history of the abandoned session must never reach the
@@ -563,7 +605,6 @@ export class SessionRestoreService {
     this.deps.setInitializing(false);
     this.deps.replaceState(state);
     this.deps.log.warn(`session restore of ${sessionId} abandoned: the user asked for a 新会话`);
-    return true;
   }
 
   /**
