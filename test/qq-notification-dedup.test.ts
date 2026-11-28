@@ -403,7 +403,7 @@ describe("QQ 出站 — 宿主通知回合不转发到 QQ（面板来源判别�
     ) as unknown as PanelInternals["promptWithRetry"];
 
     // ── 第 1 轮：全中断（用户取消）的非 final 汇报 → 不转发 ──
-    p.pendingSuperReportPrompts = [
+    (p as any).superHost.pendingSuperReportPrompts = [
       {
         mainSessionId: "main-session",
         text: "INTERRUPTED-REPORT",
@@ -424,7 +424,7 @@ describe("QQ 出站 — 宿主通知回合不转发到 QQ（面板来源判别�
     expect(deliver).not.toHaveBeenCalled();
 
     // ── 第 2 轮：正常「有子会话完成」的非 final 汇报 → 照常转发进度 ──
-    p.pendingSuperReportPrompts = [
+    (p as any).superHost.pendingSuperReportPrompts = [
       {
         mainSessionId: "main-session",
         text: "PROGRESS-REPORT",
@@ -476,7 +476,7 @@ describe("QQ 出站 — 宿主通知回合不转发到 QQ（面板来源判别�
       updatedAt: 1,
       reports: [],
     };
-    withQueue.superAgent = {
+    (withQueue as any).superHost.superAgent = {
       list: () => [cancelled, done],
       reportPromptWithPending: () => ({ text: "REPORT", pendingCount: 1 }),
     };
@@ -490,7 +490,7 @@ describe("QQ 出站 — 宿主通知回合不转发到 QQ（面板来源判别�
     expect(droppedItem?.suppressQqProgress).toBe(true);
 
     // 清掉队列，避免影响后续；含 ready 项的批次不应抑制。
-    p.pendingSuperReportPrompts = [];
+    (p as any).superHost.pendingSuperReportPrompts = [];
     withQueue.queueSuperReport([
       { session: done, report: { state: "ready", summary: "登录修好", at: 2 } },
     ]);

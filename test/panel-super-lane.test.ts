@@ -166,7 +166,7 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
       reportPrompt: (entries) => entries.map((e) => `【汇报】${e.session.title}`).join("\n"),
       spawn: vi.fn(() => ({ id: "super-spawned" })),
     };
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     p.ensureClient = async () => ({});
     p.promptWithRetry = vi.fn(
       (_c: unknown, _s: string, prompt: Array<{ type: string; text?: string }>) =>
@@ -195,9 +195,9 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
   }
 
   it("汇报优先于动作回执；仲裁后轮转游标前进", async () => {
-    p.pendingSuperReportPrompts = [{ mainSessionId: "lane-session", text: "REPORT-TEXT" }];
-    p.pendingSuperActionReceipts = [{ mainSessionId: "lane-session", text: "RECEIPT-TEXT" }];
-    p.superAutoTurnCursor = 0;
+    (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "lane-session", text: "REPORT-TEXT" }];
+    (p as any).superHost.pendingSuperActionReceipts = [{ mainSessionId: "lane-session", text: "RECEIPT-TEXT" }];
+    (p as any).superHost.superAutoTurnCursor = 0;
 
     void p.drainSuperAutoTurns();
     await flush();
@@ -209,9 +209,9 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
   });
 
   it("上一拍服务过的队列挪到队尾：下一拍动作回执获得投递机会", async () => {
-    p.pendingSuperReportPrompts = [{ mainSessionId: "lane-session", text: "REPORT-1" }];
-    p.pendingSuperActionReceipts = [{ mainSessionId: "lane-session", text: "RECEIPT-1" }];
-    p.superAutoTurnCursor = 0;
+    (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "lane-session", text: "REPORT-1" }];
+    (p as any).superHost.pendingSuperActionReceipts = [{ mainSessionId: "lane-session", text: "RECEIPT-1" }];
+    (p as any).superHost.superAutoTurnCursor = 0;
 
     void p.drainSuperAutoTurns();
     await flush();
@@ -230,10 +230,10 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
   });
 
   it("被 Stop 压住的汇报只占一拍，不会连带挡住动作回执", async () => {
-    p.autoTurnsStoppedFor = "lane-session";
-    p.pendingSuperReportPrompts = [{ mainSessionId: "lane-session", text: "HELD-REPORT" }];
-    p.pendingSuperActionReceipts = [{ mainSessionId: "lane-session", text: "FREE-RECEIPT" }];
-    p.superAutoTurnCursor = 0;
+    (p as any).superHost.autoTurnsStoppedFor = "lane-session";
+    (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "lane-session", text: "HELD-REPORT" }];
+    (p as any).superHost.pendingSuperActionReceipts = [{ mainSessionId: "lane-session", text: "FREE-RECEIPT" }];
+    (p as any).superHost.superAutoTurnCursor = 0;
 
     // 第一拍仲裁到汇报：它自行被 autoTurnsHeld 挡回，游标前进。
     void p.drainSuperAutoTurns();
@@ -288,7 +288,7 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
   });
 
   it("压制期间新到的汇报点亮「继续处理」动作，恢复不再只有下一条消息一个解除点", async () => {
-    p.autoTurnsStoppedFor = "lane-session";
+    (p as any).superHost.autoTurnsStoppedFor = "lane-session";
     const done = child({ id: "super-done", status: "completed" });
     manager.list = () => [done];
 
@@ -310,7 +310,7 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
     p.store.getState().blocks.push({ kind: "text", id: "baseline", text: "上一轮文本" });
 
     // 非 final 进度汇报轮：收尾不回执 QQ。
-    p.pendingSuperReportPrompts = [
+    (p as any).superHost.pendingSuperReportPrompts = [
       { mainSessionId: "lane-session", text: "PROGRESS-REPORT", final: false },
     ];
     void p.drainSuperReports();
@@ -323,7 +323,7 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
     expect(p.qqMainFinalAwaiters.has("T-qq")).toBe(true);
 
     // final 汇总轮：只取基线之后本轮新增的 assistant 文本。
-    p.pendingSuperReportPrompts = [
+    (p as any).superHost.pendingSuperReportPrompts = [
       { mainSessionId: "lane-session", text: "FINAL-REPORT", final: true },
     ];
     void p.drainSuperReports();
@@ -417,7 +417,7 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
     p.qqFinalRescueText.set("lane-session", "缓存正文");
 
     // 汇报轮正在投递：补发必须让路。
-    p.superReportRunning = true;
+    (p as any).superHost.superReportRunning = true;
     p.rescueStaleQqFinalAwaiters();
     await flush();
     expect(complete).not.toHaveBeenCalled();
@@ -425,15 +425,15 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
     expect(p.qqFinalRescueDefers.get("T-qq")).toBe(1);
 
     // 汇报轮结束但同一 owner 还有排队汇报：继续让路。
-    p.superReportRunning = false;
-    p.pendingSuperReportPrompts = [{ mainSessionId: "lane-session", text: "QUEUED" }];
+    (p as any).superHost.superReportRunning = false;
+    (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "lane-session", text: "QUEUED" }];
     p.rescueStaleQqFinalAwaiters();
     await flush();
     expect(complete).not.toHaveBeenCalled();
     expect(p.qqFinalRescueDefers.get("T-qq")).toBe(2);
 
     // 队列清空后补发照常发生 —— 让路只推迟、不永久取消。
-    p.pendingSuperReportPrompts = [];
+    (p as any).superHost.pendingSuperReportPrompts = [];
     p.rescueStaleQqFinalAwaiters();
     await flush();
     await flush();
@@ -454,7 +454,7 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
     p.qqMainFinalAwaiterSince.set("T-qq", Date.now() - 1_000_000);
     p.qqFinalHardRescueMs = 1;
     p.qqFinalRescueText.set("lane-session", "缓存正文");
-    p.superReportRunning = true;
+    (p as any).superHost.superReportRunning = true;
 
     // 让路 6 拍都不补发；第 7 拍强制补发。
     for (let i = 0; i < 6; i += 1) {
@@ -533,7 +533,7 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
     p.qq = { service: { completeMainFinalAnswer: complete } };
     p.qqMainFinalAwaiters.set("T-qq", "lane-session");
     p.store.getState().blocks.push({ kind: "text", id: "anchor", text: "上一轮旧正文" });
-    p.pendingSuperReportPrompts = [
+    (p as any).superHost.pendingSuperReportPrompts = [
       {
         mainSessionId: "lane-session",
         text: "FINAL-REPORT",

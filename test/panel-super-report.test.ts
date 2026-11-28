@@ -209,7 +209,7 @@ describe("ChatPanel · 汇报投递可靠性（G2）", () => {
       list: () => [done],
       reportPrompt: (entries) => entries.map((e) => `【汇报】${e.report.summary}`).join("\n"),
     };
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     p.ensureClient = async () => ({});
     p.promptWithRetry = vi.fn(
       (_c: unknown, _s: string, prompt: Array<{ type: string; text?: string }>) =>
@@ -371,7 +371,7 @@ describe("ChatPanel · 汇报投递可靠性（G2）", () => {
     // settleSuperReportsIfReady 仍必须取件入队 —— 它只搬队列、不发回合。
     const done2 = child({ id: "super-late", status: "completed", summary: "后来完成" });
     manager.list = () => [done2];
-    p.superReportRunning = true;
+    (p as any).superHost.superReportRunning = true;
 
     p.queueSuperReport([
       { session: done2, report: { state: "ready", summary: "后来完成", at: 5 } },

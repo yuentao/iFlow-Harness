@@ -1151,7 +1151,6 @@ export class ChatPanel implements vscode.Disposable {
    * lazily (the first delegation pays the setup cost).
    */
   get superAgent(): SuperAgentHost["superAgent"] { return this.superHost.superAgent; }
-  set superAgent(value: SuperAgentHost["superAgent"]) { this.superHost.superAgent = value; }
   /**
    * Host-side MCP broker: ONE process per configured MCP server, shared by all
    * Super Agent children (they reach it over loopback streamable HTTP). Started
@@ -1162,10 +1161,8 @@ export class ChatPanel implements vscode.Disposable {
    * is exactly why child MCP used to be switched off entirely.
    */
   get mcpBroker(): SuperAgentHost["mcpBroker"] { return this.superHost.mcpBroker; }
-  set mcpBroker(value: SuperAgentHost["mcpBroker"]) { this.superHost.mcpBroker = value; }
   /** Single-flight guard for broker startup (several children can spawn at once). */
   get mcpBrokerStarting(): SuperAgentHost["mcpBrokerStarting"] { return this.superHost.mcpBrokerStarting; }
-  set mcpBrokerStarting(value: SuperAgentHost["mcpBrokerStarting"]) { this.superHost.mcpBrokerStarting = value; }
   /** SuperAgentHost owns the whole host-side Super Agent orchestration (阶段 6).
    * All `super*` state fields above are compatibility accessors onto this single
    * instance — timers/queues/locks live and are cleared only inside the host.
@@ -1308,10 +1305,8 @@ export class ChatPanel implements vscode.Disposable {
    * 子会话 —— 合并必须发生在主工作区里，并发合并同一个仓库会把状态搅乱。
    */
   get pendingSuperMerges(): SuperAgentHost["pendingSuperMerges"] { return this.superHost.pendingSuperMerges; }
-  set pendingSuperMerges(value: SuperAgentHost["pendingSuperMerges"]) { this.superHost.pendingSuperMerges = value; }
   /** 合并队列正在跑（drain 的重入锁）。 */
   get superMergeRunning(): SuperAgentHost["superMergeRunning"] { return this.superHost.superMergeRunning; }
-  set superMergeRunning(value: SuperAgentHost["superMergeRunning"]) { this.superHost.superMergeRunning = value; }
   /**
    * Rolling buffer of the MAIN session's assistant text, scanned for
    * delegation directives (`super-agent` fenced blocks). Scanned per chunk,
@@ -1401,7 +1396,6 @@ export class ChatPanel implements vscode.Disposable {
    * 提示不能投进 B 的对话。
    */
   get pendingSuperToolCallCorrections(): SuperAgentHost["pendingSuperToolCallCorrections"] { return this.superHost.pendingSuperToolCallCorrections; }
-  set pendingSuperToolCallCorrections(value: SuperAgentHost["pendingSuperToolCallCorrections"]) { this.superHost.pendingSuperToolCallCorrections = value; }
   /**
    * 合并 drain 的一次性唤醒定时器（见 drainSuperMerges）。
    *
@@ -1410,7 +1404,6 @@ export class ChatPanel implements vscode.Disposable {
    * 自己再叫一次 drain，心跳之外多一道保险；有定时器在就不再叠加新的。
    */
   get superMergeWakeupTimer(): SuperAgentHost["superMergeWakeupTimer"] { return this.superHost.superMergeWakeupTimer; }
-  set superMergeWakeupTimer(value: SuperAgentHost["superMergeWakeupTimer"]) { this.superHost.superMergeWakeupTimer = value; }
   /**
    * Rolling buffer of the same MAIN-session text, scanned for management
    * actions (`super-agent-actions` fenced blocks). Kept separate from the
@@ -1418,10 +1411,8 @@ export class ChatPanel implements vscode.Disposable {
    * independent consume offsets, so one can never swallow the other.
    */
   get superActionScanText(): SuperAgentHost["superActionScanText"] { return this.superHost.superActionScanText; }
-  set superActionScanText(value: SuperAgentHost["superActionScanText"]) { this.superHost.superActionScanText = value; }
   /** How much of `superActionScanText` has already been executed. */
   get superActionScanOffset(): SuperAgentHost["superActionScanOffset"] { return this.superHost.superActionScanOffset; }
-  set superActionScanOffset(value: SuperAgentHost["superActionScanOffset"]) { this.superHost.superActionScanOffset = value; }
   /**
    * 本轮还有一个动作围栏停在「未闭合」状态（围栏开了没收）。
    *
@@ -1431,10 +1422,8 @@ export class ChatPanel implements vscode.Disposable {
    * 回合收尾时用它复核并留痕（见 `auditSuperActionsAtSettle`）。
    */
   get superActionPending(): SuperAgentHost["superActionPending"] { return this.superHost.superActionPending; }
-  set superActionPending(value: SuperAgentHost["superActionPending"]) { this.superHost.superActionPending = value; }
   /** 未闭合围栏里那段没收完的正文（日志用，别让痕迹变成一句空话）。 */
   get superActionPendingBody(): SuperAgentHost["superActionPendingBody"] { return this.superHost.superActionPendingBody; }
-  set superActionPendingBody(value: SuperAgentHost["superActionPendingBody"]) { this.superHost.superActionPendingBody = value; }
   /**
    * 最后一条已排队的动作回执文本（去重）。
    *
@@ -1442,14 +1431,12 @@ export class ChatPanel implements vscode.Disposable {
    * 反复收到一模一样的「已生效」，白白多跑几轮。
    */
   get superActionReceiptLast(): SuperAgentHost["superActionReceiptLast"] { return this.superHost.superActionReceiptLast; }
-  set superActionReceiptLast(value: SuperAgentHost["superActionReceiptLast"]) { this.superHost.superActionReceiptLast = value; }
   /**
    * 「扫到围栏却零动作」的告警是否已经记过（去重）。
    *
    * 这条通道每来一段文本都会扫一次，不去重就是同一个问题刷一屏日志。
    */
   get superActionZeroWarned(): SuperAgentHost["superActionZeroWarned"] { return this.superHost.superActionZeroWarned; }
-  set superActionZeroWarned(value: SuperAgentHost["superActionZeroWarned"]) { this.superHost.superActionZeroWarned = value; }
   /**
    * 子会话汇报的缓冲：**逐个即时交付** —— 某个子会话一进入终态，它的汇报
    * 就被取走交给主会话（不必等同一批全部结束）。同一子会话只保留最后一条
@@ -1472,7 +1459,6 @@ export class ChatPanel implements vscode.Disposable {
    * B 的对话（投错会话 = 串台）。
    */
   get pendingSuperReportPrompts(): SuperAgentHost["pendingSuperReportPrompts"] { return this.superHost.pendingSuperReportPrompts; }
-  set pendingSuperReportPrompts(value: SuperAgentHost["pendingSuperReportPrompts"]) { this.superHost.pendingSuperReportPrompts = value; }
   /**
    * 已经执行完、等着回执给主会话的子会话管理动作（先进先出）。
    *
@@ -1487,13 +1473,10 @@ export class ChatPanel implements vscode.Disposable {
    * 回执点亮。
    */
   get pendingSuperActionReceipts(): SuperAgentHost["pendingSuperActionReceipts"] { return this.superHost.pendingSuperActionReceipts; }
-  set pendingSuperActionReceipts(value: SuperAgentHost["pendingSuperActionReceipts"]) { this.superHost.pendingSuperActionReceipts = value; }
   /** 汇报 turn 正在跑（drain 的重入锁，与合并队列互斥）。 */
   get superReportRunning(): SuperAgentHost["superReportRunning"] { return this.superHost.superReportRunning; }
-  set superReportRunning(value: SuperAgentHost["superReportRunning"]) { this.superHost.superReportRunning = value; }
   /** 轮转游标：下一次仲裁从 {@link SUPER_AUTO_TURN_PRIORITY} 的哪一位起步。 */
   get superAutoTurnCursor(): SuperAgentHost["superAutoTurnCursor"] { return this.superHost.superAutoTurnCursor; }
-  set superAutoTurnCursor(value: SuperAgentHost["superAutoTurnCursor"]) { this.superHost.superAutoTurnCursor = value; }
   /**
    * 主会话车道（同步互斥）：同一时刻只允许**一个**回合在准备阶段。
    *
@@ -1509,7 +1492,6 @@ export class ChatPanel implements vscode.Disposable {
    * 释放（此后状态位足以挡住第二个回合）。
    */
   get mainLane(): SuperAgentHost["mainLane"] { return this.superHost.mainLane; }
-  set mainLane(value: SuperAgentHost["mainLane"]) { this.superHost.mainLane = value; }
   /**
    * 等待子会话的心跳。
    *
@@ -1518,16 +1500,12 @@ export class ChatPanel implements vscode.Disposable {
    * 排队的汇报 / 合并请求发出去。没有待办且没有活着的子会话时自动停表。
    */
   get superHeartbeatTimer(): SuperAgentHost["superHeartbeatTimer"] { return this.superHost.superHeartbeatTimer; }
-  set superHeartbeatTimer(value: SuperAgentHost["superHeartbeatTimer"]) { this.superHost.superHeartbeatTimer = value; }
   /** 常驻「等待子会话」提示的 toast id（null = 当前没显示）。 */
   get superWaitToastId(): SuperAgentHost["superWaitToastId"] { return this.superHost.superWaitToastId; }
-  set superWaitToastId(value: SuperAgentHost["superWaitToastId"]) { this.superHost.superWaitToastId = value; }
   /** 常驻提示的状态指纹：子会话进度帧高频触发，指纹不变就不重发。 */
   get superWaitToastKey(): SuperAgentHost["superWaitToastKey"] { return this.superHost.superWaitToastKey; }
-  set superWaitToastKey(value: SuperAgentHost["superWaitToastKey"]) { this.superHost.superWaitToastKey = value; }
   /** 「已停止 · N 项待处理」常驻带动作提示的 toast id（null = 当前没显示）。 */
   get deferredAutoTurnsToastId(): SuperAgentHost["deferredAutoTurnsToastId"] { return this.superHost.deferredAutoTurnsToastId; }
-  set deferredAutoTurnsToastId(value: SuperAgentHost["deferredAutoTurnsToastId"]) { this.superHost.deferredAutoTurnsToastId = value; }
   /**
    * 子会话归档的节流写定时器（null = 没有待写的节流写）。
    *
@@ -1535,7 +1513,6 @@ export class ChatPanel implements vscode.Disposable {
    * 根本不在归档里。关键变更（终态 / 改动去向 / 归属）仍然立刻写。
    */
   get superArchiveTimer(): SuperAgentHost["superArchiveTimer"] { return this.superHost.superArchiveTimer; }
-  set superArchiveTimer(value: SuperAgentHost["superArchiveTimer"]) { this.superHost.superArchiveTimer = value; }
   /**
    * 上次落盘时的归档「关键内容」指纹。
    *
@@ -1543,7 +1520,6 @@ export class ChatPanel implements vscode.Disposable {
    * 指纹没变 = 只有展示性字段变了，节流写即可。
    */
   get superArchiveFingerprint(): SuperAgentHost["superArchiveFingerprint"] { return this.superHost.superArchiveFingerprint; }
-  set superArchiveFingerprint(value: SuperAgentHost["superArchiveFingerprint"]) { this.superHost.superArchiveFingerprint = value; }
   /**
    * 后台残留 worktree 清扫的在飞标记。
    *
@@ -1552,7 +1528,6 @@ export class ChatPanel implements vscode.Disposable {
    * 切会话 / 反复恢复不会叠出多条 `git status` 子进程链。
    */
   get sweepInFlight(): SuperAgentHost["sweepInFlight"] { return this.superHost.sweepInFlight; }
-  set sweepInFlight(value: SuperAgentHost["sweepInFlight"]) { this.superHost.sweepInFlight = value; }
   /**
    * 后台残留清扫的延时（ms）。恢复会话时 CLI 正在跑 session/new、
    * loadSession 与 MCP 发现，此刻三类 sweep 一起读盘 / 跑 git 会争抢 I/O，
@@ -1580,14 +1555,12 @@ export class ChatPanel implements vscode.Disposable {
    * 重复 sync = 状态没变（不重复提示）、子会话从 list 消失 = 清记录。
    */
   get superLastStatus(): SuperAgentHost["superLastStatus"] { return this.superHost.superLastStatus; }
-  set superLastStatus(value: SuperAgentHost["superLastStatus"]) { this.superHost.superLastStatus = value; }
   /**
    * 本轮用户消息的附件（图片 base64 + 带路径的文件）。子会话看不到对话，委派
    * 发生时若不带上它们，用户附的截图/日志会在子任务里静默消失。只在本轮流式
    * 期间有效：回合结束即清空，避免下一次派发拿到上一轮的旧附件。
    */
   get currentTurnAttachments(): SuperAgentHost["currentTurnAttachments"] { return this.superHost.currentTurnAttachments; }
-  set currentTurnAttachments(value: SuperAgentHost["currentTurnAttachments"]) { this.superHost.currentTurnAttachments = value; }
   /**
    * 主会话 streaming（含 laneBusy 窗口）时被改道给子会话的用户消息，等本
    * 回合结束后再以 hidden 回合补投回主会话。
@@ -1604,7 +1577,6 @@ export class ChatPanel implements vscode.Disposable {
    * sendPrompt 真的跑起来才出队，失败/被占用时留着等心跳重投，不丢也不重复。
    */
   get pendingDelegatedUserTurns(): SuperAgentHost["pendingDelegatedUserTurns"] { return this.superHost.pendingDelegatedUserTurns; }
-  set pendingDelegatedUserTurns(value: SuperAgentHost["pendingDelegatedUserTurns"]) { this.superHost.pendingDelegatedUserTurns = value; }
   /**
    * Freshness baseline for the Mod context report BEFORE the next session
    * creation/load. The report is written at startChat (inside session/new /
@@ -1648,7 +1620,6 @@ export class ChatPanel implements vscode.Disposable {
    */
   get pendingSuperResidueConfirms(): SuperAgentHost["pendingSuperResidueConfirms"] { return this.superHost.pendingSuperResidueConfirms; }
   get superResidueConfirmSeq(): SuperAgentHost["superResidueConfirmSeq"] { return this.superHost.superResidueConfirmSeq; }
-  set superResidueConfirmSeq(value: SuperAgentHost["superResidueConfirmSeq"]) { this.superHost.superResidueConfirmSeq = value; }
   /** P6: workspace file list for the @-mention popup — `findFiles` is a full
    * workspace scan; cache it and invalidate on file-system changes. */
   private fileSearchCache: { rels: string[] } | null = null;
@@ -1717,7 +1688,6 @@ export class ChatPanel implements vscode.Disposable {
    * 看板动作回执不在此列：那是用户刚在看板上操作的回执，用户期望它立刻送达。
    */
   get autoTurnsStoppedFor(): SuperAgentHost["autoTurnsStoppedFor"] { return this.superHost.autoTurnsStoppedFor; }
-  set autoTurnsStoppedFor(value: SuperAgentHost["autoTurnsStoppedFor"]) { this.superHost.autoTurnsStoppedFor = value; }
   /**
    * Whether the CURRENT prompt attempt produced any visible agent output
    * (text / thought / tool call / plan — see `isAgentOutputUpdate`). Set in
@@ -2366,7 +2336,7 @@ export class ChatPanel implements vscode.Disposable {
     } catch (error) {
       swallow(this.log, "dispose.persistSuperSessions", error);
     }
-    this.superAgent = null;
+    this.superHost.superAgent = null;
     // MCP broker: kill the shared server processes now that no child can use
     // them. Best-effort — teardown must not be blocked by a wedged server.
     try {
@@ -2374,25 +2344,25 @@ export class ChatPanel implements vscode.Disposable {
     } catch (error) {
       this.log.warn(`MCP broker dispose failed: ${errorMessage(error)}`);
     }
-    this.mcpBroker = null;
-    this.mcpBrokerStarting = null;
+    this.superHost.mcpBroker = null;
+    this.superHost.mcpBrokerStarting = null;
     this.pendingSuperReports.clear();
-    this.pendingSuperReportPrompts = [];
-    this.pendingSuperActionReceipts = [];
-    this.pendingDelegatedUserTurns = [];
+    this.superHost.pendingSuperReportPrompts = [];
+    this.superHost.pendingSuperActionReceipts = [];
+    this.superHost.pendingDelegatedUserTurns = [];
     // 面板销毁后这四个 drain 可能正卡在 await sendPrompt 上；把队列与车道全
     // 清掉，避免它们在 finally 里把「已销毁实例」的锁/标志重新写回（也避免
     // 残留的合并请求在销毁后还能触发一次唤醒）。
-    this.pendingSuperToolCallCorrections = [];
-    this.pendingSuperMerges = [];
-    this.superReportRunning = false;
-    this.superMergeRunning = false;
-    this.mainLane = null;
+    this.superHost.pendingSuperToolCallCorrections = [];
+    this.superHost.pendingSuperMerges = [];
+    this.superHost.superReportRunning = false;
+    this.superHost.superMergeRunning = false;
+    this.superHost.mainLane = null;
     if (this.superMergeWakeupTimer) {
       clearTimeout(this.superMergeWakeupTimer);
-      this.superMergeWakeupTimer = null;
+      this.superHost.superMergeWakeupTimer = null;
     }
-    this.autoTurnsStoppedFor = null;
+    this.superHost.autoTurnsStoppedFor = null;
     this.clearDeferredAutoTurnsToast();
     // 停止窗口的迟到定时器绝不能在面板销毁后触发强制重启。
     this.clearStopSettleTimer();
@@ -5437,7 +5407,7 @@ export class ChatPanel implements vscode.Disposable {
         this.store.dismissToast(toastId);
       }
       if (this.superHost.autoTurnsHeld()) {
-        this.autoTurnsStoppedFor = null;
+        this.superHost.autoTurnsStoppedFor = null;
         this.syncSuperWaitingState();
         void this.drainSuperAutoTurns();
       }
@@ -5839,7 +5809,7 @@ export class ChatPanel implements vscode.Disposable {
     // 下一条汇报/回执尚未开跑」的缝隙里。旧实现那时直接跳过压制，紧接着的
     // 自动回合把面板翻回「生成中」——子会话越多，这个缝隙命中得越频繁，表现
     // 就是「点了没反应 / 要点好几次」。停止意图是无条件的。
-    this.autoTurnsStoppedFor = this.currentMainSessionId();
+    this.superHost.autoTurnsStoppedFor = this.currentMainSessionId();
     this.announceDeferredAutoTurns();
     this.sendTurnCancel(sessionId, client);
     void this.cancelLiveChildSessions();
@@ -7946,19 +7916,19 @@ export class ChatPanel implements vscode.Disposable {
       // 又会让 hasSuperWork() 永远为真（心跳停不下来）。
       const goneIds = new Set(forgotten?.ids ?? []);
       this.pendingSuperReports.delete(sessionId);
-      this.pendingSuperReportPrompts = this.pendingSuperReportPrompts.filter(
+      this.superHost.pendingSuperReportPrompts = this.pendingSuperReportPrompts.filter(
         (item) => item.mainSessionId !== sessionId,
       );
-      this.pendingSuperActionReceipts = this.pendingSuperActionReceipts.filter(
+      this.superHost.pendingSuperActionReceipts = this.pendingSuperActionReceipts.filter(
         (item) => item.mainSessionId !== sessionId,
       );
-      this.pendingDelegatedUserTurns = this.pendingDelegatedUserTurns.filter(
+      this.superHost.pendingDelegatedUserTurns = this.pendingDelegatedUserTurns.filter(
         (item) => item.mainSessionId !== sessionId,
       );
-      this.pendingSuperToolCallCorrections = this.pendingSuperToolCallCorrections.filter(
+      this.superHost.pendingSuperToolCallCorrections = this.pendingSuperToolCallCorrections.filter(
         (item) => item.mainSessionId !== sessionId,
       );
-      this.pendingSuperMerges = this.pendingSuperMerges.filter((item) => !goneIds.has(item.id));
+      this.superHost.pendingSuperMerges = this.pendingSuperMerges.filter((item) => !goneIds.has(item.id));
       for (const id of goneIds) {
         this.superReportedChildIds.delete(id);
         this.superLastStatus.delete(id);
@@ -10087,7 +10057,7 @@ export class ChatPanel implements vscode.Disposable {
     // the source too). This also closes the command-palette entry, which
     // bypasses the webview's disabled 新会话 button.
     // 新会话不继承上一个会话的「用户已停止」压制。
-    this.autoTurnsStoppedFor = null;
+    this.superHost.autoTurnsStoppedFor = null;
     this.clearDeferredAutoTurnsToast();
     const inFlight = this.store.getState().sessionId;
     if (inFlight) {
@@ -10363,7 +10333,7 @@ export class ChatPanel implements vscode.Disposable {
     // 用户自己开口 = 明确「继续」：解除 Stop 对宿主自动回合的压制
     // （见 autoTurnsStoppedFor）。排队内容一直在队列里，这里只是放开闸门。
     if (!internal && !hidden) {
-      this.autoTurnsStoppedFor = null;
+      this.superHost.autoTurnsStoppedFor = null;
       this.clearDeferredAutoTurnsToast();
       // 用户真正开了一轮新对话：super-agent 参数纠错的每轮配额重新给满。
       // 绝不能放在 hidden 分支：纠错提示自己会触发一次 hidden 回合，重置
@@ -10386,7 +10356,7 @@ export class ChatPanel implements vscode.Disposable {
     const laneToken = Symbol("main-lane");
     const laneBusy = this.mainLane !== null;
     const releaseLane = (): void => {
-      if (this.mainLane === laneToken) this.mainLane = null;
+      if (this.mainLane === laneToken) this.superHost.mainLane = null;
     };
     // The main session only DELEGATES: while a turn is streaming, a new user
     // prompt is not queued behind it — it is dispatched as a child session
@@ -10577,7 +10547,7 @@ export class ChatPanel implements vscode.Disposable {
     // confirmation the default approval policy denies, so the model cannot be
     // relied on to run it).
     // 申领车道（**第一个 await 之前**）：从这一刻起，汇报回合不能再插进来。
-    this.mainLane = laneToken;
+    this.superHost.mainLane = laneToken;
     const skillCall = parseSkillInvocation(trimmed);
     let typedText = toAgentPromptText(trimmed, this.store.getState().commands);
     if (skillCall) {
@@ -10679,7 +10649,7 @@ export class ChatPanel implements vscode.Disposable {
         void this.insertInjectedContextCard(this.contextReportBaseline);
       }
       if (!internal) {
-        this.currentTurnAttachments =
+        this.superHost.currentTurnAttachments =
           (images?.length ?? 0) + (files?.length ?? 0) > 0
             ? { images: images ?? [], files: files ?? [] }
             : null;
@@ -10780,7 +10750,7 @@ export class ChatPanel implements vscode.Disposable {
       }
       const result = await this.promptWithRetry(client, promptSessionId, prompt);
       // 本轮已结束：委派指令只在流式期间出现，之后不该再把旧附件带给新子会话。
-      if (!internal) this.currentTurnAttachments = null;
+      if (!internal) this.superHost.currentTurnAttachments = null;
       // Session replaced mid-flight (新会话/profile switch cancelled the
       // in-flight turn): the completion must not settle the NEW session's
       // state (or overwrite its usage estimate) — drop like the catch path.
@@ -10922,7 +10892,7 @@ export class ChatPanel implements vscode.Disposable {
       this.refreshSuperWaitHeartbeat();
       if (this.superHost.hasSuperWork()) this.ensureSuperHeartbeat();
     } catch (error) {
-      if (!internal) this.currentTurnAttachments = null;
+      if (!internal) this.superHost.currentTurnAttachments = null;
       // Any failure exit also closes the stop window: an error banner must not
       // coexist with a Stop button frozen on 「正在停止…」.
       this.endStopWindow();
@@ -11034,7 +11004,7 @@ export class ChatPanel implements vscode.Disposable {
     const isCompressTurn = parseCompressionCommand(regenText) !== null;
     this.cancelSeen = false;
     // 用户主动发起的一轮同样算「继续」：解除 Stop 对自动回合的压制。
-    this.autoTurnsStoppedFor = null;
+    this.superHost.autoTurnsStoppedFor = null;
     this.clearDeferredAutoTurnsToast();
     let promptSessionId: string | null = null;
     try {

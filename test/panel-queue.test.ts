@@ -362,7 +362,7 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
     await flush();
     expect(p.store.getState().status).toBe("streaming");
     const reportPrompt = vi.fn(() => "[child session status report] ok");
-    Object.assign(p, {
+    Object.assign((p as any).superHost, {
       superAgent: {
         reportPrompt,
         list: () => [{ id: "super-1", status: "completed" }],
@@ -408,7 +408,7 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
       { id: "super-2", status: "running" },
     ];
     const reportPrompt = vi.fn((_entries: unknown[]) => "[child session status report] ok");
-    Object.assign(p, { superAgent: { reportPrompt, list: () => sessions } });
+    Object.assign((p as any).superHost, { superAgent: { reportPrompt, list: () => sessions } });
     const internals = p as unknown as {
       queueSuperReport: (entries: unknown[]) => void;
       drainSuperReports: () => Promise<void>;
@@ -439,7 +439,7 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
 
   it("keeps a queued report while the host is replaying history, delivers it afterwards", async () => {
     const reportPrompt = vi.fn(() => "[child session status report] ok");
-    Object.assign(p, {
+    Object.assign((p as any).superHost, {
       superAgent: { reportPrompt, list: () => [{ id: "super-1", status: "completed" }] },
     });
     p.store.replaceState({ ...p.store.getState(), status: "idle", replaying: true });
@@ -768,7 +768,7 @@ describe("ChatPanel 停止生成", () => {
     );
     p.captureWorkspaceSnapshot = async () => null;
     const cancelAll = vi.fn(async (_source: string, _options?: { mainSessionId?: string | null }) => 3);
-    p.superAgent = { cancelAll } as never;
+    (p as any).superHost.superAgent = { cancelAll } as never;
 
     const turn = p.handleWebviewMessage({ type: "sendPrompt", text: "调度一批超流体" });
     await flush();
@@ -789,7 +789,7 @@ describe("ChatPanel 停止生成", () => {
 
     // 假 manager 只服务于上面的取消断言；回合收尾的家务（动作围栏审计等）
     // 需要真实 manager，这里还原，避免替身缺方法把成功路径打成 error。
-    p.superAgent = null;
+    (p as any).superHost.superAgent = null;
 
     releasePrompt({ stopReason: "cancelled" });
     await turn;
@@ -804,8 +804,8 @@ describe("ChatPanel 停止生成", () => {
     // 因为 status !== "streaming" 而静默丢掉停止意图，紧接着的汇报又把面板
     // 翻回「生成中」。停止意图必须无条件成立。
     const cancelAll = vi.fn(async () => 0);
-    p.superAgent = { cancelAll } as never;
-    p.autoTurnsStoppedFor = null;
+    (p as any).superHost.superAgent = { cancelAll } as never;
+    (p as any).superHost.autoTurnsStoppedFor = null;
 
     await p.handleWebviewMessage({ type: "cancel" });
 
@@ -824,7 +824,7 @@ describe("ChatPanel 停止生成", () => {
     const forced = vi.fn(async () => {});
     p.performCliRestart = forced;
     const toast = vi.spyOn(p.store, "sendToast");
-    p.superAgent = { cancelAll: vi.fn(async () => 0) } as never;
+    (p as any).superHost.superAgent = { cancelAll: vi.fn(async () => 0) } as never;
 
     void p.handleWebviewMessage({ type: "sendPrompt", text: "跑个长任务" });
     await flush();
