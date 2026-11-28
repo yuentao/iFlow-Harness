@@ -2576,7 +2576,11 @@ export type HostToWebview =
       phase: "idle" | "checking" | "downloading" | "configuring" | "starting" | "waiting_login" | "logged_in" | "error";
       message: string;
       progress?: number;
-    };
+    }
+  /** Right-click "加入 iFlow 上下文": the host pushes the editor selection
+   * here so the webview renders a styled, removable code-context card above
+   * the composer. Host→Webview only — the card rides back via `sendPrompt`. */
+  | { type: "setCodeContext"; path: string; range: string; code: string };
 
 // ---------------------------------------------------------------------------
 // WebView → Host commands
@@ -2804,11 +2808,6 @@ export type WebviewToHost =
    * 已有会话跨根迁移会破坏 CLI 会话文件定位（见 session-persistence.ts）。
    */
   | { type: "setSessionRoots"; roots: string[] }
-  /** Right-click "加入 iFlow 上下文": attach the editor selection as a
-   * structured code-context card above the composer (styled, removable) —
-   * a plain textarea cannot render a fenced block. At most one card; the
-   * host assembles the final prompt text at send time. */
-  | { type: "setCodeContext"; path: string; range: string; code: string }
   /** Non-image files dropped/pasted into the composer: the webview only has
    * File objects it cannot persist, so the host writes them into a session
    * temp dir and replies `stagedFiles` with absolute paths. */

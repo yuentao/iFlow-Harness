@@ -5,8 +5,11 @@
  * src/panel/panel-routes.ts。这是行为不变重构，硬指标是：
  *   ① 路由表 key 集合 == WebviewToHost 全部 type（类型层 satisfies + never
  *      断言 + 运行时显式数组对账，防止类型擦除后漏项）；
- *   ② 89 个真实路由（除 setCodeContext）== 重构前逐字提取的 case 清单；
+ *   ② 89 个真实路由 == 重构前逐字提取的 case 清单；
  *   ③ 4 个分域方法仍精确包含预期 case（处理逻辑未被搬运丢失）。
+ *
+ * 方向修正：`setCodeContext` 只走 Host→Webview（HostToWebview），已从
+ * WebviewToHost 与路由表移除；本文件同时断言它不再属于 WebviewToHost。
  *
  * 任何新增/删除/改名的消息类型都必须显式更新这里——防止有人借重构偷偷
  * 增删路由或把某个 case 搬丢（静默 drop 是最危险的回归）。
@@ -51,18 +54,18 @@ const EXPECTED_CASES = [
 ] as const;
 
 /**
- * WebviewToHost 全部 wire type 的显式运行时清单 = 89 个真实路由 + setCodeContext。
- * setCodeContext 只在 Host→Webview 方向使用（wire 类型本次不改），路由表里
- * 映射到告警 handler，保持从 webview 误发时的原 default 行为。
+ * WebviewToHost 全部 wire type 的显式运行时清单 = 89 个真实路由。
+ * setCodeContext 只走 Host→Webview，不属于 WebviewToHost。
  */
-const ALL_WEBVIEW_TYPES = [
-  ...EXPECTED_CASES,
-  "setCodeContext",
-] as const satisfies readonly WebviewToHost["type"][];
+const ALL_WEBVIEW_TYPES = [...EXPECTED_CASES] as const satisfies readonly WebviewToHost["type"][];
 
 /** 编译期穷尽断言：联合里出现清单未覆盖的 type 时，常量类型变成 never，赋值失败。 */
 type MissingFromList = Exclude<WebviewToHost["type"], (typeof ALL_WEBVIEW_TYPES)[number]>;
 const assertListComplete: MissingFromList extends never ? true : never = true;
+
+/** 方向修正断言：setCodeContext 不得重新流入 WebviewToHost。 */
+type SetCodeContextLeak = Extract<WebviewToHost["type"], "setCodeContext">;
+const assertSetCodeContextNotWebviewToHost: SetCodeContextLeak extends never ? true : never = true;
 
 /** 4 域的精确划分（阶段 7 的设计结论，逐域固化；阶段 8 未改动分域方法）。 */
 const DOMAIN_CASES = {
@@ -119,20 +122,20 @@ describe("阶段 8 · Webview 消息路由表穷尽性", () => {
   it("类型层穷尽断言成立（路由表 + 显式清单都覆盖 WebviewToHost 全部 type）", () => {
     expect(assertAllWebviewTypesRouted).toBe(true);
     expect(assertListComplete).toBe(true);
+    expect(assertSetCodeContextNotWebviewToHost).toBe(true);
   });
 
-  it("路由表 key 集合 == 显式清单（89 个真实路由 + setCodeContext）", () => {
+  it("路由表 key 集合 == 显式清单（89 个真实路由）", () => {
     expect(Object.keys(WEBVIEW_ROUTES)).toHaveLength(ALL_WEBVIEW_TYPES.length);
     expect(sorted(WEBVIEW_ROUTE_TYPES)).toEqual(sorted(ALL_WEBVIEW_TYPES));
     expect(new Set(WEBVIEW_ROUTE_TYPES).size).toBe(ALL_WEBVIEW_TYPES.length);
   });
 
-  it("89 个真实路由与重构前 case 清单逐字相等，setCodeContext 是唯一告警路由", () => {
-    const realRoutes = WEBVIEW_ROUTE_TYPES.filter((type) => type !== "setCodeContext");
-    expect(realRoutes).toHaveLength(89);
-    expect(sorted(realRoutes)).toEqual(sorted(EXPECTED_CASES));
-    // setCodeContext 映射到与 default 相同的告警行为，不是漏项。
-    expect(WEBVIEW_ROUTE_TYPES).toContain("setCodeContext");
+  it("89 个真实路由与重构前 case 清单逐字相等，且不含 setCodeContext", () => {
+    expect(WEBVIEW_ROUTE_TYPES).toHaveLength(89);
+    expect(sorted(WEBVIEW_ROUTE_TYPES)).toEqual(sorted(EXPECTED_CASES));
+    // 方向修正：该 wire type 只走 Host→Webview，不再占用 WebviewToHost 路由。
+    expect(WEBVIEW_ROUTE_TYPES).not.toContain("setCodeContext");
   });
 });
 
