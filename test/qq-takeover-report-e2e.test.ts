@@ -164,7 +164,7 @@ describe("QQ 接管态：awaiter 已登记时完整汇报正文仍须投递", ()
     p.qqMainFinalAwaiters.set("task-existing", "s1");
     expect(p.qqMainFinalAwaiters.get("task-existing")).toBe("s1");
 
-    p.superAgent = { list: () => [] };
+    (p as any).superHost.superAgent = { list: () => [] };
     p.ensureClient = async () => ({});
     const pending: Array<(v: { stopReason: string }) => void> = [];
     p.promptWithRetry = vi.fn(

@@ -127,7 +127,7 @@ describe("Super Agent · 结构化工具调用兜底", () => {
       list: () => [],
       reportPrompt: () => "",
     };
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     // 动作回执会以 hidden prompt 投回主会话；这里只关心动作本身，直接吞掉。
     p.sendPrompt = vi.fn(async () => true);
     p.store.sessionStarted({ sessionId: "tool-session" });

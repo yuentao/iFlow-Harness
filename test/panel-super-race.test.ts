@@ -166,7 +166,7 @@ describe("Super Agent 队列竞态回归", () => {
     expect(p.superReportRunning).toBe(true);
 
     // 模拟 deleteSession("main-A") 的并发过滤：等待期间队列被改写，A 已被清掉。
-    p.pendingSuperActionReceipts = p.pendingSuperActionReceipts.filter(
+    (p as any).superHost.pendingSuperActionReceipts = p.pendingSuperActionReceipts.filter(
       (item) => item.mainSessionId !== owner,
     );
     expect(p.pendingSuperActionReceipts).toEqual([b]);
@@ -181,10 +181,10 @@ describe("Super Agent 队列竞态回归", () => {
   it("#2 dispose 清两份队列并复位四个车道标志", async () => {
     p.pendingSuperToolCallCorrections.push({ mainSessionId: owner, text: "x" });
     p.pendingSuperMerges.push({ id: "super-x", reason: "r" });
-    p.superReportRunning = true;
-    p.superMergeRunning = true;
-    p.mainLane = Symbol("lane");
-    p.superMergeWakeupTimer = setTimeout(() => {}, 60_000);
+    (p as any).superHost.superReportRunning = true;
+    (p as any).superHost.superMergeRunning = true;
+    (p as any).superHost.mainLane = Symbol("lane");
+    (p as any).superHost.superMergeWakeupTimer = setTimeout(() => {}, 60_000);
 
     await panel.dispose();
 

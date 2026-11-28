@@ -207,7 +207,7 @@ describe("ChatPanel 远程接续开关", () => {
 
   it("接管期间本机看板动作被宿主拒绝，关闭接管后恢复", async () => {
     const cleanup = vi.fn(async (_id: string) => ({ ok: true }));
-    p.superAgent = { list: () => [], cleanup };
+    (p as any).superHost.superAgent = { list: () => [], cleanup };
     const toast = vi.spyOn(p.store, "sendToast");
 
     await p.handleWebviewMessage({ type: "qqTakeover", action: "start" });
@@ -341,7 +341,7 @@ describe("ChatPanel 远程接续开关", () => {
     const complete = vi.fn(async () => {});
     p.qq = { service: { completeMainFinalAnswer: complete } };
     p.qqMainFinalAwaiters.set("task-qq", "s1");
-    p.superAgent = { list: () => [] };
+    (p as any).superHost.superAgent = { list: () => [] };
     p.ensureClient = async () => ({});
     const pending: Array<(v: { stopReason: string }) => void> = [];
     p.promptWithRetry = vi.fn(
@@ -395,7 +395,7 @@ describe("ChatPanel 远程接续开关", () => {
     });
     const notifyBoundUser = vi.fn(async (_text: string) => true);
     p.qq = { service: { notifyBoundUser } };
-    p.superAgent = { list: () => [] };
+    (p as any).superHost.superAgent = { list: () => [] };
     p.ensureClient = async () => ({});
     const pending: Array<(v: { stopReason: string }) => void> = [];
     p.promptWithRetry = vi.fn(
@@ -441,7 +441,7 @@ describe("ChatPanel 远程接续开关", () => {
     });
     const notifyBoundUser = vi.fn(async (_text: string) => true);
     p.qq = { service: { notifyBoundUser } };
-    p.superAgent = { list: () => [] };
+    (p as any).superHost.superAgent = { list: () => [] };
     p.ensureClient = async () => ({});
     const pending: Array<(v: { stopReason: string }) => void> = [];
     p.promptWithRetry = vi.fn(
@@ -524,7 +524,7 @@ describe("ChatPanel 远程接续开关", () => {
     const notifyBoundUser = vi.fn(async (_text: string) => true);
     p.qq = { service: { notifyBoundUser } };
     p.qqMainFinalAwaiters.clear();
-    p.superAgent = { list: () => [] };
+    (p as any).superHost.superAgent = { list: () => [] };
     p.ensureClient = async () => ({});
     const pending: Array<(v: { stopReason: string }) => void> = [];
     p.promptWithRetry = vi.fn(
@@ -593,7 +593,7 @@ describe("ChatPanel 远程接续开关", () => {
     const notifyBoundUser = vi.fn(async (_text: string) => true);
     p.qq = { service: { notifyBoundUser } };
     p.qqMainFinalAwaiters.clear();
-    p.superAgent = { list: () => [] };
+    (p as any).superHost.superAgent = { list: () => [] };
     p.ensureClient = async () => ({});
     const pending: Array<(v: { stopReason: string }) => void> = [];
     p.promptWithRetry = vi.fn(
@@ -651,7 +651,7 @@ describe("ChatPanel 远程接续开关", () => {
     // QQ 注入回合 + 该 session 已登记 awaiter → 补投条件不成立、takeoverReportSent=false。
     p.qqInjectedTaskId = "task-qq";
     p.qqMainFinalAwaiters.set("task-qq", "s1");
-    p.superAgent = { list: () => [] };
+    (p as any).superHost.superAgent = { list: () => [] };
     p.ensureClient = async () => ({});
     const pending: Array<(v: { stopReason: string }) => void> = [];
     p.promptWithRetry = vi.fn(

@@ -1342,9 +1342,12 @@ describe("QQ 硬上限补发抢跑回归", () => {
   it("rescueDue+pendingCount>0 时面板透传 finalOverride=true，但**不**把该轮标为 final", () => {
     const done = child();
     let captured: { finalOverride?: boolean } | undefined;
-    p.superAgent = {
+    (p as any).superHost.superAgent = {
       list: () => [done],
-      reportPromptWithPending: (entries, options) => {
+      reportPromptWithPending: (
+        entries: { session: SuperSessionUi; report: SuperReport }[],
+        options?: { pendingOwner?: string | null; finalOverride?: boolean },
+      ) => {
         captured = options;
         return {
           text: buildSuperReportPrompt(entries, {
