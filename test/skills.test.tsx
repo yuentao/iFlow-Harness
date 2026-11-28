@@ -226,6 +226,21 @@ describe("composer /skill entries", () => {
     expect(labels.some((l) => l.includes("/skill pdf"))).toBe(true);
   });
 
+  it("uses the colon form for a skill whose name contains spaces", () => {
+    mocked.state = {
+      ...makeState(),
+      skills: [{ name: "pdf forms", description: "PDF 表单", scope: "global" }],
+    };
+    const textarea = render();
+    change(textarea, "/pdf");
+    const entry = [...container.querySelectorAll("button")].find((b) =>
+      (b.textContent ?? "").includes("/skill:pdf forms"),
+    );
+    expect(entry).toBeDefined();
+    act(() => entry!.click());
+    expect(textarea.value).toBe("/skill:pdf forms ");
+  });
+
   it("shows no /skill entry when the CLI reported no skills", () => {
     const textarea = render();
     change(textarea, "/skill");

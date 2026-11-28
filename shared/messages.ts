@@ -1833,6 +1833,9 @@ export interface MemoryStateUi {
  *     `name` (required), `description`, `license`; global wins over project
  *     for the same skill name (Map semantics — a project skill shadowed by a
  *     global one is NOT loaded, we surface it flagged rather than hiding it).
+ *     Roots, SKILL.md recognition, frontmatter parsing and visibility are
+ *     single-sourced in `shared/skill-scan.ts` — `/skill` resolution and the
+ *     asset cards both consume those pure functions.
  * Harness injects no IFLOW_HOME, so the global dirs sit under the same
  * hardcoded `os.homedir()/.iflow` as `memoryHome()`.
  */

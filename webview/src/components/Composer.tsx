@@ -1060,7 +1060,11 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
   const skillCommands = useMemo<SlashCommand[]>(
     () =>
       skills.map((skill) => ({
-        name: `${SKILL_COMMAND} ${skill.name}`,
+        // A name with spaces must use the colon form: `/skill pdf forms` is
+        // parsed as skill `pdf` plus the instruction `forms`.
+        name: skill.name.includes(" ")
+          ? `${SKILL_COMMAND}:${skill.name}`
+          : `${SKILL_COMMAND} ${skill.name}`,
         description: skill.description ?? null,
       })),
     [skills],
@@ -1079,9 +1083,17 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
     return allCommands.filter((c) => {
       const name = c.name.toLowerCase();
       if (name.startsWith(input)) return true;
-      // A skill is also addressable by its bare name ("/pdf" → "/skill pdf").
-      if (!name.startsWith(`${SKILL_COMMAND} `)) return false;
-      return name.slice(SKILL_COMMAND.length + 1).startsWith(input);
+      // A skill is also addressable by its bare name ("/pdf" → "/skill pdf",
+      // "/pdf forms" → "/skill:pdf forms").
+      const spacePrefix = `${SKILL_COMMAND} `;
+      const colonPrefix = `${SKILL_COMMAND}:`;
+      const prefix = name.startsWith(spacePrefix)
+        ? spacePrefix
+        : name.startsWith(colonPrefix)
+          ? colonPrefix
+          : null;
+      if (!prefix) return false;
+      return name.slice(prefix.length).startsWith(input);
     });
   }, [text, allCommands]);
   const [cmdIndex, setCmdIndex] = useState(0);
