@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { WebviewToHost } from "../../../shared/messages";
 import { t } from "../i18n";
+import { useHostMessage } from "../use-host-message";
 
 export interface ComposerEnhanceParams {
   text: string;
@@ -92,35 +93,29 @@ export function useComposerEnhance({
     send({ type: "enhancePrompt", requestId: ++enhanceSeq.current, text: value });
   }
 
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data;
-      if (msg?.type !== "enhancedPrompt" || msg.requestId !== enhanceSeq.current) return;
-      enhancePending.current = false;
-      setEnhancing(false);
-      const snapshot = enhanceSnapshot.current;
-      enhanceSnapshot.current = null;
-      if (msg.error) {
-        // Keep the original draft (the host preserved it too).
-        enhanceOriginal.current = null;
-        showNote(msg.error);
-        return;
-      }
-      // The user kept typing while the rewrite was in flight — never
-      // clobber fresh work; drop the result instead.
-      if (snapshot !== null && textRef.current !== snapshot) {
-        enhanceOriginal.current = null;
-        showNote(t("输入已修改，已放弃增强结果"));
-        return;
-      }
-      setText(msg.text);
-      showNote(t("已增强输入（再次点击增强可还原）"), "info");
-      requestAnimationFrame(() => taRef.current?.focus());
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 增强结果监听只挂载一次；回调仅读 ref 与稳定 setter，重复订阅无意义
-  }, []);
+  useHostMessage("enhancedPrompt", (msg) => {
+    if (msg.requestId !== enhanceSeq.current) return;
+    enhancePending.current = false;
+    setEnhancing(false);
+    const snapshot = enhanceSnapshot.current;
+    enhanceSnapshot.current = null;
+    if (msg.error) {
+      // Keep the original draft (the host preserved it too).
+      enhanceOriginal.current = null;
+      showNote(msg.error);
+      return;
+    }
+    // The user kept typing while the rewrite was in flight — never
+    // clobber fresh work; drop the result instead.
+    if (snapshot !== null && textRef.current !== snapshot) {
+      enhanceOriginal.current = null;
+      showNote(t("输入已修改，已放弃增强结果"));
+      return;
+    }
+    setText(msg.text);
+    showNote(t("已增强输入（再次点击增强可还原）"), "info");
+    requestAnimationFrame(() => taRef.current?.focus());
+  });
 
   return { enhancing, enhanceOriginal, enhance, cancelInflight };
 }

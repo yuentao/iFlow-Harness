@@ -27,6 +27,7 @@ import {
 import { normalizeModelId } from "../../shared/context-window";
 import { collectTurnChanges } from "../../shared/turn-changes";
 import type { SuperSessionUi } from "../../shared/super-agent";
+import { installHostMessageSink, isKnownHostMessageType } from "./host-message-bus";
 
 declare const acquireVsCodeApi: () => { postMessage: (msg: unknown) => void };
 
@@ -3544,39 +3545,15 @@ export const useChat = create<ChatStore>((set, get) => ({
       set((s) => ({ toasts: s.toasts.filter((t) => t.toastId !== msg.toastId) }));
       return;
     }
-    // Consumed by their own window-level listeners (Composer registers those
-    // itself) — reaching here is normal, not an unknown-message tripwire.
-    if (
-      msg.type === "fileList" ||
-      msg.type === "stagedFiles" ||
-      msg.type === "filesPicked" ||
-      msg.type === "mcpServers" ||
-      msg.type === "mcpStatus" ||
-      msg.type === "assetsState" ||
-      msg.type === "assetContent" ||
-      msg.type === "assetSaved" ||
-      msg.type === "assetDeleted" ||
-      msg.type === "assetGenerated" ||
-      msg.type === "memoryState" ||
-      msg.type === "memorySaved" ||
-      msg.type === "memoryFileContent" ||
-      msg.type === "memoryCandidates" ||
-      msg.type === "memoryCurated" ||
-      msg.type === "knowledgeJob" ||
-      msg.type === "profileDeleteResult" ||
-      msg.type === "saveAuthResult" ||
-      msg.type === "enhancedPrompt" ||
-      msg.type === "queueEdited" ||
-      msg.type === "contextResolved" ||
-      msg.type === "turnChanges" ||
-      msg.type === "turnFileReverted"
-    ) {
-      return;
-    }
     // Version-mismatch tripwire: a host/webview pair built from different
     // commits silently drops unknown message kinds (e.g. a pre-P-1 webview
     // ignoring blockPatch) — the exact "blocks disappear" bug. Surface it.
-    console.warn(`[iflow] unknown host message: ${(msg as { type?: string }).type}`);
+    // Types consumed by `useHostMessage` no longer need a static ignore list:
+    // host-message-bus owns the single ingress and knows who is listening.
+    const type = (msg as { type?: string }).type;
+    if (!type || !isKnownHostMessageType(type)) {
+      console.warn(`[iflow] unknown host message: ${type}`);
+    }
   },
   respondSuperResidueConfirm: (confirmed) => {
     const request = get().superResidueConfirm;
@@ -3679,14 +3656,23 @@ export const useChat = create<ChatStore>((set, get) => ({
   },
 }));
 
-export function setupHostListener(): void {
-  window.addEventListener("message", (event: MessageEvent<HostToWebview>) => {
-    useChat.getState().applyHostMessage(event.data);
-  });
+/**
+ * Install the webview's single Host→Webview ingress. The one `window` message
+ * listener lives in `host-message-bus`; component handlers subscribe through
+ * `useHostMessage`. Returns a disposer for a future teardown path — the panel
+ * currently lives for the whole document, so main.tsx just calls this once.
+ */
+export function setupHostListener(): () => void {
+  const disposeSink = installHostMessageSink((msg) => useChat.getState().applyHostMessage(msg));
   // Pre-unlock Web Audio inside user gestures (see unlockAudio): without this
   // the turn-end cue is created suspended and stays silent whenever focus has
   // moved back to the editor — the exact "sound only plays sometimes" bug.
   window.addEventListener("pointerdown", unlockAudio);
   window.addEventListener("keydown", unlockAudio);
   useChat.getState().send({ type: "ready" });
+  return () => {
+    disposeSink();
+    window.removeEventListener("pointerdown", unlockAudio);
+    window.removeEventListener("keydown", unlockAudio);
+  };
 }

@@ -4,6 +4,7 @@ import { collectUserPromptTexts, MEMORY_CURATE_COMPOSER_ID_BASE, type Block, typ
 import { SKILL_COMMAND } from "../../../shared/skills";
 import { isTerminalSuperStatus } from "../../../shared/super-agent";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
 import { Button, ICON_INLINE, IconButton } from "./ui";
 import { ComposerAttachments, ComposerImagePreviews, type ImageAttachment } from "./ComposerAttachments";
@@ -565,130 +566,129 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data;
-      if (msg?.type === "fileList" && msg.requestId === searchSeq.current) {
-        setMentionHits(msg.hits ?? []);
-        setMentionIndex(0);
-        setMentionSearching(false);
-        if (mentionSearchTimer.current) {
-          clearTimeout(mentionSearchTimer.current);
-          mentionSearchTimer.current = null;
-        }
-        return;
+  useHostMessage("fileList", (msg) => {
+    if (msg.requestId !== searchSeq.current) return;
+    setMentionHits(msg.hits ?? []);
+    setMentionIndex(0);
+    setMentionSearching(false);
+    if (mentionSearchTimer.current) {
+      clearTimeout(mentionSearchTimer.current);
+      mentionSearchTimer.current = null;
+    }
+  });
+
+  useHostMessage("stagedFiles", (msg) => {
+    // Accept late replies too: the placeholders may already have been
+    // dropped by the failsafe, but the files ARE staged — settleStaging is
+    // a no-op then and the real chips still land.
+    settleStaging(msg.requestId);
+    const failed = msg.paths.filter((p: string | null) => p === null).length;
+    const staged: Array<{ id: number; name: string; path: string }> = [];
+    for (const p of msg.paths) {
+      if (p === null) continue;
+      staged.push({ id: ++attachSeq.current, name: p.split(/[\\/]/).pop() ?? p, path: p });
+    }
+    if (staged.length > 0) setAttachments((prev) => [...prev, ...staged]);
+    if (failed > 0) showNote(t("{0} 个文件添加失败，已跳过", failed));
+  });
+
+  useHostMessage("filesPicked", (msg) => {
+    const pickedImages = msg.images.filter(
+      (img: { name: string; data: string; mimeType: string }) => img.data,
+    );
+    if (pickedImages.length > 0) {
+      const room = Math.max(0, MAX_IMAGES - imagesRef.current.length);
+      const dropped = pickedImages.length - Math.min(room, pickedImages.length);
+      setImages((prev) => [
+        ...prev,
+        ...pickedImages
+          .slice(0, Math.max(0, MAX_IMAGES - prev.length))
+          .map((img: { data: string; mimeType: string }) => ({ data: img.data, mimeType: img.mimeType })),
+      ]);
+      if (dropped > 0) {
+        showNote(t("最多 {0} 张图片，已忽略 {1} 张", MAX_IMAGES, dropped), "warning");
+      } else {
+        showNote(t("已附加 {0} 张图片", pickedImages.length), "info");
       }
-      if (msg?.type === "stagedFiles") {
-        // Accept late replies too: the placeholders may already have been
-        // dropped by the failsafe, but the files ARE staged — settleStaging is
-        // a no-op then and the real chips still land.
-        settleStaging(msg.requestId);
-        const failed = msg.paths.filter((p: string | null) => p === null).length;
-        const staged: Array<{ id: number; name: string; path: string }> = [];
-        for (const p of msg.paths) {
-          if (p === null) continue;
-          staged.push({ id: ++attachSeq.current, name: p.split(/[\\/]/).pop() ?? p, path: p });
-        }
-        if (staged.length > 0) setAttachments((prev) => [...prev, ...staged]);
-        if (failed > 0) showNote(t("{0} 个文件添加失败，已跳过", failed));
-        return;
-      }
-      if (msg?.type === "filesPicked") {
-        const pickedImages = msg.images.filter(
-          (img: { name: string; data: string; mimeType: string }) => img.data,
-        );
-        if (pickedImages.length > 0) {
-          const room = Math.max(0, MAX_IMAGES - imagesRef.current.length);
-          const dropped = pickedImages.length - Math.min(room, pickedImages.length);
-          setImages((prev) => [
-            ...prev,
-            ...pickedImages
-              .slice(0, Math.max(0, MAX_IMAGES - prev.length))
-              .map((img: { data: string; mimeType: string }) => ({ data: img.data, mimeType: img.mimeType })),
-          ]);
-          if (dropped > 0) {
-            showNote(t("最多 {0} 张图片，已忽略 {1} 张", MAX_IMAGES, dropped), "warning");
-          } else {
-            showNote(t("已附加 {0} 张图片", pickedImages.length), "info");
-          }
-        }
-        if (msg.files.length > 0) {
-          setAttachments((prev) => [
-            ...prev,
-            ...msg.files.map((f: { name: string; path: string }) => ({
-              id: ++attachSeq.current,
-              name: f.name,
-              path: f.path,
-            })),
-          ]);
-        }
-        return;
-      }
-      if (msg?.type === "setCodeContext" && typeof msg.code === "string") {
-        // Right-click "加入 iFlow 上下文": attach as a code-kind context
-        // card (M2 P0-4 generalization). Re-right-clicking the same file +
-        // range replaces the previous card instead of stacking duplicates.
-        const card: ContextRefUi = {
-          id: `ctx-${++contextSeq.current}`,
-          kind: "code",
-          label: msg.path,
-          detail: msg.range,
-          content: msg.code,
-        };
-        setContexts((prev) => {
-          const dup = prev.findIndex((c) => c.kind === "code" && c.label === msg.path && c.detail === msg.range);
-          if (dup >= 0) {
-            const next = [...prev];
-            next[dup] = card;
-            return next;
-          }
-          return [...prev, card];
-        });
-        setMentionQuery(null);
-        requestAnimationFrame(() => taRef.current?.focus());
-      }
-      if (msg?.type === "queueEdited" && msg.requestId === queueEditSeqGlobal.current) {
-        // M2 P0-3: an entry popped back from the queue fills the composer.
-        // Guarded like enhance: never clobber fresh typing (the user may
-        // have typed while the round trip ran) — drop with a note instead.
-        queueEditSeqGlobal.current += 1;
-        if (msg.error) {
-          showNote(msg.error);
-          return;
-        }
-        if (textRef.current.trim() !== "") {
-          showNote(t("输入框已有内容，没有填入（原条目仍在）"));
-          return;
-        }
-        setText(msg.text);
-        if (msg.images?.length)
-          setImages(
-            msg.images.map((img: { data: string; mimeType: string }) => ({ data: img.data, mimeType: img.mimeType })),
-          );
-        if (msg.files?.length) {
-          setAttachments(
-            msg.files.map((f: { name: string; path: string }) => ({ id: ++attachSeq.current, name: f.name, path: f.path })),
-          );
-        }
-        if (msg.contexts?.length) setContexts(msg.contexts);
-        requestAnimationFrame(() => taRef.current?.focus());
-      }
-      if (msg?.type === "contextResolved" && pendingContextResolves.current.delete(msg.requestId)) {
-        settleContextResolve(msg.requestId);
-        // M2 P0-4: a resolved @folder/@problems/@git/@url source becomes a card.
-        if (msg.error) {
-          showNote(msg.error);
-          return;
-        }
-        setContexts((prev) => [
-          ...prev,
-          { id: `ctx-${++contextSeq.current}`, kind: msg.kind, label: msg.label, detail: msg.detail, content: msg.content },
-        ]);
-      }
+    }
+    if (msg.files.length > 0) {
+      setAttachments((prev) => [
+        ...prev,
+        ...msg.files.map((f: { name: string; path: string }) => ({
+          id: ++attachSeq.current,
+          name: f.name,
+          path: f.path,
+        })),
+      ]);
+    }
+  });
+
+  useHostMessage("setCodeContext", (msg) => {
+    if (typeof msg.code !== "string") return;
+    // Right-click "加入 iFlow 上下文": attach as a code-kind context
+    // card (M2 P0-4 generalization). Re-right-clicking the same file +
+    // range replaces the previous card instead of stacking duplicates.
+    const card: ContextRefUi = {
+      id: `ctx-${++contextSeq.current}`,
+      kind: "code",
+      label: msg.path,
+      detail: msg.range,
+      content: msg.code,
     };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
+    setContexts((prev) => {
+      const dup = prev.findIndex((c) => c.kind === "code" && c.label === msg.path && c.detail === msg.range);
+      if (dup >= 0) {
+        const next = [...prev];
+        next[dup] = card;
+        return next;
+      }
+      return [...prev, card];
+    });
+    setMentionQuery(null);
+    requestAnimationFrame(() => taRef.current?.focus());
+  });
+
+  useHostMessage("queueEdited", (msg) => {
+    if (msg.requestId !== queueEditSeqGlobal.current) return;
+    // M2 P0-3: an entry popped back from the queue fills the composer.
+    // Guarded like enhance: never clobber fresh typing (the user may
+    // have typed while the round trip ran) — drop with a note instead.
+    queueEditSeqGlobal.current += 1;
+    if (msg.error) {
+      showNote(msg.error);
+      return;
+    }
+    if (textRef.current.trim() !== "") {
+      showNote(t("输入框已有内容，没有填入（原条目仍在）"));
+      return;
+    }
+    setText(msg.text);
+    if (msg.images?.length)
+      setImages(
+        msg.images.map((img: { data: string; mimeType: string }) => ({ data: img.data, mimeType: img.mimeType })),
+      );
+    if (msg.files?.length) {
+      setAttachments(
+        msg.files.map((f: { name: string; path: string }) => ({ id: ++attachSeq.current, name: f.name, path: f.path })),
+      );
+    }
+    if (msg.contexts?.length) setContexts(msg.contexts);
+    requestAnimationFrame(() => taRef.current?.focus());
+  });
+
+  useHostMessage("contextResolved", (msg) => {
+    if (!pendingContextResolves.current.delete(msg.requestId)) return;
+    settleContextResolve(msg.requestId);
+    // M2 P0-4: a resolved @folder/@problems/@git/@url source becomes a card.
+    if (msg.error) {
+      showNote(msg.error);
+      return;
+    }
+    setContexts((prev) => [
+      ...prev,
+      { id: `ctx-${++contextSeq.current}`, kind: msg.kind, label: msg.label, detail: msg.detail, content: msg.content },
+    ]);
+  });
 
   // The main session only DELEGATES: streaming does not lock the composer, and
   // Enter while generating is not queued locally — the host dispatches that
