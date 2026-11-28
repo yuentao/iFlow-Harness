@@ -966,6 +966,10 @@ function ThoughtCard({
   const flat = chrome === "flat";
   // Default OPEN: the live reasoning is the interesting part of a turn.
   const [open, setOpen] = useState(true);
+  // Pitfall #27: mount the heavy reasoning body only after it was first shown.
+  // This card starts open, so its first "open" is at mount — keep that true so
+  // the visible content and auto-collapse rhythm stay byte-identical.
+  const [openedOnce, setOpenedOnce] = useState(true);
   // User override wins: once they toggle manually, stop auto-collapsing.
   const userTouched = useRef(false);
   // Auto-collapse shortly after the thought is done — i.e. when it stops
@@ -988,6 +992,7 @@ function ThoughtCard({
       <button
         onClick={() => {
           userTouched.current = true;
+          setOpenedOnce(true);
           setOpen((v) => !v);
         }}
         className={`flex w-full items-center gap-2 text-left text-ui-label text-muted-foreground hover:text-foreground ${flat ? "px-2 py-1" : "px-3 py-2"}`}
@@ -1000,15 +1005,16 @@ function ThoughtCard({
         )}
       </button>
       <Collapse open={open}>
-        {flat ? (
-          <div className="thought-body px-2 py-1 text-ui-label leading-relaxed text-muted-foreground">
-            <Markdown text={block.text} />
-          </div>
-        ) : (
-          <div className="thought-body border-t border-border/60 px-3 py-2 text-ui-label leading-relaxed text-muted-foreground">
-            <Markdown text={block.text} />
-          </div>
-        )}
+        {openedOnce &&
+          (flat ? (
+            <div className="thought-body px-2 py-1 text-ui-label leading-relaxed text-muted-foreground">
+              <Markdown text={block.text} />
+            </div>
+          ) : (
+            <div className="thought-body border-t border-border/60 px-3 py-2 text-ui-label leading-relaxed text-muted-foreground">
+              <Markdown text={block.text} />
+            </div>
+          ))}
       </Collapse>
     </div>
   );
@@ -1153,7 +1159,7 @@ function UserMessage({
       {/* user-bubble scopes the attached-code-context styling (styles.css):
           fenced blocks here read as right-clicked source context, not as
           model output. */}
-      <div className="user-bubble group relative max-w-[85%] rounded-2xl rounded-br-lg px-3 py-2 text-ui-body leading-relaxed text-foreground shadow-card" style={{ backgroundImage: "var(--gradient-user)" }}>
+      <div className="user-bubble user-bubble-gradient group relative max-w-[85%] rounded-2xl rounded-br-lg px-3 py-2 text-ui-body leading-relaxed text-foreground shadow-card">
         {draft !== null ? (
           /* M4 P1-9 inline editor: re-sending truncates this turn and
              everything after it (checkpoint restore first when available),
@@ -1394,6 +1400,8 @@ function UserMessage({
 function CompressionCard({ block, chrome = "card" }: { block: Extract<Block, { kind: "compression" }>; chrome?: BlockChrome }) {
   const flat = chrome === "flat";
   const [open, setOpen] = useState(false);
+  // Pitfall #27: the carried summary is long — mount its pane only on first open.
+  const [openedOnce, setOpenedOnce] = useState(false);
   const hasSummary = block.summary !== null;
   return (
     <div
@@ -1404,7 +1412,11 @@ function CompressionCard({ block, chrome = "card" }: { block: Extract<Block, { k
       }
     >
       <button
-        onClick={() => hasSummary && setOpen((v) => !v)}
+        onClick={() => {
+          if (!hasSummary) return;
+          setOpenedOnce(true);
+          setOpen((v) => !v);
+        }}
         disabled={!hasSummary}
         className={`flex w-full items-center gap-2 text-left text-ui-label ${flat ? "px-2 py-1" : "px-3 py-2"} ${
           hasSummary ? "text-muted-foreground hover:text-foreground" : "text-muted-foreground"
@@ -1415,11 +1427,13 @@ function CompressionCard({ block, chrome = "card" }: { block: Extract<Block, { k
         {hasSummary && <Chip tone="muted">{t("上下文摘要")}</Chip>}
       </button>
       <Collapse open={open && hasSummary}>
-        <div className={flat ? "px-2 py-1" : "border-t border-border/60 px-3 py-2"}>
-          <div className="max-h-64 overflow-y-auto text-ui-label leading-relaxed text-muted-foreground">
-            {block.summary !== null && <Markdown text={block.summary} />}
+        {openedOnce && (
+          <div className={flat ? "px-2 py-1" : "border-t border-border/60 px-3 py-2"}>
+            <div className="max-h-64 overflow-y-auto text-ui-label leading-relaxed text-muted-foreground">
+              {block.summary !== null && <Markdown text={block.summary} />}
+            </div>
           </div>
-        </div>
+        )}
       </Collapse>
     </div>
   );
@@ -1537,6 +1551,8 @@ function InjectedBody({ content }: { content: string }) {
 function InjectedContextCard({ block, chrome = "card" }: { block: Extract<Block, { kind: "injected" }>; chrome?: BlockChrome }) {
   const flat = chrome === "flat";
   const [open, setOpen] = useState(false);
+  // Pitfall #27: a many-source injected body is heavy — mount it on first open.
+  const [openedOnce, setOpenedOnce] = useState(false);
   const systemCount = block.items.filter((i) => i.kind === "system").length;
   const memoryCount = block.items.filter((i) => i.kind === "memory").length;
   const fileCount = new Set([
@@ -1573,7 +1589,10 @@ function InjectedContextCard({ block, chrome = "card" }: { block: Extract<Block,
       }
     >
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpenedOnce(true);
+          setOpen((v) => !v);
+        }}
         className={`flex w-full items-center gap-x-2 text-left text-ui-label text-muted-foreground hover:text-foreground ${flat ? "px-2 py-1" : "px-3 py-2"}`}
       >
         <Caret open={open} />
@@ -1586,44 +1605,46 @@ function InjectedContextCard({ block, chrome = "card" }: { block: Extract<Block,
         <InjectedChipRow chips={chips} />
       </button>
       <Collapse open={open}>
-        <div className={flat ? "px-2 py-1" : "border-t border-border/60 px-3 py-2"}>
-          {evicted && (
-            <div className="mb-2 text-ui-caption opacity-60">
-              <Info className="mr-1 inline size-3" />
-              {t("内容已释放")}
-            </div>
-          )}
-          <div className="flex flex-col gap-3">
-            {block.items.map((item, idx) =>
-              item.kind === "system" && item.content ? (
-                <SystemPromptSections key={idx} content={item.content} />
-              ) : item.kind === "mcp" ? (
-                <div
-                  key={idx}
-                  className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui-caption font-medium text-foreground/80"
-                >
-                  <Plug className="size-3 shrink-0 text-muted-foreground" />
-                  <span className="shrink-0">{item.label}</span>
-                  {item.scope === "both" && <Chip tone="warning">{t("项目级覆盖全局")}</Chip>}
-                  {item.scope === "project" && <Chip tone="info">{t("项目级")}</Chip>}
-                  {item.scope === "global" && <Chip tone="muted">{t("全局")}</Chip>}
-                  {item.connected === false && <Chip tone="warning">{t("这次请求没有带上")}</Chip>}
-                </div>
-              ) : (
-                <div key={idx} className="min-w-0">
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui-caption font-medium text-foreground/80">
-                    <span className="shrink-0">{item.label}</span>
-                    {item.path && (
-                      <span className="min-w-0 truncate font-mono text-ui-micro text-muted-foreground">{item.path}</span>
-                    )}
-                    <span className="shrink-0 text-muted-foreground">{t("{0} 字符", item.content.length)}</span>
-                  </div>
-                  {item.content && <InjectedBody content={item.content} />}
-                </div>
-              )
+        {openedOnce && (
+          <div className={flat ? "px-2 py-1" : "border-t border-border/60 px-3 py-2"}>
+            {evicted && (
+              <div className="mb-2 text-ui-caption opacity-60">
+                <Info className="mr-1 inline size-3" />
+                {t("内容已释放")}
+              </div>
             )}
+            <div className="flex flex-col gap-3">
+              {block.items.map((item, idx) =>
+                item.kind === "system" && item.content ? (
+                  <SystemPromptSections key={idx} content={item.content} />
+                ) : item.kind === "mcp" ? (
+                  <div
+                    key={idx}
+                    className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui-caption font-medium text-foreground/80"
+                  >
+                    <Plug className="size-3 shrink-0 text-muted-foreground" />
+                    <span className="shrink-0">{item.label}</span>
+                    {item.scope === "both" && <Chip tone="warning">{t("项目级覆盖全局")}</Chip>}
+                    {item.scope === "project" && <Chip tone="info">{t("项目级")}</Chip>}
+                    {item.scope === "global" && <Chip tone="muted">{t("全局")}</Chip>}
+                    {item.connected === false && <Chip tone="warning">{t("这次请求没有带上")}</Chip>}
+                  </div>
+                ) : (
+                  <div key={idx} className="min-w-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui-caption font-medium text-foreground/80">
+                      <span className="shrink-0">{item.label}</span>
+                      {item.path && (
+                        <span className="min-w-0 truncate font-mono text-ui-micro text-muted-foreground">{item.path}</span>
+                      )}
+                      <span className="shrink-0 text-muted-foreground">{t("{0} 字符", item.content.length)}</span>
+                    </div>
+                    {item.content && <InjectedBody content={item.content} />}
+                  </div>
+                )
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </Collapse>
     </div>
   );

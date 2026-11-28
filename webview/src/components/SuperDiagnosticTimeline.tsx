@@ -14,8 +14,9 @@ import type {
   SuperBoardDiagnosticSummary,
   SuperBoardDiagnosticTimelineEntry,
 } from "../../../shared/super-board";
-import { Chip, DisclosureButton } from "./ui";
+import { Chip, DisclosureButton, EmptyState } from "./ui";
 import { t } from "../i18n";
+import { diagnosticKindLabel as kindLabel } from "../format";
 
 /** HH:MM:SS，与看板其余时间显示同款。 */
 function formatEventClock(at: number): string {
@@ -43,32 +44,6 @@ const LEVEL_VISUAL: Record<
   debug: { icon: <Bug className="size-3 shrink-0" />, label: "调试", textClass: "text-muted-foreground", chipTone: "muted" },
 };
 const LEVEL_FALLBACK = LEVEL_VISUAL.info!;
-
-/** 已知事件类型 → 中文源文案；未知类型直接显示原文（系统枚举，不是用户内容）。 */
-const KIND_TEXT: Record<string, string> = {
-  dispatch: "派发",
-  dispatched: "派发",
-  start: "启动",
-  started: "启动",
-  retry: "重试",
-  retried: "重试",
-  tool: "工具调用",
-  error: "错误",
-  failed: "失败",
-  blocked: "阻塞",
-  context: "上下文",
-  integration: "集成",
-  complete: "完成",
-  completed: "完成",
-  cancel: "中断",
-  cancelled: "中断",
-  approval: "审批",
-};
-
-function kindLabel(kind: string): string {
-  const source = KIND_TEXT[kind];
-  return source ? t(source) : kind;
-}
 
 /** 单条事件：有 detail 才可展开，展开态本地单选（互不影响）。 */
 function DiagnosticEntry({
@@ -165,9 +140,7 @@ export function SuperDiagnosticTimeline({
         )}
       </div>
       {entries.length === 0 ? (
-        <div className="px-2 py-3 text-ui-caption text-muted-foreground">
-          {t("暂无诊断事件")}
-        </div>
+        <EmptyState>{t("暂无诊断事件")}</EmptyState>
       ) : (
         <div className="divide-y divide-border/50">
           {entries.map((entry, index) => (

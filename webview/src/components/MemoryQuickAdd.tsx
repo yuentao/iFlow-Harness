@@ -28,6 +28,7 @@ export function MemoryQuickAdd({
   const [error, setError] = useState<string | null>(null);
   const requestSeq = useRef(0);
   const activeRequest = useRef<number | null>(null);
+  const closeTimer = useRef<number | null>(null);
 
   useEffect(() => {
     setFact(request.text.trim().slice(0, 2_000));
@@ -60,10 +61,20 @@ export function MemoryQuickAdd({
         return;
       }
       setDone(true);
-      window.setTimeout(onClose, 700);
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+      closeTimer.current = window.setTimeout(() => {
+        closeTimer.current = null;
+        onClose();
+      }, 700);
     };
     window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
+    return () => {
+      window.removeEventListener("message", handler);
+      if (closeTimer.current !== null) {
+        window.clearTimeout(closeTimer.current);
+        closeTimer.current = null;
+      }
+    };
   }, [onClose]);
 
   function save() {
