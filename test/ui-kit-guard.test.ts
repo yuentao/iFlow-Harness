@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { act, createElement, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { Select, TextArea, TextInput } from "../webview/src/components/ui";
+import { Field, Segmented, Select, TextArea, TextInput } from "../webview/src/components/ui";
 
 /** jsdom ships neither ResizeObserver nor scrollIntoView; the Dropdown clamp
  * and menu-item focus only need the members to exist. */
@@ -361,6 +361,7 @@ describe("ui kit guard", () => {
       "export function FloatPill(",
       "export function FloatChip(",
       "export function CountdownSeconds(",
+      "export function CountdownBar(",
       "export function ToastStack(",
       "export function Field(",
       "export function FieldLabel(",
@@ -368,6 +369,7 @@ describe("ui kit guard", () => {
       "export function ToolbarRow(",
       "export function Chip(",
       "export function HelpTip(",
+      "export function Hint(",
       "export function ModalShell(",
       "export function ConfirmDialog(",
       "export function ImageLightbox(",
@@ -376,6 +378,7 @@ describe("ui kit guard", () => {
       "export function SettingsGroup(",
       "export function SettingsRow(",
       "export function SettingsDisclosure(",
+      "export function FileRef(",
       "export const WARNING_SOFT =",
       "export const DANGER_SOFT =",
     ];
@@ -638,6 +641,170 @@ describe("field chrome", () => {
     expect(input.type).toBe("text");
     expect(container.querySelector("button[aria-label='隐藏密码']")).toBeTruthy();
     expect(container.querySelector("button[aria-label='显示密码']")).toBeNull();
+
+    act(() => root.unmount());
+    container.remove();
+  });
+});
+
+/**
+ * Invariants audited 2026-11-28. The first four are static (a drift in the kit
+ * source is caught without rendering); the last two are behavioural so the
+ * accessibility contract is checked against the DOM, not just the class list.
+ */
+describe("kit invariants", () => {
+  const kit = (): string => codeOnly(files.find((f) => f.rel === CONTROL_HOME)!.content);
+
+  it("keeps Segmented on radiogroup semantics with one tab stop", () => {
+    const body = kit();
+    const start = body.indexOf("export function Segmented<");
+    expect(start).toBeGreaterThan(-1);
+    const segment = body.slice(start, body.indexOf("export function FieldLabel(", start));
+    expect(segment).toMatch(/role="radiogroup"/);
+    expect(segment).toMatch(/aria-label=\{ariaLabel\}/);
+    expect(segment).toMatch(/role="radio"/);
+    expect(segment).toMatch(/aria-checked=\{option\.value === value\}/);
+    expect(segment).toMatch(/tabIndex=\{option\.value === value \? 0 : -1\}/);
+    // Disabled options are filtered out of the roving list before it reaches
+    // rovingTabKeyDown (which only indexes the list it is given), so
+    // Arrow/Home/End can never land on a disabled option.
+    expect(segment).toMatch(/options\.filter\(\(option\) => !option\.disabled\)/);
+    expect(segment).toMatch(/rovingTabKeyDown<T>\(selectable, value, onChange/);
+  });
+
+  it("keeps Arrow/Home/End roving in rovingTabKeyDown", () => {
+    const body = kit();
+    const start = body.indexOf("export function rovingTabKeyDown<");
+    expect(start).toBeGreaterThan(-1);
+    const roving = body.slice(start, body.indexOf("export type FloatTone", start));
+    expect(roving).toMatch(/ArrowDown" \|\| e\.key === "ArrowRight"/);
+    expect(roving).toMatch(/ArrowUp" \|\| e\.key === "ArrowLeft"/);
+    expect(roving).toMatch(/e\.key === "Home"/);
+    expect(roving).toMatch(/e\.key === "End"/);
+    expect(roving).toMatch(/const id = tabs\[next\]!;/);
+  });
+
+  it("wraps a single-control field in a label", () => {
+    const body = kit();
+    const start = body.indexOf("export function Field(");
+    expect(start).toBeGreaterThan(-1);
+    const field = body.slice(start, body.indexOf("export function FileRef(", start));
+    expect(field).toMatch(/<label\b/);
+    expect(field).not.toMatch(/<div\b/);
+    // The caption (FieldLabel span) and the control must both be inside the
+    // label; a bare div + FieldLabel is the drift this guards against.
+    expect(field.indexOf("<label")).toBeLessThan(field.indexOf("{controls}"));
+    expect(field).toContain("<FieldLabel required={required}>{label}</FieldLabel>");
+  });
+
+  it("keeps every Enter commit IME-safe", () => {
+    const body = kit();
+    expect(body).toMatch(
+      /function isImeEnter\([^)]*\): boolean \{\s*return [^\n]*nativeEvent\.isComposing \|\| [^\n]*keyCode === 229;\s*\}/,
+    );
+    // Every Enter branch in the kit must consult the helper before it blurs
+    // and commits; a composition-confirming Enter is not a commit.
+    const enterBranches = body.split("\n").filter((line) => /e\.key\s*(===|!==)\s*"Enter"/.test(line));
+    expect(enterBranches.length).toBeGreaterThanOrEqual(2);
+    expect(enterBranches.filter((line) => !/isImeEnter\(e\)/.test(line))).toEqual([]);
+    const input = body.slice(
+      body.indexOf("export function CommitTextInput("),
+      body.indexOf("export function CommitNumberInput("),
+    );
+    expect(input).toContain("onKeyDown={field.onKeyDown}");
+    const number = body.slice(
+      body.indexOf("export function CommitNumberInput("),
+      body.indexOf("function FieldTextarea("),
+    );
+    expect(number).toMatch(/isImeEnter\(e\)/);
+    // Textareas commit on blur only (Enter inserts a newline), so they must
+    // not grow an unguarded Enter branch later.
+    const textarea = body.slice(
+      body.indexOf("export function CommitTextArea("),
+      body.indexOf("export function LinesCommitTextArea("),
+    );
+    expect(textarea).not.toMatch(/e\.key\s*===\s*"Enter"/);
+  });
+
+  it("ratchets arbitrary size utilities (only decrease)", () => {
+    // Audited 2026-11-28: 37 source lines in webview/src still use an arbitrary
+    // p-[ / gap-[ / w-[ / h-[ / max-w-[ / min-h-[ value instead of the
+    // 2/4/8/12/16/24 spacing grid + --ui-density. Each conversion is a visual
+    // risk, so this is a ratchet, not a clean-up order: 只减不增. Raise no new
+    // escape hatches; lower this ceiling only after a deliberate conversion.
+    const ARBITRARY_SIZE = /(p-\[|gap-\[|w-\[|h-\[|max-w-\[|min-h-\[)/;
+    let count = 0;
+    for (const file of files) {
+      count += file.content.split("\n").filter((line) => ARBITRARY_SIZE.test(line)).length;
+    }
+    expect(count).toBeLessThanOrEqual(37);
+  });
+
+  it("keeps one tab stop and skips disabled options in Segmented", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    function Controlled(): ReactNode {
+      const [value, setValue] = useState("a");
+      return createElement(Segmented, {
+        ariaLabel: "轴",
+        options: [
+          { value: "a", label: "甲" },
+          { value: "b", label: "乙", disabled: true },
+          { value: "c", label: "丙" },
+        ],
+        value,
+        onChange: setValue,
+      });
+    }
+    act(() => root.render(createElement(Controlled)));
+
+    const group = container.querySelector<HTMLDivElement>("[role='radiogroup']")!;
+    expect(group.getAttribute("aria-label")).toBe("轴");
+    const radios = [...group.querySelectorAll<HTMLButtonElement>("[role='radio']")];
+    expect(radios.map((radio) => radio.textContent)).toEqual(["甲", "乙", "丙"]);
+    expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1, -1]);
+    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+
+    // ArrowRight from "a" must jump over the disabled "b" and land on "c".
+    act(() => radios[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    let current = [...group.querySelectorAll<HTMLButtonElement>("[role='radio']")];
+    expect(current.map((radio) => radio.tabIndex)).toEqual([-1, -1, 0]);
+    expect(document.activeElement).toBe(current[2]);
+
+    act(() => current[2]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
+    current = [...group.querySelectorAll<HTMLButtonElement>("[role='radio']")];
+    expect(current.map((radio) => radio.tabIndex)).toEqual([0, -1, -1]);
+    act(() => current[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+    expect([...group.querySelectorAll<HTMLButtonElement>("[role='radio']")].map((radio) => radio.tabIndex)).toEqual([
+      -1, -1, 0,
+    ]);
+
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("gives a single-control Field an implicit accessible name", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        createElement(Field, {
+          label: "显示名称",
+          children: createElement(TextInput, { "aria-label": "名称值", value: "", onChange: () => {} }),
+        }),
+      );
+    });
+
+    const label = container.querySelector<HTMLLabelElement>("label")!;
+    expect(label).toBeTruthy();
+    expect(label.textContent).toContain("显示名称");
+    const input = label.querySelector<HTMLInputElement>("input")!;
+    expect(input).toBeTruthy();
+    expect(Array.from(input.labels ?? [])).toContain(label);
 
     act(() => root.unmount());
     container.remove();
