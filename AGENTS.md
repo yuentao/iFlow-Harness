@@ -190,7 +190,7 @@ npm run package        # vendor:cli --force && build && vsce package --no-depend
 - 约定：测纯逻辑，不起真实 CLI、不碰真实 SecretStorage；需要文件 I/O 用 `mkdtempSync` + `afterAll` 清理；UI 组件用 jsdom（`// @vitest-environment jsdom`）。
 - **vitest 参数口径**：**全量回归用 `npx vitest run`**（保持默认 per-file 隔离）。`--no-isolate` 会让 `vi.mock` 跨文件泄漏，产生大量假失败；`--no-file-parallelism --no-isolate --pool=forks` 只在单文件定向排查时用。
 - Windows 上 `test/attachments.test.ts` 的 broken-symlink 用例需要创建符号链接权限，非特权环境会 EPERM——属环境限制，不是回归。
-- 已知技术债：①测试会把 worktree 夹具写进真实的 `~/.iflow/super/worktrees/`（无界增长，体积可忽略）；②CLI 侧 `saveSettings` 仍是非原子整文件写——上游未根治，宿主只是不再放大成「永久丢键」。
+- 已知技术债：CLI 侧 `saveSettings` 的原子写由 fork 快照内的 `atomic-settings-write.cjs` 兜底（tmp + rename），上游仍未根治——重做 vendor 锚点时别漏掉这个补丁。
 
 ## 联调与验证
 
