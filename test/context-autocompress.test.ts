@@ -16,7 +16,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
  * 标记是主会话与子会话的角色信号）。断言用户文本时先把它剥掉。
  */
 function userText(raw: string): string {
-  if (!raw.startsWith("[子会话看板]")) return raw;
+  if (!raw.startsWith("[child session board]")) return raw;
   const split = raw.indexOf("\n\n");
   return split === -1 ? "" : raw.slice(split + 2).trim();
 }

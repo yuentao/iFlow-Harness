@@ -1245,7 +1245,7 @@ describe("super agent · 自动集成", () => {
     // 派一个合并子会话：它在主仓工作区里把分支真的合进来。
     const merge = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(merge).not.toBeNull();
@@ -1321,7 +1321,7 @@ describe("super agent · 自动集成", () => {
 
     const merge = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(merge).not.toBeNull();
@@ -1347,7 +1347,7 @@ describe("super agent · 自动集成", () => {
 
     const merge = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(merge).not.toBeNull();
@@ -1378,7 +1378,7 @@ describe("super agent · 合并超流体（主仓工作区档）", () => {
 
     const merge = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(merge).not.toBeNull();
@@ -1414,7 +1414,7 @@ describe("super agent · 合并超流体（主仓工作区档）", () => {
 
     const merge = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(merge).not.toBeNull();
@@ -1452,7 +1452,7 @@ describe("super agent · 合并超流体（主仓工作区档）", () => {
 
     const merge = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(merge).not.toBeNull();
@@ -1489,7 +1489,7 @@ describe("super agent · 合并超流体（主仓工作区档）", () => {
 
     const merge = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(merge).not.toBeNull();
@@ -1514,7 +1514,7 @@ describe("super agent · 合并超流体（主仓工作区档）", () => {
 
     const first = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(first).not.toBeNull();
@@ -1523,7 +1523,7 @@ describe("super agent · 合并超流体（主仓工作区档）", () => {
     // 第一个还在跑 → 第二个不派（并发合并同一个仓库会把状态搅乱）。
     const second = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(second).toBeNull();
@@ -1540,7 +1540,7 @@ describe("super agent · 合并超流体（主仓工作区档）", () => {
 
     const merge = await harness.manager.spawnMerge({
       source: harness.sessions[0]!,
-      task: `[合并任务]\n执行 \`git merge --no-ff ${branch}\``,
+      task: `[merge task]\n执行 \`git merge --no-ff ${branch}\``,
       title: `合并分支 ${branch}`,
     });
     expect(merge).not.toBeNull();

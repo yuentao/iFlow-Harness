@@ -1027,7 +1027,7 @@ describe("super agent · 汇报", () => {
     // 汇报回合走 internal 通道、不带 [子会话看板] 摘要（省 ~1,000 tokens/回合），
     // 所以提示词必须自带主会话角色锚点 —— 否则主 Agent 会因输入里没有看板标记
     // 而把自己误判成子会话（system prompt 的角色判定规则），放弃派发后续任务。
-    expect(text).not.toContain("[子会话看板]");
+    expect(text).not.toContain("[child session board]");
     expect(text).toContain("You are the MAIN session");
   });
 
@@ -1415,9 +1415,9 @@ describe("super agent · 看板摘要", () => {
     // 系统提示用「输入里有没有 [子会话看板]」区分主会话与子会话：
     // 空看板若返回空串，首轮主会话会被误判成子会话而自己动手干活。
     const digest = buildSuperDigest([]);
-    expect(digest).toContain("[子会话看板]");
+    expect(digest).toContain("[child session board]");
     // 哨兵必须打头：面板按前缀判定这一轮是不是主会话。
-    expect(digest.startsWith("[子会话看板]")).toBe(true);
+    expect(digest.startsWith("[child session board]")).toBe(true);
     expect(digest.trim().length).toBeGreaterThan(0);
     // 首轮还没有子会话，也必须明确「首选内置 super-agent 工具；没有该工具时
     // 才写正文围栏」，并说明管理动作只有围栏一条通道。
@@ -1741,7 +1741,7 @@ describe("super agent · 动作回执", () => {
       },
       { action: "cancel", sessionId: "super-c", ok: false, reason: "not-found" },
     ]);
-    expect(text).toContain("[子会话动作回执]");
+    expect(text).toContain("[child session action receipt]");
     expect(text).toContain("super-a");
     expect(text).toContain("applied");
     // 幂等重复：不是失败，但也不能说成「没生效」。
@@ -1767,7 +1767,7 @@ describe("super agent · 动作回执", () => {
         },
       ],
     );
-    expect(text).toContain("[子会话动作回执]");
+    expect(text).toContain("[child session action receipt]");
     expect(text).toContain("merged into this receipt");
     expect(text).toContain("super-1");
     expect(text).toContain("已跑到一半，停在登录跳转");
