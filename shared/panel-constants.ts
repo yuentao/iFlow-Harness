@@ -45,3 +45,13 @@ export const SUPER_ARCHIVE_THROTTLE_MS = 800;
 
 /** 子会话等待心跳 / 合并唤醒间隔。 */
 export const SUPER_HEARTBEAT_MS = 1_500;
+
+/**
+ * 「新建会话」等待恢复 settle handle 的硬上限。
+ *
+ * 恢复进行中点新建会话会等 restore 的 settle 兑现来决定后续动作；若后台
+ * I/O / CLI 挂起导致它永不兑现，新建会话就会永久悬挂（按钮一直转圈）。
+ * 超时后记日志、如实提示用户并继续新建会话；恢复自身的 finally 仍会兑现
+ * handle，因此超时不会泄漏未处理的 promise。
+ */
+export const RESTORE_SETTLE_TIMEOUT_MS = 120_000;

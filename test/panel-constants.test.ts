@@ -14,6 +14,7 @@ import {
   KNOWLEDGE_PROMPT_IDLE_MS,
   KNOWLEDGE_PROMPT_TIMEOUT_MS,
   MEMORY_EXTRACT_TIMEOUT_MS,
+  RESTORE_SETTLE_TIMEOUT_MS,
   SUPER_ARCHIVE_THROTTLE_MS,
   SUPER_HEARTBEAT_MS,
 } from "../shared/panel-constants.js";
@@ -64,6 +65,12 @@ describe("shared 常量与 package.json 声明对账", () => {
     expect(INTERNAL_PROMPT_IDLE_MS).toBe(90_000);
     expect(SUPER_ARCHIVE_THROTTLE_MS).toBe(800);
     expect(SUPER_HEARTBEAT_MS).toBe(1_500);
+  });
+
+  it("恢复 settle 等待有硬上限，不会无限悬挂", () => {
+    expect(RESTORE_SETTLE_TIMEOUT_MS).toBe(120_000);
+    expect(RESTORE_SETTLE_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(Number.isFinite(RESTORE_SETTLE_TIMEOUT_MS)).toBe(true);
   });
 });
 

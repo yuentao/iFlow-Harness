@@ -333,6 +333,7 @@ export class SessionRestoreService {
       });
       this.deps.log.info(`restore: probe session/new ok in ${Date.now() - tProbe}ms`);
       // Abort checkpoint 1 — the probe finished; no transcript/store commit yet.
+      if (this.disposedAtCheckpoint(1)) return false;
       const cp1 = this.machineCheckpoint(machine, { type: "PROBE_OK" });
       machine = cp1.state;
       if (cp1.next === "abandon") {
@@ -349,6 +350,7 @@ export class SessionRestoreService {
       });
       this.deps.log.info(`restore: session/load ok in ${Date.now() - tLoad}ms`);
       // Abort checkpoint 2 — session/load done, transcript not rebuilt yet.
+      if (this.disposedAtCheckpoint(2)) return false;
       const cp2 = this.machineCheckpoint(machine, { type: "LOAD_OK" });
       machine = cp2.state;
       if (cp2.next === "abandon") {
@@ -365,6 +367,7 @@ export class SessionRestoreService {
       const restored = await this.deps.loadPersistedTranscript(loadedId);
       this.deps.log.info(`restore: transcript loaded in ${Date.now() - tTranscript}ms (${restored.blocks.length} blocks)`);
       // Abort checkpoint 3 — transcript rebuilt, checkpoint index not loaded.
+      if (this.disposedAtCheckpoint(3)) return false;
       const cp3 = this.machineCheckpoint(machine, { type: "TRANSCRIPT_OK" });
       machine = cp3.state;
       if (cp3.next === "abandon") {
@@ -395,6 +398,7 @@ export class SessionRestoreService {
       // store writes (sessionStarted / replaceTranscript). Once the machine
       // enters `committing`, an abort request is a no-op and a 新会话 request
       // waits for this restore to settle instead.
+      if (this.disposedAtCheckpoint(4)) return false;
       const cp4 = this.machineCheckpoint(machine, { type: "INDEX_OK" });
       machine = cp4.state;
       if (cp4.next === "abandon") {
@@ -553,6 +557,24 @@ export class SessionRestoreService {
       ids.delete(sessionId);
       return false;
     }
+    return true;
+  }
+
+  /**
+   * A dispose between checkpoints means the webview/store is already gone.
+   *
+   * This is deliberately NOT `abandonRestore`: that path rolls the replay
+   * markers back with `replaceState` and records the abandoned id — both are
+   * writes into a store nobody can see any more. A disposed panel must skip
+   * every store write and every toast; `finally` still releases the settle
+   * handle so a 新会话 that joined this restore cannot hang. We do mark the
+   * outcome "aborted" so a waiter is not told the restore "completed".
+   */
+  private disposedAtCheckpoint(checkpoint: number): boolean {
+    if (!this.deps.isDisposed()) return false;
+    this.deps.setRestoreAbort(false);
+    this.deps.setLastRestoreOutcome("aborted");
+    this.deps.log.warn(`session restore stopped at CP${checkpoint}: panel was disposed; skipping store writes`);
     return true;
   }
 

@@ -62,6 +62,7 @@ import {
   KNOWLEDGE_PROMPT_IDLE_MS,
   KNOWLEDGE_PROMPT_TIMEOUT_MS,
   MEMORY_EXTRACT_TIMEOUT_MS,
+  RESTORE_SETTLE_TIMEOUT_MS,
 } from "../../shared/panel-constants.js";
 import { swallow } from "../../shared/swallow.js";
 import { resolveSuperEndpoint, resolveSuperModel, type SuperApiProfile, type SuperEndpointInput } from "../../shared/super-profile.js";
@@ -9961,6 +9962,41 @@ export class ChatPanel implements vscode.Disposable {
     }
   }
 
+  /**
+   * Wait for an in-flight restore's settle handle, with a hard ceiling.
+   *
+   * A wedged background restore must never leave 「新建会话」 hanging forever.
+   * The restore's own `finally` still resolves the handle after a timeout —
+   * nobody awaits it any more, but `resolve` (not reject) means no unhandled
+   * rejection. The timer is always cleared, including on timeout.
+   */
+  private async awaitRestoreSettle(
+    promise: Promise<RestoreOutcome>,
+    timeoutMs = RESTORE_SETTLE_TIMEOUT_MS,
+  ): Promise<RestoreOutcome | "timeout"> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timeout = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), timeoutMs);
+    });
+    try {
+      return await Promise.race([promise, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /** Log + truthful user notice when the restore settle wait hit the ceiling. */
+  private reportRestoreSettleTimeout(): void {
+    this.log.warn(
+      `new session: restore settle did not resolve within ${RESTORE_SETTLE_TIMEOUT_MS}ms; continuing without waiting`,
+    );
+    if (!this.disposed) {
+      this.store.appendNotice(
+        vscode.l10n.t("恢复未在 {0} 秒内结束，已继续新建会话（后台可能仍在进行）", RESTORE_SETTLE_TIMEOUT_MS / 1000),
+      );
+    }
+  }
+
   private async runStartNewSession(options?: { bypassSuperWait?: boolean }): Promise<void> {
     if (this.historySyncBusy) {
       // 不静默：命令面板会绕过 webview 的禁用按钮，点了却毫无反应会被读成
@@ -10000,10 +10036,12 @@ export class ChatPanel implements vscode.Disposable {
       this.log.info("new session requested during a restore: asking the restore to abort");
       // 在等一个后台恢复收尾：明确告诉用户不是卡住了。
       if (!this.disposed) this.store.setNewSessionPhase("waiting");
-      const outcome = await restoreSettle.promise;
+      const outcome = await this.awaitRestoreSettle(restoreSettle.promise);
       this.pendingNewSession = false;
       if (!this.disposed) this.store.setNewSessionPhase("starting");
-      if (outcome === "aborted") {
+      if (outcome === "timeout") {
+        this.reportRestoreSettleTimeout();
+      } else if (outcome === "aborted") {
         this.store.appendNotice(vscode.l10n.t("已取消正在进行的恢复，正在新建会话"));
       } else if (outcome === "completed") {
         this.store.appendNotice(vscode.l10n.t("恢复完成后将自动新建会话"));
@@ -10084,7 +10122,8 @@ export class ChatPanel implements vscode.Disposable {
       if (settle) {
         this.restoreAbort = true;
         this.pendingNewSession = true;
-        await settle.promise;
+        const outcome = await this.awaitRestoreSettle(settle.promise);
+        if (outcome === "timeout") this.reportRestoreSettleTimeout();
         this.pendingNewSession = false;
       }
       if (this.disposed) return;
