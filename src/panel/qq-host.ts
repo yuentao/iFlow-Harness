@@ -1278,13 +1278,13 @@ export class QqHost {
     this.stopQqBotBinding();
     const runtime = createQqBotBindRuntime(this.services.qqbotDeps?.bind ?? {});
     this.qqbotBinding = runtime.session;
-    this.postManagedStatus({ phase: "checking", message: "正在获取 QQBot 登录二维码" });
+    this.postManagedStatus({ phase: "checking", message: vscode.l10n.t("正在获取 QQBot 登录二维码") });
     try {
       await runtime.session.start({
         onQr: (dataUrl, expiresAt) => {
           if (this.disposed) return;
           this.postToWebview(sanitizeQrLoginMessage(qrReadyMessage(dataUrl, expiresAt)));
-          this.postManagedStatus({ phase: "waiting_login", message: "请用 QQ 扫码绑定机器人" });
+          this.postManagedStatus({ phase: "waiting_login", message: vscode.l10n.t("请用 QQ 扫码绑定机器人") });
         },
         onProgress: (phase) => {
           if (this.disposed) return;
@@ -1406,7 +1406,7 @@ export class QqHost {
           );
         }
       }
-      this.postManagedStatus({ phase: "logged_in", message: "QQBot 绑定成功，官方网关已连接" });
+      this.postManagedStatus({ phase: "logged_in", message: vscode.l10n.t("QQBot 绑定成功，官方网关已连接") });
       // 连接状态显式再推一次：startQqBotChannel 成功路径已推过，这里保证即便
       // 该路径因代际变化提前返回、只要本面板仍持有通道，webview 也拿到已连接。
       if (this.qq) this.pushQqStatus(true, vscode.l10n.t("QQBot 官方网关已连接"));
@@ -1435,7 +1435,7 @@ export class QqHost {
     if (action === "stop") {
       this.stopQqBotBinding();
       if (!this.disposed) {
-        this.postToWebview({ type: "qqManagedStatus", phase: "idle", message: "QQBot 扫码已停止" });
+        this.postToWebview({ type: "qqManagedStatus", phase: "idle", message: vscode.l10n.t("QQBot 扫码已停止") });
       }
       return;
     }
@@ -2858,7 +2858,7 @@ export class QqHost {
         message: vscode.l10n.t("已解除绑定，但设置写入失败：{0}（{1}）", "QQ 设置", writeError),
       };
     }
-    return { ok: true, message: "已解除绑定并清除本地授权" };
+    return { ok: true, message: vscode.l10n.t("已解除绑定并清除本地授权") };
   }
 
   // --- QQ 设置 / 凭据 / 状态消息 --------------------------------------------
