@@ -314,8 +314,32 @@ export function resolveSuperWorktreeRoot(
 
 const warnedSuperWorktreeRoots = new Set<string>();
 
+/**
+ * 仅测试用：覆盖 `superWorktreeRoot` 的解析结果（生产代码永不调用）。
+ *
+ * 测试仓库常建在 `os.tmpdir()` 的子目录里，其祖先（工作区里的 `.git`、
+ * `~/.iflow/AGENTS.md` 等）会让 `resolveSuperWorktreeRoot` 回退到真实的
+ * `~/.iflow/super/worktrees/<repoKey>` —— 每跑一次测试就在用户 homedir 下
+ * 留一组无界增长的目录。注入把落点改到 `mkdtempSync` 临时根，测试结束由
+ * `afterAll` 传 `null` 恢复，生产默认行为完全不变。
+ *
+ * 用函数而不是固定路径：不同测试仓库可映射到临时根下的不同子目录，避免
+ * 同一轮测试里 slug / unique 撞名；个别用例也可按 repoRoot 决定是否覆盖。
+ */
+export type SuperWorktreeRootTestOverride = (repoRoot: string) => string;
+let testSuperWorktreeRootOverride: SuperWorktreeRootTestOverride | null = null;
+
+/** 仅供测试：安装 / 恢复（`null`）worktree 根覆盖。 */
+export function setSuperWorktreeRootForTests(
+  override: SuperWorktreeRootTestOverride | null,
+): void {
+  testSuperWorktreeRootOverride = override;
+}
+
 /** 生产用：解析 worktree 根；回退到主仓内时记一条清晰 warning（不静默）。 */
 export function superWorktreeRoot(repoRoot: string): string {
+  const override = testSuperWorktreeRootOverride?.(repoRoot);
+  if (override !== undefined) return override;
   const { root, external } = resolveSuperWorktreeRoot(repoRoot);
   if (!external && !warnedSuperWorktreeRoots.has(repoRoot)) {
     warnedSuperWorktreeRoots.add(repoRoot);
@@ -337,10 +361,15 @@ export function superWorktreeRoot(repoRoot: string): string {
  */
 export function superWorktreeRoots(repoRoot: string): string[] {
   const current = superWorktreeRoot(repoRoot);
+  // 测试注入生效时，homedir 根已被替换成临时根 —— 扫描集合里不能再保留真实
+  // homedir 落点，否则残留清扫 / 统计仍会去读用户的 `~/.iflow/super/worktrees`。
+  const home = testSuperWorktreeRootOverride?.(repoRoot) === undefined
+    ? [homeSuperWorktreeRoot(repoRoot)]
+    : [];
   const roots = [
     current,
     externalSuperWorktreeRoot(repoRoot),
-    homeSuperWorktreeRoot(repoRoot),
+    ...home,
     superIsolationDir(repoRoot, "worktrees"),
   ];
   return [...new Set(roots)];

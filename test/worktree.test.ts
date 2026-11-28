@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, vi } from "vitest";
+import { describe, it, expect, afterAll, beforeAll, vi } from "vitest";
 
 // 本文件跑真实 git（建仓 / worktree / 分支删除），在 CI runner 与全量并发下
 // 单个用例可能跑十几秒。按文件放宽超时，不动全局 testTimeout。
@@ -15,7 +15,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import {
   branchHasUnmergedCommits,
@@ -40,7 +40,12 @@ import {
   resetGhProbeForTests,
   resolveSuperWorktreeRoot,
   sanitizeWorktreeName,
+  setSuperWorktreeRootForTests,
   superBranchName,
+  superIsolationDir,
+  superRepoKey,
+  superWorktreeRoot,
+  superWorktreeRoots,
   worktreeHasUncommittedChanges,
   worktreePathFor,
 } from "../src/panel/worktree.js";
@@ -48,6 +53,20 @@ import {
 const roots: string[] = [];
 /** 装着 symlink/junction 的临时父目录（清理时先拆链接，再删目录）。 */
 const linkParents: string[] = [];
+
+/**
+ * 测试专用 worktree 根（mkdtemp 临时目录）。
+ *
+ * 不注入时，仓库子目录场景下的 `worktreePathFor` 会回退到真实的
+ * `~/.iflow/super/worktrees/<repoKey>` —— 每跑一次测试就在用户 homedir 下
+ * 留一组目录（本机已积累 500+ 条）。这里统一把落点改到临时根，生产默认
+ * 行为不变；`afterAll` 里恢复钩子并删掉整棵临时树。
+ */
+const testWorktreeRoot = mkdtempSync(path.join(tmpdir(), "iflow-wt-root-"));
+
+beforeAll(() => {
+  setSuperWorktreeRootForTests((repo) => path.join(testWorktreeRoot, superRepoKey(repo)));
+});
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, {
@@ -127,8 +146,34 @@ function readText(file: string): string {
 }
 
 afterAll(() => {
+  setSuperWorktreeRootForTests(null);
   for (const parent of linkParents) removeLinkedRoot(parent);
   for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  // worktree 临时根里的目录可能句柄尚未释放，Windows 上删不净是已知的瞬时现象；
+  // 尽力删，失败留给系统临时目录回收，不让 afterAll 变红。
+  try {
+    rmSync(testWorktreeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {
+    // 残留不影响断言。
+  }
+});
+
+describe("worktree · 测试根隔离（守卫）", () => {
+  it("测试进程内 worktree 根落在 mkdtemp 临时根下，不落在真实 homedir 落点", () => {
+    // Windows 上 os.tmpdir() 本身在 os.homedir() 之下，所以不能断言「不以
+    // homedir 开头」；要挡的是生产落点 `~/.iflow/super/worktrees`。
+    const syntheticRepo = path.join(tmpdir(), "iflow-wt-guard", "repo");
+    const root = superWorktreeRoot(syntheticRepo);
+    const realHomeRoot = path.resolve(path.join(homedir(), ".iflow", "super", "worktrees"));
+
+    expect(root.startsWith(testWorktreeRoot + path.sep)).toBe(true);
+    expect(path.resolve(root).startsWith(realHomeRoot + path.sep)).toBe(false);
+    // worktreePathFor 与残留扫描集合也必须走临时根，不回头碰 homedir。
+    expect(worktreePathFor(syntheticRepo, "guard", "x").startsWith(root + path.sep)).toBe(true);
+    expect(superWorktreeRoots(syntheticRepo).some((candidate) =>
+      path.resolve(candidate).startsWith(realHomeRoot + path.sep),
+    )).toBe(false);
+  });
 });
 
 describe("worktree · 命名（纯函数）", () => {
@@ -223,7 +268,7 @@ describe("worktree · 真实 git 仓库", () => {
     const repo = makeRepo();
     await ensureSuperIsolationIgnored(repo);
     const probe = await probeGitRepo(repo);
-    const target = worktreePathFor(repo, "in-repo", "abc");
+    const target = path.join(superIsolationDir(repo, "worktrees"), "in-repo-abc");
     await createWorktree({
       repoRoot: repo,
       targetPath: target,
