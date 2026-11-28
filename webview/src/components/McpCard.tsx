@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, ExternalLink, MoreHorizontal, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useChat } from "../store";
 import { entriesToServers, sameMcpServers, serversToEntries, type McpEntry } from "./mcp-servers";
@@ -11,11 +11,9 @@ import {
 } from "../../../shared/mcp-diagnosis";
 import { t } from "../i18n";
 import { ActionRow, Button, Chip, ConfirmDialog, Dropdown, Field, Hint, ICON_INLINE, IconButton, Segmented, SettingsGroup, SettingsRow, TextArea, TextInput, ToolbarRow } from "./ui";
-import type { SectionHeader } from "./SettingsModal";
+import type { SectionHeaderSetter } from "./settings-types";
+import { useSettingsHeader } from "./settings-header-context";
 import type { McpScope, McpStatusUi, McpServerStatusView, McpToolView, McpPromptView } from "../../../shared/messages";
-
-/** Editor-state header override a section reports to the settings shell. */
-type SectionHeaderSetter = Dispatch<SetStateAction<SectionHeader | null>>;
 
 /** One MCP server entry as edited in the card: name + JSON body. The editor
  * renders the common CLI schema fields (command/args/env, url/headers) as a
@@ -270,8 +268,9 @@ function statusLabel(view: McpServerStatusView & { contextTokens?: number; child
  * captured connection error. Status never gates editing — a status refresh
  * cannot disturb the local draft or the save guards.
  */
-export function McpSection({ busy, onHeader }: { busy: boolean; onHeader: SectionHeaderSetter }) {
+export function McpSection({ busy, onHeader }: { busy: boolean; onHeader?: SectionHeaderSetter }) {
   const send = useChat((s) => s.send);
+  const setHeader = useSettingsHeader(onHeader);
   const [entries, setEntries] = useState<Entry[] | null>(null); // null = loading
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null); // index into entries
@@ -391,7 +390,7 @@ export function McpSection({ busy, onHeader }: { busy: boolean; onHeader: Sectio
 
   // Sub-editor / detail-view → shell header (back arrow + contextual title).
   useEffect(() => {
-    onHeader(
+    setHeader(
       editing !== null
         ? {
             back: () => {
@@ -417,7 +416,7 @@ export function McpSection({ busy, onHeader }: { busy: boolean; onHeader: Sectio
                 }
               : null,
     );
-  }, [editing, isNew, detail, catalogForm, catalogBrowse, onHeader]);
+  }, [editing, isNew, detail, catalogForm, catalogBrowse, setHeader]);
 
   function save(list: Entry[] | null = entries) {
     if (!list || pending.current || loadError || editing !== null) return;

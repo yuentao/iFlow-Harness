@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   Check,
@@ -17,10 +17,8 @@ import type { KnowledgeDocUi, MemoryFactUi, MemoryFileUi, MemoryScope, MemorySta
 import { useChat } from "../store";
 import { t } from "../i18n";
 import { ActionRow, Button, Chip, Hint, ICON_INLINE, IconButton, Segmented, Select, SettingsDisclosure, TextArea } from "./ui";
-import type { SectionHeader } from "./SettingsModal";
-
-/** Editor-state header override a section reports to the settings shell. */
-type SectionHeaderSetter = Dispatch<SetStateAction<SectionHeader | null>>;
+import type { SectionHeaderSetter } from "./settings-types";
+import { useSettingsHeader } from "./settings-header-context";
 
 function fmtTokens(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
@@ -229,11 +227,12 @@ export function MemorySection({
   footer,
 }: {
   busy: boolean;
-  onHeader: SectionHeaderSetter;
+  onHeader?: SectionHeaderSetter;
   /** 追加在页尾的额外内容（宿主传入「记忆整理」设置分组）。编辑态不渲染。 */
   footer?: ReactNode;
 }) {
   const send = useChat((s) => s.send);
+  const setHeader = useSettingsHeader(onHeader);
   const sessionId = useChat((s) => s.state?.sessionId ?? null);
   const [state, setState] = useState<MemoryStateUi | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -416,8 +415,8 @@ export function MemorySection({
   }, []);
   const editingOpen = editing !== null;
   useEffect(() => {
-    onHeader(editingOpen ? { back, title: t("编辑记忆") } : null);
-  }, [editingOpen, back, onHeader]);
+    setHeader(editingOpen ? { back, title: t("编辑记忆") } : null);
+  }, [editingOpen, back, setHeader]);
 
   const globalFiles = useMemo(() => state?.files.filter((f) => f.scope === "global") ?? [], [state]);
   const projectFiles = useMemo(() => state?.files.filter((f) => f.scope === "project") ?? [], [state]);

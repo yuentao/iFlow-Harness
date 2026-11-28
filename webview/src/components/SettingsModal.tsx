@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Brain, Database, ExternalLink, Globe, KeyRound, Loader2, MessageSquare, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Server, Settings2, Sparkles, Trash2, Users } from "lucide-react";
 import type {
   AuthProfileUi,
@@ -48,6 +48,8 @@ import { McpSection } from "./McpCard";
 import { MemorySection } from "./MemoryCard";
 import { AssetSection } from "./AssetCard";
 import { QqSettings } from "./QqSettings";
+import type { SectionHeader } from "./settings-types";
+import { SettingsHeaderContext, useSettingsHeader } from "./settings-header-context";
 
 /**
  * Unified settings modal — the single home for everything the gear opens:
@@ -64,16 +66,6 @@ import { QqSettings } from "./QqSettings";
  * via the @container on .auth-modal-wide) + scrolling content → fixed footer.
  */
 export type SettingsTab = "api" | "chat" | "appearance" | "mcp" | "memory" | "assets" | "super" | "qq" | "runtime";
-
-/** Editor-state header override a section reports to the shell (back arrow +
- * contextual title while a sub-editor is open). */
-export interface SectionHeader {
-  back: () => void;
-  title: string;
-}
-
-type SectionHeaderSetter = (header: SectionHeader | null) => void;
-type SectionHeaderDispatch = Dispatch<SetStateAction<SectionHeader | null>>;
 
 export function SettingsModal({
   tab,
@@ -236,25 +228,27 @@ export function SettingsModal({
             </div>
           ))}
         </nav>
-        <div
-          ref={contentRef}
-          id="settings-panel"
-          role="tabpanel"
-          aria-label={tabTitle}
-          className="min-w-0 flex-1 overflow-y-auto px-4 py-4 @min-[560px]:px-5"
-        >
-          {tab === "api" && <ApiConfigSection auth={auth} busy={busy} onHeader={setSectionHeader} />}
-          {tab === "chat" && <ChatSection />}
-          {tab === "appearance" && <AppearanceSection />}
-          {tab === "mcp" && <McpTab busy={busy} onHeader={setSectionHeader} />}
-          {tab === "memory" && (
-            <MemorySection busy={busy} onHeader={setSectionHeader} footer={<MemoryMaintenanceGroup />} />
-          )}
-          {tab === "assets" && <AssetSection busy={busy} onHeader={setSectionHeader} />}
-          {tab === "super" && <SuperAgentSection />}
-          {tab === "qq" && <QqSection />}
-          {tab === "runtime" && <RuntimeSection />}
-        </div>
+        <SettingsHeaderContext.Provider value={setSectionHeader}>
+          <div
+            ref={contentRef}
+            id="settings-panel"
+            role="tabpanel"
+            aria-label={tabTitle}
+            className="min-w-0 flex-1 overflow-y-auto px-4 py-4 @min-[560px]:px-5"
+          >
+            {tab === "api" && <ApiConfigSection auth={auth} busy={busy} />}
+            {tab === "chat" && <ChatSection />}
+            {tab === "appearance" && <AppearanceSection />}
+            {tab === "mcp" && <McpTab busy={busy} />}
+            {tab === "memory" && (
+              <MemorySection busy={busy} footer={<MemoryMaintenanceGroup />} />
+            )}
+            {tab === "assets" && <AssetSection busy={busy} />}
+            {tab === "super" && <SuperAgentSection />}
+            {tab === "qq" && <QqSection />}
+            {tab === "runtime" && <RuntimeSection />}
+          </div>
+        </SettingsHeaderContext.Provider>
       </div>
     </ModalShell>
   );
@@ -1440,8 +1434,8 @@ function RuntimeSection() {
 }
 
 /** MCP servers live in the CLI's settings file, not in VSCode settings. */
-function McpTab({ busy, onHeader }: { busy: boolean; onHeader: SectionHeaderDispatch }) {
-  return <McpSection busy={busy} onHeader={onHeader} />;
+function McpTab({ busy }: { busy: boolean }) {
+  return <McpSection busy={busy} />;
 }
 
 /** One keyboard-shortcut row in the settings cheat sheet. */
@@ -1464,13 +1458,12 @@ function ShortcutRow({ keys, label }: { keys: string; label: string }) {
 function ApiConfigSection({
   auth,
   busy,
-  onHeader,
 }: {
   auth: AuthUiState;
   busy: boolean;
-  onHeader: SectionHeaderSetter;
 }) {
   const send = useChat((s) => s.send);
+  const setHeader = useSettingsHeader();
   const settings = useChat((s) => s.hostSettings);
   const updateHostSetting = useChat((s) => s.updateHostSetting);
   const metadata = useChat((s) => s.modelMetadata);
@@ -1583,8 +1576,8 @@ function ApiConfigSection({
   }, []);
   const editingTitle = editing ? (editing.name ? t("编辑配置") : t("添加配置")) : null;
   useEffect(() => {
-    onHeader(editingTitle ? { back, title: editingTitle } : null);
-  }, [editingTitle, back, onHeader]);
+    setHeader(editingTitle ? { back, title: editingTitle } : null);
+  }, [editingTitle, back, setHeader]);
 
   function applyPreset(next: ProviderPreset) {
     setPresetId(next.id);
