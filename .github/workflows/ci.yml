@@ -9,9 +9,13 @@ on:
   pull_request:
     branches: [release]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
@@ -34,6 +38,13 @@ jobs:
 
       - name: Lint dependencies
         run: npm run lint:deps
+
+      # Report-only audit: the repo currently has 8 unresolved high findings,
+      # so making this blocking would turn CI red immediately.
+      # TODO: 待依赖升级后改为阻断 (remove continue-on-error once deps are bumped).
+      - name: Audit dependencies (report-only)
+        continue-on-error: true
+        run: npm audit --audit-level=high
 
       - name: Test
         run: npm test
