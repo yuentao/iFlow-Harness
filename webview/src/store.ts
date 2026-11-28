@@ -230,20 +230,92 @@ function playCue(kind: "done" | "error" | "child"): void {
  * snapshot and echoes prompts. Real VSCode webviews always provide the API.
  */
 function createMockHost(): HostApi {
+  /**
+   * Host-side wire counters (mirror `src/panel/store.ts#SessionStore`):
+   * `blockVersion` stamps every full snapshot and anchors `blockPatch`;
+   * `toastId` is the host-assigned monotonic pill id echoed by `dismissToast`.
+   * Stamping them centrally in `broadcast` closes the "tests green, prod
+   * different" gap — the mock now emits the same shapes the real host does.
+   */
+  let mockBlockVersion = 0;
+  let mockToastSeq = 0;
   const broadcast = (msg: HostToWebview) => {
     // postMessage structured-clones every payload; the mock dispatches a plain
     // object, so nested arrays would keep their identity and zustand's
     // reference equality would skip the re-render. Clone the projections we
     // mutate in place (the Super Agent board is the only one today).
-    const payload: HostToWebview =
-      msg.type === "snapshot" && msg.state
-        ? { ...msg, state: { ...msg.state, superSessions: msg.state.superSessions ? [...msg.state.superSessions] : undefined } }
-        : msg;
+    let payload: HostToWebview = msg;
+    if (msg.type === "snapshot") {
+      mockBlockVersion += 1;
+      payload = {
+        ...msg,
+        state: {
+          ...msg.state,
+          blockVersion: mockBlockVersion,
+          superSessions: msg.state.superSessions ? [...msg.state.superSessions] : undefined,
+        },
+      };
+    }
     window.setTimeout(
       () => window.dispatchEvent(new MessageEvent("message", { data: { ...payload, locale: "zh-cn" } })),
       60,
     );
   };
+  /** Host-assigned monotonic toast id (mirrors SessionStore#sendToast). */
+  function mockToast(
+    level: "info" | "warning" | "error",
+    message: string,
+    opts: { durationMs?: number; toastId?: number; sticky?: boolean; persistent?: boolean } = {},
+  ): void {
+    const toastId = opts.toastId ?? ++mockToastSeq;
+    broadcast({
+      type: "toast",
+      level,
+      message,
+      durationMs: opts.durationMs,
+      toastId,
+      sticky: opts.sticky,
+      persistent: opts.persistent,
+    });
+  }
+  /**
+   * Incremental snapshot — mirrors `src/panel/store.ts#pushSnapshot`'s patch
+   * path: `baseVersion` is the version the webview currently holds, `tail`
+   * carries ALL non-blocks metadata with the NEW `blockVersion`, and `blocks`
+   * is the transcript tail from `tailStart`. This is the exact wire shape
+   * `applyBlockPatch` (pitfall #16) consumes in production.
+   */
+  function broadcastBlockPatch(args: {
+    tailStart: number;
+    blocks: Block[];
+    status?: SessionState["status"];
+    stopReason?: SessionState["stopReason"];
+    pendingApproval?: SessionState["pendingApproval"];
+    pendingQuestions?: SessionState["pendingQuestions"];
+    usage?: SessionState["usage"];
+  }): void {
+    const baseVersion = mockBlockVersion;
+    mockBlockVersion += 1;
+    broadcast({
+      type: "blockPatch",
+      baseVersion,
+      tailStart: args.tailStart,
+      blocks: args.blocks,
+      tail: {
+        status: args.status ?? mockStatus,
+        errorMessage: null,
+        stopReason: args.stopReason ?? null,
+        ...demoMeta,
+        blockVersion: mockBlockVersion,
+        queue: [...mockQueue],
+        queuePaused: mockQueuePaused,
+        pendingApproval: args.pendingApproval !== undefined ? args.pendingApproval : activeApproval,
+        pendingQuestions: args.pendingQuestions !== undefined ? args.pendingQuestions : demoMeta.pendingQuestions,
+        auth: authState,
+        ...(args.usage !== undefined ? { usage: args.usage } : {}),
+      },
+    });
+  }
   /** requestId → pending mock-rewrite timer (cancelEnhance clears it). */
   const mockEnhanceTimers = new Map<number, number>();
   // Mock editor theme: read the OS preference so browser verification can
@@ -841,10 +913,54 @@ function createMockHost(): HostApi {
       ];
     }
     broadcastDemo("streaming", null);
-    // Mid-stream permission request (agent blocks waiting for the answer).
+    // P-1 parity: the real host never re-sends a full snapshot for each token
+    // — it pushes an incremental `blockPatch` (anchored on the snapshot above)
+    // carrying the mutated transcript tail plus the small metadata fields.
+    // Exercise that exact wire path here so dev-preview/tests cannot drift
+    // from production (pitfall #16). The tail block itself is re-sent so the
+    // reducer's `tailStart` slice stays anchored.
+    const toolBlock: Block = {
+      kind: "tool",
+      id: "demo-stream-tool",
+      toolCallId: "demo-stream-tool",
+      toolName: "read_file",
+      title: "read_file",
+      toolKind: "read",
+      status: "in_progress",
+      input: '{"path":"src/App.tsx"}',
+      output: "",
+      locations: [{ path: "j:\\git\\iflow-harness\\src\\App.tsx", line: 12 }],
+      diff: null,
+    };
+    demoBlocks.push(toolBlock);
+    const usageBase = demoMeta.usage;
+    const streamedUsage: SessionState["usage"] = usageBase
+      ? { ...usageBase, outputTokens: usageBase.outputTokens + 37, totalTokens: usageBase.totalTokens + 37, contextUsed: usageBase.contextUsed + 37 }
+      : usageBase;
+    broadcastBlockPatch({
+      tailStart: demoBlocks.length - 1,
+      blocks: [toolBlock],
+      status: "streaming",
+      usage: streamedUsage,
+    });
+    // Mid-stream permission request (agent blocks waiting for the answer) —
+    // the approval card rides the blockPatch tail, not a separate wire type.
     window.setTimeout(() => {
       activeApproval = demoApproval;
-      broadcastDemo("streaming", null);
+      const completedTool: Block = {
+        ...toolBlock,
+        status: "completed",
+        output: "1 个文件，12 行",
+      };
+      demoBlocks[demoBlocks.length - 1] = completedTool;
+      broadcastBlockPatch({
+        tailStart: demoBlocks.length - 1,
+        blocks: [completedTool],
+        status: "streaming",
+        pendingApproval: activeApproval,
+        pendingQuestions: demoQuestions,
+        usage: streamedUsage,
+      });
     }, 400);
     // Fallback settle (M2): if the demo approval card is never answered, the
     // turn still lands idle after 6s so the queue strip / steer flow stays
@@ -2713,14 +2829,14 @@ function createMockHost(): HostApi {
         // Dev/browser preview only: the real host re-runs the last user turn
         // through the CLI. The mock has no agent backend, so acknowledge with
         // a toast instead of leaving the button dead (see the tripwire below).
-        broadcast({ type: "toast", level: "info", message: "预览模式：已模拟重新生成（mock host）", durationMs: 2000 });
+        mockToast("info", "预览模式：已模拟重新生成（mock host）", { durationMs: 2000 });
         return;
       }
       if (m.type === "editAndResend") {
         // Dev/browser preview only: the real host truncates the turn, restores
         // its checkpoint snapshot and re-sends `text` as a fresh prompt. The
         // mock cannot touch CLI history, so just echo a toast.
-        broadcast({ type: "toast", level: "info", message: "预览模式：已模拟编辑并重新发送（mock host）", durationMs: 2000 });
+        mockToast("info", "预览模式：已模拟编辑并重新发送（mock host）", { durationMs: 2000 });
         return;
       }
       if (m.type === "openLocation") {
