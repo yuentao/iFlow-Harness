@@ -64,6 +64,7 @@ import {
   effectiveMcpServerNamesForTrust,
 } from "../../shared/super-tool-policy.js";
 import { parseContextWindowOverrides, parseCostTable, resolveCost } from "../../shared/context-window.js";
+import { normalizePathKey } from "../../shared/path-key.js";
 import {
   resolveSuperWorkspaceRoot,
   type SuperWorkspaceEnsureOutcome,
@@ -168,12 +169,6 @@ interface SuperSpawnPlan {
   spec: SuperApiSpec;
   configured: boolean;
   modelConfigured: boolean;
-}
-
-/** 路径比较键（Windows 文件系统大小写不敏感）。Mirrors the panel helper (阶段 6). */
-function normalizePathKey(target: string): string {
-  const resolved = path.resolve(target);
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
 type SuperToolCallOutcome = "pending" | "dispatched" | "actions" | "rejected" | "dropped" | "failed";

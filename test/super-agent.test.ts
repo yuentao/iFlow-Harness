@@ -46,6 +46,7 @@ import {
   type PersistedSuperSession,
   type SuperSessionUi,
 } from "../shared/super-agent.js";
+import { normalizePathKey } from "../shared/path-key.js";
 
 function session(overrides: Partial<SuperSessionUi> = {}): SuperSessionUi {
   return {
@@ -2366,5 +2367,16 @@ describe("super agent · 归档关键内容指纹（写放大的分流依据）"
     expect(superArchiveFingerprint(archive([one, two]))).not.toBe(
       superArchiveFingerprint(archive([one])),
     );
+  });
+});
+
+describe("normalizePathKey", () => {
+  const itWindows = it.skipIf(process.platform !== "win32");
+
+  itWindows("Windows 下反斜杠 / 正斜杠与盘符大小写变体归一为同一个键", () => {
+    const backslash = normalizePathKey("J:\\Git\\Repo\\.iflow\\super");
+    const forwardSlash = normalizePathKey("j:/git/repo/.iflow/super/");
+    expect(backslash).toBe(forwardSlash);
+    expect(backslash).toBe("j:/git/repo/.iflow/super");
   });
 });

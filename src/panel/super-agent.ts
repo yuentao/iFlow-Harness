@@ -71,6 +71,7 @@ import {
 } from "../../shared/super-agent-guard.js";
 import { EFFICIENCY_TURBO_PROMPT, renderPrompt } from "../../prompts/index.js";
 import { estimateCost } from "../../shared/context-window.js";
+import { normalizePathKey } from "../../shared/path-key.js";
 import {
   EVICT_KEEP_BLOCKS,
   evictBlockPayloads,
@@ -5141,17 +5142,6 @@ export function capTail(text: string, max: number): string {
   if (text.length <= max) return text;
   const tail = text.slice(text.length - max);
   return tail.startsWith("…") ? tail : `…${tail}`;
-}
-
-/**
- * 路径比较键：统一分隔符，Windows 上忽略大小写。
- *
- * git 的 worktree 列表用正斜杠输出，主仓给的路径是反斜杠 —— 不归一化就比不出
- * 同一个目录（残留清扫会因此把在用的 worktree 误判成孤儿）。
- */
-function normalizePathKey(target: string): string {
-  const resolved = path.resolve(target).replace(/\\/g, "/");
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
 /**

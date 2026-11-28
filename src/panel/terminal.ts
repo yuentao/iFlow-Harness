@@ -231,11 +231,29 @@ const TERMINAL_NAME = "iFlow";
 /** The terminal we manage plus the cwd it was last used with (VS Code exposes
  * no way to read a live terminal's cwd, so repeated reruns track it here). */
 let managed: { terminal: vscode.Terminal; cwd: string | undefined } | null = null;
-let closeListenerInstalled = false;
+/** Kept so deactivate can dispose it — installing it without saving the handle leaks it. */
+let closeSubscription: vscode.Disposable | undefined;
 
 /** Test hook: forget the managed terminal (stub terminals reset per test). */
 export function resetManagedTerminalForTests(): void {
   managed = null;
+}
+
+/**
+ * Release all extension-lifetime terminal capture state: recorder subscriptions,
+ * the managed-terminal close listener and the terminal reference. Idempotent.
+ */
+export function disposeTerminalRecording(): void {
+  singleton?.dispose();
+  singleton = undefined;
+  closeSubscription?.dispose();
+  closeSubscription = undefined;
+  managed = null;
+}
+
+/** Test hook: same teardown as deactivate, safe to call between cases. */
+export function disposeTerminalRecorderForTests(): void {
+  disposeTerminalRecording();
 }
 
 /**
@@ -249,9 +267,8 @@ export function resetManagedTerminalForTests(): void {
  * used — the command text is passed through verbatim.
  */
 export function openInTerminal(command: string, cwd: string | undefined, execute: boolean): void {
-  if (!closeListenerInstalled) {
-    closeListenerInstalled = true;
-    vscode.window.onDidCloseTerminal((closed) => {
+  if (!closeSubscription) {
+    closeSubscription = vscode.window.onDidCloseTerminal((closed) => {
       if (managed?.terminal === closed) managed = null;
     });
   }
