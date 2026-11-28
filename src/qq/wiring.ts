@@ -18,6 +18,7 @@
  */
 
 import type { QqConfig } from "./config.js";
+import { superStatusKey } from "../../shared/super-status.js";
 
 // ---------------------------------------------------------------------------
 // 常量
