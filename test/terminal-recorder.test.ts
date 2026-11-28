@@ -5,11 +5,14 @@ import {
   getTerminalRecorder,
   resetTerminalRecorderForTests,
   resetManagedTerminalForTests,
+  disposeTerminalRecorderForTests,
   TERMINAL_RECORD_MAX,
   TERMINAL_OUTPUT_MAX_CHARS,
   type ShellExecutionLike,
   type ShellExecutionEventSource,
 } from "../src/panel/terminal.js";
+import { vi } from "vitest";
+import * as vscode from "vscode";
 import { extractRerunnableCommand, MAX_TOOL_INPUT_DISPLAY_CHARS } from "../shared/session-state.js";
 import { buildTerminalReport } from "../shared/context-source.js";
 import { resetStubTerminals, stubTerminals } from "./vscode-stub.js";
@@ -219,6 +222,7 @@ describe("openInTerminal", () => {
   beforeEach(() => {
     resetStubTerminals();
     resetManagedTerminalForTests();
+    disposeTerminalRecorderForTests();
   });
 
   it("creates the iFlow terminal and prefills without executing", () => {
@@ -249,6 +253,30 @@ describe("openInTerminal", () => {
     openInTerminal("echo hi", "J:\\proj", true);
     expect(stubTerminals).toHaveLength(2);
     expect(stubTerminals[1]!.sentTexts.at(-1)).toEqual({ text: "echo hi", shouldExecute: true });
+  });
+
+  it("disposes the onDidCloseTerminal subscription on teardown and re-arms on next use", () => {
+    const dispose = vi.fn();
+    const spy = vi
+      .spyOn(vscode.window, "onDidCloseTerminal")
+      .mockReturnValue({ dispose } as vscode.Disposable);
+    try {
+      openInTerminal("npm test", "J:\\proj", false);
+      openInTerminal("echo hi", "J:\\proj", true);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(dispose).not.toHaveBeenCalled();
+
+      disposeTerminalRecorderForTests();
+      expect(dispose).toHaveBeenCalledTimes(1);
+
+      disposeTerminalRecorderForTests();
+      expect(dispose).toHaveBeenCalledTimes(1); // idempotent
+
+      openInTerminal("again", "J:\\proj", true);
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

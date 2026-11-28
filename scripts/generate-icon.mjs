@@ -14,15 +14,26 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const svgPath = path.join(root, "media", "iflow.svg");
 const outPath = path.join(root, "media", "icon.png");
 
-const svg = readFileSync(svgPath, "utf8")
-  // 去掉根元素固定尺寸，让 resvg 按 viewBox 用 fitTo 缩放输出。
-  .replace(/width="\d+" height="\d+"/, "")
-  // 在 viewBox 内居中缩放：translate = 160 * (1 - scale) / 2。
-  .replace(
-    "<path",
-    `<g transform="translate(${(160 * (1 - PADDING_RATIO)) / 2} ${(160 * (1 - PADDING_RATIO)) / 2}) scale(${PADDING_RATIO})"><path`,
-  )
-  .replace("</svg>", "</g></svg>");
+/** A silent no-op would ship a wrong icon, so every rewrite must actually match. */
+function replaceChecked(source, pattern, replacement, label) {
+  const result = source.replace(pattern, replacement);
+  if (result === source) {
+    throw new Error(`icon: "${label}" not found in ${svgPath} — SVG structure changed?`);
+  }
+  return result;
+}
+
+let svg = readFileSync(svgPath, "utf8");
+// 去掉根元素固定尺寸，让 resvg 按 viewBox 用 fitTo 缩放输出。
+svg = replaceChecked(svg, /width="\d+" height="\d+"/, "", "root width/height");
+// 在 viewBox 内居中缩放：translate = 160 * (1 - scale) / 2。
+svg = replaceChecked(
+  svg,
+  "<path",
+  `<g transform="translate(${(160 * (1 - PADDING_RATIO)) / 2} ${(160 * (1 - PADDING_RATIO)) / 2}) scale(${PADDING_RATIO})"><path`,
+  "opening <path>",
+);
+svg = replaceChecked(svg, "</svg>", "</g></svg>", "closing </svg>");
 
 const png = new Resvg(svg, { fitTo: { mode: "width", value: ICON_SIZE } })
   .render()
