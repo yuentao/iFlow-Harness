@@ -914,6 +914,7 @@ const en: Record<string, string> = {
   "{0} 字符": "{0} chars",
   "{0} 字节": "{0} bytes",
   "diff": "diff",
+  "复制代码": "Copy code",
   "复制": "Copy",
   "重新生成": "Regenerate",
   "增量刷新": "Incremental refresh",
