@@ -22,8 +22,11 @@ export default defineConfig({
   },
   test: {
     include: ["test/**/*.test.{ts,tsx}"],
-    testTimeout: 5000,
-    hookTimeout: 5000,
+    // 全局超时 10s：并发（maxWorkers=4）+ 覆盖率插桩负载下，jsdom 用例冷启动
+    // 可能超过 5s，5s 会造成假红（实测全量并发下一次 5000ms 超时失败，单跑却 951ms 通过）。
+    // 不设到 20s 以上，保留快速失败能力。
+    testTimeout: 10_000,
+    hookTimeout: 10_000,
     // 固定 worker 并发上限：默认每文件 spawn 一个 worker（约 249 个），
     // Windows 上偶发 worker 启动超时导致文件假红。限制到 4 个同时存活的
     // worker，保留默认 per-file 隔离（禁止 --no-isolate，会让 vi.mock 跨文件泄漏）。
