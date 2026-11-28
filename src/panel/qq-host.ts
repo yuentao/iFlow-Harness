@@ -63,7 +63,6 @@ import {
   type QqConfig,
 } from "../qq/config.js";
 import {
-  isTerminalSuperStatus as isQqTerminalSuperStatus,
   planQqWorkspaceChange,
   QQ_SETTLE_POLL_MS,
   shouldRestartOnPatch,
@@ -1781,7 +1780,7 @@ export class QqHost {
           const session = this.findQqSuperSession(superSessionId);
           if (session) {
             appeared = true;
-            if (isQqTerminalSuperStatus(session.status)) return;
+            if (isTerminalSuperStatus(session.status)) return;
           } else if (appeared) {
             return;
           } else if (!this.getSuperAgent()?.get(superSessionId)) {
@@ -1819,7 +1818,7 @@ export class QqHost {
         if (session.integration?.state === "merged") {
           return { ok: true, detail: "改动已经在当前分支上" };
         }
-        if (!isQqTerminalSuperStatus(session.status)) {
+        if (!isTerminalSuperStatus(session.status)) {
           return { ok: false, detail: "超流体还没结束，完成后再合并" };
         }
         if (session.isolation.kind !== "git_worktree" || !session.isolation.branch) {
