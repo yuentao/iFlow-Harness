@@ -90,6 +90,7 @@ import {
   createQqChannelDispatch,
   deliverViaQqBotAdapter,
   QQBOT_APP_ID_SECRET_KEY,
+  QQBOT_USER_OPENID_SECRET_KEY,
   qrFailureMessage,
   qrProgressMessage,
   qrReadyMessage,
@@ -1169,6 +1170,13 @@ export class QqHost {
       this.postToWebview(qrFailureMessage(detail));
       return;
     }
+    if (!creds.userOpenid) {
+      // 向后兼容：升级前绑定的用户只存了 appId/appSecret，没有扫码者
+      // openid。身份未知是安全缺省——QQ 侧 /qq unbind 与代审批会被门禁拒绝；
+      // 请重新扫码绑定，或在面板直接解绑（本地操作不经过该门禁）。
+      // 不打印 openid（这里本就没有），更不打前几位，避免任何身份泄漏。
+      this.log.warn("QQBot 绑定者身份未知（旧绑定未保存 openid）：QQ 侧解绑/审批将拒绝，请重新扫码绑定或在面板解绑");
+    }
 
     const root = path.join(
       this.context.storageUri?.fsPath ?? this.context.globalStorageUri.fsPath,
@@ -1180,6 +1188,10 @@ export class QqHost {
       store: taskStore,
       host: createQqServiceHost(this.createQqHostPorts()),
       log: (line) => this.log.info(line),
+      // 显式注入扫码者身份：服务层读不到 SecretStorage，不注入就只能拿
+      // 白名单首项退化值，binderIdentityKnown=false 会让合法绑定者的
+      // 解绑/审批永久被拒。绝不传 allowedUsers[0] 兜底（那是提权入口）。
+      binderOpenid: creds.userOpenid?.trim() || undefined,
       // 服务里每一次任务状态变化（派发 / 运行 / 终态 / 回包）都要回写到看板
       // 投影：否则卡片永远停在「已校验 · 耗时 0 秒 · 停止」。
       onChanged: () => this.refreshQqTaskProjection(),
@@ -2816,16 +2828,18 @@ export class QqHost {
   }
 
   /**
-   * 解除绑定并清除本地授权：删除扫码写入的 appId / appSecret、清空用户白名单
-   * （群白名单不动）、把 enabled 落盘为 false，然后停掉通道。
+   * 解除绑定并清除本地授权：删除扫码写入的 appId / appSecret / userOpenid、
+   * 清空用户白名单（群白名单不动）、把 enabled 落盘为 false，然后停掉通道。
    *
    * 手填凭据移除后这是唯一「忘掉机器人」的入口，所以必须连 SecretStorage
    * 里的凭据一起删 —— 只清白名单会让用户以为已经解绑，实际机器人凭据仍在。
+   * userOpenid 是绑定者身份依据，残留会让旧扫码者继续通过解绑/审批门禁。
    */
   async unbindQqAccount(): Promise<{ ok: boolean; message: string }> {
     const io = this.qq?.io ?? createVscodeQqSettingsIo(this.context.secrets);
     await io.deleteSecret(QQBOT_APP_ID_SECRET_KEY);
     await io.deleteSecret(QQ_SECRET_KEYS.appSecret);
+    await io.deleteSecret(QQBOT_USER_OPENID_SECRET_KEY);
     let writeError: string | null = null;
     try {
       await applyQqSettingsPatch(io, { allowedUsers: [], enabled: false });

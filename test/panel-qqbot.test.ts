@@ -17,7 +17,7 @@ import type { QqBotQrProtocolLike, QqBotCredentials } from "../src/qq/qqbot/bind
 import type { HostToWebview, WebviewToHost } from "../shared/messages.js";
 import { QR_DATA_URL_PREFIX } from "../shared/messages.js";
 import { QQ_SECRET_KEYS } from "../src/qq/config.js";
-import { QQBOT_APP_ID_SECRET_KEY } from "../src/panel/qqbot-host.js";
+import { QQBOT_APP_ID_SECRET_KEY, QQBOT_USER_OPENID_SECRET_KEY } from "../src/panel/qqbot-host.js";
 import { setConfigOverrides } from "./vscode-stub.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -276,9 +276,18 @@ describe("QQBot 官方路线 · 面板接线（M3-C）", () => {
     await waitBindSettled();
 
     expect(ioHarness.writes).toContainEqual({ allowedUsers: ["10001", "open-self"] });
+    expect(ioHarness.settings.allowedUsers).toEqual(["10001", "open-self"]);
     expect(
       (p.qq?.config as { allowedUsers?: string[] } | undefined)?.allowedUsers,
     ).toEqual(["10001", "open-self"]);
+    // 绑定者身份必须落 secret 并显式注入服务层：否则 QQ 侧解绑/审批门禁
+    // 只看到白名单首项退化值，会把合法扫码者永久拦住。
+    expect(ioHarness.secrets.get(QQBOT_USER_OPENID_SECRET_KEY)).toBe("open-self");
+    const serviceInternals = p.qq?.service as unknown as
+      | { binderOpenid?: string; binderIdentityKnown?: boolean }
+      | undefined;
+    expect(serviceInternals?.binderOpenid).toBe("open-self");
+    expect(serviceInternals?.binderIdentityKnown).toBe(true);
     expect(p.qq).toBeTruthy();
 
     // 再扫一次（同一 openid）不应重复占位。
