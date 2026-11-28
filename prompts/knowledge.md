@@ -11,7 +11,7 @@ Output Markdown with this fixed structure. The headings below belong to the prod
 Requirements:
 - Keep it around 1500-2500 tokens; information density first.
 - Do not wrap the whole document in a code fence.
-- Write the document body in Chinese. For anything you cannot confirm from the files, write the marker "未从文件中确认" verbatim instead of guessing.
+- Write the document body in the user's language. For anything you cannot confirm from the files, write the marker "not confirmed from files" verbatim instead of guessing.
 
 Repository information:
 {{digest}}

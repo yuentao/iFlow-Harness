@@ -9,7 +9,7 @@ Output the COMPLETE updated Markdown document (not a diff). Keep the original se
 ## Conventions and Pitfalls
 ## Common Commands
 
-Requirements: keep it around 1500-2500 tokens; do not wrap the whole document in a code fence; write the body in Chinese.
+Requirements: keep it around 1500-2500 tokens; do not wrap the whole document in a code fence; write the body in the user's language.
 
 ## Current index
 {{previous}}

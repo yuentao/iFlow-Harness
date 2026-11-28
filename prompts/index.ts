@@ -4,9 +4,9 @@
  * by name and fill its `{{placeholders}}`.
  *
  * Templates are English (the model-facing language of this product). The OUTPUT
- * language is declared inside each template instead: session titles and next-step
- * chips follow the language of the user's request / conversation, and the knowledge
- * index body stays Chinese because it is injected into project memory.
+ * language is declared inside each template instead: session titles, next-step
+ * chips, and the knowledge index body follow the language of the user's request
+ * / conversation.
  *
  * The `.md` files are imported as TEXT and inlined into `dist/extension.cjs` at
  * build time (esbuild `loader: { ".md": "text" }`), so an installed extension
