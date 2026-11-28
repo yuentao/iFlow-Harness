@@ -22,6 +22,7 @@
  * 校验、不再参与启动门控。
  */
 
+import { l10n } from "vscode";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
   normalizeQqAllowEntries,
@@ -314,8 +315,9 @@ export function validateQqConfig(
     issues.push({
       severity: "warning",
       code: "allowlist_empty",
-      message:
+      message: l10n.t(
         "已启用 QQ 通道，但用户白名单与群白名单都为空：任何人都无法派发任务，只会收到待审核记录；扫码绑定会自动加入扫码者，其余人可在面板里审核放行。",
+      ),
     });
   }
 
