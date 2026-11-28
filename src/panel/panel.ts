@@ -1030,6 +1030,21 @@ export function buildMemoryMaintenanceDeps(options: MemoryMaintenanceDepsOptions
   };
 }
 
+/** Options shared by the sendPrompt phase helpers (see sendPrompt JSDoc). */
+type PromptTurnOptions = {
+  internal?: boolean;
+  delegateOnBusy?: boolean;
+  hidden?: boolean;
+  reportTurn?: boolean;
+  finalReport?: boolean;
+  finalFallbackText?: string;
+  origin?: "qq";
+  displayText?: string;
+  quietBusy?: boolean;
+  onTurnStarted?: () => void | Promise<void>;
+  imageCaptions?: string[];
+};
+
 export class ChatPanel implements vscode.Disposable {
   public static readonly viewId = "iflow.chatPanel";
 
@@ -10358,6 +10373,11 @@ export class ChatPanel implements vscode.Disposable {
     const releaseLane = (): void => {
       if (this.mainLane === laneToken) this.superHost.mainLane = null;
     };
+    // 车道必须**同步**申领（与检查之间没有 await）：把申领交给闸门方法在它
+    // 返回前完成，避免 async 调用的微任务边界让汇报回合插进来（陷阱 #13）。
+    const claimLane = (): void => {
+      this.superHost.mainLane = laneToken;
+    };
     // The main session only DELEGATES: while a turn is streaming, a new user
     // prompt is not queued behind it — it is dispatched as a child session
     // (own CLI process, own worktree), so the main turn is never interleaved
@@ -10366,6 +10386,76 @@ export class ChatPanel implements vscode.Disposable {
     // restore would race the transcript the restore is rebuilding.
     // Host-driven reports (`internal`) never delegate — a report arriving
     // while the main session is busy is dropped, not turned into a child.
+    // ── 忙闸门 / 委派：/init 直达子会话、streaming 时按策略委派或拒绝 ──
+    if (!(await this.handleBusyGate({
+      trimmed, hasContexts, contexts, images, files, imageCaptions,
+      internal, hidden, options, laneBusy, claimLane,
+    }))) return false;
+    const { fullText, typedText, promptText, slashFirst, slashRestBlock } =
+      await this.buildPromptBlocks({
+        trimmed, hasContexts, contexts, files, imageCaptions,
+        hasImageCaptions, internal, hidden, laneToken, releaseLane,
+      });
+    // C3/C9: the webview's busy lock cannot guard the command channels
+    // (`iflow.askSelection`, `@iflow` participant). A prompt during a session
+    // reset would hit the about-to-be-discarded sessionId; two overlapping
+    // prompts interleave in the transcript. The webview already disables its
+    // composer in both states — this gate closes the side doors.
+    const state = this.store.getState();
+    if (state.initializing || state.status === "streaming" || this.historySyncBusy) {
+      this.log.info(
+        `sendPrompt rejected: initializing=${state.initializing}, status=${state.status}, historySync=${this.historySyncBusy}`,
+      );
+      releaseLane();
+      return false;
+    }
+    this.cancelSeen = false;
+    // 新回合开始 = 上一条停止窗口已无意义：残留的 cancelling 会把这一轮的
+    // 停止按钮锁成「正在停止…」，永远点不动。
+    this.endStopWindow();
+    // Hoisted for the catch: a profile switch (hot re-auth or full restart)
+    // cancels an in-flight prompt, whose rejection then lands here AFTER the
+    // fresh state is already in place.
+    let promptSessionId: string | null = null;
+    try {
+      const prepared = await this.prepareTurn({
+        images, files, internal, hidden, options, fullText,
+        imageCaptions, hasImageCaptions, typedText, promptText,
+        slashFirst, slashRestBlock, isCompressTurn, finalReport,
+        releaseLane,
+      });
+      promptSessionId = prepared.promptSessionId;
+      const result = await this.promptWithRetry(
+        prepared.client, promptSessionId, prepared.prompt,
+      );
+      if (!(await this.settleTurn({
+        promptSessionId, result, internal, hidden, reportTurn,
+        finalReport, finalFallbackText,
+        finalReportAnchorId: prepared.finalReportAnchorId,
+        finalReportAnchorLen: prepared.finalReportAnchorLen,
+        finalReportFallbackCount: prepared.finalReportFallbackCount,
+        qqTurn, isCompressTurn,
+      }))) return false;
+    } catch (error) {
+      return this.handlePromptError(error, internal, promptSessionId, releaseLane);
+    }
+    releaseLane();
+    return true;
+  }
+
+  /**
+   * Phase: busy gate. The `/init` product exception dispatches straight to a child;
+   * a streaming/lane-busy turn is delegated, refused, or dropped per policy.
+   * Returns false when sendPrompt must return false without running a turn.
+   */
+  private async handleBusyGate(input: {
+    trimmed: string; hasContexts: boolean; contexts?: ContextRefUi[];
+    images?: { data: string; mimeType: string }[];
+    files?: { name: string; path: string }[];
+    imageCaptions: string[]; internal: boolean; hidden: boolean;
+    options?: PromptTurnOptions; laneBusy: boolean; claimLane: () => void;
+  }): Promise<boolean> {
+    const { trimmed, hasContexts, contexts, images, files, imageCaptions, internal, hidden, options, laneBusy, claimLane } = input;
     const gateState = this.store.getState();
     // ── `/init` 产品例外：宿主直接委派 ──────────────────────────────
     // 其它 slash 命令（含 /compress 与自定义命令）继续走下面的通用规则：
@@ -10503,6 +10593,18 @@ export class ChatPanel implements vscode.Disposable {
       }
       return false;
     }
+    claimLane();
+    return true;
+  }
+
+  /** Phase: assemble transcript/model texts, claim the lane, expand skill/root mentions. */
+  private async buildPromptBlocks(input: {
+    trimmed: string; hasContexts: boolean; contexts?: ContextRefUi[];
+    files?: { name: string; path: string }[];
+    imageCaptions: string[]; hasImageCaptions: boolean;
+    internal: boolean; hidden: boolean; laneToken: symbol; releaseLane: () => void;
+  }): Promise<{ fullText: string; typedText: string; promptText: string; slashFirst: boolean; slashRestBlock: string }> {
+    const { trimmed, hasContexts, contexts, files, imageCaptions, hasImageCaptions, internal, hidden, laneToken, releaseLane } = input;
     // Context cards (right-click selection + @folder/@problems/@git/@url):
     // each becomes a titled fenced section ahead of the typed text. Sections
     // ride RAW — the composed text starts with a section title, never with
@@ -10600,347 +10702,352 @@ export class ChatPanel implements vscode.Disposable {
     // 删除消息流程仍按 AGENT_ATTACHMENT_HEADER 原文定位）。
     const slashRestBlock = [restBlock, attachmentBlock.trimStart()].filter(Boolean).join("\n\n");
     const promptText = [restBlock, typedText].filter(Boolean).join("\n\n") + attachmentBlock;
-    // C3/C9: the webview's busy lock cannot guard the command channels
-    // (`iflow.askSelection`, `@iflow` participant). A prompt during a session
-    // reset would hit the about-to-be-discarded sessionId; two overlapping
-    // prompts interleave in the transcript. The webview already disables its
-    // composer in both states — this gate closes the side doors.
-    const state = this.store.getState();
-    if (state.initializing || state.status === "streaming" || this.historySyncBusy) {
-      this.log.info(
-        `sendPrompt rejected: initializing=${state.initializing}, status=${state.status}, historySync=${this.historySyncBusy}`,
-      );
-      releaseLane();
-      return false;
-    }
-    this.cancelSeen = false;
-    // 新回合开始 = 上一条停止窗口已无意义：残留的 cancelling 会把这一轮的
-    // 停止按钮锁成「正在停止…」，永远点不动。
-    this.endStopWindow();
-    // Hoisted for the catch: a profile switch (hot re-auth or full restart)
-    // cancels an in-flight prompt, whose rejection then lands here AFTER the
-    // fresh state is already in place.
+    return { fullText, typedText, promptText, slashFirst, slashRestBlock };
+  }
+
+  /** Phase: ensure client, sync mode, write user turn, snapshot, build ContentBlocks. */
+  private async prepareTurn(input: {
+    images?: { data: string; mimeType: string }[];
+    files?: { name: string; path: string }[];
+    internal: boolean; hidden: boolean; options?: PromptTurnOptions; fullText: string;
+    imageCaptions: string[]; hasImageCaptions: boolean;
+    typedText: string; promptText: string; slashFirst: boolean; slashRestBlock: string;
+    isCompressTurn: boolean; finalReport: boolean; releaseLane: () => void;
+  }): Promise<{ client: AcpClient; promptSessionId: string; prompt: ContentBlock[]; finalReportAnchorId: string | undefined; finalReportAnchorLen: number; finalReportFallbackCount: number }> {
+    const { images, files, internal, hidden, options, fullText, imageCaptions, hasImageCaptions, typedText, promptText, slashFirst, slashRestBlock, isCompressTurn, finalReport, releaseLane } = input;
     let promptSessionId: string | null = null;
-    try {
-      const client = await this.ensureClient();
-      // A3: a dispose during the handshake rejects ensureClient with
-      // DisposedError; a dispose AFTER it must not write into the destroyed
-      // store either.
-      if (this.disposed) throw new DisposedError();
-      promptSessionId = this.store.getState().sessionId;
-      if (!promptSessionId) throw new Error(vscode.l10n.t("会话未就绪"));
-      // The CLI's mode is invisible to us (no `current_mode_update`), so any
-      // drift would otherwise surface as the agent silently acting under a
-      // different mode than the composer shows — make the CLI follow the mode
-      // the user sees before every turn.
-      await this.assertModeForPrompt(client, promptSessionId);
-      // First turn of this session: show what the request auto-injects
-      // (system prompt / memory / context files) BEFORE the user bubble.
-      // Fire-and-forget — the card rides the next snapshot; a slow CLI
-      // startChat never delays the prompt. The injected-card check matters
-      // because deleting/edit-resending the first user message truncates
-      // FROM the user block — the card before it survives, and without this
-      // guard the next send would insert a duplicate.
-      const promptBlocks = this.store.getState().blocks;
-      if (
-        !promptBlocks.some((b) => b.kind === "user") &&
-        !promptBlocks.some((b) => b.kind === "injected")
-      ) {
-        void this.insertInjectedContextCard(this.contextReportBaseline);
+    const client = await this.ensureClient();
+    // A3: a dispose during the handshake rejects ensureClient with
+    // DisposedError; a dispose AFTER it must not write into the destroyed
+    // store either.
+    if (this.disposed) throw new DisposedError();
+    promptSessionId = this.store.getState().sessionId;
+    if (!promptSessionId) throw new Error(vscode.l10n.t("会话未就绪"));
+    // The CLI's mode is invisible to us (no `current_mode_update`), so any
+    // drift would otherwise surface as the agent silently acting under a
+    // different mode than the composer shows — make the CLI follow the mode
+    // the user sees before every turn.
+    await this.assertModeForPrompt(client, promptSessionId);
+    // First turn of this session: show what the request auto-injects
+    // (system prompt / memory / context files) BEFORE the user bubble.
+    // Fire-and-forget — the card rides the next snapshot; a slow CLI
+    // startChat never delays the prompt. The injected-card check matters
+    // because deleting/edit-resending the first user message truncates
+    // FROM the user block — the card before it survives, and without this
+    // guard the next send would insert a duplicate.
+    const promptBlocks = this.store.getState().blocks;
+    if (
+      !promptBlocks.some((b) => b.kind === "user") &&
+      !promptBlocks.some((b) => b.kind === "injected")
+    ) {
+      void this.insertInjectedContextCard(this.contextReportBaseline);
+    }
+    if (!internal) {
+      this.superHost.currentTurnAttachments =
+        (images?.length ?? 0) + (files?.length ?? 0) > 0
+          ? { images: images ?? [], files: files ?? [] }
+          : null;
+    }
+    // `hidden`: the prompt goes to the agent but must not show up in the
+    // transcript — no user bubble, no session rename. The agent's answer
+    // still streams in as an assistant message.
+    if (!hidden) {
+      // QQ 注入：气泡显示对方原文，模型拿到的是带来源包裹的版本（服务
+      // 生成），来源标记另走 `origin` —— 三者不得混为一谈。
+      const bubbleText = options?.displayText ?? fullText;
+      this.store.userPrompt(
+        bubbleText,
+        (images ?? []).map((img) => `data:${img.mimeType};base64,${img.data}`),
+        files,
+        options?.origin,
+        hasImageCaptions ? imageCaptions : undefined,
+      );
+      if (!internal) void this.labelSessionWithPrompt(fullText);
+      this.persistTranscriptSafely(); // user turn lands even on a crash
+    } else {
+      // hidden 回合（子会话汇报）：不写用户块 → beginUserPrompt 不会把状态
+      // 翻成 streaming → 那一轮在面板上不显示「正在生成」浮动 pill，顶栏
+      // 「新会话」也不禁用，用户点它会把在飞的汇报回合废掉。这里显式开启：
+      // 状态翻成 streaming，转录底部浮动 pill 按「正在生成」渲染。
+      this.store.beginHiddenTurn();
+    }
+    // 状态已经翻成 streaming：从这一刻起状态位足以挡住第二个回合，车道
+    // 可以还回去 —— 否则回合收尾的家务（队列里的下一条消息、汇报投递）
+    // 会被自己的车道挡住。
+    releaseLane();
+    // QQ 注入的「已注入」锚点：user 气泡已落地、这一轮确定要跑。回调失败
+    // 只记日志 —— 它只是投影状态，不能把一整轮真实工作打红。
+    if (options?.onTurnStarted) {
+      try {
+        await options.onTurnStarted();
+      } catch (error) {
+        this.log.warn(`turn-started callback failed: ${errorMessage(error)}`);
       }
-      if (!internal) {
-        this.superHost.currentTurnAttachments =
-          (images?.length ?? 0) + (files?.length ?? 0) > 0
-            ? { images: images ?? [], files: files ?? [] }
-            : null;
-      }
-      // `hidden`: the prompt goes to the agent but must not show up in the
-      // transcript — no user bubble, no session rename. The agent's answer
-      // still streams in as an assistant message.
-      if (!hidden) {
-        // QQ 注入：气泡显示对方原文，模型拿到的是带来源包裹的版本（服务
-        // 生成），来源标记另走 `origin` —— 三者不得混为一谈。
-        const bubbleText = options?.displayText ?? fullText;
-        this.store.userPrompt(
-          bubbleText,
-          (images ?? []).map((img) => `data:${img.mimeType};base64,${img.data}`),
-          files,
-          options?.origin,
-          hasImageCaptions ? imageCaptions : undefined,
-        );
-        if (!internal) void this.labelSessionWithPrompt(fullText);
-        this.persistTranscriptSafely(); // user turn lands even on a crash
-      } else {
-        // hidden 回合（子会话汇报）：不写用户块 → beginUserPrompt 不会把状态
-        // 翻成 streaming → 那一轮在面板上不显示「正在生成」浮动 pill，顶栏
-        // 「新会话」也不禁用，用户点它会把在飞的汇报回合废掉。这里显式开启：
-        // 状态翻成 streaming，转录底部浮动 pill 按「正在生成」渲染。
-        this.store.beginHiddenTurn();
-      }
-      // 状态已经翻成 streaming：从这一刻起状态位足以挡住第二个回合，车道
-      // 可以还回去 —— 否则回合收尾的家务（队列里的下一条消息、汇报投递）
-      // 会被自己的车道挡住。
-      releaseLane();
-      // QQ 注入的「已注入」锚点：user 气泡已落地、这一轮确定要跑。回调失败
-      // 只记日志 —— 它只是投影状态，不能把一整轮真实工作打红。
-      if (options?.onTurnStarted) {
-        try {
-          await options.onTurnStarted();
-        } catch (error) {
-          this.log.warn(`turn-started callback failed: ${errorMessage(error)}`);
-        }
-      }
-      // M3 P0-1: snapshot the workspace BEFORE the agent runs so this turn's
-      // file changes are revertible. Awaited — a parallel capture would race
-      // the agent's writes and bake them into the "before" snapshot. Best
-      // effort: a partial capture never blocks the prompt. Host-driven turns
-      // (Super Agent reports) skip it: they change no files, and a snapshot
-      // per report would tax every child-session completion.
-      if (!internal && !hidden) {
-        const afterUser = this.store.getState().blocks;
-        const userIndex = afterUser.length - 1;
-        const userBlockId = afterUser[userIndex]?.id;
-        const sha = await this.captureWorkspaceSnapshot(promptSessionId, fullText);
-        if (userBlockId) {
-          const turnIndex = afterUser
-            .slice(0, userIndex + 1)
-            .filter((b) => b.kind === "user").length - 1;
-          this.recordCheckpoint(promptSessionId, {
-            userBlockId,
-            turnIndex,
-            sha,
-            createdAt: Date.now(),
-            partial: sha === null,
-            label: checkpointLabelFromText(fullText),
-          });
-        }
-      }
-      const prompt: ContentBlock[] = slashFirst
-        ? [{ type: "text", text: typedText }]
-        : [{ type: "text", text: promptText }];
-      // slash 回合：看板摘要 / 上下文 / 图片说明 / 附件清单跟随在命令之后。
-      if (slashFirst && slashRestBlock) prompt.push({ type: "text", text: slashRestBlock });
-      for (const img of images ?? []) {
-        prompt.push({ type: "image", data: img.data, mimeType: img.mimeType });
-      }
-      // 效率开关：档位变化时在本轮末尾追加一段档位块（仅真实用户回合）。
-      // CLI 只按 `prompt[0]` 判定 slash 指令，末尾追加文本块不影响命令识别。
-      // 宿主驱动的回合（internal 家务 / hidden 汇报回灌）不消耗档位变化：
-      // 否则用户的下一条真实消息反而拿不到规则，而一次汇报轮把它带走了。
-      // `/compress` 同理 —— promptWithRetry 会把整份 prompt 换成 `/compress`。
-      if (!internal && !hidden && !isCompressTurn) {
-        this.appendEfficiencyBlock(prompt, promptSessionId);
-      }
-      // 最终汇报轮的 assistant 文本锚点：与 injectQqMainTurn 同口径（可见
-      // text 块、排除 system），轮末只取基线之后的文本，避免把上一轮内容
-      // 当成本轮结论回给 QQ。除了 id 还要记下锚块**当前文本长度**：hidden
-      // 回合没有 user 块边界，流式正文会被并进这个块且 id 不变，只按 id
-      // slice 会整段漏掉（2026-11-19 空摘要回归）。
-      let finalReportAnchorId: string | undefined;
-      let finalReportAnchorLen = 0;
-      let finalReportFallbackCount = 0;
-      if (finalReport) {
-        const visible = this.store.getState().blocks.filter(
-          (block) => block.kind === "text" && !block.system,
-        );
-        finalReportFallbackCount = visible.length;
-        const anchor = visible[visible.length - 1];
-        finalReportAnchorId = anchor?.id;
-        finalReportAnchorLen = anchor?.kind === "text" ? anchor.text.length : 0;
-      }
-      const result = await this.promptWithRetry(client, promptSessionId, prompt);
-      // 本轮已结束：委派指令只在流式期间出现，之后不该再把旧附件带给新子会话。
-      if (!internal) this.superHost.currentTurnAttachments = null;
-      // Session replaced mid-flight (新会话/profile switch cancelled the
-      // in-flight turn): the completion must not settle the NEW session's
-      // state (or overwrite its usage estimate) — drop like the catch path.
-      if (this.store.getState().sessionId !== promptSessionId) {
-        this.log.info(`prompt completed after session switch — dropped (session replaced)`);
-        return false;
-      }
-      this.store.promptCompleted(result.stopReason, result.usage);
-      // The turn settled (cancelled included) — the host-owned stop window is
-      // over; the Stop button must leave 「正在停止…」 on this same push.
-      this.endStopWindow();
-      // QQ 最终回执：pendingCount=0 的汇报汇总轮收尾后，把本轮 assistant 文本
-      // 作为等待中的 QQ 任务的真正答复回传（fire-and-forget，不挡回合收尾）。
-      // 锚点失效（转录被清空/重排）时按「回合开始时的块数」切片取本轮新增文本；
-      // 切片为空则由 finalFallbackText（子会话汇报正文）接管 —— 绝不静默放弃，
-      // 那会让 awaiter 一直挂到空缓存补发、最终只发一句占位文案。
-      let takeoverReportSent = false;
-      if (finalReport && result.stopReason !== "cancelled") {
-        const { text: answer } = this.extractQqTurnTextFromAnchor(
-          finalReportAnchorId,
-          finalReportAnchorLen,
-          finalReportFallbackCount,
-        );
-        // 有 QQ awaiter 时任务通道会投递真实正文；本地发起的任务没有 QQ 归属，
-        // 那条通道找不到任何任务 —— 此时改由接管态的绑定者私聊补投正文。
-        const awaitedHere = [...this.qqHost.qqMainFinalAwaiters.values()].includes(promptSessionId);
-        const takeoverActive = this.qqHost.qqTakeoverActive;
-        // 纯可观测：无论是否补投都留一条决策快照，供 QQ 归档事后核对
-        // 「这一轮为什么没投正文 / 投给了谁」。fire-and-forget，不影响回合收尾。
-        void this.appendQqArchiveEvent("takeover_report_decision", undefined, {
-          source: "final-report",
-          sessionId: promptSessionId,
-          awaitedHere,
-          takeoverActive,
-          stopReason: result.stopReason,
-          injectedTaskPresent: this.qqInjectedTaskId !== null,
-          supplemented: !awaitedHere && takeoverActive,
-          answerChars: answer.length,
-        });
-        void this.deliverQqMainFinalAnswer(
-          promptSessionId,
-          answer,
-          result.stopReason,
-          undefined,
-          finalFallbackText,
-        );
-        // 本地发起的任务（qqInjectedTaskId === null）即使残留 awaiter，正文也只到
-        // completeMainFinalAnswer 任务通道、私聊看不到，必须补投。QQ 注入回合由
-        // forwardTakeoverReport 内部 `qqInjectedTaskId !== null` 守卫(3347)跳过，不会重复。
-        if (
-          (!awaitedHere || this.qqInjectedTaskId === null) &&
-          takeoverActive
-        ) {
-          this.forwardTakeoverReport(answer, finalFallbackText, {
-            awaitedHere,
-            stopReason: result.stopReason,
-          });
-          takeoverReportSent = true;
-        }
-        if (!takeoverReportSent && this.qqHost.qqTakeoverActive) {
-          void this.appendQqArchiveEvent("takeover_report_forward_skipped", undefined, {
-            awaitedHere,
-            takeoverActive: this.qqHost.qqTakeoverActive,
-            injectedTaskId: this.qqInjectedTaskId,
-            promptSessionId,
-            answerChars: answer.trim().length,
-            fallbackChars: sanitizeQqReportFallback(finalFallbackText).length,
-            awaitingTaskIds: [...this.qqHost.qqMainFinalAwaiters.entries()]
-              .filter(([, owner]) => owner === promptSessionId)
-              .map(([taskId]) => taskId),
-            stopReason: result.stopReason,
-          });
-        }
-      }
-      // 回合收尾：复核动作围栏 —— 回合都结束了还停在未闭合围栏上，说明这个
-      // 动作块永远不会被执行。旧实现对此完全静默（零日志、零 toast）。
-      this.superHost.auditSuperActionsAtSettle();
-      // Completion cue, but a user stop/cancel stays silent. The chime is the
-      // universal cue (postSound); the native toast is the ADDITIVE
-      // away-notification (M1 P0-5) with its own gate — no longer mutually
-      // exclusive, the exclusivity made the chime unreachable for away users
-      // on `osNotifications: all` (user report 2026-10-13).
-      if (result.stopReason !== "cancelled") {
-        if (!hidden) {
-          // 用户回合：照旧「iFlow 已完成本轮回复」+ done 音（见 announceCue
-          // 的可见信号对称规则）。
-          this.announceTurnDone(vscode.l10n.t("iFlow 已完成本轮回复"));
-        } else if (reportTurn) {
-          // 主会话汇报回合：主 Agent 读完子会话结果并汇报回来，那是主会话
-          // 真实的收尾工作，用**独立事件** superReport + 常规 done 音 —— 与
-          // 单个子会话收尾（childDone + child 音）明确分开。
-          // 接管态下无 awaiter 的最终汇报已把正文（含状态抬头）投给 QQ，
-          // 不再重复发一句纯状态文案；其余情形照旧走完成提示。
-          if (!takeoverReportSent) {
-            this.announceSuperReport(vscode.l10n.t("主会话已汇报超流体结果"));
-          }
-        }
-        // 其余 hidden 回合（动作回执 / 被改道用户消息补投）**完全静音**：
-        // 那是宿主自己的记账回合，转录里没有用户气泡，也不对应任何新事件。
-        // 单个子会话的完成提示挂在状态迁移上（syncChildSettledAnnouncements）。
-      }
-      this.persistTranscriptSafely();
-      void this.touchActiveSession();
-      // Turn-end proactive compression (see maybeAutoCompressOnIdle): a user
-      // Stop (cancelled) skips it — the user is steering, and firing a
-      // compress turn right after they pressed Stop reads as "won't stop".
-      // Awaited so a queued next message rides the SMALLER context.
-      let autoCompressed = false;
-      if (result.stopReason !== "cancelled") {
-        autoCompressed = await this.maybeAutoCompressOnIdle(promptSessionId);
-      }
-      // Turn-end follow-up (ONE merged request: AI title + next-step chips +
-      // memory candidates; silent on failure, fire-and-forget so it never
-      // delays the queue). The housekeeping discipline still applies to the
-      // conversation-derived tasks: a compression turn — typed `/compress` or
-      // a turn-end auto-compress — must not seed 下一步 chips or memory
-      // candidates from housekeeping chatter (2026-10-19 report: chips like
-      // "查看压缩结果" after a compress turn). The batch is fired AFTER the
-      // auto-compress decision on purpose: pre-fold firing burned a call whose
-      // anchor the compression fold invalidates anyway.
-      if (promptSessionId && result.stopReason !== "cancelled") {
-        void this.runTurnFollowup(promptSessionId, {
-          allowTitle: true,
-          // QQ 消息是外部渠道内容：绝不从中提炼「下一步」或写入自动记忆
-          // （记忆会进后续系统提示）。标题只是本地会话标签，不涉安全边界。
-          conversationTasks: !qqTurn && !isCompressTurn && !autoCompressed,
+    }
+    // M3 P0-1: snapshot the workspace BEFORE the agent runs so this turn's
+    // file changes are revertible. Awaited — a parallel capture would race
+    // the agent's writes and bake them into the "before" snapshot. Best
+    // effort: a partial capture never blocks the prompt. Host-driven turns
+    // (Super Agent reports) skip it: they change no files, and a snapshot
+    // per report would tax every child-session completion.
+    if (!internal && !hidden) {
+      const afterUser = this.store.getState().blocks;
+      const userIndex = afterUser.length - 1;
+      const userBlockId = afterUser[userIndex]?.id;
+      const sha = await this.captureWorkspaceSnapshot(promptSessionId, fullText);
+      if (userBlockId) {
+        const turnIndex = afterUser
+          .slice(0, userIndex + 1)
+          .filter((b) => b.kind === "user").length - 1;
+        this.recordCheckpoint(promptSessionId, {
+          userBlockId,
+          turnIndex,
+          sha,
+          createdAt: Date.now(),
+          partial: sha === null,
+          label: checkpointLabelFromText(fullText),
         });
       }
-      // M2 P0-3: the turn settled — the idle slot is free, feed it the next
-      // queued message (no-op when the queue is empty). A user Stop
-      // (cancelled) also drains: Stop interrupts the CURRENT turn, the queue
-      // keeps steering (roadmap Steer semantics).
-      void this.dispatchQueue();
-      // 主会话空闲了 → 统一仲裁 5 条自动回合队列（汇报 / 动作回执 / 被改道
-      // 消息 / 纠错 / 合并），按明确优先级 + 轮转每拍取一条队列投出（该队列
-      // 沿用既有顺序投递语义）。剩下的交给下一次仲裁或心跳 —— 任一队列卡住
-      // 都不会挡死其余。
-      void this.drainSuperAutoTurns();
-      this.refreshSuperWaitHeartbeat();
-      if (this.superHost.hasSuperWork()) this.ensureSuperHeartbeat();
-    } catch (error) {
-      if (!internal) this.superHost.currentTurnAttachments = null;
-      // Any failure exit also closes the stop window: an error banner must not
-      // coexist with a Stop button frozen on 「正在停止…」.
-      this.endStopWindow();
-      // A3: the panel was disposed mid-flight — the store is gone, so there
-      // is nothing to mark and nothing to persist.
-      if (this.disposed) {
-        this.log.info(`prompt dropped after dispose: ${errorMessage(error)}`);
-        releaseLane();
-        return false;
-      }
-      // Session replaced mid-flight (profile switch cancels the in-flight
-      // prompt): the rejection lands after the fresh state is in place, so
-      // the old turn's failure must not mark the new session errored — and
-      // persistActiveTranscript would serialize the emptied blocks over the
-      // NEW session's file. Drop everything but the log line.
-      if (this.store.getState().sessionId !== promptSessionId) {
-        this.log.info(`prompt failed after session switch — dropped (session replaced)`);
-        releaseLane();
-        return false;
-      }
-      // R1 (final): prompts run without a timeout — failures here are real
-      // errors (CLI died, connection closed), not slow turns. Long turns are
-      // stopped by the user via Stop (`session/cancel`).
-      // The banner shows the extracted message; the log gets the full
-      // envelope + recent CLI stderr so "[object Object]-shaped" failures
-      // remain diagnosable from the Output panel.
-      this.log.error(`prompt failed: ${this.formatErrorForLog(error)}`);
-      this.store.markError(errorMessage(error));
-      // Policy 2026-10-16 (user restated): OS reminders exist for exactly the
-      // blocking-card triggers — question/approval card displayed — plus turn
-      // completion. A failed turn keeps its in-panel banner (markError above) +
-      // the error chime (postSound below) but earns no system toast.
-      // M2 P0-3: a real failure pauses auto-dispatch — every queued message
-      // would hit the same broken endpoint/CLI. The composer's queue strip
-      // shows 继续/清空; dispatch resumes on `queueAction: resume`.
-      this.pauseQueueOnError();
-      // Errored-turn rescue: the completion-time persist never runs for a
-      // failed prompt, so whatever streamed before the failure exists only in
-      // memory. Write it now or a restart / profile switch loses it for good.
-      this.persistTranscriptSafely();
-      void this.touchActiveSession();
-      this.postSound("error");
-      releaseLane();
+    }
+    const prompt: ContentBlock[] = slashFirst
+      ? [{ type: "text", text: typedText }]
+      : [{ type: "text", text: promptText }];
+    // slash 回合：看板摘要 / 上下文 / 图片说明 / 附件清单跟随在命令之后。
+    if (slashFirst && slashRestBlock) prompt.push({ type: "text", text: slashRestBlock });
+    for (const img of images ?? []) {
+      prompt.push({ type: "image", data: img.data, mimeType: img.mimeType });
+    }
+    // 效率开关：档位变化时在本轮末尾追加一段档位块（仅真实用户回合）。
+    // CLI 只按 `prompt[0]` 判定 slash 指令，末尾追加文本块不影响命令识别。
+    // 宿主驱动的回合（internal 家务 / hidden 汇报回灌）不消耗档位变化：
+    // 否则用户的下一条真实消息反而拿不到规则，而一次汇报轮把它带走了。
+    // `/compress` 同理 —— promptWithRetry 会把整份 prompt 换成 `/compress`。
+    if (!internal && !hidden && !isCompressTurn) {
+      this.appendEfficiencyBlock(prompt, promptSessionId);
+    }
+    // 最终汇报轮的 assistant 文本锚点：与 injectQqMainTurn 同口径（可见
+    // text 块、排除 system），轮末只取基线之后的文本，避免把上一轮内容
+    // 当成本轮结论回给 QQ。除了 id 还要记下锚块**当前文本长度**：hidden
+    // 回合没有 user 块边界，流式正文会被并进这个块且 id 不变，只按 id
+    // slice 会整段漏掉（2026-11-19 空摘要回归）。
+    let finalReportAnchorId: string | undefined;
+    let finalReportAnchorLen = 0;
+    let finalReportFallbackCount = 0;
+    if (finalReport) {
+      const visible = this.store.getState().blocks.filter(
+        (block) => block.kind === "text" && !block.system,
+      );
+      finalReportFallbackCount = visible.length;
+      const anchor = visible[visible.length - 1];
+      finalReportAnchorId = anchor?.id;
+      finalReportAnchorLen = anchor?.kind === "text" ? anchor.text.length : 0;
+    }
+    return { client, promptSessionId, prompt, finalReportAnchorId, finalReportAnchorLen, finalReportFallbackCount };
+  }
+
+  /** Phase: settle a completed turn. False means sendPrompt must return false. */
+  private async settleTurn(input: {
+    promptSessionId: string; result: PromptResponse;
+    internal: boolean; hidden: boolean; reportTurn: boolean;
+    finalReport: boolean; finalFallbackText: string | undefined;
+    finalReportAnchorId: string | undefined; finalReportAnchorLen: number;
+    finalReportFallbackCount: number; qqTurn: boolean; isCompressTurn: boolean;
+  }): Promise<boolean> {
+    const { promptSessionId, result, internal, hidden, reportTurn, finalReport, finalFallbackText, finalReportAnchorId, finalReportAnchorLen, finalReportFallbackCount, qqTurn, isCompressTurn } = input;
+    // 本轮已结束：委派指令只在流式期间出现，之后不该再把旧附件带给新子会话。
+    if (!internal) this.superHost.currentTurnAttachments = null;
+    // Session replaced mid-flight (新会话/profile switch cancelled the
+    // in-flight turn): the completion must not settle the NEW session's
+    // state (or overwrite its usage estimate) — drop like the catch path.
+    if (this.store.getState().sessionId !== promptSessionId) {
+      this.log.info(`prompt completed after session switch — dropped (session replaced)`);
       return false;
     }
-    releaseLane();
+    this.store.promptCompleted(result.stopReason, result.usage);
+    // The turn settled (cancelled included) — the host-owned stop window is
+    // over; the Stop button must leave 「正在停止…」 on this same push.
+    this.endStopWindow();
+    // QQ 最终回执：pendingCount=0 的汇报汇总轮收尾后，把本轮 assistant 文本
+    // 作为等待中的 QQ 任务的真正答复回传（fire-and-forget，不挡回合收尾）。
+    // 锚点失效（转录被清空/重排）时按「回合开始时的块数」切片取本轮新增文本；
+    // 切片为空则由 finalFallbackText（子会话汇报正文）接管 —— 绝不静默放弃，
+    // 那会让 awaiter 一直挂到空缓存补发、最终只发一句占位文案。
+    let takeoverReportSent = false;
+    if (finalReport && result.stopReason !== "cancelled") {
+      const { text: answer } = this.extractQqTurnTextFromAnchor(
+        finalReportAnchorId,
+        finalReportAnchorLen,
+        finalReportFallbackCount,
+      );
+      // 有 QQ awaiter 时任务通道会投递真实正文；本地发起的任务没有 QQ 归属，
+      // 那条通道找不到任何任务 —— 此时改由接管态的绑定者私聊补投正文。
+      const awaitedHere = [...this.qqHost.qqMainFinalAwaiters.values()].includes(promptSessionId);
+      const takeoverActive = this.qqHost.qqTakeoverActive;
+      // 纯可观测：无论是否补投都留一条决策快照，供 QQ 归档事后核对
+      // 「这一轮为什么没投正文 / 投给了谁」。fire-and-forget，不影响回合收尾。
+      void this.appendQqArchiveEvent("takeover_report_decision", undefined, {
+        source: "final-report",
+        sessionId: promptSessionId,
+        awaitedHere,
+        takeoverActive,
+        stopReason: result.stopReason,
+        injectedTaskPresent: this.qqInjectedTaskId !== null,
+        supplemented: !awaitedHere && takeoverActive,
+        answerChars: answer.length,
+      });
+      void this.deliverQqMainFinalAnswer(
+        promptSessionId,
+        answer,
+        result.stopReason,
+        undefined,
+        finalFallbackText,
+      );
+      // 本地发起的任务（qqInjectedTaskId === null）即使残留 awaiter，正文也只到
+      // completeMainFinalAnswer 任务通道、私聊看不到，必须补投。QQ 注入回合由
+      // forwardTakeoverReport 内部 `qqInjectedTaskId !== null` 守卫(3347)跳过，不会重复。
+      if (
+        (!awaitedHere || this.qqInjectedTaskId === null) &&
+        takeoverActive
+      ) {
+        this.forwardTakeoverReport(answer, finalFallbackText, {
+          awaitedHere,
+          stopReason: result.stopReason,
+        });
+        takeoverReportSent = true;
+      }
+      if (!takeoverReportSent && this.qqHost.qqTakeoverActive) {
+        void this.appendQqArchiveEvent("takeover_report_forward_skipped", undefined, {
+          awaitedHere,
+          takeoverActive: this.qqHost.qqTakeoverActive,
+          injectedTaskId: this.qqInjectedTaskId,
+          promptSessionId,
+          answerChars: answer.trim().length,
+          fallbackChars: sanitizeQqReportFallback(finalFallbackText).length,
+          awaitingTaskIds: [...this.qqHost.qqMainFinalAwaiters.entries()]
+            .filter(([, owner]) => owner === promptSessionId)
+            .map(([taskId]) => taskId),
+          stopReason: result.stopReason,
+        });
+      }
+    }
+    // 回合收尾：复核动作围栏 —— 回合都结束了还停在未闭合围栏上，说明这个
+    // 动作块永远不会被执行。旧实现对此完全静默（零日志、零 toast）。
+    this.superHost.auditSuperActionsAtSettle();
+    // Completion cue, but a user stop/cancel stays silent. The chime is the
+    // universal cue (postSound); the native toast is the ADDITIVE
+    // away-notification (M1 P0-5) with its own gate — no longer mutually
+    // exclusive, the exclusivity made the chime unreachable for away users
+    // on `osNotifications: all` (user report 2026-10-13).
+    if (result.stopReason !== "cancelled") {
+      if (!hidden) {
+        // 用户回合：照旧「iFlow 已完成本轮回复」+ done 音（见 announceCue
+        // 的可见信号对称规则）。
+        this.announceTurnDone(vscode.l10n.t("iFlow 已完成本轮回复"));
+      } else if (reportTurn) {
+        // 主会话汇报回合：主 Agent 读完子会话结果并汇报回来，那是主会话
+        // 真实的收尾工作，用**独立事件** superReport + 常规 done 音 —— 与
+        // 单个子会话收尾（childDone + child 音）明确分开。
+        // 接管态下无 awaiter 的最终汇报已把正文（含状态抬头）投给 QQ，
+        // 不再重复发一句纯状态文案；其余情形照旧走完成提示。
+        if (!takeoverReportSent) {
+          this.announceSuperReport(vscode.l10n.t("主会话已汇报超流体结果"));
+        }
+      }
+      // 其余 hidden 回合（动作回执 / 被改道用户消息补投）**完全静音**：
+      // 那是宿主自己的记账回合，转录里没有用户气泡，也不对应任何新事件。
+      // 单个子会话的完成提示挂在状态迁移上（syncChildSettledAnnouncements）。
+    }
+    this.persistTranscriptSafely();
+    void this.touchActiveSession();
+    // Turn-end proactive compression (see maybeAutoCompressOnIdle): a user
+    // Stop (cancelled) skips it — the user is steering, and firing a
+    // compress turn right after they pressed Stop reads as "won't stop".
+    // Awaited so a queued next message rides the SMALLER context.
+    let autoCompressed = false;
+    if (result.stopReason !== "cancelled") {
+      autoCompressed = await this.maybeAutoCompressOnIdle(promptSessionId);
+    }
+    // Turn-end follow-up (ONE merged request: AI title + next-step chips +
+    // memory candidates; silent on failure, fire-and-forget so it never
+    // delays the queue). The housekeeping discipline still applies to the
+    // conversation-derived tasks: a compression turn — typed `/compress` or
+    // a turn-end auto-compress — must not seed 下一步 chips or memory
+    // candidates from housekeeping chatter (2026-10-19 report: chips like
+    // "查看压缩结果" after a compress turn). The batch is fired AFTER the
+    // auto-compress decision on purpose: pre-fold firing burned a call whose
+    // anchor the compression fold invalidates anyway.
+    if (promptSessionId && result.stopReason !== "cancelled") {
+      void this.runTurnFollowup(promptSessionId, {
+        allowTitle: true,
+        // QQ 消息是外部渠道内容：绝不从中提炼「下一步」或写入自动记忆
+        // （记忆会进后续系统提示）。标题只是本地会话标签，不涉安全边界。
+        conversationTasks: !qqTurn && !isCompressTurn && !autoCompressed,
+      });
+    }
+    // M2 P0-3: the turn settled — the idle slot is free, feed it the next
+    // queued message (no-op when the queue is empty). A user Stop
+    // (cancelled) also drains: Stop interrupts the CURRENT turn, the queue
+    // keeps steering (roadmap Steer semantics).
+    void this.dispatchQueue();
+    // 主会话空闲了 → 统一仲裁 5 条自动回合队列（汇报 / 动作回执 / 被改道
+    // 消息 / 纠错 / 合并），按明确优先级 + 轮转每拍取一条队列投出（该队列
+    // 沿用既有顺序投递语义）。剩下的交给下一次仲裁或心跳 —— 任一队列卡住
+    // 都不会挡死其余。
+    void this.drainSuperAutoTurns();
+    this.refreshSuperWaitHeartbeat();
+    if (this.superHost.hasSuperWork()) this.ensureSuperHeartbeat();
     return true;
   }
+
+  /** Phase: classify and report a failed turn; always returns false for sendPrompt. */
+  private handlePromptError(error: unknown, internal: boolean, promptSessionId: string | null, releaseLane: () => void): boolean {
+    if (!internal) this.superHost.currentTurnAttachments = null;
+    // Any failure exit also closes the stop window: an error banner must not
+    // coexist with a Stop button frozen on 「正在停止…」.
+    this.endStopWindow();
+    // A3: the panel was disposed mid-flight — the store is gone, so there
+    // is nothing to mark and nothing to persist.
+    if (this.disposed) {
+      this.log.info(`prompt dropped after dispose: ${errorMessage(error)}`);
+      releaseLane();
+      return false;
+    }
+    // Session replaced mid-flight (profile switch cancels the in-flight
+    // prompt): the rejection lands after the fresh state is in place, so
+    // the old turn's failure must not mark the new session errored — and
+    // persistActiveTranscript would serialize the emptied blocks over the
+    // NEW session's file. Drop everything but the log line.
+    if (this.store.getState().sessionId !== promptSessionId) {
+      this.log.info(`prompt failed after session switch — dropped (session replaced)`);
+      releaseLane();
+      return false;
+    }
+    // R1 (final): prompts run without a timeout — failures here are real
+    // errors (CLI died, connection closed), not slow turns. Long turns are
+    // stopped by the user via Stop (`session/cancel`).
+    // The banner shows the extracted message; the log gets the full
+    // envelope + recent CLI stderr so "[object Object]-shaped" failures
+    // remain diagnosable from the Output panel.
+    this.log.error(`prompt failed: ${this.formatErrorForLog(error)}`);
+    this.store.markError(errorMessage(error));
+    // Policy 2026-10-16 (user restated): OS reminders exist for exactly the
+    // blocking-card triggers — question/approval card displayed — plus turn
+    // completion. A failed turn keeps its in-panel banner (markError above) +
+    // the error chime (postSound below) but earns no system toast.
+    // M2 P0-3: a real failure pauses auto-dispatch — every queued message
+    // would hit the same broken endpoint/CLI. The composer's queue strip
+    // shows 继续/清空; dispatch resumes on `queueAction: resume`.
+    this.pauseQueueOnError();
+    // Errored-turn rescue: the completion-time persist never runs for a
+    // failed prompt, so whatever streamed before the failure exists only in
+    // memory. Write it now or a restart / profile switch loses it for good.
+    this.persistTranscriptSafely();
+    void this.touchActiveSession();
+    this.postSound("error");
+    releaseLane();
+    return false;
+  }
+
 
   /**
    * Resolve a `/skill <name> …` invocation into the text the agent receives:
