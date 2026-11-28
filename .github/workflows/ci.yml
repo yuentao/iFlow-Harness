@@ -39,11 +39,7 @@ jobs:
       - name: Lint dependencies
         run: npm run lint:deps
 
-      # Report-only audit: the repo currently has 8 unresolved high findings,
-      # so making this blocking would turn CI red immediately.
-      # TODO: 待依赖升级后改为阻断 (remove continue-on-error once deps are bumped).
-      - name: Audit dependencies (report-only)
-        continue-on-error: true
+      - name: Audit dependencies
         run: npm audit --audit-level=high
 
       # v8 插桩会拖慢少量计时敏感的异步用例，这里只在 CI 覆盖率步骤放宽
