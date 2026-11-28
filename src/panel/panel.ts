@@ -89,6 +89,7 @@ import { UsageProvenanceService, type AiMetadataStampEntry, type UsageOverridesC
 import { SessionPersistenceService, TranscriptWriteFailureTracker, type PersistedTranscript } from "./session-persistence.js";
 import { CheckpointService } from "./checkpoint-service.js";
 import { SessionRestoreService, type RestoreOutcome } from "./session-restore.js";
+import { WEBVIEW_ROUTES, type WebviewRouteCtx, type WebviewRouteHandler } from "./panel-routes.js";
 import { SuperAgentHost } from "./super-agent-host.js";
 import {
   clampMaxConcurrentSuperSessions,
@@ -2850,9 +2851,9 @@ export class ChatPanel implements vscode.Disposable {
     // `qqConfigAction`（连测试 / 解绑 / 扫码三动作）是 webview→host 命令；
     // 它历史上只声明在 HostToWebview 上（方向写反），Wave3-C2 已在
     // WebviewToHost 补上声明，「修正消息方向」这次又把 HostToWebview 上的
-    // 误声明移除，下面 switch 里的 `case "qqConfigAction"` 是类型检查过的
+    // 误声明移除，路由表里的 `qqConfigAction` 条目是类型检查过的
     // 正规通道。这段运行时形状守卫保留，兼容尚未重建、仍按旧声明发送的
-    // 旧 webview（先于 switch 命中，行为与原先一致）。配对码动作已随授权
+    // 旧 webview（先于路由表命中，行为与原先一致）。配对码动作已随授权
     // 模型改造移除，旧 webview 发来会被静默丢弃。
     const qqAction = (msg as { type?: unknown; action?: unknown });
     if (
@@ -2866,117 +2867,29 @@ export class ChatPanel implements vscode.Disposable {
       await this.handleQqConfigAction(qqAction.action);
       return;
     }
-    // 阶段 7（行为不变等价重构）：消息路由按职责拆到 4 个分域分派函数。
-    // 本 switch 只做域选择；每个 case 的处理代码逐字保留在对应分派函数内。
-    // test/panel-message-routing.test.ts 固化了全部 case 类型的完整清单。
-    switch (msg.type) {
-      // --- 会话 / 宿主通用（含设置、MCP、资源、记忆、附件、模型与 Profile） ---
-      case "ready":
-      case "sendPrompt":
-      case "queueAction":
-      case "resolveContext":
-      case "cancel":
-      case "compressNow":
-      case "newSession":
-      case "setModel":
-      case "setThink":
-      case "openLocation":
-      case "openExternal":
-      case "runInTerminal":
-      case "searchFiles":
-      case "setSessionRoots":
-      case "stageFiles":
-      case "pickAttachments":
-      case "pickDefaultWorkspace":
-      case "openImage":
-      case "saveAuth":
-      case "clearAuth":
-      case "activateProfile":
-      case "deleteProfile":
-      case "setOnboardingDismissed":
-      case "loadSession":
-      case "deleteSession":
-      case "setSessionFlags":
-      case "renameSession":
-      case "refreshAuth":
-      case "refreshModels":
-      case "refreshSuperProfileModels":
-      case "restartCli":
-      case "openSettings":
-      case "setHostSettings":
-      case "setContextWindowOverrides":
-      case "listMcpServers":
-      case "saveMcpServers":
-      case "mcpStatus":
-      case "fetchModelMetadata":
-      case "cancelModelMetadata":
-      case "listAssets":
-      case "readAsset":
-      case "saveAsset":
-      case "createAsset":
-      case "deleteAsset":
-      case "generateAsset":
-      case "listMemory":
-      case "readMemoryFile":
-      case "saveMemoryFile":
-      case "appendMemoryFact":
-      case "deleteMemoryFacts":
-      case "createProjectMemory":
-      case "applyMemoryCandidates":
-      case "dismissMemoryCandidates":
-      case "curateMemoryNow":
-      case "openMemoryFile":
-      case "generateKnowledge":
-      case "setKnowledgeInjection":
-      case "openKnowledgeFile":
-      case "regenerate":
-      case "deleteUserMessage":
-      case "editAndResend":
-      case "exportSession":
-      case "enhancePrompt":
-      case "cancelEnhance":
-      case "toastAction":
-      case "exportToolOutput":
-        await this.handleSessionMessage(msg);
-        break;
-      // --- 审批 / 提问 / Plan / diff 回退确认 ---
-      case "respondApproval":
-      case "answerQuestions":
-      case "respondProfileSwitch":
-      case "revertTool":
-      case "applyHunkSelection":
-      case "restoreCheckpoint":
-      case "requestTurnChanges":
-      case "revertTurnFile":
-      case "openDiff":
-      case "togglePlanItem":
-        await this.handleApprovalMessage(msg);
-        break;
-      // --- Super Agent 看板 / 动作 ---
-      case "stopSubagent":
-      case "superAgent":
-      case "superRetryWave":
-      case "superRetryFailed":
-      case "requestSuperResidueList":
-      case "superResidueHandle":
-      case "respondSuperResidueConfirm":
-        await this.handleSuperMessage(msg);
-        break;
-      // --- QQ ---
-      case "qqSettingsPatch":
-      case "qqTaskAction":
-      case "qqConfigAction":
-      case "qqUserAction":
-      case "qqManagedSetup":
-      case "qqTakeover":
-        await this.handleQqMessage(msg);
-        break;
-      default:
+    // 阶段 8（行为不变等价重构）：用穷尽路由表替代原 switch。4 个分域方法
+    // 与其内部处理逻辑逐字保留；本表只决定「哪个域处理哪个 wire 类型」，
+    // 由类型层保证 WebviewToHost 的每个 type 都有归属，消除双列表漂移。
+    // test/panel-message-routing.test.ts 固化了表 key 与全部 wire type 的对账。
+    const routes: Partial<Record<WebviewToHost["type"], WebviewRouteHandler>> = WEBVIEW_ROUTES;
+    const ctx: WebviewRouteCtx = {
+      session: (m) => this.handleSessionMessage(m),
+      approval: (m) => this.handleApprovalMessage(m),
+      superAgent: (m) => this.handleSuperMessage(m),
+      qq: (m) => this.handleQqMessage(m),
+      warnUnknown: (m) => {
         // C10: version-mismatch tripwire — a webview built from a different
-        // commit can send message kinds this host does not know; without a
-        // default they would be dropped silently.
-        this.log.warn(`webview → host: unknown message type "${(msg as { type?: string }).type}"`);
-        break;
+        // commit can send message kinds this host does not know; without the
+        // fallback they would be dropped silently.
+        this.log.warn(`webview → host: unknown message type "${(m as { type?: string }).type}"`);
+      },
+    };
+    const handler = routes[msg.type];
+    if (handler) {
+      await handler(ctx, msg);
+    } else {
+      // 真正未知的 type（version mismatch / 旧 webview）：保持原 default 行为。
+      ctx.warnUnknown(msg);
     }
   }
 
