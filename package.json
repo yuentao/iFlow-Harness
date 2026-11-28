@@ -150,7 +150,11 @@
         },
         "iflow.theme": {
           "type": "string",
-          "enum": ["auto", "light", "dark"],
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
           "default": "auto",
           "description": "%iflow.configuration.theme.description%"
         },
@@ -444,7 +448,11 @@
               "supportedReasoningLevels": {
                 "type": "array",
                 "items": {
-                  "enum": ["low", "medium", "high"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
                 },
                 "description": "Reasoning levels the model supports (default: low/medium/high)"
               },
@@ -453,38 +461,65 @@
                 "description": "Thinking-token ceiling (0 = CLI default)"
               }
             },
-            "required": ["pattern", "supportsThinking"]
+            "required": [
+              "pattern",
+              "supportsThinking"
+            ]
           },
           "default": [
             {
               "pattern": "^o[134]",
               "supportsThinking": true,
-              "supportedReasoningLevels": ["low", "medium", "high"]
+              "supportedReasoningLevels": [
+                "low",
+                "medium",
+                "high"
+              ]
             },
             {
               "pattern": "deepseek-(r1|reasoner)",
               "supportsThinking": true,
-              "supportedReasoningLevels": ["low", "medium", "high"]
+              "supportedReasoningLevels": [
+                "low",
+                "medium",
+                "high"
+              ]
             },
             {
               "pattern": "gemini-[2-9]",
               "supportsThinking": true,
-              "supportedReasoningLevels": ["low", "medium", "high"]
+              "supportedReasoningLevels": [
+                "low",
+                "medium",
+                "high"
+              ]
             },
             {
               "pattern": "^qwen3",
               "supportsThinking": true,
-              "supportedReasoningLevels": ["low", "medium", "high"]
+              "supportedReasoningLevels": [
+                "low",
+                "medium",
+                "high"
+              ]
             },
             {
               "pattern": "kimi-k2\\.5",
               "supportsThinking": true,
-              "supportedReasoningLevels": ["low", "medium", "high"]
+              "supportedReasoningLevels": [
+                "low",
+                "medium",
+                "high"
+              ]
             },
             {
               "pattern": "grok-[34]",
               "supportsThinking": true,
-              "supportedReasoningLevels": ["low", "medium", "high"]
+              "supportedReasoningLevels": [
+                "low",
+                "medium",
+                "high"
+              ]
             }
           ],
           "description": "%iflow.configuration.thinkingModelRules.description%"
@@ -558,7 +593,10 @@
         },
         "iflow.memoryMaintenanceStrategy": {
           "type": "string",
-          "enum": ["report", "apply"],
+          "enum": [
+            "report",
+            "apply"
+          ],
           "default": "report",
           "description": "%iflow.configuration.memoryMaintenanceStrategy.description%"
         },
@@ -632,6 +670,7 @@
     "typecheck:webview": "tsc -p webview/tsconfig.json --noEmit",
     "typecheck:test": "tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "lint:deps": "knip",
     "harness": "node scripts/harness.mjs",
     "probe:memory": "node test/fixtures/probe-memory.mjs",
@@ -647,7 +686,9 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@types/vscode": "1.90.0",
+    "@types/ws": "^8.18.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "@vitest/coverage-v8": "^5.0.0",
     "@vscode/vsce": "^3.9.2",
     "esbuild": "^0.28.2",
     "jsdom": "^30.0.1",
@@ -655,8 +696,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.2.2",
-    "vitest": "^5.0.0",
-    "@types/ws": "^8.18.0"
+    "vitest": "^5.0.0"
   },
   "dependencies": {
     "dompurify": "^3.4.14",

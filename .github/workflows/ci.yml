@@ -46,8 +46,18 @@ jobs:
         continue-on-error: true
         run: npm audit --audit-level=high
 
-      - name: Test
-        run: npm test
+      # v8 插桩会拖慢少量计时敏感的异步用例，这里只在 CI 覆盖率步骤放宽
+      # 单次用例超时；vitest.config.ts 的 testTimeout/hookTimeout 保持 5000ms。
+      - name: Test with coverage
+        run: npm run test:coverage -- --testTimeout=20000
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov-${{ matrix.os }}
+          path: coverage/lcov.info
+          if-no-files-found: warn
 
       - name: Build (host + webview)
         run: npm run build
