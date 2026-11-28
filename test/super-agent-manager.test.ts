@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, vi } from "vitest";
+import { describe, it, expect, afterAll, beforeAll, vi } from "vitest";
 
 // 本文件跑真实 git（建仓 / worktree / 自动集成），在 CI runner 与全量并发下
 // 单个用例可能跑十几秒。按文件放宽超时，不动全局 testTimeout。
@@ -15,7 +15,11 @@ import {
   SUPER_PENDING_TIMEOUT_MS,
   SUPER_TEXT_MAX_CHARS,
 } from "../src/panel/super-agent.js";
-import { externalSuperWorktreeRoot, superWorktreeRoot } from "../src/panel/worktree.js";
+import {
+  setSuperWorktreeRootForTests,
+  superRepoKey,
+  superWorktreeRoot,
+} from "../src/panel/worktree.js";
 import { loadPrompt } from "../prompts/index.js";
 import type { AcpClient, AcpClientCallbacks } from "../src/acp/client.js";
 import type { ContentBlock, McpServer, UserQuestion } from "../src/acp/protocol.js";
@@ -29,6 +33,17 @@ import {
 import type { Block } from "../shared/messages.js";
 
 const roots: string[] = [];
+
+/**
+ * 测试专用 worktree 根：管理器 `spawn()` 经 `worktreePathFor` 建 worktree，
+ * 不注入时会回退到真实的 `~/.iflow/super/worktrees/<repoKey>`（homedir 无界
+ * 增长）。统一改到 mkdtemp 临时根，`afterAll` 恢复钩子并删除。
+ */
+const testWorktreeRoot = mkdtempSync(path.join(tmpdir(), "iflow-super-wt-root-"));
+
+beforeAll(() => {
+  setSuperWorktreeRootForTests((repo) => path.join(testWorktreeRoot, superRepoKey(repo)));
+});
 
 function git(cwd: string, ...args: string[]): void {
   execFileSync("git", args, { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -386,7 +401,15 @@ async function until(predicate: () => boolean, timeoutMs = 15_000): Promise<void
 }
 
 afterAll(() => {
+  setSuperWorktreeRootForTests(null);
   for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  // worktree 临时根里的目录可能刚被 git / 子进程退出、句柄尚未释放，Windows 上
+  // 会 EPERM；逐个尽力删，删不净的留给系统临时目录回收，不让 afterAll 变红。
+  try {
+    rmSync(testWorktreeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {
+    // 残留不影响断言。
+  }
 });
 
 describe("super agent · 编排", () => {
@@ -2327,12 +2350,12 @@ describe("super agent · 准备阶段抛错也要回收并发槽位", () => {
 
   it("隔离目录建不出来：会话记为失败，槽位归还给排队的那个", async () => {
     const repo = makeRepo();
-    // worktree 根默认已挪到主仓外的兄弟目录，只占住主仓内的 `.iflow` 拦不住它。
-    // 把真实根也占成普通文件 → createWorktree 落成 ENOTDIR；退回主仓内目录隔离
-    // 时又撞上被占住的 `.iflow`，prepare 抛错，会话如实记失败并归还槽位。
-    const externalRoot = externalSuperWorktreeRoot(repo);
-    writeFileSync(externalRoot, "not a directory\n", "utf8");
-    roots.push(externalRoot); // afterAll 一并清理这个临时文件
+    // 测试注入后 worktree 根落在 mkdtemp 临时目录下（superWorktreeRoot 的返回值）。
+    // 把它占成普通文件 → createWorktree 的 mkdir 落成 ENOTDIR；退回主仓内目录
+    // 隔离时又撞上被占住的 `.iflow`，prepare 抛错，会话如实记失败并归还槽位。
+    const blockedRoot = superWorktreeRoot(repo);
+    writeFileSync(blockedRoot, "not a directory\n", "utf8");
+    roots.push(blockedRoot); // afterAll 一并清理这个临时文件
     writeFileSync(path.join(repo, ".iflow"), "not a directory\n", "utf8");
     const harness = makeManager(
       repo,
