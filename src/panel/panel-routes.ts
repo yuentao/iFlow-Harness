@@ -35,7 +35,6 @@ const toSession = (ctx: WebviewRouteCtx, msg: WebviewToHost): Promise<void> => c
 const toApproval = (ctx: WebviewRouteCtx, msg: WebviewToHost): Promise<void> => ctx.approval(msg);
 const toSuperAgent = (ctx: WebviewRouteCtx, msg: WebviewToHost): Promise<void> => ctx.superAgent(msg);
 const toQq = (ctx: WebviewRouteCtx, msg: WebviewToHost): Promise<void> => ctx.qq(msg);
-const toWarn = (ctx: WebviewRouteCtx, msg: WebviewToHost): void => ctx.warnUnknown(msg);
 
 /**
  * 唯一路由来源。key 集合严格等于 WebviewToHost["type"]：
@@ -43,9 +42,9 @@ const toWarn = (ctx: WebviewRouteCtx, msg: WebviewToHost): void => ctx.warnUnkno
  *  - 多一个 key → 对象字面量多余属性检查报错；
  *  - 类型被擦除后漏项 → 下方 `assertAllWebviewTypesRouted` 与单测兜底。
  *
- * `setCodeContext` 虽声明在 WebviewToHost，但实际只在 Host→Webview 方向使用
- * （panel.ts 的 postToWebview），wire 类型本次不改；它沿用原 default 的告警
- * 行为，保证从 webview 误发时行为与改造前逐字一致。
+ * `setCodeContext` 只走 Host→Webview（见 shared/messages.ts 的 HostToWebview），
+ * 不属于 WebviewToHost；旧 webview 误发时仍由 panel.ts 的 default 分支告警，
+ * 行为与改造前一致。
  */
 export const WEBVIEW_ROUTES = {
   // --- 会话 / 宿主通用（含设置、MCP、资源、记忆、附件、模型与 Profile） ---
@@ -144,9 +143,6 @@ export const WEBVIEW_ROUTES = {
   qqUserAction: toQq,
   qqManagedSetup: toQq,
   qqTakeover: toQq,
-
-  // --- 仅 Host→Webview 方向使用；webview 误发时保持原 default 告警行为 ---
-  setCodeContext: toWarn,
 } satisfies Record<WebviewToHost["type"], WebviewRouteHandler>;
 
 /** 运行时可枚举的路由键清单（类型擦除后仍可与显式数组对账）。 */
