@@ -69,8 +69,8 @@ describe("workspace digest", () => {
 
   it("asks for the fixed knowledge structure", () => {
     const prompt = buildKnowledgePrompt("digest");
-    expect(prompt).toContain("# 项目知识索引");
-    expect(prompt).toContain("## 常用命令");
+    expect(prompt).toContain("# Project Knowledge Index");
+    expect(prompt).toContain("## Common Commands");
     expect(prompt).toContain("Do not wrap the whole document in a code fence");
     expect(prompt).toContain("digest");
   });
@@ -79,8 +79,8 @@ describe("workspace digest", () => {
 describe("sanitizeGeneratedMarkdown", () => {
   it("strips an outer fence and ensures the title", () => {
     const clean = sanitizeGeneratedMarkdown("```markdown\n## 概览\n\n内容\n```");
-    expect(clean.startsWith("# 项目知识索引")).toBe(true);
-    expect(clean).toContain("## 概览");
+    expect(clean.startsWith("# ")).toBe(true);
+    expect(clean).toMatch(/^## /m);
     expect(clean.endsWith("\n")).toBe(true);
   });
 

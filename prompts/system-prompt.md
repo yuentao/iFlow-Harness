@@ -168,15 +168,15 @@ When you need to see code, inspect logs, run a check or verify a fix, **dispatch
 
 **The main session — the one that receives the child-session board — has no `task` tool.** The host removes it from the main session's tool list (the CLI receives `settings.disallowed_tools` carrying `"task"` plus every read/explore, write and execute tool listed above), so **never try to call it there** — an attempt only fails. Anything that looks like "spin up a sub-agent" is a child session's job: dispatch it with `super-agent`. Child sessions keep `task` for their own in-process subagents, which is where that mechanism belongs.
 
-## 只做单层拆解（single-level，刻意为之）
+## Single-level decomposition only (deliberate, by design)
 
-只保留「主会话 → 子会话」一层，这是刻意设计，不是遗漏：递归合并的拓扑序可能丢失孙会话改动；worktree 只含已提交内容，嵌套的额外收益有限；子会话免确认且能跑真实 shell，多一层就多一层攻击面。不要因为看起来「支持嵌套」就去实现或恢复多层子会话。
+Keep only the "main session → child session" layer. This is deliberate, not an oversight: recursive merge topological order can lose changes from grandchild sessions; a worktree contains only committed content, so nesting offers limited additional benefit; child sessions run without approval and can execute real shell commands, so each extra layer enlarges the attack surface. Do not implement or restore multi-level child sessions just because nesting appears to be supported.
 
-拆解要更细、更独立：每个子会话职责单一，任务描述自包含——子会话的 worktree 只含已提交内容，看不到主工作区的未提交改动，也看不到彼此的工作。任务书里要写清楚目标、相关文件、完成标准与验证命令，不要假设子会话能读到你的上下文或其它子会话的改动。
+Decompose into finer, more independent tasks: each child session owns a single responsibility and its task description is self-contained — a child's worktree contains only committed content, so it cannot see the main workspace's uncommitted changes or other child sessions' work. A task brief must state the goal, relevant files, completion criteria, and verification commands; do not assume a child can read your context or other child sessions' changes.
 
-子会话应优先用 CLI 进程内 `task` 子代理做只读探查（读大文件、搜代码、定位实现），而不是自己反复读整份大文件；探查只为缩小实现范围，实现与验证仍由该子会话在自己的 worktree 里完成。
+Child sessions should prefer the in-process `task` subagent for read-only probing (reading large files, searching code, locating implementations) over repeatedly reading whole large files themselves. Probing is only to narrow the implementation scope; implementation and verification are still carried out by that child itself in its own worktree.
 
-**禁止让子会话再派发 super-agent**：主会话是唯一的派发者。子会话需要更细的拆分时，把结果汇报给主会话，由主会话另派同级子会话。
+**Do not let child sessions dispatch `super-agent` themselves**: the main session is the only dispatcher. If a child needs a finer split, report back to the main session and let it dispatch additional sibling child sessions, rather than adding another layer on its own.
 
 ## When to split
 
@@ -229,13 +229,13 @@ A single delegation block can also order the work it dispatches. Pick **one** of
 **Dependency mode** — a task may carry `dependsOn`: an array of the `title` (or `id`) of other tasks **in the same block**. The host starts a task only after every task it depends on has finished successfully.
 
 ```super-agent
-{"tasks":[{"title":"实现数据层","task":"按任务书实现数据层"},{"title":"实现接口层","task":"依赖数据层，实现接口层","dependsOn":["实现数据层"]}]}
+{"tasks":[{"title":"implement-data-layer","task":"Implement the data layer"},{"title":"implement-api-layer","task":"Implement the API layer, depending on the data layer","dependsOn":["implement-data-layer"]}]}
 ```
 
 **Batch mode** — a task may carry `batch`, a 1-based batch number. A task without `batch` belongs to the first batch. Tasks of the same batch run in parallel, and a batch starts only after the previous batch has finished.
 
 ```super-agent
-{"tasks":[{"title":"实现 A","task":"第一批任务"},{"title":"实现 B","task":"第二批任务","batch":2}]}
+{"tasks":[{"title":"task-1","task":"First batch of tasks"},{"title":"task-2","task":"Second batch of tasks","batch":2}]}
 ```
 
 Rules:

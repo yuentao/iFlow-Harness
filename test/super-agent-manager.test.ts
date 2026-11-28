@@ -1640,7 +1640,7 @@ describe("super agent · 效率开关随主会话同档", () => {
     await until(() => turboHarness.sessions[0]?.status === "completed");
     const turboPrompt = turboHarness.clients[0]?.prompts[0] ?? "";
     expect(turboPrompt.startsWith(loadPrompt("efficiency-turbo") + "\n\n")).toBe(true);
-    expect(turboPrompt).toContain("优先快速产出可运行的结果");
+    expect(turboPrompt).toContain("Prioritize producing runnable results quickly");
 
     const steadyRepo = makeRepo();
     const steadyHarness = makeManager(
@@ -1654,7 +1654,7 @@ describe("super agent · 效率开关随主会话同档", () => {
     steadyHarness.manager.spawn({ title: "改登录", task: "干活" });
     await until(() => steadyHarness.sessions[0]?.status === "completed");
     const steadyPrompt = steadyHarness.clients[0]?.prompts[0] ?? "";
-    expect(steadyPrompt).not.toContain("速推模式");
+    expect(steadyPrompt).not.toContain("Turbo mode active from this turn");
     expect(steadyPrompt.startsWith("You are a child session")).toBe(true);
   }, 30000);
 });

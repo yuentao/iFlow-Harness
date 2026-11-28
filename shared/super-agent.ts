@@ -4894,14 +4894,14 @@ export function buildDelegatedUserTurnPrompt(input: {
   if (missing > 0) {
     lines.push(
       "",
-      `注意：有 ${missing} 个附件无法随本次补投带回，本回合下方没有它们的图片块或文件路径，请勿假设它们存在。`,
+      `Note: ${missing} attachment(s) could not be brought back with this replay. There are no image blocks or file paths for them below in this turn; do not assume they exist.`,
     );
   }
   const dropped = Math.max(0, Math.trunc(input.droppedByChild ?? 0));
   if (dropped > 0) {
     lines.push(
       "",
-      `注意：其中 ${dropped} 个附件超出子会话携带上限，未被交给子会话（上面的列表是补投给主会话的全部原件）。`,
+      `Note: ${dropped} of these attachments exceeded the child session carry limit and were not handed to the child session (the list above is the complete set of originals re-attached to the main session).`,
     );
   }
   return lines.join("\n");
