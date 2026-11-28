@@ -113,9 +113,10 @@ npm run package        # vendor:cli --force && build && vsce package --no-depend
 
 ### 本地化(l10n)
 - 用户可见字符串一律 `vscode.l10n.t("中文原文", args)`，**中文是源语言**。
-- 扩展清单字符串走 `package.nls.json` / `package.nls.zh-cn.json`（`%key%` 占位）；webview 走 `webview/src/i18n.ts` + `l10n/bundle.l10n.en.json`。
+- 扩展清单字符串走 `package.nls.json` / `package.nls.zh-cn.json`（`%key%` 占位，这两份仍需手工同步）。
+- **文案单一源是 `l10n/source.en.json`**：`scripts/gen-l10n.mjs` 从它同时生成 host 的 `l10n/bundle.l10n.en.json`（`vscode.l10n.t` 读取）与 webview 的 `webview/src/i18n.ts`（`en` 字典，供 `t()`）。两侧产物均标注 AUTO-GENERATED、勿手改；改文案只改 source 再 `npm run l10n:gen`，`npm run l10n:check` 对账漂移（已串进 `build`）。个别显示习惯差异（如大小写）用 `{ "host": ..., "webview": ... }` 覆写，仍收敛在同一份源里。
+- 运行时 API 仍不同（host `vscode.l10n.t` / webview `t()`），但**不存在两份需要手工同步的文案**；早期「双轨 l10n 是架构债、合并属架构级重构」的描述已过时。
 - 测试用 `test/vscode-stub.ts` 把 `vscode.l10n.t` 做成恒等翻译，断言直接写中文字面量。
-- 双轨 l10n 是已知架构债：host 走 VSCode l10n 工具链、webview 走运行时字典，合并属架构级重构，当前维持现状。
 
 ### 控件体系(UI Kit)
 - **控件之家只有一个**：所有表单/交互控件住在 `webview/src/components/ui.tsx`，组件文件不得自绘控件、不得复制按钮/输入框类串。原生 `<input>` / `<textarea>` / `<select>` / `type="checkbox"` / `type="range"` **只允许出现在 ui.tsx**；唯一例外是 `Composer.tsx` 的提示输入 textarea（多行提示 + 历史召回 + slash 弹窗 + IME 安全 Enter，守卫断言恰好 1 处）。
