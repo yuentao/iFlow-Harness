@@ -10,10 +10,11 @@
  *  - 本模块不 import vscode、不碰 panel 私有状态、不 spawn 进程。
  *
  * 安全纪律：
- *  - appId / appSecret 只写 SecretStorage：appSecret 用已有的
+ *  - appId / appSecret / userOpenid 只写 SecretStorage：appSecret 用已有的
  *    `QQ_SECRET_KEYS.appSecret`，appId 用本模块的 `QQBOT_APP_ID_SECRET_KEY`
  *    （不复用 endpoint —— 那是 HTTP 地址字段，塞应用 id 会让配置语义
- *    混乱且被 validateQqConfig 当成 URL 校验）。
+ *    混乱且被 validateQqConfig 当成 URL 校验）；userOpenid 用本模块的
+ *    `QQBOT_USER_OPENID_SECRET_KEY`，绝不落普通配置、绝不进日志。
  *  - 失败文案过 `redactSecrets` 再推 webview；本模块没有任何 console/log 调用。
  *  - 二维码 data URL 复用 shared 的 `isQrDataUrl` 护栏（严格 PNG + base64）。
  */
@@ -97,10 +98,21 @@ export function buildConfirmedQrMessage(): QrLoginMessage {
  */
 export const QQBOT_APP_ID_SECRET_KEY = "iflow.qq.app-id";
 
+/**
+ * 扫码者 openid 在 SecretStorage 里的键名。
+ *
+ * 这是「绑定者身份已知」的唯一可信来源：`QqService` 用它判定 `/qq unbind`
+ * 与审批特权的绑定者分支。绝不写进普通 settings/store，也不进日志
+ * （确需展示时最多打前 4 位 + 省略号）；服务层读不到它时身份未知，
+ * 特权操作一律拒绝，绝不退回白名单首项（那会重新引入提权）。
+ */
+export const QQBOT_USER_OPENID_SECRET_KEY = "iflow.qq.user-openid";
+
 /** 凭据读写只需 SecretStorage 的最小面（panel 的 QqSettingsIo 天然满足）。 */
 export interface QqBotCredentialIo {
   getSecret(key: string): Promise<string | undefined>;
   setSecret(key: string, value: string): Promise<void>;
+  deleteSecret(key: string): Promise<void>;
 }
 
 export interface QqBotStoredCredentials {
@@ -119,19 +131,34 @@ export async function storeQqBotCredentials(
   if (!appId || !appSecret) throw new Error("扫码返回的凭据不完整");
   await io.setSecret(QQBOT_APP_ID_SECRET_KEY, appId);
   await io.setSecret(QQ_SECRET_KEYS.appSecret, appSecret);
+  const userOpenid = typeof creds.userOpenid === "string" ? creds.userOpenid.trim() : "";
+  if (userOpenid) {
+    await io.setSecret(QQBOT_USER_OPENID_SECRET_KEY, userOpenid);
+  } else {
+    // 重绑但这次没拿到 openid 时清掉旧值：残留身份会让上一次的扫码者
+    // 继续通过解绑 / 审批门禁。身份未知才是安全缺省。
+    await io.deleteSecret(QQBOT_USER_OPENID_SECRET_KEY);
+  }
 }
 
-/** 常规启动时读取已绑定凭据；任一缺失返回 null（提示用户先扫码绑定）。 */
+/** 常规启动时读取已绑定凭据；任一主凭据缺失返回 null（提示用户先扫码绑定）。 */
 export async function readQqBotCredentials(
   io: QqBotCredentialIo,
 ): Promise<QqBotStoredCredentials | null> {
-  const [appId, appSecret] = await Promise.all([
+  const [appId, appSecret, userOpenid] = await Promise.all([
     io.getSecret(QQBOT_APP_ID_SECRET_KEY),
     io.getSecret(QQ_SECRET_KEYS.appSecret),
+    io.getSecret(QQBOT_USER_OPENID_SECRET_KEY),
   ]);
   if (typeof appId !== "string" || appId.trim().length === 0) return null;
   if (typeof appSecret !== "string" || appSecret.trim().length === 0) return null;
-  return { appId: appId.trim(), appSecret: appSecret.trim() };
+  return {
+    appId: appId.trim(),
+    appSecret: appSecret.trim(),
+    ...(typeof userOpenid === "string" && userOpenid.trim()
+      ? { userOpenid: userOpenid.trim() }
+      : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------
