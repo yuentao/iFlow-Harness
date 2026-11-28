@@ -102,6 +102,14 @@ import {
   type QqBotBindRuntimeDeps,
   type QqChannelDispatchDeps,
 } from "./qqbot-host.js";
+import type { QqTranslate } from "../qq/translate.js";
+
+/**
+ * QQ 纯逻辑层本地可见文案的翻译器：宿主注入 `vscode.l10n.t`，纯模块保持零
+ * vscode 依赖。中文原文作 key，参数透传由 l10n.t 按 `{0}` / `{1}` 替换。
+ */
+const qqTranslate: QqTranslate = (message, ...args) =>
+  vscode.l10n.t(message, ...(args as Array<string | number | boolean>));
 
 
 /**
@@ -1186,8 +1194,9 @@ export class QqHost {
     const service = new QqService({
       config,
       store: taskStore,
-      host: createQqServiceHost(this.createQqHostPorts()),
+      host: createQqServiceHost(this.createQqHostPorts(), { translate: qqTranslate }),
       log: (line) => this.log.info(line),
+      translate: qqTranslate,
       // 显式注入扫码者身份：服务层读不到 SecretStorage，不注入就只能拿
       // 白名单首项退化值，binderIdentityKnown=false 会让合法绑定者的
       // 解绑/审批永久被拒。绝不传 allowedUsers[0] 兜底（那是提权入口）。
@@ -1799,7 +1808,7 @@ export class QqHost {
             throw new Error(`QQ 任务指向的超流体不存在：${superSessionId}`);
           }
           const remain = deadline - Date.now();
-          if (remain <= 0) throw new QqSettleTimeoutError(superSessionId, cap);
+          if (remain <= 0) throw new QqSettleTimeoutError(superSessionId, cap, qqTranslate);
           await new Promise<void>((resolve) => {
             const timer = setTimeout(resolve, Math.min(QQ_SETTLE_POLL_MS, remain));
             timer.unref?.();
