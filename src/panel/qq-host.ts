@@ -1164,8 +1164,8 @@ export class QqHost {
   ): Promise<void> {
     const creds = await readQqBotCredentials(io);
     if (!creds) {
-      const detail = "QQBot 尚未扫码绑定，请先在设置页完成扫码绑定";
-      this.store.sendToast("warning", vscode.l10n.t(detail));
+      const detail = vscode.l10n.t("QQBot 尚未扫码绑定，请先在设置页完成扫码绑定");
+      this.store.sendToast("warning", detail);
       this.pushQqStatus(false, detail);
       this.postToWebview(qrFailureMessage(detail));
       return;
@@ -1246,7 +1246,7 @@ export class QqHost {
       await this.disposeQqOwner(owner);
       return;
     }
-    this.pushQqStatus(true, "QQBot 官方网关已连接");
+    this.pushQqStatus(true, vscode.l10n.t("QQBot 官方网关已连接"));
     this.refreshQqTasks();
     this.log.info("QQBot 官方通道已启动（无 bridge / 无外部托管进程）");
   }
@@ -1409,7 +1409,7 @@ export class QqHost {
       this.postManagedStatus({ phase: "logged_in", message: "QQBot 绑定成功，官方网关已连接" });
       // 连接状态显式再推一次：startQqBotChannel 成功路径已推过，这里保证即便
       // 该路径因代际变化提前返回、只要本面板仍持有通道，webview 也拿到已连接。
-      if (this.qq) this.pushQqStatus(true, "QQBot 官方网关已连接");
+      if (this.qq) this.pushQqStatus(true, vscode.l10n.t("QQBot 官方网关已连接"));
       await this.deps.pushQqSettings();
     } catch (error) {
       this.stopQqBotBinding();
@@ -1481,7 +1481,7 @@ export class QqHost {
       // （refreshQqTaskProjection 的 onChanged 竞态）不经过这里、也不会清空。
       setQqTasks(this.store.getState(), []);
       this.store.pushSnapshot();
-      this.pushQqStatus(false, "QQ 通道已停止");
+      this.pushQqStatus(false, vscode.l10n.t("QQ 通道已停止"));
     } finally {
       this.qqStopping = false;
     }
@@ -1578,7 +1578,7 @@ export class QqHost {
         "warning",
         vscode.l10n.t("QQ 通道已失活且自动重启次数已用尽，请重新扫码绑定"),
       );
-      this.pushQqStatus(false, "QQ 通道已失活，请重新扫码绑定");
+      this.pushQqStatus(false, vscode.l10n.t("QQ 通道已失活，请重新扫码绑定"));
       return false;
     }
     this.qqHealthRestarts += 1;
@@ -1596,13 +1596,13 @@ export class QqHost {
         "info",
         vscode.l10n.t("QQ 通道已失活，已自动重启一次；若仍无法收发消息，请重新扫码绑定"),
       );
-      this.pushQqStatus(true, "QQ 通道已重启");
+      this.pushQqStatus(true, vscode.l10n.t("QQ 通道已重启"));
     } else {
       this.store.sendToast(
         "warning",
         vscode.l10n.t("QQ 通道已失活且无法自动恢复，请重新扫码绑定"),
       );
-      this.pushQqStatus(false, "QQ 通道已失活，请重新扫码绑定");
+      this.pushQqStatus(false, vscode.l10n.t("QQ 通道已失活，请重新扫码绑定"));
     }
     return alive;
   }
@@ -2904,7 +2904,7 @@ export class QqHost {
       case "testConnection": {
         const adapter = this.qq?.qqbot?.adapter;
         if (!adapter) {
-          this.pushQqStatus(false, "QQBot 未连接");
+          this.pushQqStatus(false, vscode.l10n.t("QQBot 未连接"));
           return;
         }
         const health = await adapter.health();
@@ -3014,7 +3014,7 @@ export class QqHost {
       // 只停仍在跑的通道：内存里的 enabled 已经是 false（刚停过 / 从未起过）
       // 时再调 stopQq 会白白推进代次并打断正在收尾的启动。
       if (this.qq && this.qq.config.enabled !== false) await this.stopQq();
-      this.pushQqStatus(false, "QQ 通道已停用");
+      this.pushQqStatus(false, vscode.l10n.t("QQ 通道已停用"));
       return;
     }
     if (!this.qq) {

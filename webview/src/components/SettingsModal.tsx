@@ -1328,7 +1328,7 @@ function RuntimeSection() {
   const update = useChat((s) => s.updateHostSetting);
   const languageOptions: Array<{ value: UiCliLanguage; label: string }> = [
     { value: "", label: t("跟随内核") },
-    { value: "zh-CN", label: "中文" },
+    { value: "zh-CN", label: t("中文") },
     { value: "en-US", label: "English" },
   ];
   return (

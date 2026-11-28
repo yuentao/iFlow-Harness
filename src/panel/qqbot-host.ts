@@ -19,6 +19,7 @@
  *  - 二维码 data URL 复用 shared 的 `isQrDataUrl` 护栏（严格 PNG + base64）。
  */
 
+import { l10n } from "vscode";
 import { encodeQrPng } from "../qq/qqbot/qr-png.js";
 import { isQrDataUrl, type HostToWebview } from "../../shared/messages.js";
 import type { InboundMessage, OutboundMessage, SendResult } from "../qq/adapter/types.js";
@@ -324,17 +325,29 @@ export function qrReadyMessage(dataUrl: string, expiresAt: number): QrLoginMessa
 export function qrProgressMessage(phase: QrProgressPhase): ManagedStatusMessage {
   switch (phase) {
     case "waiting_scan":
-      return { type: "qqManagedStatus", phase: "waiting_login", message: "请用 QQ 扫码绑定机器人" };
+      return {
+        type: "qqManagedStatus",
+        phase: "waiting_login",
+        message: l10n.t("请用 QQ 扫码绑定机器人"),
+      };
     case "scanned":
-      return { type: "qqManagedStatus", phase: "waiting_login", message: "已扫码，请在手机上确认" };
+      return {
+        type: "qqManagedStatus",
+        phase: "waiting_login",
+        message: l10n.t("已扫码，请在手机上确认"),
+      };
     case "confirmed":
-      return { type: "qqManagedStatus", phase: "logged_in", message: "已确认，正在建立连接" };
+      return {
+        type: "qqManagedStatus",
+        phase: "logged_in",
+        message: l10n.t("已确认，正在建立连接"),
+      };
   }
 }
 
 /** 失败文案 → qqManagedStatus error（再过一次脱敏 + 长度上限）。 */
 export function qrFailureMessage(message: string): ManagedStatusMessage {
-  const safe = redactSecrets(typeof message === "string" ? message : "扫码失败");
+  const safe = redactSecrets(typeof message === "string" ? message : l10n.t("扫码失败"));
   return {
     type: "qqManagedStatus",
     phase: "error",
