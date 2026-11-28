@@ -16,6 +16,12 @@
  */
 
 import type { UserQuestion } from "../src/acp/protocol.js";
+import { isTerminalSuperStatus, normalizeSuperStatus, type SuperStatus } from "./super-status.js";
+
+// 终态词表、别名归一化与判定的单一真源在 shared/super-status.ts；此处 re-export
+// 保持既有 import 路径与函数签名不变（入参从 SuperStatus 放宽为 string，所有
+// 原调用点仍合法）。
+export { isTerminalSuperStatus, normalizeSuperStatus, type SuperStatus };
 
 /** 同时运行的子会话数量默认值（设置项 `iflow.superAgent.maxConcurrent`）。 */
 export const DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS = 5;
@@ -93,30 +99,13 @@ export function clampMaxSuperWorktrees(value: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// 状态
+// 状态（单一真源见 shared/super-status.ts，本文件顶部 re-export）
 // ---------------------------------------------------------------------------
 
-export type SuperStatus =
-  /** 正在准备隔离环境（建 worktree / 起 CLI 进程）。 */
-  | "preparing"
-  /** 子会话执行中。 */
-  | "running"
-  /** 子会话在等用户应答（审批 / 提问 / Plan 退出）。 */
-  | "awaiting_input"
-  /** 已完成（终态）。 */
-  | "completed"
-  /** 失败（终态）。 */
-  | "failed"
-  /** 被中断（终态）。 */
-  | "cancelled";
-
-const TERMINAL_STATUSES: readonly SuperStatus[] = ["completed", "failed", "cancelled"];
-
-/** 终态判定。终态之后的所有事件都被忽略 —— 这是 `worker_done`「恰好发一次」语义的
- * 宿主侧等价物：迟到的进度帧 / 重复的完成帧不能把已完成的子会话改回运行中。 */
-export function isTerminalSuperStatus(status: SuperStatus): boolean {
-  return TERMINAL_STATUSES.includes(status);
-}
+// `SuperStatus` / `TERMINAL_STATUSES` / `isTerminalSuperStatus` 原在此处定义，
+// 现统一收敛到 `shared/super-status.ts`：QQ 归档清理与状态机若各存一份词表，
+// 新增状态时漏改一处就会让子会话整条挂到兜底超时都不收尾。原 import 路径
+// （`../shared/super-agent.js`）与判定语义保持不变。
 
 /**
  * 是否还有**非终态**子会话（准备中 / 运行中 / 等你处理）。
@@ -699,6 +688,11 @@ function statusForReport(state: SuperReportState): SuperStatus {
       return "failed";
     case "dropped":
       return "cancelled";
+    default: {
+      // 穷尽检查：新增 Report 状态而漏改此映射时，编译期即报错。
+      const exhaustive: never = state;
+      return exhaustive;
+    }
   }
 }
 
@@ -5091,8 +5085,15 @@ export function reportForSession(
             humanAction: describePending(session.pending),
           }
         : null;
-    default:
+    case "preparing":
+    case "running":
       return null;
+    default: {
+      // 穷尽检查：新增 SuperStatus 成员而漏改此映射时，编译期即报错。
+      const exhaustive: never = session.status;
+      void exhaustive;
+      return null;
+    }
   }
 }
 
