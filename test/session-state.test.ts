@@ -399,14 +399,15 @@ describe("compression history-item leak (slash /compress, CLI 0.5.19)", () => {
         : { isPending: false, originalTokenCount: 98134, newTokenCount: 7855, summary: "\nThis session is being continued from a previous conversation.\n" },
     });
 
-  it("emits a standalone compression card and keeps the summary", () => {
+  it("emits a standalone compression card and drops the stale status line", () => {
     const state: SessionState = initialSessionState();
     // Live shape: the localized "正在压缩…" info line is its own chunk; the
     // compression item (no `text` field on the wire) follows JSON.stringify'd.
     applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "正在压缩..." } }));
     applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: blob(false) } }));
-    expect(state.blocks.map((b) => b.kind)).toEqual(["text", "compression"]);
-    const card = state.blocks[1]!;
+    expect(state.blocks.map((b) => b.kind)).toEqual(["compression"]);
+    expect(state.blocks.some((b) => b.kind === "text" && b.text.includes("正在压缩"))).toBe(false);
+    const card = state.blocks[0]!;
     if (card.kind !== "compression") throw new Error("expected compression");
     expect(card.notice).toBe("上下文已压缩：98134 → 7855 tokens");
     expect(card.summary).toBe("This session is being continued from a previous conversation.");
@@ -420,6 +421,51 @@ describe("compression history-item leak (slash /compress, CLI 0.5.19)", () => {
     if (card.kind !== "compression") throw new Error("expected compression");
     expect(card.notice).toBe("正在压缩上下文…");
     expect(card.summary).toBeNull();
+    expect(card.isPending).toBe(true);
+  });
+
+  it("keeps the status line on the failure path (no completed item)", () => {
+    const state: SessionState = initialSessionState();
+    applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "正在压缩..." } }));
+    applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "压缩聊天历史失败：磁盘空间不足" } }));
+    // No completed blob ever arrives — both status lines stay verbatim.
+    expect(state.blocks.map((b) => b.kind)).toEqual(["text"]);
+    const text = state.blocks[0]!;
+    if (text.kind !== "text") throw new Error("expected text");
+    expect(text.system).toBe(true);
+    expect(text.text).toContain("正在压缩");
+    expect(text.text).toContain("压缩聊天历史失败：磁盘空间不足");
+  });
+
+  it("upgrades a pending card to done in place instead of stacking a second card", () => {
+    const state: SessionState = initialSessionState();
+    applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: blob(true) } }));
+    applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: blob(false) } }));
+    expect(state.blocks.map((b) => b.kind)).toEqual(["compression"]);
+    const card = state.blocks[0]!;
+    if (card.kind !== "compression") throw new Error("expected compression");
+    expect(card.notice).toBe("上下文已压缩：98134 → 7855 tokens");
+    expect(card.summary).toBe("This session is being continued from a previous conversation.");
+    expect(card.newTokenCount).toBe(7855);
+    expect(card.isPending).toBe(false);
+  });
+
+  it("strips only the compression status line from a merged system text block", () => {
+    const state: SessionState = initialSessionState();
+    // Both are system lines, so appendTextToLast merges them into one block.
+    applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "正在压缩..." } }));
+    applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "\n压缩聊天历史失败：磁盘空间不足" } }));
+    // A completed item arrives: only the in-progress line is stale; the
+    // failure note must survive the segment strip.
+    applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: blob(false) } }));
+    expect(state.blocks.map((b) => b.kind)).toEqual(["text", "compression"]);
+    const text = state.blocks[0]!;
+    if (text.kind !== "text") throw new Error("expected text");
+    expect(text.text).not.toContain("正在压缩");
+    expect(text.text).toContain("压缩聊天历史失败：磁盘空间不足");
+    const card = state.blocks[1]!;
+    if (card.kind !== "compression") throw new Error("expected compression");
+    expect(card.notice).toBe("上下文已压缩：98134 → 7855 tokens");
   });
 
   it("leaves torn JSON and unrelated objects verbatim", () => {
@@ -446,6 +492,21 @@ describe("compression history-item leak (slash /compress, CLI 0.5.19)", () => {
     expect(card.notice).toBe("上下文已压缩：98134 → 7855 tokens");
     expect(card.summary).toBe("Continued summary.");
     expect(firstUserText).toBe("修复限流器");
+  });
+
+  it("drops a persisted compressing status line before a completed card on restore", () => {
+    const jsonl = [
+      JSON.stringify({ type: "user", message: { content: "修复限流器" } }),
+      JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "正在压缩..." }] } }),
+      JSON.stringify({ type: "user", isCompactSummary: true, compressionInfo: { originalTokenCount: 98134, newTokenCount: 7855, summary: "Continued summary." }, message: { content: "Continued summary." } }),
+      JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "继续" }] } }),
+    ].join("\n");
+    const { blocks } = parseTranscriptJsonl(jsonl);
+    expect(blocks.map((b) => b.kind)).toEqual(["user", "compression", "text"]);
+    expect(blocks.some((b) => b.kind === "text" && b.text.includes("正在压缩"))).toBe(false);
+    const card = blocks[1]!;
+    if (card.kind !== "compression") throw new Error("expected compression");
+    expect(card.notice).toBe("上下文已压缩：98134 → 7855 tokens");
   });
 });
 

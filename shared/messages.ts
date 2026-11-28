@@ -353,6 +353,11 @@ export interface CompressionBlock extends BlockBase {
    * into this number instead of re-counting the discarded blocks, so the
    * context counter drops to the compressed context. */
   newTokenCount: number | null;
+  /** Present only on a pending card created from an `isPending:true` item.
+   * The reducer upgrades such a card in place when the completed item
+   * arrives instead of stacking a second card. Absent on completed and
+   * restored cards (falsy is treated as completed). */
+  isPending?: boolean;
 }
 
 /** One entry of an InjectedContextBlock: a source auto-injected into the
