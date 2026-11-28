@@ -16,12 +16,12 @@
  */
 
 import type { UserQuestion } from "../src/acp/protocol.js";
-import { isTerminalSuperStatus, normalizeSuperStatus, type SuperStatus } from "./super-status.js";
+import { isTerminalSuperStatus, type SuperStatus } from "./super-status.js";
 
 // 终态词表、别名归一化与判定的单一真源在 shared/super-status.ts；此处 re-export
 // 保持既有 import 路径与函数签名不变（入参从 SuperStatus 放宽为 string，所有
 // 原调用点仍合法）。
-export { isTerminalSuperStatus, normalizeSuperStatus, type SuperStatus };
+export { isTerminalSuperStatus, type SuperStatus };
 
 /** 同时运行的子会话数量默认值（设置项 `iflow.superAgent.maxConcurrent`）。 */
 export const DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS = 5;
