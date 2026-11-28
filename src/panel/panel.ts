@@ -1034,12 +1034,13 @@ export class ChatPanel implements vscode.Disposable {
 
   // Super Agent caps — the runtime now lives in SuperAgentHost (阶段 6), but
   // these remain on ChatPanel as the stable public surface a guard test reads
-  // (super-report-ownership.test.ts). Values mirror the host constants.
-  static readonly SUPER_DISPATCHED_DIRECTIVES_CAP = 100;
-  static readonly SUPER_TOOL_CALL_WARN_CAP = 100;
-  static readonly SUPER_TOOL_CALL_ACTIONS_CAP = 100;
-  static readonly SUPER_TOOL_CALL_OUTCOME_CAP = 100;
-  static readonly SUPER_TOOL_CALL_CORRECTION_CAP = 2;
+  // (super-report-ownership.test.ts). Values alias the host constants so the
+  // two sides cannot drift.
+  static readonly SUPER_DISPATCHED_DIRECTIVES_CAP = SuperAgentHost.SUPER_DISPATCHED_DIRECTIVES_CAP;
+  static readonly SUPER_TOOL_CALL_WARN_CAP = SuperAgentHost.SUPER_TOOL_CALL_WARN_CAP;
+  static readonly SUPER_TOOL_CALL_ACTIONS_CAP = SuperAgentHost.SUPER_TOOL_CALL_ACTIONS_CAP;
+  static readonly SUPER_TOOL_CALL_OUTCOME_CAP = SuperAgentHost.SUPER_TOOL_CALL_OUTCOME_CAP;
+  static readonly SUPER_TOOL_CALL_CORRECTION_CAP = SuperAgentHost.SUPER_TOOL_CALL_CORRECTION_CAP;
 
   /**
    * 发出 `session/cancel` 后等待本轮落定的上限。
@@ -2397,7 +2398,7 @@ export class ChatPanel implements vscode.Disposable {
     this.stoppingSessionId = null;
     this.childCancelPromise = null;
     this.promptRequestSessionId = null;
-    this.stopSuperHeartbeat();
+    this.superHost.stopSuperHeartbeat();
     // 面板要没了，等待子会话的忙碌标记也一并清掉（别把忙碌态留在快照里）。
     this.store.setSuperWaiting(false);
     // setSuperWaiting(false) 可能幂等早退而没 flush；无条件清掉待触发的
@@ -5012,7 +5013,7 @@ export class ChatPanel implements vscode.Disposable {
     // 一轮 followup 把同样的东西重做一遍。子会话全部结束后宿主会以 hidden
     // 汇报 prompt 唤醒主会话，那一轮结束时自然补上这两项，所以这里跳过即可，
     // 不要另做补触发。标题不受影响：它是首轮会话标签，与子会话结果无关。
-    const childrenRunning = this.hasRunningSuperSessions();
+    const childrenRunning = this.superHost.hasRunningSuperSessions();
     if (childrenRunning && opts.conversationTasks) {
       this.log.info("turn followup: skipped next-steps/memory while child sessions are still running");
     }
@@ -5434,7 +5435,7 @@ export class ChatPanel implements vscode.Disposable {
         // 兜住异常回包：动作来自别的 toast 时也把它收掉（会被 clear 收掉的那条不再重复）。
         this.store.dismissToast(toastId);
       }
-      if (this.autoTurnsHeld()) {
+      if (this.superHost.autoTurnsHeld()) {
         this.autoTurnsStoppedFor = null;
         this.syncSuperWaitingState();
         void this.drainSuperAutoTurns();
@@ -7683,7 +7684,7 @@ export class ChatPanel implements vscode.Disposable {
         n.update.status === "completed" ||
         n.update.status === "failed")
     ) {
-      this.handleSuperToolCall(n.update);
+      this.superHost.handleSuperToolCall(n.update);
     }
     // 思考通道（`agent_thought_chunk`）只进转录：思考里写出的委派围栏不是
     // 指令，不派发任务、不执行动作，也不因写坏的载荷弹「无法解析」提示。
@@ -7995,7 +7996,7 @@ export class ChatPanel implements vscode.Disposable {
       // 汇报」，没有待办时心跳必须停表（旧实现让它常驻）。
       this.publishSuperSessions();
       this.syncSuperWaitingState();
-      if (!this.hasSuperWork()) this.stopSuperHeartbeat();
+      if (!this.superHost.hasSuperWork()) this.superHost.stopSuperHeartbeat();
     } finally {
       this.historySyncBusy = false;
       if (!this.disposed && this.store.getState() === lockState && this.client === lockClient) {
@@ -8048,32 +8049,17 @@ export class ChatPanel implements vscode.Disposable {
   persistSuperSessions(...args: Parameters<SuperAgentHost["persistSuperSessions"]>): ReturnType<SuperAgentHost["persistSuperSessions"]> {
     return this.superHost.persistSuperSessions(...args);
   }
-  writeSuperArchives(...args: Parameters<SuperAgentHost["writeSuperArchives"]>): ReturnType<SuperAgentHost["writeSuperArchives"]> {
-    return this.superHost.writeSuperArchives(...args);
-  }
   superStoreDir(...args: Parameters<SuperAgentHost["superStoreDir"]>): ReturnType<SuperAgentHost["superStoreDir"]> {
     return this.superHost.superStoreDir(...args);
   }
   async restoreSuperSessions(...args: Parameters<SuperAgentHost["restoreSuperSessions"]>): ReturnType<SuperAgentHost["restoreSuperSessions"]> {
     return this.superHost.restoreSuperSessions(...args);
   }
-  async restoreSuperTranscriptSnapshots(...args: Parameters<SuperAgentHost["restoreSuperTranscriptSnapshots"]>): ReturnType<SuperAgentHost["restoreSuperTranscriptSnapshots"]> {
-    return this.superHost.restoreSuperTranscriptSnapshots(...args);
-  }
-  sweepStaleWorktreesInBackground(...args: Parameters<SuperAgentHost["sweepStaleWorktreesInBackground"]>): ReturnType<SuperAgentHost["sweepStaleWorktreesInBackground"]> {
-    return this.superHost.sweepStaleWorktreesInBackground(...args);
-  }
   superRepoRoot(...args: Parameters<SuperAgentHost["superRepoRoot"]>): ReturnType<SuperAgentHost["superRepoRoot"]> {
     return this.superHost.superRepoRoot(...args);
   }
   prepareSuperSpec(...args: Parameters<SuperAgentHost["prepareSuperSpec"]>): ReturnType<SuperAgentHost["prepareSuperSpec"]> {
     return this.superHost.prepareSuperSpec(...args);
-  }
-  collectSuperAttachments(...args: Parameters<SuperAgentHost["collectSuperAttachments"]>): ReturnType<SuperAgentHost["collectSuperAttachments"]> {
-    return this.superHost.collectSuperAttachments(...args);
-  }
-  resolveSuperAttachmentPath(...args: Parameters<SuperAgentHost["resolveSuperAttachmentPath"]>): ReturnType<SuperAgentHost["resolveSuperAttachmentPath"]> {
-    return this.superHost.resolveSuperAttachmentPath(...args);
   }
   getSuperAgent(...args: Parameters<SuperAgentHost["getSuperAgent"]>): ReturnType<SuperAgentHost["getSuperAgent"]> {
     return this.superHost.getSuperAgent(...args);
@@ -8085,13 +8071,6 @@ export class ChatPanel implements vscode.Disposable {
   async ensureSuperAgentForDispatch(...args: Parameters<SuperAgentHost["ensureSuperAgentForDispatch"]>): ReturnType<SuperAgentHost["ensureSuperAgentForDispatch"]> {
     return this.superHost.ensureSuperAgentForDispatch(...args);
   }
-  /** 设置改动后作废默认工作区缓存，下次派发重新解析（子会话在跑时不换根）。 */
-  invalidateDefaultWorkspace(...args: Parameters<SuperAgentHost["invalidateDefaultWorkspace"]>): ReturnType<SuperAgentHost["invalidateDefaultWorkspace"]> {
-    return this.superHost.invalidateDefaultWorkspace(...args);
-  }
-  async ensureMcpBroker(...args: Parameters<SuperAgentHost["ensureMcpBroker"]>): ReturnType<SuperAgentHost["ensureMcpBroker"]> {
-    return this.superHost.ensureMcpBroker(...args);
-  }
   async createSuperClient(...args: Parameters<SuperAgentHost["createSuperClient"]>): ReturnType<SuperAgentHost["createSuperClient"]> {
     return this.superHost.createSuperClient(...args);
   }
@@ -8101,29 +8080,8 @@ export class ChatPanel implements vscode.Disposable {
   scanSuperDirectives(...args: Parameters<SuperAgentHost["scanSuperDirectives"]>): ReturnType<SuperAgentHost["scanSuperDirectives"]> {
     return this.superHost.scanSuperDirectives(...args);
   }
-  dispatchSuperTasks(...args: Parameters<SuperAgentHost["dispatchSuperTasks"]>): ReturnType<SuperAgentHost["dispatchSuperTasks"]> {
-    return this.superHost.dispatchSuperTasks(...args);
-  }
-  handleSuperToolCall(...args: Parameters<SuperAgentHost["handleSuperToolCall"]>): ReturnType<SuperAgentHost["handleSuperToolCall"]> {
-    return this.superHost.handleSuperToolCall(...args);
-  }
-  auditSuperToolCallCompletion(...args: Parameters<SuperAgentHost["auditSuperToolCallCompletion"]>): ReturnType<SuperAgentHost["auditSuperToolCallCompletion"]> {
-    return this.superHost.auditSuperToolCallCompletion(...args);
-  }
-  recordSuperToolCallOutcome(...args: Parameters<SuperAgentHost["recordSuperToolCallOutcome"]>): ReturnType<SuperAgentHost["recordSuperToolCallOutcome"]> {
-    return this.superHost.recordSuperToolCallOutcome(...args);
-  }
-  rememberSuperToolCallActions(...args: Parameters<SuperAgentHost["rememberSuperToolCallActions"]>): ReturnType<SuperAgentHost["rememberSuperToolCallActions"]> {
-    return this.superHost.rememberSuperToolCallActions(...args);
-  }
   rememberDispatchedDirective(...args: Parameters<SuperAgentHost["rememberDispatchedDirective"]>): ReturnType<SuperAgentHost["rememberDispatchedDirective"]> {
     return this.superHost.rememberDispatchedDirective(...args);
-  }
-  warnUnsupportedSuperToolCall(...args: Parameters<SuperAgentHost["warnUnsupportedSuperToolCall"]>): ReturnType<SuperAgentHost["warnUnsupportedSuperToolCall"]> {
-    return this.superHost.warnUnsupportedSuperToolCall(...args);
-  }
-  queueSuperToolCallCorrection(...args: Parameters<SuperAgentHost["queueSuperToolCallCorrection"]>): ReturnType<SuperAgentHost["queueSuperToolCallCorrection"]> {
-    return this.superHost.queueSuperToolCallCorrection(...args);
   }
   async drainSuperToolCallCorrections(...args: Parameters<SuperAgentHost["drainSuperToolCallCorrections"]>): ReturnType<SuperAgentHost["drainSuperToolCallCorrections"]> {
     return this.superHost.drainSuperToolCallCorrections(...args);
@@ -8131,14 +8089,8 @@ export class ChatPanel implements vscode.Disposable {
   scanSuperActions(...args: Parameters<SuperAgentHost["scanSuperActions"]>): ReturnType<SuperAgentHost["scanSuperActions"]> {
     return this.superHost.scanSuperActions(...args);
   }
-  auditSuperActionsAtSettle(...args: Parameters<SuperAgentHost["auditSuperActionsAtSettle"]>): ReturnType<SuperAgentHost["auditSuperActionsAtSettle"]> {
-    return this.superHost.auditSuperActionsAtSettle(...args);
-  }
   async runSuperActions(...args: Parameters<SuperAgentHost["runSuperActions"]>): ReturnType<SuperAgentHost["runSuperActions"]> {
     return this.superHost.runSuperActions(...args);
-  }
-  queueSuperActionReceipt(...args: Parameters<SuperAgentHost["queueSuperActionReceipt"]>): ReturnType<SuperAgentHost["queueSuperActionReceipt"]> {
-    return this.superHost.queueSuperActionReceipt(...args);
   }
   async drainSuperActionReceipts(...args: Parameters<SuperAgentHost["drainSuperActionReceipts"]>): ReturnType<SuperAgentHost["drainSuperActionReceipts"]> {
     return this.superHost.drainSuperActionReceipts(...args);
@@ -8146,23 +8098,8 @@ export class ChatPanel implements vscode.Disposable {
   async drainDelegatedUserTurns(...args: Parameters<SuperAgentHost["drainDelegatedUserTurns"]>): ReturnType<SuperAgentHost["drainDelegatedUserTurns"]> {
     return this.superHost.drainDelegatedUserTurns(...args);
   }
-  superAgentsDigest(...args: Parameters<SuperAgentHost["superAgentsDigest"]>): ReturnType<SuperAgentHost["superAgentsDigest"]> {
-    return this.superHost.superAgentsDigest(...args);
-  }
   queueSuperReport(...args: Parameters<SuperAgentHost["queueSuperReport"]>): ReturnType<SuperAgentHost["queueSuperReport"]> {
     return this.superHost.queueSuperReport(...args);
-  }
-  superReportOwnerKey(...args: Parameters<SuperAgentHost["superReportOwnerKey"]>): ReturnType<SuperAgentHost["superReportOwnerKey"]> {
-    return this.superHost.superReportOwnerKey(...args);
-  }
-  superBelongsToCurrentMain(...args: Parameters<SuperAgentHost["superBelongsToCurrentMain"]>): ReturnType<SuperAgentHost["superBelongsToCurrentMain"]> {
-    return this.superHost.superBelongsToCurrentMain(...args);
-  }
-  settleSuperReportsIfReady(...args: Parameters<SuperAgentHost["settleSuperReportsIfReady"]>): ReturnType<SuperAgentHost["settleSuperReportsIfReady"]> {
-    return this.superHost.settleSuperReportsIfReady(...args);
-  }
-  announceArchivedLateReports(...args: Parameters<SuperAgentHost["announceArchivedLateReports"]>): ReturnType<SuperAgentHost["announceArchivedLateReports"]> {
-    return this.superHost.announceArchivedLateReports(...args);
   }
   async drainSuperReports(...args: Parameters<SuperAgentHost["drainSuperReports"]>): ReturnType<SuperAgentHost["drainSuperReports"]> {
     return this.superHost.drainSuperReports(...args);
@@ -8170,32 +8107,14 @@ export class ChatPanel implements vscode.Disposable {
   mainSessionFree(...args: Parameters<SuperAgentHost["mainSessionFree"]>): ReturnType<SuperAgentHost["mainSessionFree"]> {
     return this.superHost.mainSessionFree(...args);
   }
-  autoTurnsHeld(...args: Parameters<SuperAgentHost["autoTurnsHeld"]>): ReturnType<SuperAgentHost["autoTurnsHeld"]> {
-    return this.superHost.autoTurnsHeld(...args);
-  }
-  pendingAutoTurnCount(...args: Parameters<SuperAgentHost["pendingAutoTurnCount"]>): ReturnType<SuperAgentHost["pendingAutoTurnCount"]> {
-    return this.superHost.pendingAutoTurnCount(...args);
-  }
   ensureSuperHeartbeat(...args: Parameters<SuperAgentHost["ensureSuperHeartbeat"]>): ReturnType<SuperAgentHost["ensureSuperHeartbeat"]> {
     return this.superHost.ensureSuperHeartbeat(...args);
   }
   async drainSuperAutoTurns(...args: Parameters<SuperAgentHost["drainSuperAutoTurns"]>): ReturnType<SuperAgentHost["drainSuperAutoTurns"]> {
     return this.superHost.drainSuperAutoTurns(...args);
   }
-  superAutoTurnHasWork(...args: Parameters<SuperAgentHost["superAutoTurnHasWork"]>): ReturnType<SuperAgentHost["superAutoTurnHasWork"]> {
-    return this.superHost.superAutoTurnHasWork(...args);
-  }
   superHeartbeatTick(...args: Parameters<SuperAgentHost["superHeartbeatTick"]>): ReturnType<SuperAgentHost["superHeartbeatTick"]> {
     return this.superHost.superHeartbeatTick(...args);
-  }
-  hasSuperWork(...args: Parameters<SuperAgentHost["hasSuperWork"]>): ReturnType<SuperAgentHost["hasSuperWork"]> {
-    return this.superHost.hasSuperWork(...args);
-  }
-  hasRunningSuperSessions(...args: Parameters<SuperAgentHost["hasRunningSuperSessions"]>): ReturnType<SuperAgentHost["hasRunningSuperSessions"]> {
-    return this.superHost.hasRunningSuperSessions(...args);
-  }
-  stopSuperHeartbeat(...args: Parameters<SuperAgentHost["stopSuperHeartbeat"]>): ReturnType<SuperAgentHost["stopSuperHeartbeat"]> {
-    return this.superHost.stopSuperHeartbeat(...args);
   }
   superWaitingForReports(...args: Parameters<SuperAgentHost["superWaitingForReports"]>): ReturnType<SuperAgentHost["superWaitingForReports"]> {
     return this.superHost.superWaitingForReports(...args);
@@ -8203,17 +8122,8 @@ export class ChatPanel implements vscode.Disposable {
   syncSuperWaitingState(...args: Parameters<SuperAgentHost["syncSuperWaitingState"]>): ReturnType<SuperAgentHost["syncSuperWaitingState"]> {
     return this.superHost.syncSuperWaitingState(...args);
   }
-  syncChildSettledAnnouncements(...args: Parameters<SuperAgentHost["syncChildSettledAnnouncements"]>): ReturnType<SuperAgentHost["syncChildSettledAnnouncements"]> {
-    return this.superHost.syncChildSettledAnnouncements(...args);
-  }
-  announceChildSettled(...args: Parameters<SuperAgentHost["announceChildSettled"]>): ReturnType<SuperAgentHost["announceChildSettled"]> {
-    return this.superHost.announceChildSettled(...args);
-  }
   refreshSuperWaitHeartbeat(...args: Parameters<SuperAgentHost["refreshSuperWaitHeartbeat"]>): ReturnType<SuperAgentHost["refreshSuperWaitHeartbeat"]> {
     return this.superHost.refreshSuperWaitHeartbeat(...args);
-  }
-  clearSuperWaitHeartbeat(...args: Parameters<SuperAgentHost["clearSuperWaitHeartbeat"]>): ReturnType<SuperAgentHost["clearSuperWaitHeartbeat"]> {
-    return this.superHost.clearSuperWaitHeartbeat(...args);
   }
   async handleSuperAgentAction(...args: Parameters<SuperAgentHost["handleSuperAgentAction"]>): ReturnType<SuperAgentHost["handleSuperAgentAction"]> {
     return this.superHost.handleSuperAgentAction(...args);
@@ -8479,9 +8389,6 @@ export class ChatPanel implements vscode.Disposable {
   }
 
 
-  reportSuperCleanupBatch(...args: Parameters<SuperAgentHost["reportSuperCleanupBatch"]>): ReturnType<SuperAgentHost["reportSuperCleanupBatch"]> {
-    return this.superHost.reportSuperCleanupBatch(...args);
-  }
   async requestSuperMerge(...args: Parameters<SuperAgentHost["requestSuperMerge"]>): ReturnType<SuperAgentHost["requestSuperMerge"]> {
     return this.superHost.requestSuperMerge(...args);
   }
@@ -8490,12 +8397,6 @@ export class ChatPanel implements vscode.Disposable {
   }
   async drainSuperMerges(...args: Parameters<SuperAgentHost["drainSuperMerges"]>): ReturnType<SuperAgentHost["drainSuperMerges"]> {
     return this.superHost.drainSuperMerges(...args);
-  }
-  scheduleSuperMergeWakeup(...args: Parameters<SuperAgentHost["scheduleSuperMergeWakeup"]>): ReturnType<SuperAgentHost["scheduleSuperMergeWakeup"]> {
-    return this.superHost.scheduleSuperMergeWakeup(...args);
-  }
-  superMergeChildRunning(...args: Parameters<SuperAgentHost["superMergeChildRunning"]>): ReturnType<SuperAgentHost["superMergeChildRunning"]> {
-    return this.superHost.superMergeChildRunning(...args);
   }
   private static chunkText(content: unknown): string {
     if (typeof content === "string") return content;
@@ -10079,7 +9980,7 @@ export class ChatPanel implements vscode.Disposable {
     // 否则用户点完停止就再无出路（唯一解锁是发消息，而那条 toast 转瞬即逝）。
     // Profile 切换必须能换会话（它走的是另一条路：状态已经被换掉了），用
     // bypassSuperWait 放行。
-    if (!options?.bypassSuperWait && !this.autoTurnsHeld() && this.superWaitingForReports()) {
+    if (!options?.bypassSuperWait && !this.superHost.autoTurnsHeld() && this.superWaitingForReports()) {
       this.log.warn("new session refused: the host is still waiting for child session reports");
       this.store.appendNotice(
         vscode.l10n.t("还有超流体在运行并等待汇报，请等它们结束（或在看板上中断）后再新建会话"),
@@ -10550,7 +10451,7 @@ export class ChatPanel implements vscode.Disposable {
       // Quoting a main-workspace path in the task text would be useless — the
       // child works inside its own worktree and cannot read the parent tree.
       let droppedAttachments = 0;
-      const attachments = this.collectSuperAttachments(images, files, (count) => {
+      const attachments = this.superHost.collectSuperAttachments(images, files, (count) => {
         droppedAttachments += count;
       }, imageCaptions);
       const task = [contextBlock, trimmed].filter(Boolean).join("\n\n");
@@ -10666,7 +10567,7 @@ export class ChatPanel implements vscode.Disposable {
     // child-session board (host state, NOT user text — it is never written to
     // the user bubble). Internal helper requests (titles / enhance / reports)
     // must not carry it: they are not turns of the conversation.
-    const superDigest = internal ? "" : this.superAgentsDigest();
+    const superDigest = internal ? "" : this.superHost.superAgentsDigest();
     // 图片在模型眼里只是没有名字的内联块：清单必须紧贴在正文之前，模型才
     // 能把「第 2 张」对应到用户的说明。没有说明时不插入任何占位段落。
     const imageCaptionBlock = hasImageCaptions ? buildImageCaptionPrompt(imageCaptions) : "";
@@ -10917,7 +10818,7 @@ export class ChatPanel implements vscode.Disposable {
       }
       // 回合收尾：复核动作围栏 —— 回合都结束了还停在未闭合围栏上，说明这个
       // 动作块永远不会被执行。旧实现对此完全静默（零日志、零 toast）。
-      this.auditSuperActionsAtSettle();
+      this.superHost.auditSuperActionsAtSettle();
       // Completion cue, but a user stop/cancel stays silent. The chime is the
       // universal cue (postSound); the native toast is the ADDITIVE
       // away-notification (M1 P0-5) with its own gate — no longer mutually
@@ -10980,7 +10881,7 @@ export class ChatPanel implements vscode.Disposable {
       // 都不会挡死其余。
       void this.drainSuperAutoTurns();
       this.refreshSuperWaitHeartbeat();
-      if (this.hasSuperWork()) this.ensureSuperHeartbeat();
+      if (this.superHost.hasSuperWork()) this.ensureSuperHeartbeat();
     } catch (error) {
       if (!internal) this.currentTurnAttachments = null;
       // Any failure exit also closes the stop window: an error banner must not
@@ -11146,7 +11047,7 @@ export class ChatPanel implements vscode.Disposable {
       // would be escaped into prose by toAgentPromptText).
       const regenSkill = parseSkillInvocation(regenText);
       const regenExpanded = regenSkill ? await this.expandSkillCall(regenSkill) : null;
-      const regenDigest = this.superAgentsDigest();
+      const regenDigest = this.superHost.superAgentsDigest();
       let regenAgentText = regenExpanded ?? toAgentPromptText(regenText, this.store.getState().commands);
       {
         const mentionRoots = this.workspaceRootInfos();
