@@ -20,6 +20,7 @@ import path from "node:path";
 import {
   branchHasUnmergedCommits,
   commitWorktree,
+  comparisonPathKey,
   createWorktree,
   currentBranch,
   detectInProgress,
@@ -49,6 +50,7 @@ import {
   worktreeHasUncommittedChanges,
   worktreePathFor,
 } from "../src/panel/worktree.js";
+import { normalizePathKey as sharedNormalizePathKey } from "../shared/path-key.js";
 
 const roots: string[] = [];
 /** 装着 symlink/junction 的临时父目录（清理时先拆链接，再删目录）。 */
@@ -944,6 +946,30 @@ describe("worktree · 删除可靠性与状态判定", () => {
     expect(state.clean).toBe(false);
     expect(state.branch).toBeNull();
   }, 30000);
+
+  // worktree 私有 normalizePathKey 与 shared/path-key.ts 的同名 helper 故意
+  // 语义不同，禁止顺手「统一」。私有函数未导出，这里经导出的
+  // comparisonPathKey（内部 realpath 归一时调用私有实现）断言其公开行为。
+  it("路径键差异钉子：私有版去盘符根尾斜杠 + 无条件小写，shared 版不去尾 + 仅 win32 小写", async () => {
+    const isWin = process.platform === "win32";
+    // win32：盘符根 `J:\` → 私有 `j:`、shared `j:/`。
+    // 非 win32：不存在的混合大小写路径 → 私有全小写、shared 保留原样。
+    const probe = isWin
+      ? path.parse(process.cwd()).root
+      : "/IfLoW-PathKey-Divergence-Probe/MiXeD";
+    const privateKey = await comparisonPathKey(probe);
+    const sharedKey = sharedNormalizePathKey(probe);
+
+    expect(privateKey).not.toBe(sharedKey);
+    if (isWin) {
+      const root = probe.replace(/\\/g, "/").toLowerCase();
+      expect(privateKey).toBe(root.replace(/\/+$/, ""));
+      expect(sharedKey).toBe(root);
+    } else {
+      expect(privateKey).toBe(probe.toLowerCase());
+      expect(sharedKey).toBe(probe);
+    }
+  });
 
   it("worktreeHasUncommittedChanges：普通子目录不继承父仓库的「干净」结论", async () => {
     const repo = makeRepo();

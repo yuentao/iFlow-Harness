@@ -1248,6 +1248,17 @@ export interface WorktreeState {
  *
  * Windows 上 git 的 `--show-toplevel` 用正斜杠并保留盘符原样大小写，而
  * `path.resolve` 给的是反斜杠 —— 不归一化就会把同一个目录判成两个。
+ *
+ * 【与 shared/path-key.ts 的同名 helper 故意不同，勿直接替换】
+ * 本函数：① 长度 > 1 时剥掉尾部 `/`（盘符根 `J:\` → `j:`）；② **无条件**
+ * `toLowerCase()`（非 win32 也小写）。shared 版：① 保留尾部 `/`（`J:\` →
+ * `j:/`）；② 只有 `process.platform === "win32"` 才小写。两处 key 不等价：
+ * `withCreateLock` 的分锁 key、`comparisonPathKey` / `inspectWorktreeState`
+ * 的 realpath 比对都吃这版语义，直接换成 shared 会让根路径两种写法分裂成
+ * 两把锁 / 残留清扫漏判。要统一必须先改这三个调用点，并复核依赖旧行为的
+ * 测试（如 `test/worktree.test.ts`、`test/panel-super-residue-cleanup.test.ts`、
+ * `test/super-agent.test.ts` 等约 50 处），确认等价后再动实现。差异由
+ * `test/worktree.test.ts` 的钉子用例守住。
  */
 function normalizePathKey(p: string): string {
   const resolved = path.resolve(p).replace(/\\/g, "/");
