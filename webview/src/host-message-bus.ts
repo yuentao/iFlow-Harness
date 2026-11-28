@@ -33,7 +33,16 @@ function dispatch(event: MessageEvent<HostToWebview>): void {
   const subscribers = handlers.get(type);
   if (!subscribers) return;
   // Snapshot: a handler may unsubscribe itself or another handler for this type.
-  for (const handler of [...subscribers]) handler(msg);
+  for (const handler of [...subscribers]) {
+    // Native `addEventListener` isolates listeners: one throwing listener never
+    // prevents the remaining ones from running. Keep that semantic here — log
+    // the failure with the message type, then continue to the next subscriber.
+    try {
+      handler(msg);
+    } catch (error) {
+      console.error(`[host-message-bus] subscriber for "${type}" threw`, error);
+    }
+  }
 }
 
 function ensureListener(): void {
