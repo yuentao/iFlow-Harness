@@ -16,6 +16,7 @@ import {
   validateContextWindowDraft,
 } from "../../../shared/context-window-overrides";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
 import {
   ActionRow,
@@ -1506,52 +1507,36 @@ function ApiConfigSection({
   // pending chip until then — the confirm dialog used to close and the row
   // just lingered with zero feedback while the write was in flight.
   const [deletingProfile, setDeletingProfile] = useState<string | null>(null);
+  useHostMessage("profileDeleteResult", (msg) => {
+    if (msg.name !== deletingProfile) return;
+    setDeletingProfile(null);
+  });
   useEffect(() => {
     if (!deletingProfile) return;
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as { type?: string; name?: string };
-      if (msg?.type !== "profileDeleteResult" || msg.name !== deletingProfile) return;
-      setDeletingProfile(null);
-    };
-    window.addEventListener("message", handler);
     // Failsafe: a lost reply must not lock the row forever (the host also
     // surfaces a toast when the delete failed).
     const timer = setTimeout(() => setDeletingProfile(null), 10_000);
-    return () => {
-      window.removeEventListener("message", handler);
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [deletingProfile]);
 
   // saveAuth receipt: the form stays open until the host actually confirms
   // the write. Only a matching requestId may settle this editor — the wizard
   // and other tabs send saveAuth too, and a stale/foreign receipt must not
   // discard what the user just typed.
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        requestId?: number;
-        ok?: boolean;
-        error?: string;
-      };
-      if (msg?.type !== "saveAuthResult") return;
-      if (pendingSaveRef.current === null || msg.requestId !== pendingSaveRef.current) return;
-      pendingSaveRef.current = null;
-      setSaving(false);
-      if (msg.ok) {
-        setEditing(null);
-        setFormError(null);
-        setPresetId(null);
-      } else {
-        // Keep every field as typed; surface the host's concrete reason
-        // inline (not just a toast the user can miss).
-        setFormError(msg.error ?? t("保存失败，请稍后重试"));
-      }
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
+  useHostMessage("saveAuthResult", (msg) => {
+    if (pendingSaveRef.current === null || msg.requestId !== pendingSaveRef.current) return;
+    pendingSaveRef.current = null;
+    setSaving(false);
+    if (msg.ok) {
+      setEditing(null);
+      setFormError(null);
+      setPresetId(null);
+    } else {
+      // Keep every field as typed; surface the host's concrete reason
+      // inline (not just a toast the user can miss).
+      setFormError(msg.error ?? t("保存失败，请稍后重试"));
+    }
+  });
 
   const editingProfile = editing?.name ? auth.profiles.find((p) => p.name === editing.name) : undefined;
   // Saving the profile the panel is actually running on re-authenticates the

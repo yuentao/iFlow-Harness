@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Brain, Check, Plus } from "lucide-react";
 import type { MemoryScope } from "../../../shared/messages";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
 import { Button, Field, ICON_INLINE, ModalShell, Segmented, TextArea } from "./ui";
 
@@ -50,26 +51,24 @@ export function MemoryQuickAdd({
     return () => window.clearTimeout(timer);
   }, [saving]);
 
+  useHostMessage("memorySaved", (msg) => {
+    if (msg.requestId !== activeRequest.current) return;
+    activeRequest.current = null;
+    setSaving(false);
+    if (!msg.ok) {
+      setError(msg.error ?? t("保存失败"));
+      return;
+    }
+    setDone(true);
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      onClose();
+    }, 700);
+  });
+
   useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as { type?: string; ok?: boolean; error?: string; requestId?: number };
-      if (msg?.type !== "memorySaved" || msg.requestId !== activeRequest.current) return;
-      activeRequest.current = null;
-      setSaving(false);
-      if (!msg.ok) {
-        setError(msg.error ?? t("保存失败"));
-        return;
-      }
-      setDone(true);
-      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
-      closeTimer.current = window.setTimeout(() => {
-        closeTimer.current = null;
-        onClose();
-      }, 700);
-    };
-    window.addEventListener("message", handler);
     return () => {
-      window.removeEventListener("message", handler);
       if (closeTimer.current !== null) {
         window.clearTimeout(closeTimer.current);
         closeTimer.current = null;

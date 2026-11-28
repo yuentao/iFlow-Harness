@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import logo from "./assets/iflow.svg";
 import { useChat } from "./store";
+import { useHostMessage } from "./use-host-message";
 import { t } from "./i18n";
 import { copyText } from "./components/Markdown";
 import { Button, Chip, ConfirmDialog, Dropdown, ICON_INLINE, ICON_TOOLBAR, IconButton, MenuItem, SearchInput, TextInput } from "./components/ui";
@@ -368,20 +369,11 @@ export function App() {
     if (settingsTab) send({ type: "refreshAuth" });
   }, [settingsTab, send]);
 
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        sessionId?: string | null;
-        candidates?: MemoryCandidateUi[];
-      };
-      if (msg?.type === "memoryCandidates" && Array.isArray(msg.candidates) && msg.candidates.length > 0) {
-        setMemoryReview({ sessionId: msg.sessionId ?? null, candidates: msg.candidates });
-      }
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
+  useHostMessage("memoryCandidates", (msg) => {
+    if (Array.isArray(msg.candidates) && msg.candidates.length > 0) {
+      setMemoryReview({ sessionId: msg.sessionId ?? null, candidates: msg.candidates });
+    }
+  });
 
   // Pending-action cards (approval / question) own their overlay
   // in PendingCards: it mirrors its visible height into --pending-card-h on

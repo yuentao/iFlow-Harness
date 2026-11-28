@@ -1,9 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { FileCode2, FilePen, History, Undo2 } from "lucide-react";
-import type { Block, CheckpointUi, HostToWebview, TurnChangeUi } from "../../../shared/messages";
+import type { Block, CheckpointUi, TurnChangeUi } from "../../../shared/messages";
 import { canReviewTurn, isLatestTurn } from "../../../shared/turn-changes";
 import { ConfirmDialog, HelpTip, ICON_INLINE, IconButton } from "./ui";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
 import { turnStatusLabel as statusLabel } from "../format";
 
@@ -72,41 +73,28 @@ function TurnChangesInner({ sessionId, userBlockId }: {
     // `reviewGate` stands in for every non-block field `canReviewTurn` reads.
   }, [sessionId, userBlockId, blocks, reviewGate]);
 
-  // ONE window listener for the whole card; the handler lives in a ref so a
-  // re-render (or the refresh counter) never re-registers it. The old code
-  // tore down and re-added a listener on every refresh — and every finished
-  // turn added its own pair of listeners, so a session with N turns carried
-  // 2N live listeners.
-  const handlerRef = useRef<(event: MessageEvent<HostToWebview>) => void>(() => {});
+  // Subscribing through the single host-message ingress means each card has
+  // no window listener of its own; hooks refresh the handler on every render,
+  // so a refresh counter no longer needs a listener teardown/re-add cycle.
   const requestIdRef = useRef("");
   const sessionIdRef = useRef(sessionId);
   const userBlockIdRef = useRef(userBlockId);
   sessionIdRef.current = sessionId;
   userBlockIdRef.current = userBlockId;
-  handlerRef.current = (event: MessageEvent<HostToWebview>) => {
-    const msg = event.data;
-    if (!msg) return;
+  useHostMessage("turnChanges", (msg) => {
     const currentSessionId = sessionIdRef.current;
     const currentUserBlockId = userBlockIdRef.current;
-    if (msg.type === "turnChanges") {
-      if (msg.requestId !== requestIdRef.current) return;
-      if (msg.sessionId !== currentSessionId || msg.userBlockId !== currentUserBlockId) return;
-      const current = useChat.getState().state;
-      if (!current || current.sessionId !== currentSessionId || !canReviewTurn(current, currentUserBlockId)) return;
-      setRecords(msg.records);
-      setUnavailable(msg.unavailable);
-      return;
-    }
-    if (msg.type === "turnFileReverted") {
-      if (msg.sessionId !== currentSessionId || msg.userBlockId !== currentUserBlockId) return;
-      setRefresh((value) => value + 1);
-    }
-  };
-  useEffect(() => {
-    const listener = (event: MessageEvent<HostToWebview>) => handlerRef.current(event);
-    window.addEventListener("message", listener);
-    return () => window.removeEventListener("message", listener);
-  }, []);
+    if (msg.requestId !== requestIdRef.current) return;
+    if (msg.sessionId !== currentSessionId || msg.userBlockId !== currentUserBlockId) return;
+    const current = useChat.getState().state;
+    if (!current || current.sessionId !== currentSessionId || !canReviewTurn(current, currentUserBlockId)) return;
+    setRecords(msg.records);
+    setUnavailable(msg.unavailable);
+  });
+  useHostMessage("turnFileReverted", (msg) => {
+    if (msg.sessionId !== sessionIdRef.current || msg.userBlockId !== userBlockIdRef.current) return;
+    setRefresh((value) => value + 1);
+  });
 
   // Ask the host for this turn's change records — on mount, when the turn
   // changes, and after a file revert (the host answers with fresh records).

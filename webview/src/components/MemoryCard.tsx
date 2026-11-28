@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { KnowledgeDocUi, MemoryFactUi, MemoryFileUi, MemoryScope, MemoryStateUi, WebviewToHost } from "../../../shared/messages";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
 import { fmtTokens, formatTime, scopeLabel as memoryScopeLabel } from "../format";
 import { ActionRow, Button, Chip, Hint, ICON_INLINE, IconButton, Segmented, Select, SettingsDisclosure, TextArea } from "./ui";
@@ -280,117 +281,100 @@ export function MemorySection({
   // Open → read disk truth (the CLI's save_memory tool and external editors
   // write the same files behind our back).
   useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        state?: MemoryStateUi;
-        path?: string;
-        ok?: boolean;
-        conflict?: boolean;
-        file?: MemoryFileUi;
-        content?: string;
-        hash?: string | null;
-        error?: string;
-        stage?: string;
-        message?: string;
-        jobId?: string;
-        requestId?: number;
-        failed?: number;
-      };
-      if (msg?.type === "memoryCurated") {
-        if (msg.requestId !== curateSeq.current) return;
-        setCurating(false);
-        if (msg.ok) {
-          const failed = msg.failed ?? 0;
-          setCurateError(null);
-          setCurateFailed(failed);
-          // 部分失败：宿主的 message 是基础摘要（共享 l10n 词典不归本改动），
-          // 失败数在这里用 webview 自己的词典补上，色阶随 failed 走 warning。
-          const base = msg.message ?? t("记忆整理完成");
-          setCurateFlash(failed > 0 ? `${base}；${t("另有 {0} 个文件处理失败", failed)}` : base);
-          if (curateFlashTimer.current) clearTimeout(curateFlashTimer.current);
-          curateFlashTimer.current = setTimeout(() => setCurateFlash(null), 6000);
-        } else {
-          setCurateFlash(null);
-          setCurateFailed(0);
-          setCurateError(msg.message ?? t("记忆整理未能开始"));
-        }
-        return;
-      }
-      if (msg?.type === "knowledgeJob") {
-        if (knowledgeJobRef.current && msg.jobId && msg.jobId !== knowledgeJobRef.current) return;
-        const stage = msg.stage ?? null;
-        setKnowledgeStage(stage === "done" || stage === "error" ? null : stage);
-        setKnowledgeStageMessage(stage === "done" || stage === "error" ? null : msg.message ?? null);
-        setKnowledgeGenerating(stage !== "done" && stage !== "error");
-        if (stage === "done" || stage === "error") knowledgeJobRef.current = null;
-        if (stage === "error") setKnowledgeError(msg.message ?? t("生成失败"));
-        if (stage === "done") setKnowledgeError(null);
-        return;
-      }
-      if (msg?.type === "memoryFileContent") {
-        if (editRequestRef.current !== msg.path) return;
-        editRequestRef.current = null;
-        setEditLoading(null);
-        if (msg.error) {
-          setLoadError(msg.error);
-          return;
-        }
-        setEditing({ path: msg.path ?? "", content: msg.content ?? "", hash: msg.hash ?? null });
-        setConflict(null);
-        return;
-      }
-      if (msg?.type === "memoryState" && msg.state) {
-        setState(msg.state);
-        setLoadError(msg.state.error ?? null);
-        // Knowledge generation survives settings re-open via the host flag;
-        // a state read must not clear an active local generating lock (only
-        // done/error job messages do), but it does settle an injection toggle.
-        const hostGenerating = msg.state.knowledge?.generating === true;
-        if (hostGenerating) setKnowledgeGenerating(true);
-        else if (!knowledgeJobRef.current) setKnowledgeGenerating(false);
-        setKnowledgeToggling(false);
-        if (pendingPath.current === null) setSaving(false);
-        return;
-      }
-      if (msg?.type !== "memorySaved") return;
-      const path = msg.path ?? "";
-      setSaving(false);
-      pendingPath.current = null;
-      if (!msg.ok) {
-        const detail = msg.error ?? t("保存失败");
-        if (msg.conflict) setConflict(detail);
-        else setSaveError(detail);
-        return;
-      }
-      setSaveError(null);
-      lastWriteRef.current = null;
-      if (msg.file) {
-        const file = msg.file;
-        setState((prev) =>
-          prev
-            ? {
-                ...prev,
-                files: prev.files.map((entry) => (entry.path === file.path ? file : entry)),
-              }
-            : prev,
-        );
-        if (editingPathRef.current === file.path) setEditing(null);
-      }
-      setConflict(null);
-      setFactText("");
-      setSavedFlash(path ? t("已保存 {0}", path) : t("已保存"));
-      if (flashTimer.current) clearTimeout(flashTimer.current);
-      flashTimer.current = setTimeout(() => setSavedFlash(null), 4000);
-    };
-    window.addEventListener("message", handler);
     send({ type: "listMemory" });
     return () => {
-      window.removeEventListener("message", handler);
       if (flashTimer.current) clearTimeout(flashTimer.current);
       if (curateFlashTimer.current) clearTimeout(curateFlashTimer.current);
     };
   }, [send]);
+
+  useHostMessage("memoryCurated", (msg) => {
+    if (msg.requestId !== curateSeq.current) return;
+    setCurating(false);
+    if (msg.ok) {
+      const failed = msg.failed ?? 0;
+      setCurateError(null);
+      setCurateFailed(failed);
+      // 部分失败：宿主的 message 是基础摘要（共享 l10n 词典不归本改动），
+      // 失败数在这里用 webview 自己的词典补上，色阶随 failed 走 warning。
+      const base = msg.message ?? t("记忆整理完成");
+      setCurateFlash(failed > 0 ? `${base}；${t("另有 {0} 个文件处理失败", failed)}` : base);
+      if (curateFlashTimer.current) clearTimeout(curateFlashTimer.current);
+      curateFlashTimer.current = setTimeout(() => setCurateFlash(null), 6000);
+    } else {
+      setCurateFlash(null);
+      setCurateFailed(0);
+      setCurateError(msg.message ?? t("记忆整理未能开始"));
+    }
+  });
+
+  useHostMessage("knowledgeJob", (msg) => {
+    if (knowledgeJobRef.current && msg.jobId && msg.jobId !== knowledgeJobRef.current) return;
+    const stage = msg.stage ?? null;
+    setKnowledgeStage(stage === "done" || stage === "error" ? null : stage);
+    setKnowledgeStageMessage(stage === "done" || stage === "error" ? null : msg.message ?? null);
+    setKnowledgeGenerating(stage !== "done" && stage !== "error");
+    if (stage === "done" || stage === "error") knowledgeJobRef.current = null;
+    if (stage === "error") setKnowledgeError(msg.message ?? t("生成失败"));
+    if (stage === "done") setKnowledgeError(null);
+  });
+
+  useHostMessage("memoryFileContent", (msg) => {
+    if (editRequestRef.current !== msg.path) return;
+    editRequestRef.current = null;
+    setEditLoading(null);
+    if (msg.error) {
+      setLoadError(msg.error);
+      return;
+    }
+    setEditing({ path: msg.path ?? "", content: msg.content ?? "", hash: msg.hash ?? null });
+    setConflict(null);
+  });
+
+  useHostMessage("memoryState", (msg) => {
+    if (!msg.state) return;
+    setState(msg.state);
+    setLoadError(msg.state.error ?? null);
+    // Knowledge generation survives settings re-open via the host flag;
+    // a state read must not clear an active local generating lock (only
+    // done/error job messages do), but it does settle an injection toggle.
+    const hostGenerating = msg.state.knowledge?.generating === true;
+    if (hostGenerating) setKnowledgeGenerating(true);
+    else if (!knowledgeJobRef.current) setKnowledgeGenerating(false);
+    setKnowledgeToggling(false);
+    if (pendingPath.current === null) setSaving(false);
+  });
+
+  useHostMessage("memorySaved", (msg) => {
+    const path = msg.path ?? "";
+    setSaving(false);
+    pendingPath.current = null;
+    if (!msg.ok) {
+      const detail = msg.error ?? t("保存失败");
+      if (msg.conflict) setConflict(detail);
+      else setSaveError(detail);
+      return;
+    }
+    setSaveError(null);
+    lastWriteRef.current = null;
+    if (msg.file) {
+      const file = msg.file;
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              files: prev.files.map((entry) => (entry.path === file.path ? file : entry)),
+            }
+          : prev,
+      );
+      if (editingPathRef.current === file.path) setEditing(null);
+    }
+    setConflict(null);
+    setFactText("");
+    setSavedFlash(path ? t("已保存 {0}", path) : t("已保存"));
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setSavedFlash(null), 4000);
+  });
 
   // A new/restored session can change the cwd; re-read the project files.
   useEffect(() => {

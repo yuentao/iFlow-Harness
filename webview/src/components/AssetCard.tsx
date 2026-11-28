@@ -8,6 +8,7 @@ import type {
   AssetsStateUi,
 } from "../../../shared/messages";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
 import { formatTime as fmtTime, scopeLabel, assetKindLabel as kindLabel } from "../format";
 import { copyText } from "./Markdown";
@@ -200,121 +201,108 @@ export function AssetSection({ busy: _, onHeader }: { busy: boolean; onHeader?: 
   };
 
   useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        state?: AssetsStateUi;
-        path?: string;
-        content?: string;
-        hash?: string | null;
-        fields?: AssetContentFields;
-        ok?: boolean;
-        conflict?: boolean;
-        error?: string;
-        requestId?: number;
-      };
-      if (msg?.type === "assetsState" && msg.state) {
-        setState(msg.state);
-        setLoadError(msg.state.error ?? null);
-        setRefreshing(false);
-        if (pending.current === null) setSaving(false);
-        return;
-      }
-      if (msg?.type === "assetContent") {
-        if (editRequestRef.current !== msg.path) return;
-        const mode = requestMode.current;
-        editRequestRef.current = null;
-        requestMode.current = null;
-        setEditLoading(null);
-        const targetPath = msg.path ?? "";
-        if (msg.error) {
-          setEditError(msg.error);
-          setDetail(null);
-          setEditing(null);
-          return;
-        }
-        if (mode === "detail") {
-          setDetail({ path: targetPath, hash: msg.hash ?? null });
-          setDetailContent(msg.content ?? "");
-          setDetailFields(msg.fields ?? null);
-          return;
-        }
-        setEditing((current) =>
-          current && current.path === targetPath
-            ? { ...current, content: msg.content ?? "", hash: msg.hash ?? null }
-            : current,
-        );
-        return;
-      }
-      if (msg?.type === "assetDeleted") {
-        if (pending.current?.kind !== "delete" || msg.requestId !== pending.current?.requestId) return;
-        pending.current = null;
-        setSaving(false);
-        if (msg.error) {
-          setEditError(msg.error);
-          return;
-        }
-        const removed = confirmDeleteRef.current;
-        setConfirmDelete(null);
-        setState((current) =>
-          current && {
-            ...current,
-            commands: current.commands.filter((i) => i.path !== removed),
-            agents: current.agents.filter((i) => i.path !== removed),
-            skills: current.skills.filter((i) => i.path !== removed),
-          },
-        );
-        setSavedFlash(t("已删除"));
-        flashTimer.current = setTimeout(() => setSavedFlash(null), 2500);
-        return;
-      }
-      if (msg?.type === "assetGenerated") {
-        // Only our own request: the id is echoed, so a stale or concurrent
-        // generation cannot overwrite what the user is looking at.
-        if (genRequestRef.current === null || msg.requestId !== genRequestRef.current) return;
-        genRequestRef.current = null;
-        setGenerating(false);
-        if (msg.error) {
-          setGenError(msg.error);
-          return;
-        }
-        setGenError(null);
-        bodyTouched.current = true;
-        setCreating((current) => (current ? { ...current, body: msg.content ?? "" } : null));
-        return;
-      }
-      if (msg?.type !== "assetSaved") return;
-      if (
-        !pending.current ||
-        (pending.current.kind !== "save" && pending.current.kind !== "create") ||
-        msg.requestId !== pending.current.requestId
-      ) {
-        return;
-      }
-      pending.current = null;
-      setSaving(false);
-      if (msg.conflict) {
-        setConflict(msg.path ?? "");
-        return;
-      }
-      if (msg.error) {
-        setEditError(msg.error);
-        return;
-      }
-      if (pendingKind.current === "create") {
-        // A created file must appear in the list — re-scan.
-        send({ type: "listAssets" });
-      }
-      setSavedFlash(pendingKind.current === "create" ? t("已创建") : t("已保存"));
-      flashTimer.current = setTimeout(() => setSavedFlash(null), 2500);
-    };
-    window.addEventListener("message", handler);
     send({ type: "listAssets" });
     return () => {
-      window.removeEventListener("message", handler);
       clearTimeout(flashTimer.current);
     };
   }, [send]);
+
+  useHostMessage("assetsState", (msg) => {
+    if (!msg.state) return;
+    setState(msg.state);
+    setLoadError(msg.state.error ?? null);
+    setRefreshing(false);
+    if (pending.current === null) setSaving(false);
+  });
+
+  useHostMessage("assetContent", (msg) => {
+    if (editRequestRef.current !== msg.path) return;
+    const mode = requestMode.current;
+    editRequestRef.current = null;
+    requestMode.current = null;
+    setEditLoading(null);
+    const targetPath = msg.path ?? "";
+    if (msg.error) {
+      setEditError(msg.error);
+      setDetail(null);
+      setEditing(null);
+      return;
+    }
+    if (mode === "detail") {
+      setDetail({ path: targetPath, hash: msg.hash ?? null });
+      setDetailContent(msg.content ?? "");
+      setDetailFields(msg.fields ?? null);
+      return;
+    }
+    setEditing((current) =>
+      current && current.path === targetPath
+        ? { ...current, content: msg.content ?? "", hash: msg.hash ?? null }
+        : current,
+    );
+  });
+
+  useHostMessage("assetDeleted", (msg) => {
+    if (pending.current?.kind !== "delete" || msg.requestId !== pending.current?.requestId) return;
+    pending.current = null;
+    setSaving(false);
+    if (msg.error) {
+      setEditError(msg.error);
+      return;
+    }
+    const removed = confirmDeleteRef.current;
+    setConfirmDelete(null);
+    setState((current) =>
+      current && {
+        ...current,
+        commands: current.commands.filter((i) => i.path !== removed),
+        agents: current.agents.filter((i) => i.path !== removed),
+        skills: current.skills.filter((i) => i.path !== removed),
+      },
+    );
+    setSavedFlash(t("已删除"));
+    flashTimer.current = setTimeout(() => setSavedFlash(null), 2500);
+  });
+
+  useHostMessage("assetGenerated", (msg) => {
+    // Only our own request: the id is echoed, so a stale or concurrent
+    // generation cannot overwrite what the user is looking at.
+    if (genRequestRef.current === null || msg.requestId !== genRequestRef.current) return;
+    genRequestRef.current = null;
+    setGenerating(false);
+    if (msg.error) {
+      setGenError(msg.error);
+      return;
+    }
+    setGenError(null);
+    bodyTouched.current = true;
+    setCreating((current) => (current ? { ...current, body: msg.content ?? "" } : null));
+  });
+
+  useHostMessage("assetSaved", (msg) => {
+    if (
+      !pending.current ||
+      (pending.current.kind !== "save" && pending.current.kind !== "create") ||
+      msg.requestId !== pending.current.requestId
+    ) {
+      return;
+    }
+    pending.current = null;
+    setSaving(false);
+    if (msg.conflict) {
+      setConflict(msg.path ?? "");
+      return;
+    }
+    if (msg.error) {
+      setEditError(msg.error);
+      return;
+    }
+    if (pendingKind.current === "create") {
+      // A created file must appear in the list — re-scan.
+      send({ type: "listAssets" });
+    }
+    setSavedFlash(pendingKind.current === "create" ? t("已创建") : t("已保存"));
+    flashTimer.current = setTimeout(() => setSavedFlash(null), 2500);
+  });
 
   // Sub-editor / detail-view → shell header (back arrow + contextual title).
   useEffect(() => {

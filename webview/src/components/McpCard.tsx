@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, ExternalLink, MoreHorizontal, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { entriesToServers, sameMcpServers, serversToEntries, type McpEntry } from "./mcp-servers";
 import { MCP_CATALOG, buildCatalogConfig, catalogFieldLabel } from "../../../shared/mcp-catalog";
 import {
@@ -299,69 +300,56 @@ export function McpSection({ busy, onHeader }: { busy: boolean; onHeader?: Secti
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Open → request the current disk state AND the live connection state. The
-  // replies arrive as window messages (same channel Composer uses for filesPicked
-  // — store.ts routes these kinds away from the snapshot pipeline). Late replies
-  // after unmount are dropped by React's setState-on-unmounted no-op.
+  // replies arrive on the single host-message ingress (useHostMessage below);
+  // late replies after unmount are dropped by React's setState-on-unmounted no-op.
   useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        global?: Record<string, unknown>;
-        project?: Record<string, unknown> | null;
-        error?: string;
-        status?: McpStatusUi | null;
-      };
-      if (msg?.type === "mcpStatus") {
-        setStatus(msg.status);
-        setRefreshing(false);
-        return;
-      }
-      if (msg?.type !== "mcpServers") return;
-      // Disk truth for both scopes: seeds a later switch and drives the
-      // override chips. It never overwrites `entries` (the user's draft).
-      disk.current = { global: msg.global ?? {}, project: msg.project ?? null };
-      setProjectAvailable(msg.project !== null && msg.project !== undefined);
-      if (pending.current) {
-        const savedScope = pendingScope.current ?? "global";
-        const echoed = savedScope === "project" ? msg.project ?? null : msg.global ?? null;
-        // Failure is terminal too. Never replace local drafts with either reply.
-        if (!msg.error && (!echoed || !sameMcpServers(pending.current, echoed))) return;
-        pending.current = null;
-        pendingScope.current = null;
-        setSaving(false);
-        if (msg.error) {
-          setEditError(msg.error);
-          return;
-        }
-        setSavedFlash(true);
-        flashTimer.current = setTimeout(() => setSavedFlash(false), 2500);
-        return;
-      }
-      if (loaded.current) return; // stale read/save replies must not overwrite edits
-      loaded.current = true;
-      if (msg.error) {
-        setLoadError(msg.error);
-        setEntries([]);
-        return;
-      }
-      // Seed the ACTIVE scope (a refresh can arrive while the project tab is
-      // open, so this must not assume the mount-time default).
-      const active = scopeRef.current;
-      const seeded = serversToEntries(active === "project" ? msg.project : msg.global);
-      drafts.current[active] = seeded;
-      setEntries(seeded);
-    };
-    const request = () => {
-      send({ type: "listMcpServers" });
-      send({ type: "mcpStatus" });
-    };
-    window.addEventListener("message", handler);
-    request();
+    send({ type: "listMcpServers" });
+    send({ type: "mcpStatus" });
     return () => {
-      window.removeEventListener("message", handler);
       clearTimeout(flashTimer.current);
     };
   }, [send]);
+
+  useHostMessage("mcpStatus", (msg) => {
+    setStatus(msg.status);
+    setRefreshing(false);
+  });
+
+  useHostMessage("mcpServers", (msg) => {
+    // Disk truth for both scopes: seeds a later switch and drives the
+    // override chips. It never overwrites `entries` (the user's draft).
+    disk.current = { global: msg.global ?? {}, project: msg.project ?? null };
+    setProjectAvailable(msg.project !== null && msg.project !== undefined);
+    if (pending.current) {
+      const savedScope = pendingScope.current ?? "global";
+      const echoed = savedScope === "project" ? msg.project ?? null : msg.global ?? null;
+      // Failure is terminal too. Never replace local drafts with either reply.
+      if (!msg.error && (!echoed || !sameMcpServers(pending.current, echoed))) return;
+      pending.current = null;
+      pendingScope.current = null;
+      setSaving(false);
+      if (msg.error) {
+        setEditError(msg.error);
+        return;
+      }
+      setSavedFlash(true);
+      flashTimer.current = setTimeout(() => setSavedFlash(false), 2500);
+      return;
+    }
+    if (loaded.current) return; // stale read/save replies must not overwrite edits
+    loaded.current = true;
+    if (msg.error) {
+      setLoadError(msg.error);
+      setEntries([]);
+      return;
+    }
+    // Seed the ACTIVE scope (a refresh can arrive while the project tab is
+    // open, so this must not assume the mount-time default).
+    const active = scopeRef.current;
+    const seeded = serversToEntries(active === "project" ? msg.project : msg.global);
+    drafts.current[active] = seeded;
+    setEntries(seeded);
+  });
 
   // Sub-editor / detail-view → shell header (back arrow + contextual title).
   useEffect(() => {
