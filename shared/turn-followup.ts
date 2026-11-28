@@ -23,7 +23,7 @@ export interface FollowupNextStepsInput {
 }
 
 export interface FollowupMemoryInput {
-  /** Transcript excerpt as `用户：… / 助手：…` lines. */
+  /** Transcript excerpt as `User: … / Assistant: …` lines. */
   conversation: string;
   existingFacts: readonly string[];
 }
