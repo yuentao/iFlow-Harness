@@ -1852,6 +1852,11 @@ pre {
 }
 
 /* --- user bubble: attached code context (editor right-click) --------------- */
+/* Authored user-bubble surface gradient, promoted from an inline style so the
+   surface stays tokenised alongside the other themed surfaces. */
+.user-bubble-gradient {
+  background-image: var(--gradient-user);
+}
 /* Fenced blocks inside a user message come from "Ask iFlow" / "加入 iFlow
    上下文" — they read as attached source context, not as model output, so
    they get their own treatment: primary accent rail, flatter radius and a

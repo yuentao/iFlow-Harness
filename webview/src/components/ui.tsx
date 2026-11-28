@@ -2068,6 +2068,9 @@ export function MenuItem({
   icon,
   danger = false,
   disabled = false,
+  bare = false,
+  ariaLabel,
+  title,
   className = "",
   onClick,
   children,
@@ -2081,11 +2084,38 @@ export function MenuItem({
   icon?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
+  /**
+   * Keep the caller's own row layout (icon-only actions, the session
+   * switcher's two-line rows) while still routing through the kit's button
+   * semantics. Only `role` / `aria-checked` / `data-variant` / `disabled` and
+   * the accessible name are kit-owned; every class and child comes from the
+   * caller so the row paints exactly as before.
+   */
+  bare?: boolean;
+  ariaLabel?: string;
+  title?: string;
   className?: string;
   onClick: () => void;
   children: ReactNode;
 }) {
   const checkable = role === "menuitemradio" || role === "menuitemcheckbox";
+  if (bare) {
+    return (
+      <button
+        type="button"
+        role={role}
+        aria-label={ariaLabel}
+        aria-checked={checkable ? selected : undefined}
+        data-variant={danger ? "danger" : undefined}
+        title={title}
+        disabled={disabled}
+        onClick={onClick}
+        className={className}
+      >
+        {children}
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -2110,6 +2140,22 @@ export function MenuItem({
       </span>
     </button>
   );
+}
+
+/**
+ * Empty placeholder for list / panel bodies. Hosts pass the source string as
+ * children so its t() key stays at the call site. `className` replaces the
+ * default entirely — a few hosts (the board's live log) already own their
+ * padding and must not inherit the standard rhythm.
+ */
+export function EmptyState({
+  children,
+  className = "px-2 py-3 text-ui-caption text-muted-foreground",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={className}>{children}</div>;
 }
 
 export type SelectOption = { value: string; label: string; description?: string; disabled?: boolean };

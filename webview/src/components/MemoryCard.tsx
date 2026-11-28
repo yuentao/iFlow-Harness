@@ -16,22 +16,10 @@ import {
 import type { KnowledgeDocUi, MemoryFactUi, MemoryFileUi, MemoryScope, MemoryStateUi, WebviewToHost } from "../../../shared/messages";
 import { useChat } from "../store";
 import { t } from "../i18n";
+import { fmtTokens, formatTime, scopeLabel as memoryScopeLabel } from "../format";
 import { ActionRow, Button, Chip, Hint, ICON_INLINE, IconButton, Segmented, Select, SettingsDisclosure, TextArea } from "./ui";
 import type { SectionHeaderSetter } from "./settings-types";
 import { useSettingsHeader } from "./settings-header-context";
-
-function fmtTokens(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
-}
-
-function formatTime(ms: number | null): string {
-  if (!ms) return "—";
-  try {
-    return new Date(ms).toLocaleString();
-  } catch {
-    return "—";
-  }
-}
 
 function roleLabel(file: MemoryFileUi): string | null {
   if (file.role === "primary") return t("主文件");
@@ -40,8 +28,9 @@ function roleLabel(file: MemoryFileUi): string | null {
   return null;
 }
 
+/** Memory page keeps the long scope wording; the shared helper owns it. */
 function scopeLabel(scope: MemoryScope): string {
-  return scope === "global" ? t("全局记忆") : t("项目记忆");
+  return memoryScopeLabel(scope, true);
 }
 
 function knowledgeStageLabel(stage: string | null): string {

@@ -10,10 +10,11 @@ import {
   diagnoseMcpServer,
 } from "../../../shared/mcp-diagnosis";
 import { t } from "../i18n";
+import { fmtTokens, mcpStatusLabel as statusLabel } from "../format";
 import { ActionRow, Button, Chip, ConfirmDialog, Dropdown, Field, Hint, ICON_INLINE, IconButton, Segmented, SettingsGroup, SettingsRow, TextArea, TextInput, ToolbarRow } from "./ui";
 import type { SectionHeaderSetter } from "./settings-types";
 import { useSettingsHeader } from "./settings-header-context";
-import type { McpScope, McpStatusUi, McpServerStatusView, McpToolView, McpPromptView } from "../../../shared/messages";
+import type { McpScope, McpStatusUi, McpToolView, McpPromptView } from "../../../shared/messages";
 
 /** One MCP server entry as edited in the card: name + JSON body. The editor
  * renders the common CLI schema fields (command/args/env, url/headers) as a
@@ -206,11 +207,6 @@ function transportOf(config: unknown): string {
   return "";
 }
 
-/** Compact token count (1234 → "1.2k") for the context-length chip. */
-function fmtTokens(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
-}
-
 /** Catalog grouping order — the most useful families first. Chinese source
  * labels are translated through the webview dictionary. */
 const MCP_CATEGORY_ORDER = ["core", "browser", "workflow"] as const;
@@ -226,28 +222,7 @@ function hasOmittedSchema(view: { tools?: McpToolView[] } | undefined): boolean 
   return Boolean(view?.tools?.some((tool) => tool.schemaOmitted === true));
 }
 
-/** Connection label per server, shared by the list dot and the detail view.
- * `childConnected` (host-computed from the shared MCP broker) is the authority:
- * the main session never loads MCP under Super Agent, so the CLI's `blocked`
- * flag is a design decision, not a broken server. */
-function statusLabel(view: McpServerStatusView & { contextTokens?: number; childConnected?: boolean } | undefined, discovering = false): string {
-  if (!view) return t("状态未知");
-  if (view.childConnected === true) return t("已在超流体连接");
-  if (view.childConnected === false) return t("超流体连接失败");
-  if (view.disabled) return t("已禁用");
-  // A broker handshake / tool discovery still in flight is a blue "connecting"
-  // state — never a red failure, and never the neutral "main session does not
-  // load MCP" verdict (that only applies once discovery is settled).
-  if (view.status === "connecting" || (discovering && (view.tools?.length ?? 0) === 0 && !view.error)) return t("连接中…");
-  if (view.blocked) return t("主会话未加载 MCP");
-  switch (view.status) {
-    case "connected": return t("已连接");
-    default: return t("未连接");
-  }
-}
-
-/**
- * MCP servers settings section (lives inside SettingsModal): reads/writes the
+/** MCP servers settings section (lives inside SettingsModal): reads/writes the
  * `mcpServers` dict in `~/.iflow/settings.json` through the host (the CLI owns
  * that file, so the section always opens on disk truth via `listMcpServers`).
  * Edits happen on a local copy; 「保存」 sends the whole dict back (replace

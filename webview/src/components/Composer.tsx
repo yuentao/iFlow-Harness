@@ -31,6 +31,7 @@ import { SKILL_COMMAND } from "../../../shared/skills";
 import { isTerminalSuperStatus } from "../../../shared/super-agent";
 import { useChat } from "../store";
 import { t } from "../i18n";
+import { formatCost } from "../format";
 import { Button, CANVAS_CHIP, Chip, ConfirmDialog, Dropdown, HelpTip, ICON_INLINE, IconButton, SearchInput, Segmented, TextInput, ToggleChip, fuzzyScore } from "./ui";
 
 /** One attached image (base64, no data: prefix). */
@@ -113,13 +114,6 @@ function imageMime(file: File): string {
   if (ext === "svg") return "image/svg+xml";
   if (ext === "jpg") return "image/jpeg";
   return `image/${ext}`;
-}
-
-/** USD estimate: sub-cent figures keep 4 decimals (a cheap model's turn is
- * well under a cent), everything else 2. */
-function formatCost(usd: number): string {
-  if (usd > 0 && usd < 0.01) return `$${usd.toFixed(4)}`;
-  return `$${usd.toFixed(2)}`;
 }
 
 /** Stable empty fallbacks — a fresh `[]` per selector call would re-render on

@@ -9,6 +9,7 @@ import type {
 } from "../../../shared/messages";
 import { useChat } from "../store";
 import { t } from "../i18n";
+import { formatTime as fmtTime, scopeLabel, assetKindLabel as kindLabel } from "../format";
 import { copyText } from "./Markdown";
 import { ActionRow, Button, Chip, ConfirmDialog, DisclosureButton, Field, FieldLabel, Hint, IconButton, ICON_INLINE, Segmented, TextArea, TextInput, ToolbarRow } from "./ui";
 import type { SectionHeaderSetter } from "./settings-types";
@@ -22,27 +23,6 @@ function fmtBytes(n: number): string {
   if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)}M`;
   if (n >= 1024) return `${(n / 1024).toFixed(1)}k`;
   return `${n}B`;
-}
-
-function fmtTime(ms: number | null): string {
-  if (!ms) return "—";
-  try {
-    return new Date(ms).toLocaleString();
-  } catch {
-    return "—";
-  }
-}
-
-function scopeLabel(scope: AssetScope): string {
-  return scope === "global" ? t("全局") : t("项目");
-}
-
-function kindLabel(kind: AssetKind): string {
-  switch (kind) {
-    case "command": return t("命令");
-    case "agent": return t("子代理");
-    default: return t("技能");
-  }
 }
 
 /** Body skeletons per kind matching the CLI's loader contracts (probed):

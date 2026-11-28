@@ -5,6 +5,7 @@ import { canReviewTurn, isLatestTurn } from "../../../shared/turn-changes";
 import { ConfirmDialog, HelpTip, ICON_INLINE, IconButton } from "./ui";
 import { useChat } from "../store";
 import { t } from "../i18n";
+import { turnStatusLabel as statusLabel } from "../format";
 
 let requestSequence = 0;
 
@@ -24,10 +25,6 @@ function baseName(path: string): string {
 function dirName(path: string): string {
   const base = baseName(path);
   return path.slice(0, path.length - base.length).replace(/[\\/]+$/, "");
-}
-
-function statusLabel(status: TurnChangeUi["status"]): string {
-  return t(status === "completed" ? "已完成" : status === "failed" ? "失败" : status === "pending" ? "等待执行" : "执行中");
 }
 
 /**

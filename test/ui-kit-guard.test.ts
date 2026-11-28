@@ -375,6 +375,7 @@ describe("ui kit guard", () => {
       "export function ImageLightbox(",
       "export function Dropdown(",
       "export function MenuItem(",
+      "export function EmptyState(",
       "export function SettingsGroup(",
       "export function SettingsRow(",
       "export function SettingsDisclosure(",

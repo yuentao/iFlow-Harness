@@ -743,6 +743,8 @@ export function QqSettings({
             <div className="text-ui-label font-semibold text-foreground">{t(QR_TITLE)}</div>
             {qrValid ? (
               <>
+                {/* 220×220 与 pixelated 是二维码的扫码语义：必须是固定方形位图，
+                    放大后仍保留方块边界。它不是间距/尺寸档位，无法 token 化，故保留行内样式。 */}
                 <img
                   src={qqLoginQr.dataUrl}
                   alt={t("QQ 登录二维码")}
