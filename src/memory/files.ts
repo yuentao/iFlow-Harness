@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { advanceFence, createFenceState } from "../../shared/memory-format.js";
 import { renameWithRetry } from "../acp/models-query.js";
 
 /**
@@ -95,8 +96,14 @@ export function parseFacts(content: string): ParsedMemoryFact[] {
   const baseLine = before.split("\n").length - 1;
   const lines = content.slice(sectionStart, sectionEnd).split("\n");
   const facts: ParsedMemoryFact[] = [];
+  const fence = createFenceState();
   for (let i = 0; i < lines.length; i++) {
-    const match = /^\s*-\s+(.*\S)\s*$/.exec(lines[i] ?? "");
+    const rawLine = lines[i] ?? "";
+    // Fenced bullets are illustrative code, not memory facts — same rule as
+    // service.ts scanBullets and shared/memory-curate.ts parseManagedFacts.
+    if (advanceFence(fence, rawLine)) continue;
+    if (fence.active) continue;
+    const match = /^\s*-\s+(.*\S)\s*$/.exec(rawLine);
     if (!match) continue;
     const text = match[1]!.trim();
     const line = baseLine + i;

@@ -6,12 +6,10 @@
  *
  * Pure text heuristic over the ALREADY-stringified message (host callers
  * pass `errorMessage(error)` output, which merges JSON-RPC envelope message +
- * data). Deliberately self-contained regexes rather than importing
- * `isRateLimitError`/`isContextOverflowError` from src/acp/jsonrpc.ts: those
- * pull Node `util.inspect` at runtime, and this module must stay bundleable
- * into the webview. The patterns are the actionable subset of the jsonrpc
- * ones (same gateway phrasings, probed CLI 0.5.19) — drift there only costs a
- * generic toast, never a wrong suggestion (unknown → null → no advice line).
+ * data). The overflow / rate-limit patterns now come from the single source
+ * `shared/error-patterns.ts` (plain RegExp, no Node `util`), which is also
+ * consumed by src/acp/jsonrpc.ts — no more hand-trimmed mirror to drift.
+ * Unknown still maps to null → no advice line, never a wrong suggestion.
  *
  * Order is precedence: the concrete CLI-missing banner first, then the two
  * auto-recovery failures the host already retried (overflow/rateLimit — the
@@ -19,37 +17,11 @@
  * then network last (its broad transport words would swallow the rest).
  */
 import type { ErrorAdviceUi } from "./messages.js";
+import { CONTEXT_OVERFLOW_RE as OVERFLOW_RE, RATE_LIMIT_RE } from "./error-patterns.js";
 
 /** `内核缺失，扩展包不完整，请重新安装：…` (l10n source) plus the
  * raw ENOENT/Cannot-find-module shapes the loader can surface. */
 const CLI_RE = /内核缺失|扩展包不完整|Cannot find module.*entry\.js|ENOENT.*(?:vendor[\\/]+iflow-cli|entry\.js)/i;
-
-/** Gateway context-overflow phrasings (subset of jsonrpc's CONTEXT_OVERFLOW_RE). */
-const OVERFLOW_RE = new RegExp(
-  [
-    "content\\s+length\\s+exceed",
-    "maximum\\s+context\\s+length",
-    "context[_\\s-]?(length|window|limit)[_\\s-]?(is\\s+)?(exceeded?|too\\s+long|is\\s+full|overflow)",
-    "prompt\\s+is\\s+too\\s+long",
-    "上下文(长度)?(超出|超限|过长|已满)",
-    "输入(长度)?(超出|超限|过长)",
-  ].join("|"),
-  "i",
-);
-
-/** Rate-limit phrasings (subset of jsonrpc's RATE_LIMIT_RE). */
-const RATE_LIMIT_RE = new RegExp(
-  [
-    "rate[_\\s-]?limit",
-    "\\b429\\b",
-    "too\\s+many\\s+requests",
-    "quota\\s+(exceeded|exhausted)",
-    "限流",
-    "速率限制",
-    "请求过于频繁",
-  ].join("|"),
-  "i",
-);
 
 /** Credential/permission failures: HTTP 401/403 words + provider error
  * types (OpenAI `invalid_api_key`, Anthropic `authentication_error` /

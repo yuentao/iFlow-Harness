@@ -198,6 +198,7 @@
   "已添加 {0} 条记忆，{1} 条失败：{2}": "Added {0} memory item(s); {1} failed: {2}",
   "已添加 {0} 条记忆（新会话生效）": "Added {0} memory item(s) (effective in a new session)",
   "记忆写入失败：{0}": "Failed to write memory: {0}",
+  "记忆文件备份失败，已中止写入：{0}": "Memory backup failed; write aborted: {0}",
   "没有打开的工作区，无法生成项目知识": "No workspace is open; cannot generate project knowledge",
   "工作区中没有可分析的文件": "No analyzable files found in the workspace",
   "模型未返回知识索引": "The model returned no knowledge index",

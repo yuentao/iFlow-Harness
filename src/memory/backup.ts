@@ -49,8 +49,10 @@ function basenameOf(filePath: string): string {
  * Copy `content` into the backup directory. Uses the memory writer's atomic
  * temp+rename so a partially written backup is never visible.
  *
- * Failure is reported, not thrown: a memory edit whose backup failed still
- * has to be able to proceed (and the caller can surface the warning).
+ * Failure is reported, not thrown: createBackup never takes down the caller
+ * by itself. Callers decide what to do — the fact-level memory writes treat a
+ * null `backupPath` as fatal and abort before writing (fail closed, see
+ * service.ts), while best-effort maintenance only logs the warning.
  */
 export async function createBackup(
   home: string,
