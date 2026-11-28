@@ -60,8 +60,8 @@ describe("super agent · 提交契约三处对齐（SA-3）", () => {
 
     // 必须保留子会话身份锚点，避免与汇报提示词里的主会话锚点互相误判。
     expect(childText).toContain("# Role (child session)");
-    expect(childText).toContain("你是子会话（SubAgent），只完成委派给你的具体任务");
-    expect(childText).toContain("不要派发子会话");
+    expect(childText).toContain("You are a child session (SubAgent). Complete only the specific task delegated to you");
+    expect(childText).toContain("do not dispatch further child sessions");
 
     // 动态段 token 一个都不能吞：子会话也要知道所在 worktree 的 cwd / 分支 / 环境。
     for (const token of [
@@ -154,13 +154,13 @@ describe("子会话任务书 · 效率开关同档（turbo 前置速推规则）
     );
     expect(turbo.startsWith(loadPrompt("efficiency-turbo") + "\n\n")).toBe(true);
     expect(turbo).toBe(loadPrompt("efficiency-turbo") + "\n\n" + plain);
-    expect(turbo).toContain("优先快速产出可运行的结果");
+    expect(turbo).toContain("Prioritize producing runnable results quickly");
   });
 
   it("steady 或缺省时任务书逐字节不变", () => {
     const plain = buildTaskPrompt("改登录", "干活", { kind: "directory", path: "/tmp/dir" });
     expect(buildTaskPrompt("改登录", "干活", { kind: "directory", path: "/tmp/dir" }, undefined, undefined, "steady")).toBe(plain);
-    expect(plain).not.toContain("速推模式");
+    expect(plain).not.toContain("Turbo mode active from this turn");
   });
 });
 

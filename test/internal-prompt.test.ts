@@ -880,25 +880,25 @@ describe("prompt templates (prompts/)", () => {
     // 改为细化单层拆解 + 子会话用 in-process `task` 做只读探查。两份 prompt
     // 都必须写明，防止后续 agent 误以为嵌套是遗漏而重新实现。
     const text = readFileSync(path.join(here, "..", "prompts", "system-prompt.md"), "utf8");
-    expect(text).toContain("## 只做单层拆解（single-level，刻意为之）");
-    expect(text).toContain("这是刻意设计，不是遗漏");
-    expect(text).toContain("递归合并的拓扑序可能丢失孙会话改动");
-    expect(text).toContain("worktree 只含已提交内容，嵌套的额外收益有限");
-    expect(text).toContain("免确认且能跑真实 shell");
-    expect(text).toContain("**禁止让子会话再派发 super-agent**");
-    expect(text).toContain("主会话是唯一的派发者");
-    expect(text).toContain("每个子会话职责单一，任务描述自包含");
-    expect(text).toContain("看不到主工作区的未提交改动，也看不到彼此的工作");
-    expect(text).toContain("优先用 CLI 进程内 `task` 子代理做只读探查");
+    expect(text).toContain("## Single-level decomposition only");
+    expect(text).toContain("deliberate, not an oversight");
+    expect(text).toContain("recursive merge topological order can lose changes from grandchild sessions");
+    expect(text).toContain("a worktree contains only committed content, so nesting offers limited additional benefit");
+    expect(text).toContain("child sessions run without approval and can execute real shell commands");
+    expect(text).toContain("**Do not let child sessions dispatch `super-agent` themselves**");
+    expect(text).toContain("the main session is the only dispatcher");
+    expect(text).toContain("each child session owns a single responsibility and its task description is self-contained");
+    expect(text).toContain("cannot see the main workspace's uncommitted changes or other child sessions' work");
+    expect(text).toContain("in-process `task` subagent for read-only probing");
 
     const brief = readFileSync(path.join(here, "..", "prompts", "super-agent-task.md"), "utf8");
-    expect(brief).toContain("## 单层拆解与只读探查（single-level decomposition）");
-    expect(brief).toContain("每个子会话职责单一，任务描述自包含");
-    expect(brief).toContain("看不到主工作区的未提交改动，也看不到其它子会话的工作");
-    expect(brief).toContain("优先用 CLI 进程内的 `task` 子代理做只读探查");
-    expect(brief).toContain("**禁止嵌套派发**");
-    expect(brief).toContain("本设计刻意只保留「主会话 → 子会话」一层");
-    expect(brief).toContain("递归合并的拓扑序可能丢失孙会话的改动");
+    expect(brief).toContain("## Single-level decomposition and read-only probing");
+    expect(brief).toContain("each child session owns a single responsibility and its task description is self-contained");
+    expect(brief).toContain("cannot see the main workspace's uncommitted changes or other child sessions' work");
+    expect(brief).toContain("in-process `task` subagent for read-only probing");
+    expect(brief).toContain("**No nested dispatch**");
+    expect(brief).toContain('only the "main session → child session" layer');
+    expect(brief).toContain("Recursive merge topological order can lose grandchild sessions' changes");
   });
 
   it("keeps the child-session concurrency limit configurable instead of hard-coding 4", () => {
