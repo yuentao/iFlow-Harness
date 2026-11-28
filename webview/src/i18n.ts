@@ -83,6 +83,8 @@ const en: Record<string, string> = {
   "恢复未完成，正在新建会话": "The restore did not complete — creating a new session",
   "正在处理其他会话操作，请稍后再新建会话": "Another session operation is still running — start a new session once it finishes",
   "会话恢复失败：{0}。请重试，或新建一个会话。": "Session restore failed: {0}. Try again, or start a new session.",
+  "会话记录写入失败（会话 {0}）：{1}。内容仍保留在当前窗口，请检查磁盘空间或权限后重试。": "Failed to write the session transcript (session {0}): {1}. The content is still in this window — check disk space or permissions and retry.",
+  "会话记录写入失败：{0}。会话内容仍保留在当前窗口，请检查磁盘空间或权限后重试。": "Failed to write the session transcript: {0}. The content is still in this window — check disk space or permissions and retry.",
   "内核进程已退出": "Core process exited",
   "内核进程已退出，重新打开面板可重试": "The Core process exited — reopen the panel to retry",
   "认证失败：{0}。请检查 API Key 与端点后重试。": "Authentication failed: {0}. Check the API key and endpoint and try again.",

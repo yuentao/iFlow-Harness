@@ -73,6 +73,75 @@ export interface SessionPersistenceDeps {
   readonly activeSessionKey: string;
   /** Cap on the persisted recent-session index (owned by panel.ts). */
   readonly maxRecentSessions: number;
+  /**
+   * H4: shared, bounded write-failure recorder/reporter. The persistence side
+   * records + reports; the restore/prune side (same instance) reads it so a
+   * failed write can never be mistaken for "no transcript" and GC'd.
+   */
+  readonly transcriptWriteFailures: TranscriptWriteFailureTracker;
+}
+
+/**
+ * Unified transcript-write failure reporting + bounded per-session bookkeeping
+ * (审查 H4). ONE instance is shared by the panel between the persistence
+ * service (records + reports failures) and the restore service (prune guard).
+ *
+ * `sink` runs at most once per session within the TTL window — and again only
+ * after a successful write cleared the record — which is the dedup/throttle
+ * that keeps a failing debounce loop from producing a toast storm. The map is
+ * capped and time-bounded so it can never grow without limit.
+ */
+export interface TranscriptWriteFailureSink {
+  (sessionId: string, error: unknown): void;
+}
+
+/** A record older than this is expired (both for re-report and prune guard). */
+export const TRANSCRIPT_WRITE_FAILURE_TTL_MS = 30 * 60_000;
+/** Hard cap on concurrently remembered failed sessions. */
+export const TRANSCRIPT_WRITE_FAILURE_CAP = 64;
+
+export class TranscriptWriteFailureTracker {
+  private readonly failures = new Map<string, number>();
+
+  constructor(private readonly sink: TranscriptWriteFailureSink) {}
+
+  /** Drop expired records and enforce the cap (oldest first). */
+  private sweep(now: number): void {
+    for (const [id, at] of this.failures) {
+      if (now - at >= TRANSCRIPT_WRITE_FAILURE_TTL_MS) this.failures.delete(id);
+    }
+    while (this.failures.size > TRANSCRIPT_WRITE_FAILURE_CAP) {
+      const oldest = this.failures.keys().next().value;
+      if (oldest === undefined) return;
+      this.failures.delete(oldest);
+    }
+  }
+
+  recordFailure(sessionId: string, error: unknown): void {
+    const now = Date.now();
+    const previous = this.failures.get(sessionId);
+    const shouldReport =
+      previous === undefined || now - previous >= TRANSCRIPT_WRITE_FAILURE_TTL_MS;
+    this.failures.set(sessionId, now);
+    this.sweep(now);
+    if (shouldReport) this.sink(sessionId, error);
+  }
+
+  /** A successful write cancels the failure state for that session. */
+  clearFailure(sessionId: string): void {
+    this.failures.delete(sessionId);
+  }
+
+  /** True when this process has seen a still-live write failure for the id. */
+  hadFailure(sessionId: string): boolean {
+    const at = this.failures.get(sessionId);
+    if (at === undefined) return false;
+    if (Date.now() - at >= TRANSCRIPT_WRITE_FAILURE_TTL_MS) {
+      this.failures.delete(sessionId);
+      return false;
+    }
+    return true;
+  }
 }
 
 /** Per-process sequence for unique temp file names (pid + seq, same
@@ -91,6 +160,13 @@ export class SessionPersistenceService {
    * 「正在等待后台任务结束」 instead of looking frozen (see NewSessionPhase).
    */
   private persistPending = 0;
+  /**
+   * H4: the last queued write's raw promise (may reject). `persistChain`
+   * always keeps a rejection handler attached to it, so this is never an
+   * unhandled rejection; `awaitPersistChain` awaits it to surface failures to
+   * the caller that must not mistake a failed write for a missing transcript.
+   */
+  private lastChainRun: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: SessionPersistenceDeps) {}
 
@@ -251,12 +327,23 @@ export class SessionPersistenceService {
     this.persistPending += 1;
     const run = this.persistChain
       .then(() => new Promise<void>((resolve) => setImmediate(resolve)))
-      .then(() => this.writeTranscriptFile(sessionId, payloadFactory()));
+      .then(() => this.writeTranscriptFile(sessionId, payloadFactory()))
+      // H4: a successful write clears any prior failure record so a later
+      // failure is reported again (and prune stops protecting the session).
+      .then(() => {
+        this.deps.transcriptWriteFailures.clearFailure(sessionId);
+      });
+    // A failed write must NOT poison the chain: the next persist still runs.
+    // The failure is recorded + reported here on the swallowed tail, while
+    // `run` itself still rejects for callers that actually await it.
     this.persistChain = run
-      .catch(() => {})
+      .catch((error: unknown) => {
+        this.deps.transcriptWriteFailures.recordFailure(sessionId, error);
+      })
       .finally(() => {
         this.persistPending = Math.max(0, this.persistPending - 1);
       });
+    this.lastChainRun = run;
     return run;
   }
 
@@ -266,7 +353,7 @@ export class SessionPersistenceService {
 
   // --- Chain introspection (used by the panel's debounce / lifecycle) --------
 
-  /** The live write chain — returned by the debounced `persistActiveTranscript`. */
+  /** The live (swallowed) write chain — returned by the debounced persist. */
   currentChain(): Promise<void> {
     return this.persistChain;
   }
@@ -276,9 +363,18 @@ export class SessionPersistenceService {
     return this.persistPending;
   }
 
-  /** Settle every queued write before a state swap (swallows write failures). */
+  /**
+   * H4: settle every queued write before a state swap and SURFACE a failure.
+   * Callers must never treat a failed write as "no transcript" and then
+   * forget/GC the session — that is the data-loss chain this closes.
+   */
   async awaitPersistChain(): Promise<void> {
-    await this.persistChain.catch(() => {});
+    await this.lastChainRun;
+  }
+
+  /** H4: has this process seen a still-live write failure for this session? */
+  hadWriteFailure(sessionId: string): boolean {
+    return this.deps.transcriptWriteFailures.hadFailure(sessionId);
   }
 
   // --- One-shot legacy migration ---------------------------------------------

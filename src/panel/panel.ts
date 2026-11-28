@@ -77,7 +77,7 @@ import { buildAddDirs, rewriteRootMentions } from "./workspace-roots.js";
 import { WorkspaceRootsService } from "./workspace-roots-service.js";
 import { SettingsWriteService } from "./settings-write-service.js";
 import { UsageProvenanceService, type AiMetadataStampEntry, type UsageOverridesCache } from "./usage-provenance-service.js";
-import { SessionPersistenceService, type PersistedTranscript } from "./session-persistence.js";
+import { SessionPersistenceService, TranscriptWriteFailureTracker, type PersistedTranscript } from "./session-persistence.js";
 import { CheckpointService } from "./checkpoint-service.js";
 import { SessionRestoreService, type RestoreOutcome } from "./session-restore.js";
 import { SuperAgentHost } from "./super-agent-host.js";
@@ -1140,6 +1140,12 @@ export class ChatPanel implements vscode.Disposable {
    * extension contract are unchanged. The service is also the reuse surface
    * for 阶段 4 (restoreSession / checkpoint). */
   private readonly persistence: SessionPersistenceService;
+  /** H4: shared, bounded transcript-write failure recorder/reporter. Built
+   * before both services; reports through `log` + a real VSCode error toast
+   * (deduped by sessionId) and guards restore/prune from false "unrestorable". */
+  private readonly transcriptWriteFailures: TranscriptWriteFailureTracker;
+  /** H4: ids restored in this process; SessionRestoreService applies TTL/cap. */
+  private readonly recentlyRestoredIds = new Map<string, number>();
   /** M5: agent status at a glance (idle / streaming / approval / error + model).
    * Its tooltip doubles as the session-info entry for usage: the composer's
    * model chip only carries the compact occupancy bar, so the full breakdown
@@ -2034,6 +2040,21 @@ export class ChatPanel implements vscode.Disposable {
     // auth fields out of the shared ~/.iflow/settings.json write-back. The
     // extension therefore uses the SHARED home for everything else (slash
     // commands, agents, skills, memory, acp/sessions) — no private dir.
+    // H4: ONE tracker for the whole panel — the persistence side records and
+    // reports failures, the restore/prune side reads the same bounded state.
+    // The sink is the unified report channel: structured log + a real error
+    // toast carrying the raw error, throttled per session by the tracker.
+    this.transcriptWriteFailures = new TranscriptWriteFailureTracker((sessionId, error) => {
+      const message = errorMessage(error);
+      this.log.error(`transcript write failed (${sessionId}): ${message}`);
+      void vscode.window.showErrorMessage(
+        vscode.l10n.t(
+          "会话记录写入失败（会话 {0}）：{1}。内容仍保留在当前窗口，请检查磁盘空间或权限后重试。",
+          sessionId,
+          message,
+        ),
+      );
+    });
     this.persistence = new SessionPersistenceService({
       log: { info: (m) => this.log.info(m), warn: (m) => this.log.warn(m) },
       // storageUri / sessionCwd are read at call time — never pass a snapshot
@@ -2045,6 +2066,7 @@ export class ChatPanel implements vscode.Disposable {
       sessionsKey: SESSIONS_KEY,
       activeSessionKey: ACTIVE_SESSION_KEY,
       maxRecentSessions: MAX_RECENT_SESSIONS,
+      transcriptWriteFailures: this.transcriptWriteFailures,
     });
     // 阶段 4: checkpoint + restore 服务。所有 path base 与共享状态都在调用时
     // 通过箭头回调读取（陷阱 #8：sessionCwd，不是 process.cwd()），绝不把
@@ -2135,7 +2157,10 @@ export class ChatPanel implements vscode.Disposable {
       applyThinkLevel: (client, id, level) => this.applyThinkLevel(client, id, level),
       cleanupEmptySession: (id) => this.cleanupEmptySession(id),
       recordSession: (id, label, roots) => this.recordSession(id, label, roots),
-      persistActiveTranscript: (force) => { void this.persistActiveTranscript(force); },
+      // H4: the restore seed AWAITS this promise — failures must surface.
+      persistActiveTranscript: (force) => this.persistActiveTranscript(force),
+      hadTranscriptWriteFailure: (id) => this.transcriptWriteFailures.hadFailure(id),
+      getRecentlyRestoredIds: () => this.recentlyRestoredIds,
       restoreSuperSessions: (id) => this.restoreSuperSessions(id),
       postSound: (kind) => this.postSound(kind),
       superStoreDir: () => this.superStoreDir(),
@@ -5295,7 +5320,7 @@ export class ChatPanel implements vscode.Disposable {
     this.store.setSessions(sessions, current.activeSessionId);
     await this.persistSessions(sessions, current.activeSessionId);
     // Keep the transcript file's label in sync with the new title.
-    void this.persistActiveTranscript(true);
+    this.persistTranscriptSafely(true);
   }
 
   /** Apply the merged reply's chips, dropping them when the transcript moved. */
@@ -5740,7 +5765,7 @@ export class ChatPanel implements vscode.Disposable {
       this.log.info(
         `turn-end auto-compress on session ${sessionId} (context ratio ${Math.round(ratio * 100)}%)`,
       );
-      void this.persistActiveTranscript();
+      this.persistTranscriptSafely();
     } catch (error) {
       // The reactive overflow path still guards the next real prompt, so a
       // failed proactive compress is a warning, not an error banner.
@@ -6700,7 +6725,7 @@ export class ChatPanel implements vscode.Disposable {
     this.cancelAllPendingQuestions("");
     // Tail rescue BEFORE the state swap (same rationale as the profile
     // switch): the in-memory blocks are discarded by replaceState below.
-    void this.persistActiveTranscript();
+    this.persistTranscriptSafely();
     const oldClient = this.client;
     this.client = null;
     // P0-3: a handshake still in flight owns its own child. ensureClient
@@ -7421,7 +7446,7 @@ export class ChatPanel implements vscode.Disposable {
           this.discardedSessionIds.add(keepId);
         }
         // Tail rescue BEFORE the state swap (same rationale as below).
-        void this.persistActiveTranscript();
+        this.persistTranscriptSafely();
         this.store.replaceState(newSessionState(this.store.getState()));
         // The stale currentModelId belongs to the previous endpoint — keep it
         // out of restoreSession's fallback chain. Use the reducer-backed store
@@ -7471,7 +7496,7 @@ export class ChatPanel implements vscode.Disposable {
     // persistActiveTranscript serializes synchronously at call time, so it
     // must run before the swap; the file write itself lands on the persist
     // chain and targets the old session's file — no race with the new state.
-    void this.persistActiveTranscript();
+    this.persistTranscriptSafely();
     // Splash + "连接中" chip BEFORE the teardown: the old child's kill can
     // wait up to 3s and the new CLI boot 10-60s — feedback must be immediate.
     this.store.replaceState(newSessionState(this.store.getState()));
@@ -7938,7 +7963,7 @@ export class ChatPanel implements vscode.Disposable {
     // Active session: force a transcript write so its stored label matches.
     const liveId = state.activeSessionId ?? state.sessionId;
     if (sessionId === liveId && state.blocks.length > 0) {
-      void this.persistActiveTranscript(true);
+      this.persistTranscriptSafely(true);
       return;
     }
     // Inactive session: rewrite that transcript's label in place.
@@ -7961,7 +7986,15 @@ export class ChatPanel implements vscode.Disposable {
     // outgoing transcript as a fire-and-forget enqueued write BEFORE the
     // state swap clears the blocks — an existsSync check here would race
     // that write and misread a real session as empty.
-    await this.persistence.awaitPersistChain();
+    // H4: a failed write must NOT fall through to the existence check — the
+    // file may be missing precisely because the write failed. Forgetting the
+    // session here is the data-loss chain; keep it for a retry instead.
+    try {
+      await this.persistence.awaitPersistChain();
+    } catch {
+      this.log.warn(`transcript write failure; keep session ${id} for retry`);
+      return;
+    }
     const state = this.store.getState();
     const liveId = state.activeSessionId ?? state.sessionId;
     // The live session with blocks on screen is never "empty" — its
@@ -8790,7 +8823,7 @@ export class ChatPanel implements vscode.Disposable {
             }
             // Crash tail rescue: persist whatever streamed before the CLI died
             // — the next persist point (prompt completion) will never run.
-            void this.persistActiveTranscript();
+            this.persistTranscriptSafely();
             this.client = null;
             this.endStopWindow();
             this.cancelAllApprovals(vscode.l10n.t("内核进程已退出"));
@@ -9522,7 +9555,7 @@ export class ChatPanel implements vscode.Disposable {
     if (items.length === 0) return;
     // Null = the reducer skipped (card already present) — nothing to persist.
     if (this.store.injectedContext(items) === null) return;
-    void this.persistActiveTranscript();
+    this.persistTranscriptSafely();
   }
 
   // --- Turn-level checkpoints (M3 P0-1) ------------------------------------------
@@ -10189,7 +10222,7 @@ export class ChatPanel implements vscode.Disposable {
     // Tail rescue: a manual reset discards the active session's in-memory
     // blocks below — persist whatever the last (possibly errored) turn left
     // unsaved first. No-op on first connect (blocks are empty).
-    void this.persistActiveTranscript();
+    this.persistTranscriptSafely();
     // Drop the outgoing session if it never carried content: startNewSession
     // records every fresh session up front, so without this each reset /
     // profile switch would strand an empty "(无标题会话)" husk in the
@@ -10820,7 +10853,7 @@ export class ChatPanel implements vscode.Disposable {
           hasImageCaptions ? imageCaptions : undefined,
         );
         if (!internal) void this.labelSessionWithPrompt(fullText);
-        void this.persistActiveTranscript(); // user turn lands even on a crash
+        this.persistTranscriptSafely(); // user turn lands even on a crash
       } else {
         // hidden 回合（子会话汇报）：不写用户块 → beginUserPrompt 不会把状态
         // 翻成 streaming → 那一轮在面板上不显示「正在生成」浮动 pill，顶栏
@@ -11003,7 +11036,7 @@ export class ChatPanel implements vscode.Disposable {
         // 那是宿主自己的记账回合，转录里没有用户气泡，也不对应任何新事件。
         // 单个子会话的完成提示挂在状态迁移上（syncChildSettledAnnouncements）。
       }
-      void this.persistActiveTranscript();
+      this.persistTranscriptSafely();
       void this.touchActiveSession();
       // Turn-end proactive compression (see maybeAutoCompressOnIdle): a user
       // Stop (cancelled) skips it — the user is steering, and firing a
@@ -11083,7 +11116,7 @@ export class ChatPanel implements vscode.Disposable {
       // Errored-turn rescue: the completion-time persist never runs for a
       // failed prompt, so whatever streamed before the failure exists only in
       // memory. Write it now or a restart / profile switch loses it for good.
-      void this.persistActiveTranscript();
+      this.persistTranscriptSafely();
       void this.touchActiveSession();
       this.postSound("error");
       releaseLane();
@@ -11285,7 +11318,7 @@ export class ChatPanel implements vscode.Disposable {
           });
         }
       }
-      void this.persistActiveTranscript();
+      this.persistTranscriptSafely();
       void this.touchActiveSession();
     } catch (error) {
       // A3: the panel was disposed mid-flight — the store is gone.
@@ -11298,7 +11331,7 @@ export class ChatPanel implements vscode.Disposable {
       this.store.markError(errorMessage(error));
       // Same failure policy as sendPrompt (policy 2026-10-16): banner + chime,
       // no OS toast — the four card/completion triggers are the only ones.
-      void this.persistActiveTranscript();
+      this.persistTranscriptSafely();
       void this.touchActiveSession();
       this.postSound("error");
     }
@@ -11977,7 +12010,7 @@ export class ChatPanel implements vscode.Disposable {
     this.clearQueue();
     // M3 P0-1: same checkpoint prune as the full delete path.
     this.pruneCheckpointIndexAfterTruncation();
-    void this.persistActiveTranscript(true, true);
+    this.persistTranscriptSafely(true, true);
     void this.touchActiveSession();
   }
 
@@ -12337,6 +12370,16 @@ export class ChatPanel implements vscode.Disposable {
   private persistDirty = false;
   private static readonly PERSIST_DEBOUNCE_MS = 500;
 
+  /**
+   * H4: fire-and-forget transcript persist. The failure is recorded + reported
+   * by the shared tracker (structured log + real error toast, deduped per
+   * session), and the promise never rejects to the caller — every `void`
+   * persist site goes through this wrapper.
+   */
+  private persistTranscriptSafely(force = false, allowEmpty = false): void {
+    void this.persistActiveTranscript(force, allowEmpty).catch(() => {});
+  }
+
   private persistActiveTranscript(force = false, allowEmpty = false): Promise<void> {
     const state = this.store.getState();
     const id = state.activeSessionId ?? state.sessionId;
@@ -12376,7 +12419,11 @@ export class ChatPanel implements vscode.Disposable {
     const id = state.activeSessionId ?? state.sessionId;
     if (!id || state.blocks.length === 0) return;
     const label = state.sessions.find((s) => s.id === id)?.label ?? DEFAULT_SESSION_LABEL;
-    this.enqueueTranscriptWrite(id, () => this.serializeTranscript(label, state.blocks));
+    // H4: fire-and-forget — the shared tracker already logged + toasted the
+    // real error; never let the rejected promise escape this timer callback.
+    void this.enqueueTranscriptWrite(id, () => this.serializeTranscript(label, state.blocks)).catch(
+      () => {},
+    );
   }
 
   // --- Turn-level checkpoints (M3 P0-1) ------------------------------------------
