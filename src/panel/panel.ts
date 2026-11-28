@@ -55,6 +55,15 @@ import type {
 } from "../acp/protocol.js";
 import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, QueuedPromptUi, SessionState, SessionSummaryUi, SuperProfileModelsUi, SuperResidueBranchUi, ToolBlock, ToolDiffUi, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
 import { extractCorePrompt, normalizeUserPromptText, splitReportedContextSections, AGENT_ATTACHMENT_HEADER, QQ_LEASE_TAKEOVER_ACTION, QQ_LEASE_WAIT_ACTION } from "../../shared/messages.js";
+import {
+  APPROVAL_TIMEOUT_MS,
+  INTERNAL_PROMPT_IDLE_MS,
+  INTERNAL_PROMPT_TIMEOUT_MS,
+  KNOWLEDGE_PROMPT_IDLE_MS,
+  KNOWLEDGE_PROMPT_TIMEOUT_MS,
+  MEMORY_EXTRACT_TIMEOUT_MS,
+} from "../../shared/panel-constants.js";
+import { swallow } from "../../shared/swallow.js";
 import { resolveSuperEndpoint, resolveSuperModel, type SuperApiProfile, type SuperEndpointInput } from "../../shared/super-profile.js";
 import { buildAssetGenPrompt, normalizeGeneratedAsset } from "../../shared/asset-gen.js";
 import {
@@ -215,9 +224,8 @@ const DIAG_WATCH_DEBOUNCE_MS = 4_000;
 /** M2 P0-4 @url: fetch timeout / response cap / final text cap. */
 const URL_FETCH_TIMEOUT_MS = 10_000;
 const URL_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
-/** User answer window for a tool-approval card. */
-const APPROVAL_TIMEOUT_MS = 5 * 60_000;
-/** Re-check window for the deferred card toasts (policy 2026-10-16): the OS
+/**
+ * Re-check window for the deferred card toasts (policy 2026-10-16): the OS
  * reminder for an approval / question card is scheduled this long and
  * fires only if the card still owns its webview pending slot when the check
  * runs — parallel permission requests replace each other's card (CLI runs a
@@ -281,29 +289,11 @@ const TRANSIENT_STREAM_RETRY_DELAYS_MS = [3_000, 10_000];
  * Transient in most cases (a session recovers on its own minutes later), so
  * retry with a short ladder before surfacing the error. */
 const EMPTY_RESPONSE_RETRY_DELAYS_MS = [3_000, 8_000];
-/** M1 P1-5/P0-7: hard ceiling for an INTERNAL prompt (enhance / AI title).
- * Unlike a user turn (no timeout by design, pitfall #13) these are
- * fire-and-forget conveniences — a wedged gateway must not hold their
- * internal session open forever; on timeout we cancel and give up silently.
- * Third-wave revision (gateway-probed 2026-10-09): 60s was too tight for
- * slow gateways — tencent/hy3 via Y-API spent 60-75s in reasoning before the
- * first content chunk (and CLI-internal rate-limit backoff pauses the update
- * stream with the wall clock still running), so the ceiling killed turns
- * whose enhanced text was in fact being produced. 180s + the idle abort
- * below covers slow-but-progressing turns while still reaping wedged ones. */
-const INTERNAL_PROMPT_TIMEOUT_MS = 180_000;
-/** Turn-end memory extraction is a small JSON task; shorter ceilings keep it
- * from competing with the user's next turn on a slow gateway. */
-const MEMORY_EXTRACT_TIMEOUT_MS = 90_000;
 const MEMORY_EXTRACT_IDLE_MS = 45_000;
 /** L2 语义合并：一轮整理按 MAX_MERGE_FACTS 分批，每批一个直接网关补全。给足
  * 模型时间，但仍有界，避免慢网关把整理拖成永不结束的后台任务。 */
 const MEMORY_CURATE_TIMEOUT_MS = 120_000;
 const MEMORY_CURATE_IDLE_MS = 60_000;
-/** Knowledge index generation summarizes a whole workspace; allow a longer
- * turn while still bounding a wedged gateway. */
-const KNOWLEDGE_PROMPT_TIMEOUT_MS = 180_000;
-const KNOWLEDGE_PROMPT_IDLE_MS = 90_000;
 /** F4 asset generation: a user-initiated single-file draft (frontmatter +
  * body). Longer than memory extraction because a skill/agent body can run to
  * a page, still tight enough that a wedged gateway cannot hold the dialog. */
@@ -347,11 +337,6 @@ const MODEL_METADATA_PAGE_CHARS = 8_000;
  * 200K上下文"), the snippet tail is mostly boilerplate. */
 const MODEL_METADATA_SNIPPET_HITS = 40;
 const MODEL_METADATA_SNIPPET_CHARS = 200;
-/** Abort an internal prompt whose session stream went silent for this long.
- * A healthy stream emits chunks every few seconds; the CLI's rate-limit
- * backoff pauses were observed well under this. Catches a mid-stream wedge
- * without waiting out the full wall-clock ceiling. */
-const INTERNAL_PROMPT_IDLE_MS = 90_000;
 /**
  * Tool gating for the MAIN panel session: a WHITELIST for built-in tools plus a
  * process-level MCP scope — never a blacklist of names.
@@ -2331,8 +2316,8 @@ export class ChatPanel implements vscode.Disposable {
     // the session survives a restart intact. No-op when blocks are empty.
     try {
       await this.persistActiveTranscript(true);
-    } catch {
-      // best-effort; teardown must proceed even if the write failed
+    } catch (error) {
+      swallow(this.log, "dispose.persistActiveTranscript", error);
     }
     // A3: kill the client FIRST, then settle the in-flight handshake. The
     // order matters: awaiting `connecting` before the kill would hang here
@@ -2342,8 +2327,8 @@ export class ChatPanel implements vscode.Disposable {
     // `connecting` settles promptly; its catch skips the destroyed store.
     try {
       await this.client?.dispose();
-    } catch {
-      // best-effort teardown; nothing to do if the kill itself failed
+    } catch (error) {
+      swallow(this.log, "dispose.clientDispose", error);
     }
     if (this.connecting) {
       try {
@@ -2375,8 +2360,8 @@ export class ChatPanel implements vscode.Disposable {
       // unmerged branches) instead of an empty board. `force` — the host exits
       // right after, so a throttled write would never land.
       await this.persistSuperSessions({ force: true });
-    } catch {
-      // best-effort teardown
+    } catch (error) {
+      swallow(this.log, "dispose.persistSuperSessions", error);
     }
     this.superAgent = null;
     // MCP broker: kill the shared server processes now that no child can use
@@ -3376,8 +3361,9 @@ export class ChatPanel implements vscode.Disposable {
             let isFile = false;
             try {
               isFile = statSync(raw).isFile();
-            } catch {
+            } catch (error) {
               // 目录尚不存在（或暂时 stat 失败）：resolver 首次派发会自动创建，照常写入。
+              swallow(this.log, "settings.defaultWorkspaceStat", error);
             }
             if (isFile) {
               this.store.sendToast(
@@ -6744,7 +6730,9 @@ export class ChatPanel implements vscode.Disposable {
     this.store.replaceState(newSessionState(this.store.getState()));
     this.store.markConnecting();
     // Kill the old child while the new one boots (independent processes).
-    const teardown = oldClient?.dispose().catch(() => {}) ?? Promise.resolve();
+    const teardown =
+      oldClient?.dispose().catch((error: unknown) => swallow(this.log, "restartCli.oldClientDispose", error)) ??
+      Promise.resolve();
     const tRestart = Date.now();
     try {
       await this.ensureClient();
@@ -7346,7 +7334,8 @@ export class ChatPanel implements vscode.Disposable {
     // A first connect still in flight owns the `connecting` promise —
     // ensureClient would hand it straight back, skipping the reconnect and
     // keeping the OLD credentials. Settle it (success or failure) first.
-    if (this.connecting) await this.connecting.catch(() => {});
+    if (this.connecting)
+      await this.connecting.catch((error: unknown) => swallow(this.log, "reauth.connectingSettle", error));
     // A3: a window close during the settle above would otherwise drive the
     // hot re-auth / restart path against a destroyed store.
     if (this.disposed) return;
@@ -7515,7 +7504,9 @@ export class ChatPanel implements vscode.Disposable {
     // client are filtered by the `this.client !== client` guards in
     // ensureClient's callbacks; the finally below still waits for the kill,
     // so a failed reconnect never leaks the old process.
-    const teardown = oldClient?.dispose().catch(() => {}) ?? Promise.resolve();
+    const teardown =
+      oldClient?.dispose().catch((error: unknown) => swallow(this.log, "profileSwitch.oldClientDispose", error)) ??
+      Promise.resolve();
     const tSwitch = Date.now();
     const coldKeeps = this.restartRestoreId !== null;
     try {
@@ -9020,7 +9011,9 @@ export class ChatPanel implements vscode.Disposable {
         // itself fails, but a failure in the post-handshake steps (restore,
         // prune, new session) leaves a healthy child with no owner. dispose()
         // is idempotent, so this is safe even after connect()'s own cleanup.
-        void client.dispose().catch(() => {});
+        void client.dispose().catch((disposeError: unknown) =>
+          swallow(this.log, "ensureClient.failedHandshakeDispose", disposeError),
+        );
         // P0-3: restartCli already owns the recovery — the successor handshake
         // runs with its own error/status handling. Touching shared state here
         // (client, restartRestoreId, store error) would clobber it mid-flight;
@@ -9117,8 +9110,8 @@ export class ChatPanel implements vscode.Disposable {
           vscode.l10n.t("已同步 {0} 条思考能力规则到本机 iFlow 配置，下次会话启动时生效", result.added + result.changed),
         );
       }
-    } catch {
-      // best effort — never block the connect path
+    } catch (error) {
+      swallow(this.log, "thinkingRules.sync", error);
     }
   }
 
@@ -9510,11 +9503,11 @@ export class ChatPanel implements vscode.Disposable {
       const core = extractCorePrompt(systemPrompt);
       if (!core) return;
       const dir = (this.context.storageUri ?? this.context.globalStorageUri).fsPath;
-      void writeFile(path.join(dir, "core-prompt.md"), core, "utf8").catch(() => {
-        /* best effort */
-      });
-    } catch {
-      /* best effort */
+      void writeFile(path.join(dir, "core-prompt.md"), core, "utf8").catch((error: unknown) =>
+        swallow(this.log, "exportCorePrompt.writeFile", error),
+      );
+    } catch (error) {
+      swallow(this.log, "exportCorePrompt.extract", error);
     }
   }
 
@@ -10252,8 +10245,8 @@ export class ChatPanel implements vscode.Disposable {
       this.cancelSeen = true;
       try {
         this.client?.cancel(inFlight);
-      } catch {
-        // dying client — the restart path handles it
+      } catch (error) {
+        swallow(this.log, "startNewSession.cancelInFlight", error);
       }
       // Abandoned-session guard (mirrors the profile-switch path): drop any
       // trailing session_update from the outgoing session so it cannot leak
