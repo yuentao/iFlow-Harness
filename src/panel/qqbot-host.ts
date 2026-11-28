@@ -35,6 +35,11 @@ import { QqBotQrProtocol, createNodeCrypto, createNodeHttp, redactSecrets } from
 import type { QqBotCrypto, QqBotHttp } from "../qq/qqbot/protocol-client.js";
 import { createNodeQqBotTransport } from "../qq/qqbot/ws-transport.js";
 import type { QqServiceDeliverInput, QqDeliveryOutcome } from "../qq/service.js";
+import type { QqTranslate } from "../qq/translate.js";
+
+/** 宿主侧 QQ 本地可见文案翻译器（本模块可 import vscode）。 */
+const qqTranslate: QqTranslate = (message, ...args) =>
+  l10n.t(message, ...(args as Array<string | number | boolean>));
 
 // ---------------------------------------------------------------------------
 // webview 消息形状与阶段映射（QQBot 单一路径下由本模块自持）
@@ -184,6 +189,7 @@ export interface QqBotAdapterFactoryDeps {
   transport: ReturnType<typeof createNodeQqBotTransport>;
   gatewayUrl?: string;
   log?: (line: string) => void;
+  translate?: QqTranslate;
 }
 
 export interface QqChannelDispatchDeps {
@@ -195,6 +201,7 @@ export interface QqChannelDispatchDeps {
   adapterFactory?: (deps: QqBotAdapterFactoryDeps) => QqBotAdapterLike;
   gatewayUrl?: string;
   log?: (line: string) => void;
+  translate?: QqTranslate;
 }
 
 /**
@@ -214,6 +221,7 @@ export function createQqChannelDispatch(
     appId: deps.appId,
     appSecret: deps.appSecret,
     transport,
+    translate: deps.translate ?? qqTranslate,
     ...(deps.gatewayUrl ? { gatewayUrl: deps.gatewayUrl } : {}),
     ...(deps.log ? { log: deps.log } : {}),
   };
