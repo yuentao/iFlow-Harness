@@ -1,0 +1,1215 @@
+/**
+ * AI-first index generation & memory-pointer injection (design §6 / §5).
+ *
+ * Layering convention (same as `memory/curate-llm.ts`): every external effect
+ * is injected through `deps` — the file list + content IO, the direct-gateway
+ * completion function, the clock and the tokenizer. The production adapter
+ * `createVscodeIndexFs` is the only place that touches `vscode.workspace.fs`
+ * (pitfall #9); the completion seam is the `streamChatCompletion` wrapper
+ * `createDirectCompletion` (pitfall #26 — no CLI session, no ~61K fixed
+ * prompt). Tests therefore never touch the real disk, credentials or network.
+ *
+ * All schema/version/hash/diff/budget primitives come from `shared/init-index.ts`
+ * and are deliberately NOT reimplemented here.
+ */
+
+import * as vscode from "vscode";
+import path from "node:path";
+import { renderPrompt } from "../../prompts/index.js";
+import {
+  INDEX_TOKEN_BUDGETS,
+  INIT_INDEX_SCHEMA_VERSION,
+  type BudgetCheck,
+  type InitIndexEntry,
+  type InitIndexManifest,
+  type Tokenizer,
+  checkManagedPointers,
+  diffIndexEntries,
+  estimateIndexTokens,
+  hashContent,
+  makeModuleId,
+  makeSymbolId,
+  normalizeRepoPath,
+  parseManifest,
+  serializeManifest,
+  sortAndDedupEntries,
+} from "../../shared/init-index.js";
+import { buildWorkspaceTreeSummary } from "./knowledge.js";
+import { isWithin, resolveContextFileNames } from "./files.js";
+import { streamChatCompletion, type CompletionResult } from "../acp/complete.js";
+import type { ActiveEndpoint } from "../acp/models-query.js";
+
+// ---------------------------------------------------------------------------
+// Constants & public types
+// ---------------------------------------------------------------------------
+
+export const INDEX_DIR = ".iflow/index";
+export const INDEX_ROOT_CARD = `${INDEX_DIR}/root.md`;
+export const INDEX_MANIFEST = `${INDEX_DIR}/manifest.json`;
+export const INDEX_MANAGED_START = "<!-- iflow-harness:init-index:start -->";
+export const INDEX_MANAGED_END = "<!-- iflow-harness:init-index:end -->";
+/** The one pointer injected into project memory. */
+export const INDEX_POINTER = INDEX_ROOT_CARD;
+
+/** Directories / file kinds excluded even before ignore files are read. */
+export const DEFAULT_IGNORE_PATTERNS = [
+  "node_modules/",
+  ".git/",
+  ".iflow/",
+  "dist/",
+  "vendor/",
+  "coverage/",
+  "**/*.log",
+] as const;
+
+/** Exclude glob handed to `vscode.workspace.findFiles` (respects .gitignore). */
+export const VSCODE_INDEX_EXCLUDE = "**/{node_modules,.git,.iflow,dist,vendor,coverage}/**";
+
+const BINARY_EXT = /\.(?:png|jpe?g|gif|bmp|ico|webp|avif|pdf|zip|gz|tgz|tar|7z|rar|exe|dll|so|dylib|wasm|mp3|mp4|mov|avi|woff2?|ttf|otf|eot|class|pyc|db|sqlite3?)$/i;
+const MAX_UNKNOWN_KEYS = 2;
+const MAX_CARD_CHARS = 50_000;
+const MAX_TOTAL_CARD_CHARS = 300_000;
+
+function cmp(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Workspace file as seen by the injected file-listing seam. */
+export interface IndexSourceFile {
+  /** Absolute path (used for reading). */
+  path: string;
+  /** Workspace-relative path with forward slashes. */
+  rel: string;
+  size?: number;
+  mtimeMs?: number;
+}
+
+/**
+ * Low-level filesystem seam. `writeRaw` + `rename` + `remove` are the
+ * primitives the service composes into an atomic tmp+rename replace; the
+ * VSCode adapter implements every primitive with `vscode.workspace.fs`.
+ */
+export interface IndexFs {
+  listFiles(): Promise<IndexSourceFile[]>;
+  /** UTF-8 text; `null` for missing / binary / unreadable files. */
+  readFile(absPath: string): Promise<string | null>;
+  writeRaw(absPath: string, content: string): Promise<void>;
+  rename(from: string, to: string): Promise<void>;
+  remove(absPath: string): Promise<void>;
+  createDirectory(dir: string): Promise<void>;
+}
+
+/** Direct-completion seam — mirrors `streamChatCompletion` minus the endpoint. */
+export type IndexCompletion = (
+  prompt: string,
+  opts: { timeoutMs: number; idleMs: number },
+) => Promise<CompletionResult>;
+
+export type IndexMode = "full" | "incremental";
+
+export interface IndexGenerationOptions {
+  /** CLI `contextFileName` (string or array) used for the fallback memory file. */
+  contextFileName?: string | string[] | null;
+  /** Already-discovered project memory files (absolute, exists && editable). */
+  memoryFiles?: readonly string[];
+  /** Model id for the direct completion call. */
+  model?: string;
+  timeoutMs?: number;
+  idleMs?: number;
+  maxFiles?: number;
+  maxExcerptChars?: number;
+  maxTotalExcerptChars?: number;
+  /** Override the `indexOutput` token ceiling. */
+  indexOutputBudget?: number;
+  /** Treat an incremental run as a full rebuild. */
+  forceFull?: boolean;
+}
+
+export interface IndexGenerationDeps {
+  fs: IndexFs;
+  /** `null` explicitly means "no credentials" → static degradation. */
+  complete?: IndexCompletion | null;
+  now?: () => Date;
+  tokenizer?: Tokenizer;
+  render?: (
+    name: "init-index" | "init-index-incremental",
+    vars: Record<string, string>,
+  ) => string;
+  discoverMemoryFiles?: () => Promise<string[]>;
+}
+
+export interface IndexGenerationResult {
+  mode: IndexMode;
+  /** Workspace-relative paths written (index files + memory files). */
+  written: string[];
+  /** Workspace-relative paths removed. */
+  removed: string[];
+  /** All workspace-relative paths in the final index file set. */
+  files: string[];
+  degraded: boolean;
+  degradationReason: string | null;
+  /** Estimated token count of the final index text. */
+  tokens: number;
+  budget: BudgetCheck;
+  calls: number;
+  /** Memory files whose managed block changed. */
+  injectedMemoryFiles: string[];
+  errors: string[];
+}
+
+/** Production filesystem adapter. Every workspace write goes through
+ * `vscode.workspace.fs`; no bare `node:fs` write appears in this module. */
+export function createVscodeIndexFs(workspaceRoot: string): IndexFs {
+  return {
+    async listFiles() {
+      const uris = await vscode.workspace.findFiles(
+        new vscode.RelativePattern(workspaceRoot, "**/*"),
+        VSCODE_INDEX_EXCLUDE,
+      );
+      const out: IndexSourceFile[] = [];
+      for (const uri of uris) {
+        const rel = path.relative(workspaceRoot, uri.fsPath).replace(/\\/g, "/");
+        if (!rel || rel.startsWith("../")) continue;
+        try {
+          const info = await vscode.workspace.fs.stat(uri);
+          if ((info.type & vscode.FileType.File) === 0) continue;
+          out.push({ path: uri.fsPath, rel, size: info.size, mtimeMs: info.mtime });
+        } catch {
+          // A file removed between findFiles and stat is not an error.
+        }
+      }
+      out.sort((a, b) => cmp(a.rel, b.rel));
+      return out;
+    },
+    async readFile(absPath) {
+      try {
+        const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(absPath));
+        return Buffer.from(bytes).toString("utf8");
+      } catch {
+        return null;
+      }
+    },
+    async writeRaw(absPath, content) {
+      await vscode.workspace.fs.writeFile(vscode.Uri.file(absPath), Buffer.from(content, "utf8"));
+    },
+    async rename(from, to) {
+      await vscode.workspace.fs.rename(vscode.Uri.file(from), vscode.Uri.file(to), {
+        overwrite: true,
+      });
+    },
+    async remove(absPath) {
+      await vscode.workspace.fs.delete(vscode.Uri.file(absPath));
+    },
+    async createDirectory(dir) {
+      await vscode.workspace.fs.createDirectory(vscode.Uri.file(dir));
+    },
+  };
+}
+
+/** Production completion adapter: one-shot direct gateway call. */
+export function createDirectCompletion(endpoint: ActiveEndpoint, model: string): IndexCompletion {
+  return (prompt, opts) => streamChatCompletion(endpoint, model, prompt, opts);
+}
+
+// ---------------------------------------------------------------------------
+// Ignore rules & file enumeration (pure)
+// ---------------------------------------------------------------------------
+
+interface IgnoreRule {
+  re: RegExp;
+  negated: boolean;
+}
+
+function escapeRegex(ch: string): string {
+  return /[.*+?^${}()|[\]\\]/.test(ch) ? `\\${ch}` : ch;
+}
+
+export function compileIgnoreRules(lines: readonly string[]): IgnoreRule[] {
+  const rules: IgnoreRule[] = [];
+  for (const raw of lines) {
+    let line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    let negated = false;
+    if (line.startsWith("!")) {
+      negated = true;
+      line = line.slice(1);
+    } else if (line.startsWith("\\#") || line.startsWith("\\!")) {
+      line = line.slice(1);
+    }
+    const anchored = line.startsWith("/");
+    if (anchored) line = line.slice(1);
+    const dirOnly = line.endsWith("/");
+    if (dirOnly) line = line.slice(0, -1);
+    if (!line) continue;
+    let pattern = "";
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]!;
+      if (ch === "*") {
+        if (line[i + 1] === "*") {
+          i++;
+          if (line[i + 1] === "/") {
+            i++;
+            pattern += "(?:.*/)?";
+          } else {
+            pattern += ".*";
+          }
+        } else {
+          pattern += "[^/]*";
+        }
+      } else if (ch === "?") {
+        pattern += "[^/]";
+      } else {
+        pattern += escapeRegex(ch);
+      }
+    }
+    const prefix = anchored ? "^" : "(?:^|.*/)";
+    const suffix = dirOnly ? "(?:/.*)?$" : "(?:$|/.*)";
+    rules.push({ re: new RegExp(`${prefix}${pattern}${suffix}`), negated });
+  }
+  return rules;
+}
+
+export function isIgnoredByRules(rel: string, rules: readonly IgnoreRule[]): boolean {
+  let ignored = false;
+  for (const rule of rules) if (rule.re.test(rel)) ignored = !rule.negated;
+  return ignored;
+}
+
+export function filterIndexFiles(
+  files: readonly IndexSourceFile[],
+  rules: readonly IgnoreRule[],
+): IndexSourceFile[] {
+  const out: IndexSourceFile[] = [];
+  for (const file of files) {
+    const rel = normalizeRepoPath(file.rel);
+    if (!rel || BINARY_EXT.test(rel) || isIgnoredByRules(rel, rules)) continue;
+    out.push({ ...file, rel });
+  }
+  out.sort((a, b) => cmp(a.rel, b.rel));
+  return out;
+}
+
+async function loadIgnoreRules(root: string, fs: IndexFs): Promise<IgnoreRule[]> {
+  const lines: string[] = [...DEFAULT_IGNORE_PATTERNS];
+  for (const name of [".gitignore", ".iflowignore"]) {
+    const raw = await fs.readFile(path.join(root, name));
+    if (raw) lines.push(...raw.split(/\r?\n/));
+  }
+  return compileIgnoreRules(lines);
+}
+
+// ---------------------------------------------------------------------------
+// Static extraction (pure)
+// ---------------------------------------------------------------------------
+
+interface SourceDoc {
+  rel: string;
+  text: string;
+}
+
+interface ExtractedSymbol {
+  name: string;
+  kind: string;
+  signature: string;
+  rel: string;
+  line: number;
+  id: string;
+}
+
+interface DepEdge {
+  source: string;
+  target: string;
+  evidence: string;
+}
+
+interface ModuleView {
+  path: string;
+  id: string;
+  hash: string;
+  docs: SourceDoc[];
+  symbols: ExtractedSymbol[];
+}
+
+const DECL_RE =
+  /^[ \t]*export[ \t]+(?:default[ \t]+)?(?:async[ \t]+)?(function|class|const|let|var|interface|type|enum)[ \t]+([A-Za-z_$][\w$]*)/gm;
+const SPEC_RE = /(?:from|import|require\s*\()\s*["']([^"']+)["']/g;
+
+export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] {
+  const out: ExtractedSymbol[] = [];
+  const fileModuleId = makeModuleId(doc.rel);
+  for (const match of doc.text.matchAll(DECL_RE)) {
+    const kind = match[1];
+    const name = match[2];
+    const index = match.index ?? 0;
+    if (!kind || !name) continue;
+    const line = doc.text.slice(0, index).split("\n").length;
+    const fullLine = (doc.text.slice(index).split("\n")[0] ?? "").trim();
+    out.push({
+      name,
+      kind,
+      signature: fullLine.length > 120 ? `${fullLine.slice(0, 117)}...` : fullLine,
+      rel: doc.rel,
+      line,
+      id: makeSymbolId(fileModuleId, name, kind),
+    });
+  }
+  return out;
+}
+
+export function extractDependencies(doc: SourceDoc): DepEdge[] {
+  const out: DepEdge[] = [];
+  const lines = doc.text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    SPEC_RE.lastIndex = 0;
+    for (const match of line.matchAll(SPEC_RE)) {
+      const target = match[1];
+      if (!target) continue;
+      out.push({ source: doc.rel, target, evidence: `${doc.rel}:${i + 1}` });
+    }
+  }
+  const seen = new Set<string>();
+  return out
+    .filter((edge) => {
+      const key = `${edge.source}\u0000${edge.target}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => cmp(a.source, b.source) || cmp(a.target, b.target));
+}
+
+function moduleKeyOf(rel: string): string {
+  const idx = rel.lastIndexOf("/");
+  return idx < 0 ? "(root)" : rel.slice(0, idx);
+}
+
+function buildModules(docs: readonly SourceDoc[]): ModuleView[] {
+  const grouped = new Map<string, SourceDoc[]>();
+  for (const doc of docs) {
+    const key = moduleKeyOf(doc.rel);
+    const bucket = grouped.get(key) ?? [];
+    bucket.push(doc);
+    grouped.set(key, bucket);
+  }
+  const modules: ModuleView[] = [];
+  for (const [dir, bucket] of grouped) {
+    const sorted = [...bucket].sort((a, b) => cmp(a.rel, b.rel));
+    const symbols = sorted
+      .flatMap((doc) => extractSymbols(doc))
+      .sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id));
+    modules.push({
+      path: dir,
+      id: makeModuleId(dir),
+      hash: hashContent(sorted.map((doc) => `${doc.rel}\n${doc.text}`).join("\n")),
+      docs: sorted,
+      symbols,
+    });
+  }
+  modules.sort((a, b) => cmp(a.id, b.id));
+  return modules;
+}
+
+function entriesFor(modules: readonly ModuleView[]): InitIndexEntry[] {
+  return sortAndDedupEntries(
+    modules.map((module) => ({ id: module.id, path: module.path, hash: module.hash })),
+  );
+}
+
+export function cardIndexPath(moduleId: string): string {
+  return `${INDEX_DIR}/modules/${moduleId}.md`;
+}
+
+// ---------------------------------------------------------------------------
+// Static skeleton renderers
+// ---------------------------------------------------------------------------
+
+function renderStaticCard(module: ModuleView): string {
+  const lines = [
+    `# 模块 ${module.id}`,
+    "",
+    `- 路径: ${module.path}`,
+    `- 文件数: ${module.docs.length}`,
+    `- 符号数: ${module.symbols.length}`,
+    "",
+    "## 文件",
+    "",
+    ...module.docs.map((doc) => `- \`${doc.rel}\``),
+    "",
+    "## 指针",
+    "",
+    `@${INDEX_DIR}/symbols.md`,
+    `@${INDEX_DIR}/deps.md`,
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+function renderStaticRoot(modules: readonly ModuleView[]): string {
+  const lines = [
+    "# 项目索引",
+    "",
+    `- 模块数: ${modules.length}`,
+    "",
+    "## 模块",
+    "",
+  ];
+  for (const module of modules) {
+    lines.push(`- ${module.id} — ${module.docs.length} files, ${module.symbols.length} symbols`);
+    lines.push(`@${cardIndexPath(module.id)}`);
+    lines.push("");
+  }
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+function renderStaticSymbols(symbols: readonly ExtractedSymbol[]): string {
+  const lines = [...symbols].sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id));
+  const body = lines.map(
+    (symbol) =>
+      `- ${symbol.name} | ${symbol.kind} | ${symbol.id} | ${symbol.signature} | ${symbol.rel}:${symbol.line}`,
+  );
+  return ["# 符号索引", "", ...body].join("\n").trimEnd() + "\n";
+}
+
+function renderStaticDeps(edges: readonly DepEdge[]): string {
+  const body = [...edges]
+    .sort((a, b) => cmp(a.source, b.source) || cmp(a.target, b.target))
+    .map((edge) => `- ${edge.source} | ${edge.target} | import | ${edge.evidence}`);
+  return ["# 依赖边", "", ...body].join("\n").trimEnd() + "\n";
+}
+
+function renderIncomplete(reason: string): string {
+  return `# 降级标注\n\n- 原因: ${reason.trim().replace(/\s+/g, " ")}\n`;
+}
+
+// ---------------------------------------------------------------------------
+// Prompt building
+// ---------------------------------------------------------------------------
+
+const PROMPT_KEY_FILE = /^(?:README(?:\.[a-z]+)?|readme(?:\.[a-z]+)?|package\.json|tsconfig\.json|pyproject\.toml|Cargo\.toml|go\.mod|Makefile|vite\.config\.[a-z]+|AGENTS\.md|IFLOW\.md)$/i;
+
+function buildExcerpts(
+  docs: readonly SourceDoc[],
+  selected: ReadonlySet<string> | null,
+  maxPerFile: number,
+  maxTotal: number,
+): string {
+  const wanted = [...docs]
+    .filter((doc) => (selected ? selected.has(doc.rel) : PROMPT_KEY_FILE.test(doc.rel)))
+    .sort((a, b) => cmp(a.rel, b.rel));
+  const chunks: string[] = [];
+  let used = 0;
+  for (const doc of wanted) {
+    if (used >= maxTotal) break;
+    const remaining = Math.min(maxPerFile, maxTotal - used);
+    if (remaining <= 0) break;
+    const clipped = doc.text.slice(0, remaining);
+    chunks.push(`### ${doc.rel}\n${clipped.trim()}`);
+    used += clipped.length;
+  }
+  return chunks.length > 0 ? chunks.join("\n\n") : "(no excerpts)";
+}
+
+function renderGenerationPrompt(
+  render: NonNullable<IndexGenerationDeps["render"]>,
+  mode: "full" | "incremental",
+  args: {
+    docs: readonly SourceDoc[];
+    changed: ReadonlySet<string> | null;
+    manifest: string;
+    changes: string;
+    options: IndexGenerationOptions;
+  },
+): string {
+  const files = args.docs.map((doc) => ({
+    path: doc.rel,
+    rel: doc.rel,
+    size: doc.text.length,
+    mtimeMs: 0,
+  }));
+  const tree = buildWorkspaceTreeSummary(files, args.options.maxFiles ?? 2_000);
+  const excerpts = buildExcerpts(
+    args.docs,
+    args.changed,
+    args.options.maxExcerptChars ?? 8_000,
+    args.options.maxTotalExcerptChars ?? 24_000,
+  );
+  return mode === "full"
+    ? render("init-index", { tree, excerpts })
+    : render("init-index-incremental", {
+        manifest: args.manifest,
+        changes: args.changes,
+        tree,
+        excerpts,
+      });
+}
+
+function summarizeChanges(added: readonly string[], changed: readonly string[], removed: readonly string[]): string {
+  const list = (label: string, values: readonly string[]): string =>
+    `${label}: ${values.length > 0 ? values.join(", ") : "none"}`;
+  return [list("added", added), list("modified", changed), list("removed", removed)].join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Envelope parsing (strict)
+// ---------------------------------------------------------------------------
+
+export interface ParsedIndexEnvelope {
+  root: string | null;
+  cards: Map<string, string>;
+  removePaths: string[];
+  symbols: string | null;
+  deps: string | null;
+  incomplete: string | null;
+  /** The incremental `root`/`symbols`/`deps`/`incomplete` key was present. */
+  overrides: Set<"root" | "symbols" | "deps" | "incomplete">;
+}
+
+export type EnvelopeParseResult =
+  | { ok: true; envelope: ParsedIndexEnvelope }
+  | { ok: false; reason: string };
+
+/** Validate a model-emitted card path (`modules/<id>.md`) and map it to the
+ * workspace-relative path under `.iflow/index/`. Rejects `..`, absolute and
+ * non-card paths. */
+export function validateIndexCardPath(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const normalized = normalizeRepoPath(raw).replace(/\\/g, "/");
+  if (!normalized.startsWith("modules/") || !normalized.endsWith(".md")) return null;
+  if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized) || path.isAbsolute(normalized)) {
+    return null;
+  }
+  const segments = normalized.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) return null;
+  return `${INDEX_DIR}/${segments.join("/")}`;
+}
+
+/** Resolve a workspace-relative index path to an absolute path, refusing any
+ * path outside `.iflow/index/` or outside the workspace. */
+export function resolveIndexPath(workspaceRoot: string, rel: string): string {
+  const normalized = normalizeRepoPath(rel).replace(/\\/g, "/");
+  if (!normalized.startsWith(`${INDEX_DIR}/`) || normalized.endsWith("/")) {
+    throw new Error(vscode.l10n.t("索引路径必须位于 .iflow/index/ 下"));
+  }
+  if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized) || path.isAbsolute(normalized)) {
+    throw new Error(vscode.l10n.t("索引路径不能是绝对路径"));
+  }
+  const segments = normalized.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) {
+    throw new Error(vscode.l10n.t("索引路径不能包含越界段"));
+  }
+  const abs = path.resolve(workspaceRoot, ...segments);
+  if (!isWithin(workspaceRoot, abs)) {
+    throw new Error(vscode.l10n.t("索引路径越出工作区"));
+  }
+  return abs;
+}
+
+function stripJsonFence(raw: string): string {
+  const text = raw.trim();
+  const fenced = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/i.exec(text);
+  return (fenced?.[1] ?? text).trim();
+}
+
+function readCardArray(value: unknown, mode: IndexMode): Map<string, string> | null {
+  if (!Array.isArray(value)) return null;
+  const cards = new Map<string, string>();
+  let total = 0;
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const row = item as Record<string, unknown>;
+    const rel = validateIndexCardPath(row.path);
+    if (!rel || typeof row.content !== "string") return null;
+    if (row.content.length > MAX_CARD_CHARS) return null;
+    total += row.content.length;
+    if (total > MAX_TOTAL_CARD_CHARS) return null;
+    if (mode === "full" && cards.has(rel)) return null;
+    cards.set(rel, row.content);
+  }
+  return cards;
+}
+
+function readOptionalText(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "string" || value.length > MAX_CARD_CHARS) return undefined;
+  return value;
+}
+
+export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripJsonFence(raw));
+  } catch {
+    return { ok: false, reason: "invalid-json" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, reason: "not-an-object" };
+  }
+  const obj = parsed as Record<string, unknown>;
+  const allowed =
+    mode === "full"
+      ? new Set(["root", "moduleCards", "symbols", "deps", "incomplete"])
+      : new Set(["upsertCards", "removePaths", "root", "symbols", "deps", "incomplete"]);
+  const unknown = Object.keys(obj).filter((key) => !allowed.has(key));
+  if (unknown.length > MAX_UNKNOWN_KEYS) return { ok: false, reason: "too-many-unknown-keys" };
+
+  const envelope: ParsedIndexEnvelope = {
+    root: null,
+    cards: new Map(),
+    removePaths: [],
+    symbols: null,
+    deps: null,
+    incomplete: null,
+    overrides: new Set(),
+  };
+
+  if (mode === "full") {
+    if (typeof obj.root !== "string" || typeof obj.symbols !== "string" || typeof obj.deps !== "string") {
+      return { ok: false, reason: "missing-required-fields" };
+    }
+    const cards = readCardArray(obj.moduleCards, mode);
+    if (!cards) return { ok: false, reason: "invalid-moduleCards" };
+    envelope.root = obj.root;
+    envelope.symbols = obj.symbols;
+    envelope.deps = obj.deps;
+    envelope.cards = cards;
+    envelope.overrides = new Set(["root", "symbols", "deps"]);
+    const incomplete = readOptionalText(obj.incomplete);
+    if (incomplete === undefined && obj.incomplete !== undefined) {
+      return { ok: false, reason: "invalid-incomplete" };
+    }
+    envelope.incomplete = incomplete ?? null;
+    if (obj.incomplete !== undefined) envelope.overrides.add("incomplete");
+    return { ok: true, envelope };
+  }
+
+  const cards = readCardArray(obj.upsertCards, mode);
+  if (!cards) return { ok: false, reason: "invalid-upsertCards" };
+  if (!Array.isArray(obj.removePaths)) return { ok: false, reason: "invalid-removePaths" };
+  const removes: string[] = [];
+  for (const item of obj.removePaths) {
+    const rel = validateIndexCardPath(item);
+    if (!rel) return { ok: false, reason: "invalid-removePaths" };
+    removes.push(rel);
+  }
+  envelope.cards = cards;
+  envelope.removePaths = [...new Set(removes)].sort(cmp);
+  for (const key of ["root", "symbols", "deps", "incomplete"] as const) {
+    const value = readOptionalText(obj[key]);
+    if (value === undefined && obj[key] !== undefined) return { ok: false, reason: `invalid-${key}` };
+    if (obj[key] !== undefined) {
+      envelope.overrides.add(key);
+      if (key === "incomplete") envelope.incomplete = value ?? null;
+      else envelope[key] = value ?? "";
+    }
+  }
+  return { ok: true, envelope };
+}
+
+// ---------------------------------------------------------------------------
+// Managed pointer block (own markers; never reuses the knowledge markers)
+// ---------------------------------------------------------------------------
+
+function normalizePointer(value: string): string {
+  return normalizeRepoPath(value).replace(/\/$/, "");
+}
+
+export function readManagedIndexPointers(content: string): string[] {
+  const start = content.indexOf(INDEX_MANAGED_START);
+  const end = content.indexOf(INDEX_MANAGED_END, start + INDEX_MANAGED_START.length);
+  if (start === -1 || end === -1) return [];
+  return [
+    ...new Set(
+      content
+        .slice(start + INDEX_MANAGED_START.length, end)
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith("@"))
+        .map((line) => normalizePointer(line.slice(1)))
+        .filter(Boolean),
+    ),
+  ].sort(cmp);
+}
+
+export function setManagedIndexBlock(content: string, pointers: readonly string[]): string {
+  const unique = [...new Set(pointers.map((p) => normalizePointer(p)).filter(Boolean))].sort(cmp);
+  const start = content.indexOf(INDEX_MANAGED_START);
+  const end = content.indexOf(INDEX_MANAGED_END, start + INDEX_MANAGED_START.length);
+  const hasBlock = start !== -1 && end !== -1;
+  if (unique.length === 0) {
+    if (!hasBlock) return content;
+    const before = content.slice(0, start).trimEnd();
+    const after = content.slice(end + INDEX_MANAGED_END.length).trimStart();
+    const joined = [before, after].filter(Boolean).join("\n\n");
+    return joined ? `${joined}\n` : "";
+  }
+  const block = [
+    INDEX_MANAGED_START,
+    vscode.l10n.t("## 项目索引"),
+    ...unique.map((pointer) => `@${pointer}`),
+    INDEX_MANAGED_END,
+  ].join("\n");
+  if (hasBlock) {
+    return `${content.slice(0, start)}${block}${content.slice(end + INDEX_MANAGED_END.length)}`.trimEnd() + "\n";
+  }
+  const base = content.trimEnd();
+  return `${base}${base ? "\n\n" : ""}${block}\n`;
+}
+
+function pathKey(abs: string): string {
+  const resolved = path.normalize(path.resolve(abs));
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
+function uniqueMemoryFiles(files: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const file of files) {
+    const key = pathKey(file);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(file);
+  }
+  return out;
+}
+
+async function resolveMemoryFiles(
+  root: string,
+  options: IndexGenerationOptions,
+  deps: IndexGenerationDeps,
+): Promise<string[]> {
+  if (deps.discoverMemoryFiles) return uniqueMemoryFiles(await deps.discoverMemoryFiles());
+  if (options.memoryFiles) return uniqueMemoryFiles(options.memoryFiles);
+  const names = resolveContextFileNames(options.contextFileName);
+  const out: string[] = [];
+  for (const name of names) {
+    const abs = path.join(root, name);
+    if ((await deps.fs.readFile(abs)) !== null) out.push(abs);
+  }
+  return uniqueMemoryFiles(out);
+}
+
+/** Ensure / remove the managed pointer across every exists && editable
+ * project memory file (trap #30), de-duplicated by resolved path. Returns the
+ * workspace-relative paths actually written. */
+export async function applyIndexPointers(
+  workspaceRoot: string,
+  memoryFiles: readonly string[],
+  fs: IndexFs,
+  ensure: boolean,
+  fallbackName?: string,
+): Promise<string[]> {
+  const holders: Array<{ path: string; content: string; pointers: string[] }> = [];
+  for (const file of uniqueMemoryFiles(memoryFiles)) {
+    const content = await fs.readFile(file);
+    if (content === null) continue;
+    holders.push({ path: file, content, pointers: readManagedIndexPointers(content) });
+  }
+  const relOf = (abs: string): string => path.relative(workspaceRoot, abs).replace(/\\/g, "/");
+  const target = normalizePointer(INDEX_POINTER);
+  const hasPointer = (pointers: readonly string[]): boolean => pointers.includes(target);
+  const changes: string[] = [];
+
+  if (ensure) {
+    const withPointer = holders.filter((holder) => hasPointer(holder.pointers));
+    if (withPointer.length === 1) return changes;
+    if (withPointer.length === 0) {
+      const primary = holders[0];
+      const abs = primary?.path ?? path.join(workspaceRoot, fallbackName ?? "AGENTS.md");
+      const current = primary?.content ?? "";
+      const next = setManagedIndexBlock(current, [INDEX_POINTER]);
+      if (next !== current || !primary) {
+        await atomicWrite(fs, abs, next);
+        changes.push(relOf(abs));
+      }
+      return changes;
+    }
+    // Several files carry the pointer: keep the first, strip the rest (dedup).
+    for (const holder of withPointer.slice(1)) {
+      const next = setManagedIndexBlock(
+        holder.content,
+        holder.pointers.filter((pointer) => pointer !== target),
+      );
+      if (next !== holder.content) {
+        await atomicWrite(fs, holder.path, next);
+        changes.push(relOf(holder.path));
+      }
+    }
+    return changes;
+  }
+
+  for (const holder of holders) {
+    if (!hasPointer(holder.pointers)) continue;
+    const next = setManagedIndexBlock(
+      holder.content,
+      holder.pointers.filter((pointer) => pointer !== target),
+    );
+    if (next !== holder.content) {
+      await atomicWrite(fs, holder.path, next);
+      changes.push(relOf(holder.path));
+    }
+  }
+  return changes;
+}
+
+// ---------------------------------------------------------------------------
+// Atomic write (tmp + rename), content-addressed
+// ---------------------------------------------------------------------------
+
+let indexTmpSeq = 0;
+
+async function atomicWrite(fs: IndexFs, abs: string, content: string): Promise<void> {
+  await fs.createDirectory(path.dirname(abs));
+  indexTmpSeq += 1;
+  const tmp = `${abs}.iflow-index-tmp-${Date.now()}-${indexTmpSeq}`;
+  await fs.writeRaw(tmp, content);
+  try {
+    await fs.rename(tmp, abs);
+  } catch (error) {
+    await fs.remove(tmp).catch(() => {});
+    throw error;
+  }
+}
+
+async function writeIfChanged(
+  fs: IndexFs,
+  abs: string,
+  content: string,
+  written: string[],
+  relOf: (abs: string) => string,
+): Promise<void> {
+  if ((await fs.readFile(abs)) === content) return;
+  await atomicWrite(fs, abs, content);
+  written.push(relOf(abs));
+}
+
+// ---------------------------------------------------------------------------
+// Manifest reconciliation (the zero-diff keystone)
+// ---------------------------------------------------------------------------
+
+function reconcileManifest(previousRaw: string | null, next: InitIndexManifest): string {
+  if (previousRaw) {
+    const parsed = parseManifest(previousRaw);
+    if (parsed.ok) {
+      const before = parsed.manifest;
+      const same =
+        before.version === next.version &&
+        before.model === next.model &&
+        before.inputFingerprint === next.inputFingerprint &&
+        before.stats.tokens === next.stats.tokens &&
+        before.stats.calls === next.stats.calls &&
+        before.stats.cacheHitRate === next.stats.cacheHitRate &&
+        before.stats.incomplete === next.stats.incomplete &&
+        serializeManifest({ ...before, generatedAt: next.generatedAt, aliases: next.aliases }) ===
+          serializeManifest({ ...next, aliases: next.aliases });
+      if (same) return previousRaw;
+    }
+  }
+  return serializeManifest(next);
+}
+
+// ---------------------------------------------------------------------------
+// Orchestration
+// ---------------------------------------------------------------------------
+
+interface AssembledIndex {
+  files: Map<string, string>;
+  removes: string[];
+}
+
+function assembleIndex(args: {
+  mode: IndexMode;
+  modules: readonly ModuleView[];
+  symbols: readonly ExtractedSymbol[];
+  edges: readonly DepEdge[];
+  manifest: string;
+  envelope: ParsedIndexEnvelope | null;
+  useLlm: boolean;
+  degraded: boolean;
+  reason: string | null;
+  /** Incremental: ids whose cards may be re-emitted. */
+  upsertIds?: ReadonlySet<string>;
+  /** Incremental: card paths of modules that no longer exist. */
+  staleCards?: readonly string[];
+}): AssembledIndex {
+  const files = new Map<string, string>();
+  const removes: string[] = [];
+  const { mode, modules, envelope, useLlm, degraded, reason } = args;
+
+  files.set(INDEX_MANIFEST, args.manifest);
+  const staticRoot = renderStaticRoot(modules);
+  const staticSymbols = renderStaticSymbols(args.symbols);
+  const staticDeps = renderStaticDeps(args.edges);
+
+  if (mode === "full") {
+    files.set(INDEX_ROOT_CARD, useLlm && envelope ? envelope.root ?? staticRoot : staticRoot);
+    files.set(
+      `${INDEX_DIR}/symbols.md`,
+      useLlm && envelope ? envelope.symbols ?? staticSymbols : staticSymbols,
+    );
+    files.set(`${INDEX_DIR}/deps.md`, useLlm && envelope ? envelope.deps ?? staticDeps : staticDeps);
+    for (const module of modules) {
+      const rel = cardIndexPath(module.id);
+      const llmCard = useLlm ? envelope?.cards.get(rel) : undefined;
+      files.set(rel, llmCard ?? renderStaticCard(module));
+    }
+    if (degraded) files.set(`${INDEX_DIR}/incomplete.md`, renderIncomplete(reason ?? "unknown"));
+    else removes.push(`${INDEX_DIR}/incomplete.md`);
+    return { files, removes };
+  }
+
+  // Incremental: unchanged cards are never read or re-emitted.
+  const upserts = args.upsertIds ?? new Set<string>();
+  for (const module of modules) {
+    if (!upserts.has(module.id)) continue;
+    const rel = cardIndexPath(module.id);
+    files.set(rel, envelope?.cards.get(rel) ?? renderStaticCard(module));
+  }
+  for (const rel of [...(envelope?.removePaths ?? []), ...(args.staleCards ?? [])]) removes.push(rel);
+  if (useLlm && envelope) {
+    if (envelope.overrides.has("root")) files.set(INDEX_ROOT_CARD, envelope.root ?? "");
+    if (envelope.overrides.has("symbols")) files.set(`${INDEX_DIR}/symbols.md`, envelope.symbols ?? "");
+    if (envelope.overrides.has("deps")) files.set(`${INDEX_DIR}/deps.md`, envelope.deps ?? "");
+    if (envelope.overrides.has("incomplete")) {
+      if (envelope.incomplete) files.set(`${INDEX_DIR}/incomplete.md`, envelope.incomplete);
+      else removes.push(`${INDEX_DIR}/incomplete.md`);
+    }
+  }
+  if (degraded && !files.has(`${INDEX_DIR}/incomplete.md`)) {
+    if (!removes.includes(`${INDEX_DIR}/incomplete.md`)) {
+      files.set(`${INDEX_DIR}/incomplete.md`, renderIncomplete(reason ?? "unknown"));
+    }
+  }
+  return { files, removes };
+}
+
+export async function runIndexGeneration(input: {
+  workspaceRoot: string;
+  mode: IndexMode;
+  options?: IndexGenerationOptions;
+  deps: IndexGenerationDeps;
+}): Promise<IndexGenerationResult> {
+  const { workspaceRoot, deps } = input;
+  const mode: IndexMode = input.options?.forceFull ? "full" : input.mode;
+  const options = input.options ?? {};
+  const fs = deps.fs;
+  const now = deps.now ?? (() => new Date());
+  const tokenizer = deps.tokenizer;
+  const render = deps.render ?? renderPrompt;
+  const written: string[] = [];
+  const removed: string[] = [];
+  const errors: string[] = [];
+  const relOf = (abs: string): string => path.relative(workspaceRoot, abs).replace(/\\/g, "/");
+  let calls = 0;
+  let degraded = false;
+  let reason: string | null = null;
+  const degrade = (why: string): void => {
+    if (!degraded) {
+      degraded = true;
+      reason = why;
+    }
+  };
+
+  // 1. Controlled file list.
+  const rules = await loadIgnoreRules(workspaceRoot, fs);
+  const listed = filterIndexFiles(await fs.listFiles(), rules).slice(0, options.maxFiles ?? 2_000);
+  const docs: SourceDoc[] = [];
+  for (const file of listed) {
+    const text = await fs.readFile(file.path);
+    if (text === null || text.includes("\0")) continue;
+    docs.push({ rel: file.rel, text });
+  }
+
+  // 2. Static skeleton — the degradation fallback and the fact base.
+  const modules = buildModules(docs);
+  const symbols = modules.flatMap((module) => module.symbols);
+  const edges = docs.flatMap((doc) => extractDependencies(doc));
+  const currentEntries = entriesFor(modules);
+
+  // 3. Previous manifest / incremental diff.
+  const previousRaw = await fs.readFile(path.join(workspaceRoot, INDEX_MANIFEST));
+  const previous = parseManifest(previousRaw);
+  const hasPrevious = previous.ok && mode === "incremental";
+  const effectiveMode: IndexMode = hasPrevious ? "incremental" : "full";
+  const diff = hasPrevious
+    ? diffIndexEntries(previous.manifest.modules, currentEntries)
+    : null;
+  const upsertIds = new Set<string>(diff ? [...diff.added, ...diff.changed] : []);
+  const staleCards = diff
+    ? diff.removed.map((id) => cardIndexPath(id))
+    : [];
+
+  // 4. Direct completion in the injected seam only.
+  let envelope: ParsedIndexEnvelope | null = null;
+  const complete = deps.complete;
+  if (!complete) {
+    degrade(vscode.l10n.t("无可用模型凭据，生成静态索引"));
+  } else {
+    const changed = new Set<string>([
+      ...(diff?.added ?? []),
+      ...(diff?.changed ?? []),
+    ].map((id) => modules.find((module) => module.id === id)?.docs.map((doc) => doc.rel).join(",") ?? id));
+    const manifestText = hasPrevious ? serializeManifest(previous.manifest) : "";
+    const changes = diff ? summarizeChanges(diff.added, diff.changed, diff.removed) : "";
+    const prompt = renderGenerationPrompt(render, effectiveMode, {
+      docs,
+      changed: effectiveMode === "incremental" ? changed : null,
+      manifest: manifestText.length > 12_000 ? `${manifestText.slice(0, 12_000)}\n… (truncated)` : manifestText,
+      changes,
+      options,
+    });
+    try {
+      const result = await complete(prompt, {
+        timeoutMs: options.timeoutMs ?? 90_000,
+        idleMs: options.idleMs ?? 30_000,
+      });
+      calls += 1;
+      if (!result.text.trim() || result.reason === "failed" || result.reason === "cancelled") {
+        degrade(vscode.l10n.t("模型未返回可用结果：{0}", result.reason));
+      } else {
+        const parsed = parseIndexEnvelope(result.text, effectiveMode);
+        if (!parsed.ok) {
+          degrade(vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason));
+        } else {
+          const expected = new Set<string>([
+            INDEX_ROOT_CARD,
+            `${INDEX_DIR}/symbols.md`,
+            `${INDEX_DIR}/deps.md`,
+            ...modules.map((module) => cardIndexPath(module.id)),
+          ]);
+          if (effectiveMode === "full" || parsed.envelope.overrides.has("root")) {
+            const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
+            if (!check.ok) {
+              degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
+            }
+          }
+          if (!degraded) envelope = parsed.envelope;
+          if (result.reason !== "complete") {
+            degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
+          }
+        }
+      }
+    } catch (error) {
+      calls += 1;
+      const message = errorMessage(error);
+      errors.push(vscode.l10n.t("索引补全失败：{0}", message));
+      degrade(message);
+    }
+  }
+
+  // 5. Manifest (reconciled so an unchanged run keeps the old bytes).
+  const fingerprintParts = currentEntries.map((entry) => `${entry.path}\n${entry.hash}`);
+  const inputFingerprint = hashContent(fingerprintParts.sort(cmp).join("\n"));
+  const aliases = previous.ok ? { ...previous.manifest.aliases } : {};
+  for (const entry of currentEntries) aliases[entry.path] = entry.id;
+  const unchanged = diff?.unchanged.length ?? 0;
+  const stats = {
+    tokens: 0,
+    calls,
+    cacheHitRate: currentEntries.length > 0 ? unchanged / currentEntries.length : 0,
+    incomplete: degraded,
+  };
+  const nextManifest: InitIndexManifest = {
+    version: INIT_INDEX_SCHEMA_VERSION,
+    generatedAt: now().toISOString(),
+    model: options.model ?? null,
+    inputFingerprint,
+    modules: currentEntries,
+    aliases,
+    stats,
+  };
+  let manifestJson = reconcileManifest(previousRaw, nextManifest);
+
+  // 6. Assemble + enforce the index-output budget (over budget ⇒ static).
+  let assembled = assembleIndex({
+    mode: effectiveMode,
+    modules,
+    symbols,
+    edges,
+    manifest: manifestJson,
+    envelope,
+    useLlm: envelope !== null,
+    degraded,
+    reason,
+    upsertIds,
+    staleCards,
+  });
+  const indexText = [...assembled.files.values()].join("\n");
+  const budgetLimit = options.indexOutputBudget ?? INDEX_TOKEN_BUDGETS.indexOutput;
+  const tokens = estimateIndexTokens(indexText, tokenizer);
+  if (tokens > budgetLimit) {
+    degrade(vscode.l10n.t("索引超出 token 预算：{0} > {1}", tokens, budgetLimit));
+    envelope = null;
+    nextManifest.stats.incomplete = true;
+    manifestJson = reconcileManifest(previousRaw, nextManifest);
+    assembled = assembleIndex({
+      mode: effectiveMode,
+      modules,
+      symbols,
+      edges,
+      manifest: manifestJson,
+      envelope: null,
+      useLlm: false,
+      degraded: true,
+      reason,
+      upsertIds,
+      staleCards,
+    });
+  }
+  const budget: BudgetCheck = {
+    kind: "indexOutput",
+    limit: budgetLimit,
+    estimate: tokens,
+    withinBudget: tokens <= budgetLimit,
+  };
+  nextManifest.stats.tokens = tokens;
+  manifestJson = reconcileManifest(previousRaw, nextManifest);
+  assembled.files.set(INDEX_MANIFEST, manifestJson);
+
+  // 7. Write only what changed; delete stale cards / stale incomplete file.
+  for (const [rel, content] of assembled.files) {
+    await writeIfChanged(fs, resolveIndexPath(workspaceRoot, rel), content, written, relOf);
+  }
+  const finalFiles = new Set(assembled.files.keys());
+  for (const rel of [...new Set(assembled.removes)]) {
+    if (finalFiles.has(rel)) continue;
+    const abs = resolveIndexPath(workspaceRoot, rel);
+    if ((await fs.readFile(abs)) === null) continue;
+    await fs.remove(abs);
+    removed.push(rel);
+  }
+  if (effectiveMode === "full" && previous.ok) {
+    const stale = previous.manifest.modules.map((entry) => cardIndexPath(entry.id));
+    for (const rel of stale) {
+      if (finalFiles.has(rel)) continue;
+      const abs = resolveIndexPath(workspaceRoot, rel);
+      if ((await fs.readFile(abs)) === null) continue;
+      await fs.remove(abs);
+      removed.push(rel);
+    }
+  }
+
+  // 8. Managed pointer in every exists && editable project memory file.
+  const memoryFiles = await resolveMemoryFiles(workspaceRoot, options, deps);
+  const fallbackName = resolveContextFileNames(options.contextFileName)[0] ?? "AGENTS.md";
+  const injected = await applyIndexPointers(workspaceRoot, memoryFiles, fs, true, fallbackName);
+  written.push(...injected);
+
+  return {
+    mode: effectiveMode,
+    written,
+    removed,
+    files: [...finalFiles].sort(cmp),
+    degraded,
+    degradationReason: reason,
+    tokens,
+    budget,
+    calls,
+    injectedMemoryFiles: injected,
+    errors,
+  };
+}
