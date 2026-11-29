@@ -5196,10 +5196,13 @@ export class ChatPanel implements vscode.Disposable {
     const input: FollowupInput = {};
     const tasks: FollowupTaskKind[] = [];
     const titleTask = opts.allowTitle ? this.titleTaskFor(sessionId) : null;
+    let titleLocale: string | undefined;
     if (titleTask) {
-      input.title = { request: titleTask.request };
+      titleLocale = this.titleLocale();
+      input.title = { request: titleTask.request, locale: titleLocale };
       tasks.push("title");
-      this.titledSessionIds.add(sessionId);
+      // Do NOT register titledSessionIds here — a failed call must be
+      // retried on the next turn. It is set only after a successful write.
     }
     const prediction =
       opts.conversationTasks && !childrenRunning ? this.nextStepTaskFor(sessionId) : null;
@@ -5245,6 +5248,7 @@ export class ChatPanel implements vscode.Disposable {
           titleTask.request,
           result.title,
           titleTask.mechanicalLabel,
+          titleLocale,
           async (retryPrompt) => {
             const retryRaw = await this.completeInternalPrompt(
               retryPrompt,
@@ -5256,7 +5260,8 @@ export class ChatPanel implements vscode.Disposable {
           },
           (message) => this.log.info(message),
         );
-        await this.applyFollowupTitle(sessionId, titleTask, resolved.title);
+        const titled = await this.applyFollowupTitle(sessionId, titleTask, resolved.title);
+        if (titled) this.titledSessionIds.add(sessionId);
       }
       if (prediction) this.applyFollowupSuggestions(sessionId, prediction, result.nextSteps);
       if (memory) this.memory.applyExtractionResult(raw, sessionId, memory.existingFacts);
@@ -5309,6 +5314,17 @@ export class ChatPanel implements vscode.Disposable {
     }
     if (unlimited) return { timeoutMs: 0, idleMs: 0 };
     return { timeoutMs, idleMs };
+  }
+
+  /**
+   * Language source for AI titles: `iflow.language` is the existing language
+   * setting (`""` = no override). When unset, follow the VS Code display
+   * language so zh-tw / ja / ko / ru / ar users are covered too. The pure
+   * helper normalises both `zh-CN` (setting) and `zh-cn` (VS Code) identically.
+   */
+  private titleLocale(): string {
+    const configured = this.readUserSetting<string>("language", "");
+    return configured || vscode.env.language;
   }
 
   /**
@@ -5391,19 +5407,20 @@ export class ChatPanel implements vscode.Disposable {
     };
   }
 
-  /** Apply the merged reply's title, re-checking the session and the label. */
+  /** Apply the merged reply's title, re-checking the session and the label.
+   *  Returns true only when the label was really written and persisted. */
   private async applyFollowupTitle(
     sessionId: string,
     task: { mechanicalLabel: string; legacyMechanical: string },
     title: string | null,
-  ): Promise<void> {
-    if (!title || this.disposed) return;
+  ): Promise<boolean> {
+    if (!title || this.disposed) return false;
     const label = clampSessionLabel(title);
-    if (!label) return;
+    if (!label) return false;
     const current = this.store.getState();
-    if (current.sessionId !== sessionId && current.activeSessionId !== sessionId) return;
+    if (current.sessionId !== sessionId && current.activeSessionId !== sessionId) return false;
     const entry = current.sessions.find((s) => s.id === sessionId);
-    if (!entry) return;
+    if (!entry) return false;
     // The user may have renamed the session while the call was in flight:
     // only the mechanical form we asked to replace is overwritten.
     if (
@@ -5411,13 +5428,14 @@ export class ChatPanel implements vscode.Disposable {
       entry.label !== task.legacyMechanical &&
       entry.label !== DEFAULT_SESSION_LABEL
     ) {
-      return;
+      return false;
     }
     const sessions = current.sessions.map((s) => (s.id === sessionId ? { ...s, label } : s));
     this.store.setSessions(sessions, current.activeSessionId);
     await this.persistSessions(sessions, current.activeSessionId);
     // Keep the transcript file's label in sync with the new title.
     this.persistTranscriptSafely(true);
+    return true;
   }
 
   /** Apply the merged reply's chips, dropping them when the transcript moved. */

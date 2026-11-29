@@ -3,51 +3,84 @@ import { digObject } from "./json-extract.js";
 import { sanitizeSuggestions } from "./session-state.js";
 
 /**
- * Language buckets detected from the user's own wording so the title prompt
- * can pin an EXPLICIT output language instead of relying on the model to
- * infer it from an all-English prompt shell. `latin` covers every Latin-script
- * language (English, French, German, Spanish, ...) and is deliberately NOT
- * mapped to a concrete name: forcing English on a French / German / Spanish
- * user is wrong. For `latin` only the template's generic "follow the user's
- * language" rule applies.
+ * Title language comes from the configured language setting (a locale), never
+ * from guessing the request's script. The old character/word counting
+ * mis-classified Chinese requests containing English terms (ADB, PKCE, …) as
+ * Latin and produced English titles. A pinned locale puts one explicit
+ * language name in the prompt; every other locale keeps the template's
+ * generic "follow the user's language" rule.
  */
-export type TitleLanguageTag = "zh" | "ja" | "ko" | "ru" | "ar" | "latin";
+export type TitleLocale = "zh-cn" | "zh-tw" | "ja" | "ko" | "ru" | "ar" | "en";
 
-/** The buckets a concrete language name can be pinned (and verified) for. */
-export type ExplicitTitleLanguage = Exclude<TitleLanguageTag, "latin">;
+/** Locales whose generated title can be verified by its script. `en` and
+ * unknown locales intentionally have no post-generation check. */
+type VerifiableLocale = Exclude<TitleLocale, "en">;
 
-const TITLE_LANGUAGE_NAMES: Record<ExplicitTitleLanguage, string> = {
-  zh: "Simplified Chinese",
+const TITLE_LANGUAGE_NAMES: Record<TitleLocale, string> = {
+  "zh-cn": "Simplified Chinese",
+  "zh-tw": "Traditional Chinese",
   ja: "Japanese",
   ko: "Korean",
   ru: "Russian",
   ar: "Arabic",
+  en: "English",
 };
 
-/** Code and bare placeholders carry no natural language to anchor on. */
-function looksLikeCode(text: string): boolean {
-  const t = text.trim();
-  if (!t) return true;
-  if (t.startsWith("```") || /^\{\{[\w.]+\}\}$/.test(t)) return true;
-  if (/=>|<\/?[A-Za-z][^>]*>|#include|console\.\w+\s*\(/.test(t)) return true;
-  const symbols = (t.match(/[{}()[\];=<>+\-*/\\|&%#@$`~^]/g) ?? []).length;
-  const letters = (t.match(/[A-Za-z]/g) ?? []).length;
-  if (letters > 0 && symbols >= letters * 0.5) return true;
-  // A code keyword only counts when the text also has code structure, so a
-  // natural request like "the new PKCE helper" is not mistaken for code.
-  if (/\b(const|let|var|function|return|import|export|class|def|async|await)\b/.test(t) && /[=;{}()]/.test(t)) return true;
-  return false;
+/** Locales measured in characters rather than words. */
+const CJK_LOCALES: ReadonlySet<TitleLocale> = new Set(["zh-cn", "zh-tw", "ja", "ko"]);
+
+/**
+ * Normalise a raw locale (the `iflow.language` setting value or VS Code's
+ * display language) to one of the pinned locales. Region/script suffixes are
+ * accepted so both `zh-CN` (setting) and `zh-cn` (VS Code) resolve the same.
+ * Returns null for anything unpinned — the generic rule then applies.
+ */
+function normalizeTitleLocale(raw: string | undefined): TitleLocale | null {
+  const value = (raw ?? "").trim().toLowerCase().replace(/_/g, "-");
+  if (!value) return null;
+  if (
+    value === "zh" ||
+    value === "zh-cn" ||
+    value === "zh-hans" ||
+    value.startsWith("zh-cn-") ||
+    value.startsWith("zh-hans-")
+  ) {
+    return "zh-cn";
+  }
+  if (
+    value === "zh-tw" ||
+    value === "zh-hk" ||
+    value === "zh-mo" ||
+    value === "zh-hant" ||
+    value.startsWith("zh-tw-") ||
+    value.startsWith("zh-hant-")
+  ) {
+    return "zh-tw";
+  }
+  if (value === "ja" || value.startsWith("ja-")) return "ja";
+  if (value === "ko" || value.startsWith("ko-")) return "ko";
+  if (value === "ru" || value.startsWith("ru-")) return "ru";
+  if (value === "ar" || value.startsWith("ar-")) return "ar";
+  if (value === "en" || value.startsWith("en-")) return "en";
+  return null;
 }
 
-/** Map one Unicode code point to a language bucket; null means the code point
- * carries no language signal (digit, punctuation, whitespace, emoji, symbol). */
-function languageOfCodePoint(cp: number): TitleLanguageTag | null {
-  // Hiragana / Katakana — exclusive to Japanese, so they outrank bare Han.
-  if ((cp >= 0x3040 && cp <= 0x309f) || (cp >= 0x30a0 && cp <= 0x30ff) || (cp >= 0x31f0 && cp <= 0x31ff)) return "ja";
+/** Script family of one code point, used only for post-generation checks. */
+type ScriptTag = "zh" | "ja" | "ko" | "ru" | "ar";
+
+function scriptOfCodePoint(cp: number): ScriptTag | null {
+  // Hiragana / Katakana — exclusive to Japanese, outrank bare Han.
+  if ((cp >= 0x3040 && cp <= 0x309f) || (cp >= 0x30a0 && cp <= 0x30ff) || (cp >= 0x31f0 && cp <= 0x31ff)) {
+    return "ja";
+  }
   // Hangul syllables / Jamo / compatibility Jamo.
-  if ((cp >= 0xac00 && cp <= 0xd7af) || (cp >= 0x1100 && cp <= 0x11ff) || (cp >= 0x3130 && cp <= 0x318f)) return "ko";
+  if ((cp >= 0xac00 && cp <= 0xd7af) || (cp >= 0x1100 && cp <= 0x11ff) || (cp >= 0x3130 && cp <= 0x318f)) {
+    return "ko";
+  }
   // Cyrillic.
-  if ((cp >= 0x0400 && cp <= 0x052f) || (cp >= 0x2de0 && cp <= 0x2dff) || (cp >= 0xa640 && cp <= 0xa69f)) return "ru";
+  if ((cp >= 0x0400 && cp <= 0x052f) || (cp >= 0x2de0 && cp <= 0x2dff) || (cp >= 0xa640 && cp <= 0xa69f)) {
+    return "ru";
+  }
   // Arabic.
   if (
     (cp >= 0x0600 && cp <= 0x06ff) ||
@@ -58,7 +91,7 @@ function languageOfCodePoint(cp: number): TitleLanguageTag | null {
   ) {
     return "ar";
   }
-  // CJK ideographs — Chinese unless Japanese kana is present (see below).
+  // CJK ideographs — shared by Chinese (both variants) and Japanese kanji.
   if (
     (cp >= 0x3400 && cp <= 0x4dbf) ||
     (cp >= 0x4e00 && cp <= 0x9fff) ||
@@ -67,61 +100,22 @@ function languageOfCodePoint(cp: number): TitleLanguageTag | null {
   ) {
     return "zh";
   }
-  // Latin — English plus other Latin-script languages.
-  if ((cp >= 0x0041 && cp <= 0x005a) || (cp >= 0x0061 && cp <= 0x007a) || (cp >= 0x00c0 && cp <= 0x024f) || (cp >= 0x1e00 && cp <= 0x1eff)) {
-    return "latin";
-  }
   return null;
 }
 
 /**
- * Pure language detection for the first user request. Counts language-bearing
- * characters and returns the dominant bucket, or null for code / placeholders
- * / text with no natural-language characters. Japanese Han characters are
- * folded into Japanese whenever kana is present. Ties go to the language whose
- * character appeared first.
+ * Deterministic check: does the generated title carry the script the pinned
+ * locale asks for? `zh-cn`/`zh-tw` share the Han block and Japanese accepts
+ * kanji-only titles, so both are satisfied by a Han character.
  */
-export function detectTitleLanguage(text: string): TitleLanguageTag | null {
-  if (looksLikeCode(text)) return null;
-  const counts: Partial<Record<TitleLanguageTag, number>> = {};
-  for (const ch of text) {
-    const tag = languageOfCodePoint(ch.codePointAt(0) ?? 0);
-    if (tag) counts[tag] = (counts[tag] ?? 0) + 1;
-  }
-  if (counts.ja && counts.zh) {
-    counts.ja = counts.ja + counts.zh;
-    delete counts.zh;
-  }
-  let best: TitleLanguageTag | null = null;
-  let bestCount = 0;
-  for (const tag of Object.keys(counts) as TitleLanguageTag[]) {
-    const count = counts[tag] ?? 0;
-    if (count > bestCount) {
-      best = tag;
-      bestCount = count;
-    }
-  }
-  return best;
-}
-
-/**
- * Deterministic post-generation check: does `title` actually carry the script
- * demanded by `language`? Uses the SAME character classifier as the request
- * detector, so the check cannot drift from the language pinned in the prompt.
- *
- * `null` and `latin` carry no single verifiable script → true (never reject).
- * Japanese also accepts bare Han: Japanese titles are routinely written in
- * kanji only, with no kana to tell them apart from Chinese.
- */
-export function titleMatchesLanguage(title: string, language: TitleLanguageTag | null): boolean {
-  if (!language || language === "latin") return true;
-  let hasHan = false;
+function titleHasScript(title: string, locale: VerifiableLocale): boolean {
+  const expected: ScriptTag = locale === "zh-cn" || locale === "zh-tw" ? "zh" : locale;
   for (const ch of title) {
-    const tag = languageOfCodePoint(ch.codePointAt(0) ?? 0);
-    if (tag === language) return true;
-    if (tag === "zh") hasHan = true;
+    const script = scriptOfCodePoint(ch.codePointAt(0) ?? 0);
+    if (script === expected) return true;
+    if (expected === "ja" && script === "zh") return true;
   }
-  return language === "ja" && hasHan;
+  return false;
 }
 
 /**
@@ -136,6 +130,8 @@ export type FollowupTaskKind = "title" | "nextSteps" | "memory";
 export interface FollowupTitleInput {
   /** The first user request, already `@`-neutralised and length-capped. */
   request: string;
+  /** Raw locale from the language setting / VS Code display language. */
+  locale?: string;
 }
 
 export interface FollowupNextStepsInput {
@@ -169,7 +165,7 @@ export interface FollowupPromptOptions {
    * One-retry mode: front-load a hard language instruction ("do NOT use
    * English") so the model cannot fall back to the English prompt shell.
    */
-  retryLanguage?: ExplicitTitleLanguage;
+  retryLocale?: TitleLocale;
 }
 
 /**
@@ -186,16 +182,10 @@ export function buildFollowupPrompt(input: FollowupInput, options: FollowupPromp
   const sections: string[] = [];
   const title = input.title;
   if (title) {
-    const language = detectTitleLanguage(title.request);
-    // Latin-script requests include French / German / Spanish: pinning
-    // "English" for all of them would be a language error. Keep only the
-    // template's generic "follow the user's language" rule for those.
-    const explicit: ExplicitTitleLanguage | null =
-      language === null || language === "latin" ? null : language;
-    const languageInstruction = explicit ? `Write the title in ${TITLE_LANGUAGE_NAMES[explicit]}.` : "";
-    const cjk = language === "zh" || language === "ja" || language === "ko";
-    const lengthConstraint = cjk ? "of 8 to 20 characters" : "of 6 to 10 words";
-    const retry = options.retryLanguage;
+    const locale = normalizeTitleLocale(title.locale);
+    const languageInstruction = locale ? `Write the title in ${TITLE_LANGUAGE_NAMES[locale]}.` : "";
+    const lengthConstraint = locale && CJK_LOCALES.has(locale) ? "of 8 to 20 characters" : "of 6 to 10 words";
+    const retry = options.retryLocale;
     const retryInstruction = retry
       ? `CRITICAL — OUTPUT LANGUAGE: ${TITLE_LANGUAGE_NAMES[retry]} ONLY. Do NOT use English. The user's request is in ${TITLE_LANGUAGE_NAMES[retry]}, so the title MUST be written in ${TITLE_LANGUAGE_NAMES[retry]}. An English title will be rejected. Write the title in the same language as the user's request.`
       : "";
@@ -240,8 +230,8 @@ export function buildFollowupPrompt(input: FollowupInput, options: FollowupPromp
 }
 
 /** Build the one-retry prompt: the language requirement is its FIRST line. */
-export function buildTitleRetryPrompt(request: string, language: ExplicitTitleLanguage): string {
-  return buildFollowupPrompt({ title: { request } }, { retryLanguage: language });
+export function buildTitleRetryPrompt(request: string, locale: TitleLocale): string {
+  return buildFollowupPrompt({ title: { request } }, { retryLocale: locale });
 }
 
 export type TitleLanguageOutcome = "accept" | "retry-accepted" | "fallback";
@@ -249,7 +239,8 @@ export type TitleLanguageOutcome = "accept" | "retry-accepted" | "fallback";
 export interface FollowupTitleResolution {
   /** Title to apply; `fallbackTitle` when both attempts fail. */
   title: string;
-  language: TitleLanguageTag | null;
+  /** Locale pinned from the language setting, or null when unpinned. */
+  locale: TitleLocale | null;
   /** Model title attempts actually made (1 normally, 2 after a retry). */
   attempts: number;
   retried: boolean;
@@ -257,33 +248,33 @@ export interface FollowupTitleResolution {
 }
 
 /**
- * Resolve the final title with AT MOST ONE language-corrected retry. Pure
+ * Resolve the final title with AT MOST ONE locale-corrected retry. Pure
  * orchestration so it is testable without VSCode: the caller supplies the
  * single retry gateway call and the mechanical first-message truncation.
- * The normal path (first title is correct, or no script can be pinned) makes
- * zero extra calls.
+ * `en` and unknown locales make zero extra calls (no verifiable script).
  */
 export async function resolveFollowupTitle(
   request: string,
   firstTitle: string,
   fallbackTitle: string,
+  locale: string | undefined,
   generateRetry: (prompt: string) => Promise<string | null>,
   log?: (message: string) => void,
 ): Promise<FollowupTitleResolution> {
-  const language = detectTitleLanguage(request);
-  if (language === null || language === "latin" || titleMatchesLanguage(firstTitle, language)) {
-    return { title: firstTitle, language, attempts: 1, retried: false, outcome: "accept" };
+  const pinned = normalizeTitleLocale(locale);
+  if (!pinned || pinned === "en" || titleHasScript(firstTitle, pinned)) {
+    return { title: firstTitle, locale: pinned, attempts: 1, retried: false, outcome: "accept" };
   }
-  log?.(`title language: expected ${language}, generated title carries no ${language} script; retrying once`);
-  const retryTitle = (await generateRetry(buildTitleRetryPrompt(request, language)))?.trim() || null;
-  if (retryTitle && titleMatchesLanguage(retryTitle, language)) {
-    log?.(`title language: retry produced a ${language} title`);
-    return { title: retryTitle, language, attempts: 2, retried: true, outcome: "retry-accepted" };
+  log?.(`title language: locale ${pinned} expects ${TITLE_LANGUAGE_NAMES[pinned]}; retrying once`);
+  const retryTitle = (await generateRetry(buildTitleRetryPrompt(request, pinned)))?.trim() || null;
+  if (retryTitle && titleHasScript(retryTitle, pinned)) {
+    log?.(`title language: retry produced a ${TITLE_LANGUAGE_NAMES[pinned]} title`);
+    return { title: retryTitle, locale: pinned, attempts: 2, retried: true, outcome: "retry-accepted" };
   }
   log?.(
-    `title language: retry still lacks ${language} script; falling back to the message-truncated label (no third model call)`,
+    `title language: retry still lacks ${TITLE_LANGUAGE_NAMES[pinned]} script; falling back to the message-truncated label (no third model call)`,
   );
-  return { title: fallbackTitle, language, attempts: 2, retried: true, outcome: "fallback" };
+  return { title: fallbackTitle, locale: pinned, attempts: 2, retried: true, outcome: "fallback" };
 }
 
 /** Balanced-bracket dig for one array key (used when the envelope parse failed).
