@@ -176,7 +176,9 @@ export type IndexCompletion = (
 export type IndexMode = "full" | "incremental";
 
 export interface IndexGenerationOptions {
-  /** CLI `contextFileName` (string or array) used for the fallback memory file. */
+  /** CLI `contextFileName` (string or array) naming the project memory file.
+   * Used for the self-reference guard and deferred-injection reporting; this
+   * service never creates the file itself. */
   contextFileName?: string | string[] | null;
   /** Already-discovered project memory files (absolute, exists && editable). */
   memoryFiles?: readonly string[];
@@ -526,13 +528,12 @@ async function loadIgnoreRules(root: string, fs: IndexFs): Promise<IgnoreRule[]>
  *  - `.iflow/` is our own output tree (also in `DEFAULT_IGNORE_PATTERNS`;
  *    restated here so the contract stays explicit and cannot be broken by
  *    editing that list in isolation).
- *  - project memory files that receive our managed pointer block. On the
- *    first run a memory file such as `AGENTS.md` may not exist yet and is
- *    created by step 8; on the next run it would look like a BRAND-NEW source
- *    file — one extra model call, card/manifest churn and a broken
- *    "zero diff = zero writes" guarantee. The rel paths come from
- *    `contextFileName` (including the fallback we create) and from every
- *    file discovered for injection/update.
+ *  - project memory files that receive our managed pointer block. Such a file
+ *    may be created between runs by a child session or the user; without this
+ *    guard it would then look like a BRAND-NEW source file — one extra model
+ *    call, card/manifest churn and a broken "zero diff = zero writes"
+ *    guarantee. The rel paths come from `contextFileName` and from every
+ *    file discovered for injection/update (this service never creates them).
  *
  * Both kinds go through `compileIgnoreRules` / `isIgnoredByRules` — the SAME
  * predicate as `.gitignore` / `DEFAULT_IGNORE_PATTERNS` — so "is this a
@@ -1487,9 +1488,13 @@ async function resolveMemoryFiles(
   return uniqueMemoryFiles(out);
 }
 
-/** Ensure / remove the managed pointer across every exists && editable
+/** Ensure / remove the managed pointer across every exists && non-empty
  * project memory file (trap #30), de-duplicated by resolved path. Returns the
- * workspace-relative paths actually written. */
+ * workspace-relative paths actually written. NEVER creates a memory file: a
+ * fabricated (even marker-only) AGENTS.md in the host workspace would be an
+ * untracked file that a child session's later `git merge --no-ff` refuses to
+ * cover, and stripping the marker leaves the 0-byte residue seen in the wild.
+ * `fallbackName` is kept only for call-site compatibility — it is inert. */
 export async function applyIndexPointers(
   workspaceRoot: string,
   memoryFiles: readonly string[],
@@ -1500,7 +1505,9 @@ export async function applyIndexPointers(
   const holders: Array<{ path: string; content: string; pointers: string[] }> = [];
   for (const file of uniqueMemoryFiles(memoryFiles)) {
     const content = await fs.readFile(file);
-    if (content === null) continue;
+    // A 0-byte file is historical residue, not an injection target: leave it
+    // byte-for-byte untouched instead of filling it with our managed block.
+    if (content === null || content.length === 0) continue;
     holders.push({ path: file, content, pointers: readManagedIndexPointers(content) });
   }
   const relOf = (abs: string): string => path.relative(workspaceRoot, abs).replace(/\\/g, "/");
@@ -1512,13 +1519,16 @@ export async function applyIndexPointers(
     const withPointer = holders.filter((holder) => hasPointer(holder.pointers));
     if (withPointer.length === 1) return changes;
     if (withPointer.length === 0) {
+      // Never fabricate a memory file. Only annotate a file the user (or a
+      // child session) already wrote — an untracked placeholder created here
+      // is exactly what blocks the later child merge.
       const primary = holders[0];
-      const abs = primary?.path ?? path.join(workspaceRoot, fallbackName ?? "AGENTS.md");
-      const current = primary?.content ?? "";
+      if (!primary) return changes;
+      const current = primary.content;
       const next = setManagedIndexBlock(current, [INDEX_POINTER]);
-      if (next !== current || !primary) {
-        await atomicWrite(fs, abs, next);
-        changes.push(relOf(abs));
+      if (next !== current) {
+        await atomicWrite(fs, primary.path, next);
+        changes.push(relOf(primary.path));
       }
       return changes;
     }
@@ -1777,10 +1787,10 @@ export async function runIndexGeneration(input: {
   const excludeRules = compileIgnoreRules(scopeResult.config.exclude);
 
   // Controlled file list. Resolve memory files BEFORE enumeration so the
-  // self-reference guard can exclude every file this service writes into
-  // (including the fallback AGENTS.md created later in step 8). See
-  // `selfReferenceIgnoreRules` for the rationale. Exclude globs join the SAME
-  // ignore predicate, so they are never enumerated, hashed or carded.
+  // self-reference guard can exclude every path this service may write into
+  // (including the contextFileName targets a child could create between runs).
+  // Exclude globs join the SAME ignore predicate, so they are never enumerated,
+  // hashed or carded.
   const memoryFiles = await resolveMemoryFiles(workspaceRoot, options, deps);
   const contextNames = resolveContextFileNames(options.contextFileName);
   const potentialMemoryAbs = uniqueMemoryFiles([
@@ -2690,9 +2700,9 @@ export async function runIndexGeneration(input: {
       ? memoryFiles.filter((file) => !injectCandidates.some((c) => pathKey(c) === pathKey(file)))
       : [];
   const skippedInjectionFiles = [...new Set(deferredTargets.map(relOf))].sort(cmp);
-  // Without a gate, keep the exact prior behaviour — including creating the
-  // fallback memory file when no candidate exists. Only when a gate filtered
-  // everything out do we skip entirely, so a gated file is never created.
+  // applyIndexPointers NEVER fabricates a memory file: with no existing
+  // non-empty memory file it is a no-op and only the .iflow/index/* files are
+  // written. The gate additionally defers injection for dirty/owned files.
   const injected = (!gated || injectCandidates.length > 0)
     ? await applyIndexPointers(workspaceRoot, gated ? injectCandidates : memoryFiles, fs, true, fallbackName)
     : [];
