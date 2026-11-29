@@ -17,6 +17,7 @@
  */
 
 import { validateAuthForm } from "../../shared/messages.js";
+import { normalizeBaseUrl } from "../../shared/url.js";
 
 export interface OpenAiCompatCredentials {
   baseUrl: string;
@@ -123,7 +124,7 @@ export function validateCredentials(input: {
   apiKey?: string | null;
   modelName?: string | null;
 }): ValidateResult {
-  const baseUrl = (input.baseUrl ?? "").trim().replace(/\/+$/, "");
+  const baseUrl = normalizeBaseUrl(input.baseUrl ?? "");
   const apiKey = (input.apiKey ?? "").trim();
   const modelName = (input.modelName ?? "").trim();
   // Rules live in shared/messages.ts so the webview form enforces the exact

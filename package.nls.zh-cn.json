@@ -59,6 +59,8 @@
   "iflow.configuration.checkpointDir.description": "检查点快照的存放根目录，支持 ~ 与工作区相对路径，每个工作区在根下各有独立子目录。留空则使用 VS Code 默认的工作区存储位置。",
   "iflow.configuration.checkpointMaxTurns.description": "每个会话最多保留多少轮快照，超出后在每轮捕获后清理最旧的快照。默认 0，表示不限制。",
   "iflow.configuration.checkpointMaxSizeMB.description": "所有会话快照的总占用上限（MB）。超出后按最久未使用整体删除会话快照，损坏或没有索引的残留目录也会一并清理。默认 0，表示不限制。",
+  "iflow.configuration.initIndex.enabled.description": "执行 /init 时在 .iflow/index/ 下生成 AI 优先的项目索引。原有 AGENTS.md 流程照常执行，索引并行产出。默认开启。",
+  "iflow.configuration.initIndex.tokenBudget.description": "注入模型上下文的根索引 token 上限。超出时按顶层目录对模块确定性分组降级（所有指针仍可达），只影响根索引；模块卡通过指针按需加载，不计入此上限。默认 10000，范围 1000–200000。",
   "iflow.configuration.qq.enabled.description": "是否启用 QQ 远程任务通道。默认关闭。",
   "iflow.configuration.qq.allowedUsers.description": "允许提交任务的 QQ 用户 openid。每项是裸 openid 字符串，或写成 { \"openid\": \"...\", \"note\": \"备注\" } 以附带备注。默认留空，即不接受任何单聊任务。该值包含身份标识，建议不要提交到版本库。",
   "iflow.configuration.qq.allowedGroups.description": "允许提交任务的 QQ 群 openid。每项是裸 openid 字符串，或写成 { \"openid\": \"...\", \"note\": \"备注\" } 以附带备注。默认留空，即不接受任何群聊任务。该值包含身份标识，建议不要提交到版本库。",

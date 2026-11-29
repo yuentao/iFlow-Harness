@@ -16,6 +16,12 @@
  */
 
 import type { UserQuestion } from "../src/acp/protocol.js";
+import { isTerminalSuperStatus, type SuperStatus } from "./super-status.js";
+
+// 终态词表、别名归一化与判定的单一真源在 shared/super-status.ts；此处 re-export
+// 保持既有 import 路径与函数签名不变（入参从 SuperStatus 放宽为 string，所有
+// 原调用点仍合法）。
+export { isTerminalSuperStatus, type SuperStatus };
 
 /** 同时运行的子会话数量默认值（设置项 `iflow.superAgent.maxConcurrent`）。 */
 export const DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS = 5;
@@ -93,30 +99,13 @@ export function clampMaxSuperWorktrees(value: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// 状态
+// 状态（单一真源见 shared/super-status.ts，本文件顶部 re-export）
 // ---------------------------------------------------------------------------
 
-export type SuperStatus =
-  /** 正在准备隔离环境（建 worktree / 起 CLI 进程）。 */
-  | "preparing"
-  /** 子会话执行中。 */
-  | "running"
-  /** 子会话在等用户应答（审批 / 提问 / Plan 退出）。 */
-  | "awaiting_input"
-  /** 已完成（终态）。 */
-  | "completed"
-  /** 失败（终态）。 */
-  | "failed"
-  /** 被中断（终态）。 */
-  | "cancelled";
-
-const TERMINAL_STATUSES: readonly SuperStatus[] = ["completed", "failed", "cancelled"];
-
-/** 终态判定。终态之后的所有事件都被忽略 —— 这是 `worker_done`「恰好发一次」语义的
- * 宿主侧等价物：迟到的进度帧 / 重复的完成帧不能把已完成的子会话改回运行中。 */
-export function isTerminalSuperStatus(status: SuperStatus): boolean {
-  return TERMINAL_STATUSES.includes(status);
-}
+// `SuperStatus` / `TERMINAL_STATUSES` / `isTerminalSuperStatus` 原在此处定义，
+// 现统一收敛到 `shared/super-status.ts`：QQ 归档清理与状态机若各存一份词表，
+// 新增状态时漏改一处就会让子会话整条挂到兜底超时都不收尾。原 import 路径
+// （`../shared/super-agent.js`）与判定语义保持不变。
 
 /**
  * 是否还有**非终态**子会话（准备中 / 运行中 / 等你处理）。
@@ -671,6 +660,13 @@ export interface SuperSessionUi {
   diagnostics?: SuperDiagnosticEvent[];
   /** 面向人的状态说明（如「上游任务失败，已跳过」）。 */
   statusDetail?: string;
+  /**
+   * true = 这个子会话由 slash 命令回合（`sendPrompt` 的 prompt 以 `/` 开头）
+   * 派发。合并集成时据此跳过「主工作区脏路径重叠」守卫，但先把冲突文件
+   * 备份到仓库外（见 src/panel/worktree.ts 的 mergeBranchWithDirtyBackups）。
+   * 非 slash 回合派发的任务不带这个字段，行为逐字节不变。
+   */
+  originSlashCommand?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -699,6 +695,11 @@ function statusForReport(state: SuperReportState): SuperStatus {
       return "failed";
     case "dropped":
       return "cancelled";
+    default: {
+      // 穷尽检查：新增 Report 状态而漏改此映射时，编译期即报错。
+      const exhaustive: never = state;
+      return exhaustive;
+    }
   }
 }
 
@@ -1138,6 +1139,8 @@ export interface PersistedSuperSession {
   diagnostics?: SuperDiagnosticEvent[];
   /** 面向人的状态说明。 */
   statusDetail?: string;
+  /** 由 slash 命令回合派发（重启恢复后仍要保留这个来源标记）。 */
+  originSlashCommand?: boolean;
 }
 
 /**
@@ -1240,6 +1243,7 @@ export function toPersistedSuperSession(session: SuperSessionUi): PersistedSuper
     lastError: session.lastError,
     diagnostics: session.diagnostics,
     statusDetail: session.statusDetail,
+    ...(session.originSlashCommand ? { originSlashCommand: true } : {}),
   };
 }
 
@@ -1362,6 +1366,7 @@ export function fromPersistedSuperSession(
     // 看板投影的机会。
     diagnostics: normalizeRestoredDiagnostics(record.diagnostics),
     statusDetail: record.statusDetail,
+    ...(record.originSlashCommand ? { originSlashCommand: true } : {}),
   };
 }
 
@@ -1453,6 +1458,12 @@ export interface SuperTaskSpec {
    * 任务归 wave 0。
    */
   batch?: number;
+  /**
+   * 宿主注入（模型载荷不可指定）：任务由 slash 命令回合派发。
+   * 仅当本轮提交的 prompt 以 `/` 开头时为 true；合并集成据此走
+   * 「备份冲突文件后放行」路径。非 slash 回合创建的 spec 不带此字段。
+   */
+  originSlashCommand?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -4227,7 +4238,7 @@ const SUPER_DIGEST_FOOTER = [
  * 看板标记（**协议哨兵，不是文案**）。
  *
  * 这段 token 跨三个文件联动，改一处就会静默坏掉：
- *  - `prompts/system-prompt.md`：系统提示用「输入里有没有 [子会话看板]」区分
+ *  - `prompts/system-prompt.md`：系统提示用「输入里有没有 [child session board]」区分
  *    主会话与子会话（没有 = 子会话 = 忽略编排指令，只做自己的任务）；
  *  - `src/panel/panel.ts`：提示注入按它判定这一轮是不是主会话；
  *  - `test/*`：断言它在。
@@ -4236,7 +4247,7 @@ const SUPER_DIGEST_FOOTER = [
  * 英文（标题见 {@link SUPER_BOARD_LABEL_EN}）；这个 token 只是协议标识，保留
  * 原样 —— 单独改它的语言会让主会话把自己当成子会话，委派直接失效。
  */
-const SUPER_BOARD_MARKER = "[子会话看板]";
+const SUPER_BOARD_MARKER = "[child session board]";
 
 /** 看板标题（模型面向：英文；用户看到的看板 UI 文案在 webview 侧，保持中文）。 */
 const SUPER_BOARD_LABEL_EN = "[child-session board]";
@@ -4248,7 +4259,7 @@ const SUPER_BOARD_LABEL_EN = "[child-session board]";
  * 只能靠用户转述。内容刻意做成逐行结构化文本 —— id 可被管理动作逐字引用，
  * 摘要按字符预算截断，保证每轮的固定成本可控。
  *
- * **空看板也必须带 `[子会话看板]` 标记**：系统提示用「输入里有没有这块看板」
+ * **空看板也必须带 `[child session board]` 标记**：系统提示用「输入里有没有这块看板」
  * 来区分主会话与子会话（没有 = 子会话 = 忽略编排指令，只做自己的任务）。
  * 首轮还没有任何子会话，若这里返回空串，主会话就会被误判成子会话而自己
  * 动手干活 —— 委派根本没机会发生，模型还「看起来一切正常」。
@@ -4727,7 +4738,7 @@ export function superReportLabel(state: SuperReportState): string {
  *
  * **正文是英文**：子会话跑的是同一份英文系统提示，汇报提示词是发给主会话
  * 的一次真实 prompt —— 中途翻语言会让模型读着别扭。协议标记
- * （`[子会话状态上报]`）保持原样：宿主与模型约定用它识别「这是状态上报」。
+ * （`[child session status report]`）保持原样：宿主与模型约定用它识别「这是状态上报」。
  */
 export function buildSuperReportPrompt(
   entries: SuperReportEntry[],
@@ -4779,8 +4790,8 @@ export function buildSuperReportPrompt(
     }
   });
   const head = [
-    "[子会话状态上报]",
-    // 角色锚点：系统提示用「输入里有没有 [子会话看板]」区分主会话与子会话，而
+    "[child session status report]",
+    // 角色锚点：系统提示用「输入里有没有 [child session board]」区分主会话与子会话，而
     // 汇报回合**不再附加看板摘要**（那份额外开销约 1,000 tokens/回合，逐个
     // 即时汇报会按回合数线性叠加）。这里如实声明这是主会话才有的通道，避免
     // 主 Agent 因为看不到看板标记而把自己误判成子会话（那会让它放弃派发
@@ -4865,7 +4876,7 @@ export function buildDelegatedUserTurnPrompt(input: {
   missingCount?: number;
 }): string {
   const lines = [
-    "[补投用户消息]",
+    "[redelivered user message]",
     "This is a message the USER typed while the main session was generating. Because the main session was busy, the host dispatched it as a child session (it is already being handled there), so the main session never received it and no user bubble was recorded. The host is now backfilling it into your context as a fresh hidden turn.",
     "This is NOT a child-session status report, NOT something you said earlier, and NOT a new instruction to dispatch the same message to a child session again. Read it as the user's own words and continue the task; dispatch only genuinely new follow-up work to child sessions, as usual.",
     "",
@@ -4900,14 +4911,14 @@ export function buildDelegatedUserTurnPrompt(input: {
   if (missing > 0) {
     lines.push(
       "",
-      `注意：有 ${missing} 个附件无法随本次补投带回，本回合下方没有它们的图片块或文件路径，请勿假设它们存在。`,
+      `Note: ${missing} attachment(s) could not be brought back with this replay. There are no image blocks or file paths for them below in this turn; do not assume they exist.`,
     );
   }
   const dropped = Math.max(0, Math.trunc(input.droppedByChild ?? 0));
   if (dropped > 0) {
     lines.push(
       "",
-      `注意：其中 ${dropped} 个附件超出子会话携带上限，未被交给子会话（上面的列表是补投给主会话的全部原件）。`,
+      `Note: ${dropped} of these attachments exceeded the child session carry limit and were not handed to the child session (the list above is the complete set of originals re-attached to the main session).`,
     );
   }
   return lines.join("\n");
@@ -4955,7 +4966,7 @@ const SUPER_ACTION_LABEL_EN: Record<SuperActionReceipt["action"], string> = {
  * 主会话的上下文，让它当场知道「这次生效了，别再发」。
  *
  * **正文是英文**：与子会话汇报提示词同款约定（子会话跑的是同一份英文系统提示）。
- * 协议标记（`[子会话动作回执]`）保持原样：宿主与模型约定用它识别「这是回执」。
+ * 协议标记（`[child session action receipt]`）保持原样：宿主与模型约定用它识别「这是回执」。
  */
 export function buildSuperActionReceiptPrompt(
   receipts: readonly SuperActionReceipt[],
@@ -4981,7 +4992,7 @@ export function buildSuperActionReceiptPrompt(
     return `- Child session #${session.id} "${session.title}" ${superReportLabel(report.state)} (cancelled by you)${where}`;
   });
   return [
-    "[子会话动作回执]",
+    "[child session action receipt]",
     "The host executed the child-session management actions from your previous message. This is not a user message, and it is not something you said earlier.",
     ...lines,
     ...(mergedLines.length > 0
@@ -5024,7 +5035,7 @@ export function buildSuperActionReceiptPrompt(
  * 解决不了就 `git merge --abort`，绝不能把仓库留在半合并状态。
  *
  * **正文是英文**：合并子会话跑的是同一份英文系统提示，任务书里混中文会让
- * 模型读着别扭。协议标记（`[合并任务]`）保持原样 —— 它是宿主与模型约定的
+ * 模型读着别扭。协议标记（`[merge task]`）保持原样 —— 它是宿主与模型约定的
  * 「这是一条合并任务书」标识。
  */
 export function buildSuperMergeRequestPrompt(
@@ -5037,7 +5048,7 @@ export function buildSuperMergeRequestPrompt(
     // 没有自己的分支就没有可合并的目标 —— 如实说清楚，别让执行者对着
     // 一个空的 `git merge --no-ff` 猜。
     return [
-      "[合并任务]",
+      "[merge task]",
       `The child session "${session.title}" has no branch of its own (isolation: ${superIsolationLabelEn(session.isolation)}), so there is nothing to merge.`,
       "Do not run any git command and do not modify any file — just report faithfully that this child session has no mergeable branch.",
     ].join("\n");
@@ -5046,7 +5057,7 @@ export function buildSuperMergeRequestPrompt(
     ? `The changes of child session "${session.title}" could not be merged automatically into the current branch of the main repository${reason ? ` (${reason})` : ""}. Merge its branch ${branch} into the current branch of the main repository.`
     : `The user clicked "Let the agent merge" on the board: merge the branch ${branch} of child session "${session.title}" into the current branch of the main repository.`;
   return [
-    "[合并任务]",
+    "[merge task]",
     lead,
     "Working directory: the root of the main repository workspace (your current working directory) — a merge can only happen in the main repository workspace.",
     `The changes on branch ${branch} are already committed; you do not need to switch branches, and you do not need to work inside the child session's working directory.`,
@@ -5091,8 +5102,15 @@ export function reportForSession(
             humanAction: describePending(session.pending),
           }
         : null;
-    default:
+    case "preparing":
+    case "running":
       return null;
+    default: {
+      // 穷尽检查：新增 SuperStatus 成员而漏改此映射时，编译期即报错。
+      const exhaustive: never = session.status;
+      void exhaustive;
+      return null;
+    }
   }
 }
 

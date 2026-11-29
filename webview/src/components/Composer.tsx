@@ -1,48 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
-import {
-  AlertTriangle,
-  Brain,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsDownUp,
-  FileCode,
-  FileText,
-  Folder as FolderIcon,
-  FolderTree,
-  GitBranch,
-  Globe,
-  Image as ImageIcon,
-  ListOrdered,
-  Loader2,
-  Paperclip,
-  Radio,
-  SendHorizontal,
-  Sparkles,
-  Square,
-  SquareTerminal,
-  Unplug,
-  Wand2,
-  X,
-} from "lucide-react";
-import { collectUserPromptTexts, MEMORY_CURATE_COMPOSER_ID_BASE, type Block, type ContextRefUi, type FileHitUi, type ModelInfoUi, type ModelMetadataSource, type SkillInfo, type SlashCommand, type ThinkLevel, type UsageNumberSource } from "../../../shared/messages";
+import { AlertTriangle, ChevronDown, FileCode, Folder as FolderIcon, GitBranch, Globe, Loader2, SquareTerminal, X } from "lucide-react";
+import { collectUserPromptTexts, MEMORY_CURATE_COMPOSER_ID_BASE, type Block, type ContextRefUi, type FileHitUi, type ModelInfoUi, type SkillInfo, type SlashCommand } from "../../../shared/messages";
 import { SKILL_COMMAND } from "../../../shared/skills";
 import { isTerminalSuperStatus } from "../../../shared/super-agent";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
-import { Button, CANVAS_CHIP, Chip, ConfirmDialog, Dropdown, HelpTip, ICON_INLINE, IconButton, SearchInput, Segmented, TextInput, ToggleChip, fuzzyScore } from "./ui";
+import { Button, ICON_INLINE, IconButton } from "./ui";
+import { ComposerAttachments, ComposerImagePreviews, type ImageAttachment } from "./ComposerAttachments";
+import { useComposerEnhance } from "./ComposerEnhance";
+import { useComposerHistory } from "./ComposerHistory";
+import { ComposerMentionMenu, type MentionSourceAction } from "./ComposerMentionMenu";
+import { ComposerSlashMenu } from "./ComposerSlashMenu";
+import { ComposerSuggestions } from "./ComposerSuggestions";
+import { ComposerToolbar } from "./ComposerToolbar";
+import { ComposerWorkspaceRoots } from "./ComposerWorkspaceRoots";
 
-/** One attached image (base64, no data: prefix). */
-export interface ImageAttachment {
-  data: string;
-  mimeType: string;
-  /**
-   * 用户为这张图写的单行说明（多模态方案 C）。随 `sendPrompt.imageCaptions`
-   * 发给宿主，写进转录并进入模型可见的图片清单；空/缺失表示无说明。
-   */
-  caption?: string;
-}
+export { SessionUsageChip } from "./ComposerUsageChip";
+export type { ImageAttachment } from "./ComposerAttachments";
 
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -70,19 +45,6 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
  * the rest fold behind a "+N" chip so a stack of sources cannot eat the
  * composer's height. */
 const CONTEXT_CHIP_MAX = 3;
-
-/** UI-audit 4.6: the model menu only grows a search row past this many models
- * — a five-entry catalog does not need a filter box above it. */
-const MODEL_SEARCH_MIN = 8;
-
-/** Reasoning levels (label + one-line description), rendered as a section at
- * the bottom of the model menu. */
-const THINK_LEVELS = [
-  ["auto", "自动", "模型自行决定思考投入"],
-  ["fast", "快速", "优先响应速度"],
-  ["balanced", "平衡", "平衡速度与分析能力"],
-  ["deep", "深度", "适合复杂任务、规划和调试"],
-] as const satisfies ReadonlyArray<readonly [ThinkLevel, string, string]>;
 
 /** Icon per context-card source kind — shared by the collapsed chip row and
  * the expanded preview header. */
@@ -113,13 +75,6 @@ function imageMime(file: File): string {
   if (ext === "svg") return "image/svg+xml";
   if (ext === "jpg") return "image/jpeg";
   return `image/${ext}`;
-}
-
-/** USD estimate: sub-cent figures keep 4 decimals (a cheap model's turn is
- * well under a cent), everything else 2. */
-function formatCost(usd: number): string {
-  if (usd > 0 && usd < 0.01) return `$${usd.toFixed(4)}`;
-  return `$${usd.toFixed(2)}`;
 }
 
 /** Stable empty fallbacks — a fresh `[]` per selector call would re-render on
@@ -164,288 +119,6 @@ function memoryCurateArgs(text: string): string {
     .trim()
     .slice(`/${MEMORY_CURATE_COMMAND}`.length)
     .trim();
-}
-
-/**
- * Session token usage, read as PRIMITIVE selectors — postMessage re-clones the
- * usage object on every patch, so an object selector would re-render on every
- * blockPatch (up to 12.5/s while streaming); primitives only move when the
- * host's throttled real-time refresh actually changes a number. Both consumers
- * below are tiny leaf components, so the live refresh never re-renders the
- * whole Composer.
- *
- * The host zeroes usage at session start, so the readout shows real numbers
- * from the first paint; it hides only when the field is absent entirely (older
- * hosts).
- *
- * M1 P0-6: when the host resolves a context window for the active model, the
- * chip grows a mini occupancy bar (post-compression context / window, hover
- * shows the per-kind breakdown; a fallback window is labeled 估算).
- * M1 P1-6: an estimated cost (unit price × cached token sums) rides along
- * when a price is known for the model.
- */
-function useUsage() {
-  const hasUsage = useChat((s) => s.state?.usage != null);
-  const inputTokens = useChat((s) => s.state?.usage?.inputTokens ?? 0);
-  const outputTokens = useChat((s) => s.state?.usage?.outputTokens ?? 0);
-  const contextWindow = useChat((s) => s.state?.usage?.contextWindow ?? null);
-  const contextUsed = useChat((s) => s.state?.usage?.contextUsed ?? 0);
-  const estimated = useChat((s) => s.state?.usage?.estimated ?? false);
-  const usageAuthoritative = useChat((s) => s.state?.usage?.usageAuthoritative ?? false);
-  const estimatedCost = useChat((s) => s.state?.usage?.estimatedCost ?? null);
-  const cacheReadTokens = useChat((s) => s.state?.usage?.cacheReadTokens ?? 0);
-  // T-2/3/4 provenance: read as PRIMITIVES so the clone-on-patch behavior of
-  // postMessage cannot re-render this leaf on every streamed block. A missing
-  // field is null — the UI must then say 来源未知, never assume authoritative.
-  const sourceContextUsed = useChat((s) => s.state?.usage?.sources?.contextUsed ?? null);
-  const sourceSplit = useChat((s) => s.state?.usage?.sources?.split ?? null);
-  const sourceWindow = useChat((s) => s.state?.usage?.sources?.window ?? null);
-  const sourceCost = useChat((s) => s.state?.usage?.sources?.cost ?? null);
-  const capturedAt = useChat((s) => s.state?.usage?.capturedAt ?? null);
-  const sourceUrl = useChat((s) => s.state?.usage?.sourceUrl ?? null);
-  const bdUser = useChat((s) => s.state?.usage?.breakdown?.user ?? 0);
-  const bdAssistant = useChat((s) => s.state?.usage?.breakdown?.assistant ?? 0);
-  const bdTool = useChat((s) => s.state?.usage?.breakdown?.tool ?? 0);
-  const bdThought = useChat((s) => s.state?.usage?.breakdown?.thought ?? 0);
-  const bdPrefill = useChat((s) => s.state?.usage?.breakdown?.prefill ?? 0);
-  const pct =
-    contextWindow && contextWindow > 0
-      ? Math.min(100, Math.round((contextUsed / contextWindow) * 100))
-      : null;
-  return {
-    hasUsage,
-    inputTokens,
-    outputTokens,
-    contextWindow,
-    contextUsed,
-    pct,
-    estimated,
-    usageAuthoritative,
-    estimatedCost,
-    cacheReadTokens,
-    sourceContextUsed,
-    sourceSplit,
-    sourceWindow,
-    sourceCost,
-    capturedAt,
-    sourceUrl,
-    bdUser,
-    bdAssistant,
-    bdTool,
-    bdThought,
-    bdPrefill,
-  };
-}
-
-type Usage = ReturnType<typeof useUsage>;
-
-function usageBarTone(pct: number): string {
-  return pct >= 90 ? "bg-destructive" : pct >= 70 ? "bg-warning" : "bg-primary/70";
-}
-
-/**
- * T-2/3/4 — 用量来源「一眼可读」标签。所有标签只是把宿主 U1 `sources`
- * 描述的既有计算路径翻译成中文，不重新推算、不打分。来源缺失一律返回
- * 「来源未知」，绝不能回退成「内核上报 / 权威」——把估算冒充实测正是本
- * 单元要消灭的问题。
- */
-function usageNumberLabel(src: UsageNumberSource | null): string {
-  switch (src) {
-    case "kernel-report":
-      return t("内核上报");
-    case "transcript-estimate":
-      return t("转录估算");
-    case "lower-bound":
-      return t("最低估算");
-    default:
-      return t("来源未知");
-  }
-}
-
-function modelMetadataLabel(src: ModelMetadataSource | null): string {
-  switch (src) {
-    case "user":
-      return t("用户配置");
-    case "builtin-table":
-      return t("内置表");
-    case "ai-supplement":
-      return t("AI 补充");
-    // 五档权威链的第 2/3 档（占用条与 CLI 共用同一 resolver）：数值来自活动
-    // API 配置档 / 内核 settings.json 顶层，不是猜测出来的估算值。
-    case "profile":
-      return t("API 配置");
-    case "settings":
-      return t("内核配置");
-    case "fallback-estimate":
-      return t("回退估算");
-    default:
-      return t("来源未知");
-  }
-}
-
-/** 占用条 / 拆分数字前缀：权威无前缀、转录估算 ≈、下界 ≥、未知 ?（不裸奔成权威）。 */
-function usageNumberPrefix(src: UsageNumberSource | null): string {
-  switch (src) {
-    case "kernel-report":
-      return "";
-    case "transcript-estimate":
-      return "≈";
-    case "lower-bound":
-      return "≥";
-    default:
-      return "?";
-  }
-}
-
-/** 成本前缀：用户配置 / 内置表 / AI 补充单价视为已知值（无前缀），回退估算加 ≈，未知 ?。 */
-function costPrefix(src: ModelMetadataSource | null): string {
-  switch (src) {
-    case "user":
-    case "builtin-table":
-    case "ai-supplement":
-      return "";
-    case "fallback-estimate":
-      return "≈";
-    default:
-      return "?";
-  }
-}
-
-/** 采集时间的诚实文案：缺失就说来源未知，不伪造时间戳。 */
-function capturedAtLabel(at: number | null): string {
-  return at != null && Number.isFinite(at) ? new Date(at).toLocaleString() : t("来源未知");
-}
-
-/** Full breakdown, shared by the chip's tooltip and the menu summary.
- * The breakdown carries the PREFILL bucket — the fixed per-request overhead
- * the model reads on every request (system prompt / memory / tool
- * declarations). Without it the occupancy looked like "the conversation so
- * far" while the model actually reads tens of thousands of tokens of
- * instructions. In the estimate path a caveat line marks the number as a
- * lower bound: the CLI's built-in tool declarations and its directory
- * listing never reach the ACP wire, so only the kernel-reported number
- * covers them. */
-function usageTooltip(u: Usage): string {
-  const breakdownLine =
-    u.bdPrefill > 0
-      ? t(
-          "用户 {0} tokens，助手 {1} tokens，工具 {2} tokens，思考 {3} tokens，固定开销 {4} tokens",
-          u.bdUser.toLocaleString(),
-          u.bdAssistant.toLocaleString(),
-          u.bdTool.toLocaleString(),
-          u.bdThought.toLocaleString(),
-          u.bdPrefill.toLocaleString(),
-        )
-      : t(
-          "用户 {0} tokens，助手 {1} tokens，工具 {2} tokens，思考 {3} tokens",
-          u.bdUser.toLocaleString(),
-          u.bdAssistant.toLocaleString(),
-          u.bdTool.toLocaleString(),
-          u.bdThought.toLocaleString(),
-        );
-  const prefillNote = u.bdPrefill > 0 ? t("固定开销 = 系统提示词、记忆和工具说明，每次请求都要带上") : "";
-  const caveatLine = !u.usageAuthoritative && u.bdPrefill > 0 ? t("估算没有算上内核内置的工具说明和目录清单") : "";
-  // T-4：ACP wire 不带输入/输出拆分，拆分永远是转录估算；按 sources.split
-  // 如实标注，缺失就标「来源未知」而不是冒称权威。
-  const splitLine = t(
-    "输入 {0}{1} tokens，输出 {2}{3} tokens（拆分来源：{4}）",
-    usageNumberPrefix(u.sourceSplit),
-    u.inputTokens.toLocaleString(),
-    usageNumberPrefix(u.sourceSplit),
-    u.outputTokens.toLocaleString(),
-    usageNumberLabel(u.sourceSplit),
-  );
-  // T-2：一行说清 token 从哪来、单价从哪来、什么时候采集、引用了哪个链接。
-  // 每个分量独立处理缺失，绝不拼出一个「看起来很准」的假来源。
-  const provenanceLine = t(
-    "数据出处：token 来自{0}，单价来自{1}，采集时间 {2}，{3}",
-    usageNumberLabel(u.sourceContextUsed),
-    modelMetadataLabel(u.sourceCost),
-    capturedAtLabel(u.capturedAt),
-    u.sourceUrl ? t("来源链接：{0}", u.sourceUrl) : t("无来源链接"),
-  );
-  const windowLine = t("窗口来源：{0}", modelMetadataLabel(u.sourceWindow));
-  const costLine =
-    u.estimatedCost !== null
-      ? t("预估成本 {0}（按公开单价估算）", costPrefix(u.sourceCost) + formatCost(u.estimatedCost))
-      : t("该模型无单价记录，不显示成本");
-  return u.pct === null
-    ? [
-        t(
-          u.usageAuthoritative
-            ? "当前上下文 {0} tokens（内核上报）"
-            : "当前上下文约 {0} tokens（本地估算；压缩后按压缩结果重算）",
-          (u.usageAuthoritative ? u.contextUsed : u.inputTokens).toLocaleString(),
-        ),
-        splitLine,
-        breakdownLine,
-        prefillNote,
-        caveatLine,
-        windowLine,
-        provenanceLine,
-      ]
-        .filter(Boolean)
-        .join("\n")
-    : [
-        t(
-          "上下文占用 {0} / {1}（{2}%{3}{4}）",
-          u.contextUsed.toLocaleString(),
-          (u.contextWindow as number).toLocaleString(),
-          u.pct,
-          u.estimated ? t("，上限为估算值") : "",
-          u.usageAuthoritative ? t("，占用为内核上报值") : "",
-        ),
-        splitLine,
-        breakdownLine,
-        prefillNote,
-        caveatLine,
-        u.cacheReadTokens > 0 ? t("缓存读取 {0} tokens", u.cacheReadTokens.toLocaleString()) : "",
-        costLine,
-        windowLine,
-        provenanceLine,
-      ]
-        .filter(Boolean)
-        .join("\n");
-}
-
-/**
- * Compact occupancy readout embedded in the model trigger (UI-audit 4.6:
- * model + usage are ONE chip — the row used to carry both separately). Hover
- * carries the full breakdown; the always-available session detail lives in the
- * status-bar tooltip (a menu section was tried here first and was unreachable
- * behind a gateway's long model list).
- */
-export function SessionUsageChip() {
-  const u = useUsage();
-  if (!u.hasUsage) return null;
-  const hoverTitle = usageTooltip(u);
-  return (
-    <span
-      title={hoverTitle}
-      className="flex shrink-0 items-center gap-1 font-mono text-ui-caption tabular-nums text-muted-foreground/80 @max-[620px]:hidden"
-    >
-      {u.pct !== null && (
-        <span className="ml-0.5 flex items-center gap-1">
-          <span className="h-1 w-12 overflow-hidden rounded-full bg-border/70">
-            <span
-              className={`block h-full rounded-full transition-all duration-300 ${usageBarTone(u.pct)}`}
-              style={{ width: `${u.pct}%` }}
-            />
-          </span>
-          <span className={u.pct >= 90 ? "text-destructive" : u.pct >= 70 ? "text-warning" : ""}>
-            {usageNumberPrefix(u.sourceContextUsed)}
-            {u.pct}%
-          </span>
-        </span>
-      )}
-      {u.estimatedCost !== null && (
-        <span className="ml-0.5 opacity-80" title={hoverTitle}>
-          {costPrefix(u.sourceCost)}
-          {formatCost(u.estimatedCost)}
-        </span>
-      )}
-    </span>
-  );
 }
 
 /** Round-trip id for the host's `queueEdited` reply (the queue strip that
@@ -893,130 +566,129 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data;
-      if (msg?.type === "fileList" && msg.requestId === searchSeq.current) {
-        setMentionHits(msg.hits ?? []);
-        setMentionIndex(0);
-        setMentionSearching(false);
-        if (mentionSearchTimer.current) {
-          clearTimeout(mentionSearchTimer.current);
-          mentionSearchTimer.current = null;
-        }
-        return;
+  useHostMessage("fileList", (msg) => {
+    if (msg.requestId !== searchSeq.current) return;
+    setMentionHits(msg.hits ?? []);
+    setMentionIndex(0);
+    setMentionSearching(false);
+    if (mentionSearchTimer.current) {
+      clearTimeout(mentionSearchTimer.current);
+      mentionSearchTimer.current = null;
+    }
+  });
+
+  useHostMessage("stagedFiles", (msg) => {
+    // Accept late replies too: the placeholders may already have been
+    // dropped by the failsafe, but the files ARE staged — settleStaging is
+    // a no-op then and the real chips still land.
+    settleStaging(msg.requestId);
+    const failed = msg.paths.filter((p: string | null) => p === null).length;
+    const staged: Array<{ id: number; name: string; path: string }> = [];
+    for (const p of msg.paths) {
+      if (p === null) continue;
+      staged.push({ id: ++attachSeq.current, name: p.split(/[\\/]/).pop() ?? p, path: p });
+    }
+    if (staged.length > 0) setAttachments((prev) => [...prev, ...staged]);
+    if (failed > 0) showNote(t("{0} 个文件添加失败，已跳过", failed));
+  });
+
+  useHostMessage("filesPicked", (msg) => {
+    const pickedImages = msg.images.filter(
+      (img: { name: string; data: string; mimeType: string }) => img.data,
+    );
+    if (pickedImages.length > 0) {
+      const room = Math.max(0, MAX_IMAGES - imagesRef.current.length);
+      const dropped = pickedImages.length - Math.min(room, pickedImages.length);
+      setImages((prev) => [
+        ...prev,
+        ...pickedImages
+          .slice(0, Math.max(0, MAX_IMAGES - prev.length))
+          .map((img: { data: string; mimeType: string }) => ({ data: img.data, mimeType: img.mimeType })),
+      ]);
+      if (dropped > 0) {
+        showNote(t("最多 {0} 张图片，已忽略 {1} 张", MAX_IMAGES, dropped), "warning");
+      } else {
+        showNote(t("已附加 {0} 张图片", pickedImages.length), "info");
       }
-      if (msg?.type === "stagedFiles") {
-        // Accept late replies too: the placeholders may already have been
-        // dropped by the failsafe, but the files ARE staged — settleStaging is
-        // a no-op then and the real chips still land.
-        settleStaging(msg.requestId);
-        const failed = msg.paths.filter((p: string | null) => p === null).length;
-        const staged: Array<{ id: number; name: string; path: string }> = [];
-        for (const p of msg.paths) {
-          if (p === null) continue;
-          staged.push({ id: ++attachSeq.current, name: p.split(/[\\/]/).pop() ?? p, path: p });
-        }
-        if (staged.length > 0) setAttachments((prev) => [...prev, ...staged]);
-        if (failed > 0) showNote(t("{0} 个文件添加失败，已跳过", failed));
-        return;
-      }
-      if (msg?.type === "filesPicked") {
-        const pickedImages = msg.images.filter(
-          (img: { name: string; data: string; mimeType: string }) => img.data,
-        );
-        if (pickedImages.length > 0) {
-          const room = Math.max(0, MAX_IMAGES - imagesRef.current.length);
-          const dropped = pickedImages.length - Math.min(room, pickedImages.length);
-          setImages((prev) => [
-            ...prev,
-            ...pickedImages
-              .slice(0, Math.max(0, MAX_IMAGES - prev.length))
-              .map((img: { data: string; mimeType: string }) => ({ data: img.data, mimeType: img.mimeType })),
-          ]);
-          if (dropped > 0) {
-            showNote(t("最多 {0} 张图片，已忽略 {1} 张", MAX_IMAGES, dropped), "warning");
-          } else {
-            showNote(t("已附加 {0} 张图片", pickedImages.length), "info");
-          }
-        }
-        if (msg.files.length > 0) {
-          setAttachments((prev) => [
-            ...prev,
-            ...msg.files.map((f: { name: string; path: string }) => ({
-              id: ++attachSeq.current,
-              name: f.name,
-              path: f.path,
-            })),
-          ]);
-        }
-        return;
-      }
-      if (msg?.type === "setCodeContext" && typeof msg.code === "string") {
-        // Right-click "加入 iFlow 上下文": attach as a code-kind context
-        // card (M2 P0-4 generalization). Re-right-clicking the same file +
-        // range replaces the previous card instead of stacking duplicates.
-        const card: ContextRefUi = {
-          id: `ctx-${++contextSeq.current}`,
-          kind: "code",
-          label: msg.path,
-          detail: msg.range,
-          content: msg.code,
-        };
-        setContexts((prev) => {
-          const dup = prev.findIndex((c) => c.kind === "code" && c.label === msg.path && c.detail === msg.range);
-          if (dup >= 0) {
-            const next = [...prev];
-            next[dup] = card;
-            return next;
-          }
-          return [...prev, card];
-        });
-        setMentionQuery(null);
-        requestAnimationFrame(() => taRef.current?.focus());
-      }
-      if (msg?.type === "queueEdited" && msg.requestId === queueEditSeqGlobal.current) {
-        // M2 P0-3: an entry popped back from the queue fills the composer.
-        // Guarded like enhance: never clobber fresh typing (the user may
-        // have typed while the round trip ran) — drop with a note instead.
-        queueEditSeqGlobal.current += 1;
-        if (msg.error) {
-          showNote(msg.error);
-          return;
-        }
-        if (textRef.current.trim() !== "") {
-          showNote(t("输入框已有内容，没有填入（原条目仍在）"));
-          return;
-        }
-        setText(msg.text);
-        if (msg.images?.length)
-          setImages(
-            msg.images.map((img: { data: string; mimeType: string }) => ({ data: img.data, mimeType: img.mimeType })),
-          );
-        if (msg.files?.length) {
-          setAttachments(
-            msg.files.map((f: { name: string; path: string }) => ({ id: ++attachSeq.current, name: f.name, path: f.path })),
-          );
-        }
-        if (msg.contexts?.length) setContexts(msg.contexts);
-        requestAnimationFrame(() => taRef.current?.focus());
-      }
-      if (msg?.type === "contextResolved" && pendingContextResolves.current.delete(msg.requestId)) {
-        settleContextResolve(msg.requestId);
-        // M2 P0-4: a resolved @folder/@problems/@git/@url source becomes a card.
-        if (msg.error) {
-          showNote(msg.error);
-          return;
-        }
-        setContexts((prev) => [
-          ...prev,
-          { id: `ctx-${++contextSeq.current}`, kind: msg.kind, label: msg.label, detail: msg.detail, content: msg.content },
-        ]);
-      }
+    }
+    if (msg.files.length > 0) {
+      setAttachments((prev) => [
+        ...prev,
+        ...msg.files.map((f: { name: string; path: string }) => ({
+          id: ++attachSeq.current,
+          name: f.name,
+          path: f.path,
+        })),
+      ]);
+    }
+  });
+
+  useHostMessage("setCodeContext", (msg) => {
+    if (typeof msg.code !== "string") return;
+    // Right-click "加入 iFlow 上下文": attach as a code-kind context
+    // card (M2 P0-4 generalization). Re-right-clicking the same file +
+    // range replaces the previous card instead of stacking duplicates.
+    const card: ContextRefUi = {
+      id: `ctx-${++contextSeq.current}`,
+      kind: "code",
+      label: msg.path,
+      detail: msg.range,
+      content: msg.code,
     };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
+    setContexts((prev) => {
+      const dup = prev.findIndex((c) => c.kind === "code" && c.label === msg.path && c.detail === msg.range);
+      if (dup >= 0) {
+        const next = [...prev];
+        next[dup] = card;
+        return next;
+      }
+      return [...prev, card];
+    });
+    setMentionQuery(null);
+    requestAnimationFrame(() => taRef.current?.focus());
+  });
+
+  useHostMessage("queueEdited", (msg) => {
+    if (msg.requestId !== queueEditSeqGlobal.current) return;
+    // M2 P0-3: an entry popped back from the queue fills the composer.
+    // Guarded like enhance: never clobber fresh typing (the user may
+    // have typed while the round trip ran) — drop with a note instead.
+    queueEditSeqGlobal.current += 1;
+    if (msg.error) {
+      showNote(msg.error);
+      return;
+    }
+    if (textRef.current.trim() !== "") {
+      showNote(t("输入框已有内容，没有填入（原条目仍在）"));
+      return;
+    }
+    setText(msg.text);
+    if (msg.images?.length)
+      setImages(
+        msg.images.map((img: { data: string; mimeType: string }) => ({ data: img.data, mimeType: img.mimeType })),
+      );
+    if (msg.files?.length) {
+      setAttachments(
+        msg.files.map((f: { name: string; path: string }) => ({ id: ++attachSeq.current, name: f.name, path: f.path })),
+      );
+    }
+    if (msg.contexts?.length) setContexts(msg.contexts);
+    requestAnimationFrame(() => taRef.current?.focus());
+  });
+
+  useHostMessage("contextResolved", (msg) => {
+    if (!pendingContextResolves.current.delete(msg.requestId)) return;
+    settleContextResolve(msg.requestId);
+    // M2 P0-4: a resolved @folder/@problems/@git/@url source becomes a card.
+    if (msg.error) {
+      showNote(msg.error);
+      return;
+    }
+    setContexts((prev) => [
+      ...prev,
+      { id: `ctx-${++contextSeq.current}`, kind: msg.kind, label: msg.label, detail: msg.detail, content: msg.content },
+    ]);
+  });
 
   // The main session only DELEGATES: streaming does not lock the composer, and
   // Enter while generating is not queued locally — the host dispatches that
@@ -1060,7 +732,11 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
   const skillCommands = useMemo<SlashCommand[]>(
     () =>
       skills.map((skill) => ({
-        name: `${SKILL_COMMAND} ${skill.name}`,
+        // A name with spaces must use the colon form: `/skill pdf forms` is
+        // parsed as skill `pdf` plus the instruction `forms`.
+        name: skill.name.includes(" ")
+          ? `${SKILL_COMMAND}:${skill.name}`
+          : `${SKILL_COMMAND} ${skill.name}`,
         description: skill.description ?? null,
       })),
     [skills],
@@ -1079,9 +755,17 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
     return allCommands.filter((c) => {
       const name = c.name.toLowerCase();
       if (name.startsWith(input)) return true;
-      // A skill is also addressable by its bare name ("/pdf" → "/skill pdf").
-      if (!name.startsWith(`${SKILL_COMMAND} `)) return false;
-      return name.slice(SKILL_COMMAND.length + 1).startsWith(input);
+      // A skill is also addressable by its bare name ("/pdf" → "/skill pdf",
+      // "/pdf forms" → "/skill:pdf forms").
+      const spacePrefix = `${SKILL_COMMAND} `;
+      const colonPrefix = `${SKILL_COMMAND}:`;
+      const prefix = name.startsWith(spacePrefix)
+        ? spacePrefix
+        : name.startsWith(colonPrefix)
+          ? colonPrefix
+          : null;
+      if (!prefix) return false;
+      return name.slice(prefix.length).startsWith(input);
     });
   }, [text, allCommands]);
   const [cmdIndex, setCmdIndex] = useState(0);
@@ -1095,48 +779,8 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
     cmdActiveRef.current?.scrollIntoView({ block: "nearest" });
   }, [cmdIndex, cmdMatches.length]);
 
-  // Model dropdown fuzzy search: filters by name AND id (ids are what the
-  // gateway actually accepts and often carry the meaningful segments).
-  const [modelQuery, setModelQuery] = useState("");
-  const [modelIndex, setModelIndex] = useState(0);
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const currentModelRef = useRef<HTMLButtonElement | null>(null);
-  /** UI-audit 4.6 (revised): reasoning level sits in a sticky footer of the
-   * model menu (the row is always reachable, unlike a section appended after a
-   * gateway's hundred-model list). Clicking it swaps the footer for the four
-   * levels instead of stacking another section. Reset whenever the menu
-   * closes, and focus moves into the panel when it opens (Dropdown only
-   * focuses at open time). */
-  const [thinkPanel, setThinkPanel] = useState(false);
-  const thinkPanelRef = useRef<HTMLDivElement | null>(null);
-  const thinkRowRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (thinkPanel) thinkPanelRef.current?.querySelector<HTMLElement>("button")?.focus();
-  }, [thinkPanel]);
-  const filteredModels = useMemo(() => {
-    const q = modelQuery.trim();
-    if (!q) return models.map((m) => ({ m, score: 0 }));
-    return models
-      .map((m) => ({
-        m,
-        score: Math.max(fuzzyScore(q, m.name) ?? -1, fuzzyScore(q, m.id) ?? -1),
-      }))
-      .filter((x) => x.score >= 0)
-      .sort((a, b) => b.score - a.score);
-  }, [modelQuery, models]);
-  useEffect(() => {
-    setModelIndex(0);
-  }, [modelQuery]);
-
-  // Scroll the active model into view when the dropdown opens (empty query
-  // only, so manual scrolling / search results are never hijacked); the
-  // `models` dep re-anchors after the async refreshModels reply re-renders
-  // the list.
-  useEffect(() => {
-    if (modelMenuOpen && !modelQuery.trim()) {
-      currentModelRef.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [modelMenuOpen, modelQuery, models]);
+  // Model dropdown UI state (query/highlight/open/think sub-panel) and its
+  // focus/scroll effects are private to ComposerToolbar.
 
   // UI-audit 4.6: the inline note row was a fourth notification surface next to
   // host toasts / the error pill / the auth banner. Local notices now ride the
@@ -1147,98 +791,25 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
     notify(message, level);
   }
 
-  // M1 P1-5 Enhance Prompt: hand the draft to the host (one internal prompt,
-  // never recorded in the transcript) and fill the rewrite back in. The
-  // original text is kept in a ref so a second click undoes the enhancement
-  // (Roo's wand toggles between draft and enhanced). The reply arrives on the
-  // shared window-message listener below (matched by requestId).
-  // Anti-footgun (the rewrite takes 40-180s): re-clicking the wand cancels
-  // the in-flight request; submitting or switching sessions cancels it too;
-  // and a reply whose draft the user edited meanwhile is DISCARDED instead of
-  // clobbering fresh typing. `enhanceSnapshot` records the exact draft the
-  // rewrite was generated from — the host additionally drops replies that
-  // arrive after a cancel or a session switch.
-  const [enhancing, setEnhancing] = useState(false);
-  const enhanceSeq = useRef(0);
-  /** 面板本地指令（/memory-curate）的请求号：从保留的命名空间起自增，
-   * 与记忆页按钮的 0 起计数器不重叠（回包只用于宿主 toast）。 */
-  const curateSeq = useRef(MEMORY_CURATE_COMPOSER_ID_BASE);
-  const enhancePending = useRef(false);
-  const enhanceOriginal = useRef<string | null>(null);
-  const enhanceSnapshot = useRef<string | null>(null);
-  // The reply listener below is registered once ([] deps) — it must read the
-  // CURRENT draft through a ref, not the stale `text` captured at mount.
+  // M1 P1-5 Enhance Prompt — in-flight lock, original/snapshot refs and the
+  // one-shot reply listener live in useComposerEnhance; the shell keeps only
+  // the shared textRef/cancel ref that other handlers also read.
   const textRef = useRef(text);
   textRef.current = text;
   const cancelInflightRef = useRef<() => void>(() => {});
-  function cancelInflight(): void {
-    if (enhancePending.current) {
-      send({ type: "cancelEnhance", requestId: enhanceSeq.current });
-      // Late replies can no longer match the sequence → ignored here too, even
-      // against a host build that still answers a cancelled request.
-      enhanceSeq.current += 1;
-      enhancePending.current = false;
-      setEnhancing(false);
-    }
-    // The "enhanced" marker describes ONE draft. Once that draft is gone (the
-    // prompt was sent, or the session switched) the marker must go with it —
-    // otherwise the wand keeps its enhanced tint and a click would restore a
-    // stale prompt into the now-empty composer.
-    enhanceOriginal.current = null;
-    enhanceSnapshot.current = null;
-  }
+  const { enhancing, enhanceOriginal, enhance, cancelInflight } = useComposerEnhance({
+    text,
+    textRef,
+    setText,
+    taRef,
+    controlsLocked,
+    send,
+    notify,
+  });
   cancelInflightRef.current = cancelInflight;
-  function enhance(): void {
-    // While a rewrite is in flight the wand becomes a cancel button.
-    if (enhancePending.current) {
-      cancelInflight();
-      showNote(t("已取消增强"), "info");
-      return;
-    }
-    const value = text.trim();
-    if (!value || controlsLocked) return;
-    // Second click while an enhancement is shown: restore the original draft.
-    if (enhanceOriginal.current !== null) {
-      setText(enhanceOriginal.current);
-      enhanceOriginal.current = null;
-      showNote(t("已还原原始输入"), "info");
-      return;
-    }
-    enhancePending.current = true;
-    setEnhancing(true);
-    enhanceOriginal.current = text;
-    enhanceSnapshot.current = text;
-    send({ type: "enhancePrompt", requestId: ++enhanceSeq.current, text: value });
-  }
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data;
-      if (msg?.type !== "enhancedPrompt" || msg.requestId !== enhanceSeq.current) return;
-      enhancePending.current = false;
-      setEnhancing(false);
-      const snapshot = enhanceSnapshot.current;
-      enhanceSnapshot.current = null;
-      if (msg.error) {
-        // Keep the original draft (the host preserved it too).
-        enhanceOriginal.current = null;
-        showNote(msg.error);
-        return;
-      }
-      // The user kept typing while the rewrite was in flight — never
-      // clobber fresh work; drop the result instead.
-      if (snapshot !== null && textRef.current !== snapshot) {
-        enhanceOriginal.current = null;
-        showNote(t("输入已修改，已放弃增强结果"));
-        return;
-      }
-      setText(msg.text);
-      showNote(t("已增强输入（再次点击增强可还原）"), "info");
-      requestAnimationFrame(() => taRef.current?.focus());
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 增强结果监听只挂载一次；回调仅读 ref 与稳定 setter，重复订阅无意义
-  }, []);
+  /** 面板本地指令（/memory-curate）的请求号：从保留的命名空间起自增，
+   * 与记忆页按钮的 0 起计数器不重叠（回包只用于宿主 toast）。 */
+  const curateSeq = useRef(MEMORY_CURATE_COMPOSER_ID_BASE);
 
   function addImages(files: ArrayLike<File>): void {
     const incoming = Array.from(files);
@@ -1619,17 +1190,38 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
   }
 
   // --- ↑/↓ prompt-history recall (shell style) ------------------------------
-  // History is read imperatively at keypress time (useChat.getState()) instead
-  // of subscribing to `blocks`: a blocks selector would re-render the whole
-  // composer on every blockPatch and undo the P2-1 selector split.
-  // histIndex: -1 = not browsing; 0 = newest entry; k = k+1-th newest.
-  // histDraft holds the pre-browsing buffer, restored when ↓ walks past the
-  // newest entry back out of history.
-  const [histIndex, setHistIndex] = useState(-1);
-  const histDraft = useRef<string | null>(null);
-  const histEntryRef = useRef<string | null>(null);
-  const editedRecall = useRef(false);
+  // State, the session-reset effect and the recall algorithm live in
+  // useComposerHistory; the shell still reads prompts imperatively and closes
+  // the @-mention popup when a recalled entry fills the textarea.
   const activeSessionId = useChat((s) => s.state?.activeSessionId ?? null);
+  /** Newest-first user prompts of the current session (deduped upstream). */
+  function getUserHistory(): string[] {
+    const blocks = useChat.getState().state?.blocks ?? [];
+    return collectUserPromptTexts(blocks).reverse();
+  }
+  /** Recall writes the textarea directly (no onChange), so the @-mention
+   * popup — driven by `mentionQuery` — would keep stale hits on screen. */
+  function closeMention(): void {
+    setMentionQuery(null);
+    setMentionHits([]);
+  }
+  const {
+    histIndex,
+    setHistIndex,
+    histDraft,
+    histEntryRef,
+    editedRecall,
+    recallHistory,
+  } = useComposerHistory({
+    taRef,
+    text,
+    mentionQuery,
+    setText,
+    closeMention,
+    getUserHistory,
+    activeSessionId,
+    onSessionChange: () => cancelInflightRef.current(),
+  });
 
   // P0-4: empty-state example chips fill the composer through the store.
   // Never clobber a typed draft (same discipline as the queue-edit round
@@ -1650,107 +1242,6 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
       ta.setSelectionRange(ta.value.length, ta.value.length);
     });
   }, [draftRequest]);
-
-  // A history buffer belongs to one session. Reset it before a restored/new
-  // session can reuse the composer instance, otherwise ArrowDown may restore
-  // the previous session's draft into the new session.
-  useEffect(() => {
-    setHistIndex(-1);
-    histDraft.current = null;
-    histEntryRef.current = null;
-    editedRecall.current = false;
-    // Session changed: the host drops the rewrite on its session-isolation
-    // check WITHOUT replying, so the wand must be reset locally here or it
-    // would spin forever. cancelInflight also tells the host to abort.
-    cancelInflightRef.current();
-  }, [activeSessionId]);
-
-  /** Newest-first user prompts of the current session (deduped upstream). */
-  function getUserHistory(): string[] {
-    const blocks = useChat.getState().state?.blocks ?? [];
-    return collectUserPromptTexts(blocks).reverse();
-  }
-
-  function setCaretToEnd(): void {
-    requestAnimationFrame(() => {
-      const ta = taRef.current;
-      if (!ta) return;
-      ta.focus();
-      ta.setSelectionRange(ta.value.length, ta.value.length);
-    });
-  }
-
-  /** Recall writes the textarea directly (no onChange), so the @-mention
-   * popup — driven by `mentionQuery` — would keep stale hits on screen. */
-  function closeMention(): void {
-    setMentionQuery(null);
-    setMentionHits([]);
-  }
-
-  function applyRecall(value: string): void {
-    histEntryRef.current = value;
-    setText(value);
-    closeMention();
-    setCaretToEnd();
-  }
-
-  /** dir=-1 recalls an older prompt, dir=+1 a newer one (or the draft).
-   * Returns true when the keystroke was consumed. */
-  function recallHistory(dir: -1 | 1): boolean {
-    // The @-mention popup being OPEN (even with zero hits) means the user is
-    // mid-token — recall would replace the whole draft including the "@…"
-    // fragment. The popup's own ArrowUp/Down branches only fire when hits
-    // exist, so the guard belongs here rather than in the popup branch.
-    if (mentionQuery !== null) return false;
-    if (editedRecall.current) {
-      editedRecall.current = false;
-      return false;
-    }
-    const ta = taRef.current;
-    if (!ta || ta.selectionStart === null || ta.selectionEnd === null) return false;
-    if (ta.selectionStart !== ta.selectionEnd) return false;
-    if (histIndex >= 0 && text !== histEntryRef.current) {
-      setHistIndex(-1);
-      histDraft.current = null;
-      histEntryRef.current = null;
-      return false;
-    }
-    if (dir === -1) {
-      // ↑ only recalls while the caret sits on the FIRST line — multi-line
-      // navigation inside the draft keeps its normal meaning.
-      const before = ta.value.slice(0, ta.selectionStart);
-      if (before.includes("\n")) return false;
-      const hist = getUserHistory();
-      if (hist.length === 0) return false;
-      if (histIndex < 0) {
-        histDraft.current = text;
-        setHistIndex(0);
-        applyRecall(hist[0] ?? "");
-        return true;
-      }
-      if (histIndex >= hist.length - 1) return true; // already at the oldest — swallow
-      const next = histIndex + 1;
-      setHistIndex(next);
-      applyRecall(hist[next] ?? "");
-      return true;
-    }
-    // ↓: only while browsing history AND the caret is on the LAST line.
-    if (histIndex < 0) return false;
-    const after = ta.value.slice(ta.selectionEnd);
-    if (after.includes("\n")) return false;
-    const hist = getUserHistory();
-    if (histIndex === 0) {
-      setHistIndex(-1);
-      applyRecall(histDraft.current ?? "");
-      histDraft.current = null;
-      histEntryRef.current = null;
-      return true;
-    }
-    const next = histIndex - 1;
-    setHistIndex(next);
-    applyRecall(hist[next] ?? "");
-    return true;
-  }
 
   return (
     <div
@@ -1774,79 +1265,12 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
           {t("拖放文件以添加附件")}
         </div>
       )}
-      {/* 多仓库协作：目标根子集。只在多根工作区出现；多选用 ToggleChip，
-          选择写回宿主并持久化。改根只影响**之后新建**的会话（已有会话的根
-          与 cwd 一律不迁移），因此与 applied 不一致时给出「新会话生效」提示。 */}
-      {workspaceRoots && workspaceRoots.roots.length > 1 && (
-        <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label={t("目标根（多仓库）")}>
-          <span className="inline-flex shrink-0 items-center gap-1 text-ui-caption text-muted-foreground">
-            <FolderTree className="size-3" />
-            {t("目标根")}
-          </span>
-          {workspaceRoots.roots.map((root) => {
-            const active = workspaceRoots.selected.includes(root.path);
-            return (
-              <ToggleChip
-                key={root.path}
-                active={active}
-                mono
-                title={root.path}
-                aria-label={t("目标根 {0}", root.name)}
-                onClick={() => {
-                  // 至少保留一个根：取消最后一个等于「只剩 cwd」，语义容易被
-                  // 误读成「工作区丢了」，宿主也会把空选择归一为全量根。
-                  if (active && workspaceRoots.selected.length <= 1) return;
-                  const next = active
-                    ? workspaceRoots.selected.filter((p) => p !== root.path)
-                    : [...workspaceRoots.selected, root.path];
-                  send({ type: "setSessionRoots", roots: next });
-                }}
-              >
-                {root.name}
-              </ToggleChip>
-            );
-          })}
-          {workspaceRoots.pendingChange && (
-            <Chip tone="info" title={t("根变更对已建立的会话无效，新建会话后生效")}>
-              {t("新会话生效")}
-            </Chip>
-          )}
-        </div>
-      )}
-      {/* non-image attachment chips + rejected-file note */}
-      {(attachments.length > 0 || staging.length > 0) && (
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          {staging.map((f) => (
-            <span
-              key={`stage-${f.id}`}
-              className="card-lift inline-flex max-w-[min(260px,100%)] items-center gap-1 rounded-lg border border-dashed border-border bg-surface/80 px-1.5 py-1 text-ui-caption text-muted-foreground shadow-card"
-              title={f.name}
-              aria-label={t("暂存中…")}
-            >
-              <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-              <span className="truncate">{f.name}</span>
-              <span className="shrink-0 text-ui-micro">{t("暂存中…")}</span>
-            </span>
-          ))}
-          {attachments.map((f) => (
-            <span
-              key={f.id}
-              className="card-lift inline-flex max-w-[min(260px,100%)] items-center gap-1 rounded-lg border border-border bg-surface/80 px-1.5 py-1 text-ui-caption text-foreground shadow-card"
-              title={f.path}
-            >
-              <FileText className="size-3.5 shrink-0 text-primary" />
-              <span className="truncate">{f.name}</span>
-              <IconButton
-                icon={<X className={ICON_INLINE} />}
-                label={t("移除")}
-                size="sm"
-                tone="danger"
-                onClick={() => removeAttachment(f.id)}
-              />
-            </span>
-          ))}
-        </div>
-      )}
+      <ComposerWorkspaceRoots workspaceRoots={workspaceRoots} send={send} />
+      <ComposerAttachments
+        attachments={attachments}
+        staging={staging}
+        onRemoveAttachment={removeAttachment}
+      />
       {/* M2 P0-4 context sources: right-click selection + @folder/@problems/
           @git/@url; the host assembles every card into a titled fenced section
           ahead of the typed text at send time.
@@ -1958,216 +1382,48 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
           )}
         </div>
       )}
-      {images.length > 0 && (
-        <div className="mb-2 flex flex-col gap-1.5">
-          {images.map((img, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span
-                className="relative inline-flex size-[52px] shrink-0 items-center justify-center overflow-hidden rounded-md border border-border"
-                title={img.mimeType}
-              >
-                {img.data ? (
-                  <img src={`data:${img.mimeType};base64,${img.data}`} alt="" className="size-full object-cover" />
-                ) : (
-                  <ImageIcon className="size-4 text-muted-foreground" />
-                )}
-                <button
-                  className="absolute right-0 top-0 flex size-6 items-center justify-center rounded-bl-lg bg-black/55 text-white transition-colors hover:bg-black/75"
-                  title={t("移除")}
-                  aria-label={t("移除")}
-                  onClick={() => removeImage(i)}
-                >
-                  <X className="size-3.5" />
-                </button>
-              </span>
-              {/* 说明是可选的单行文本；与图片同序号，发送时按顺序成为模型
-                  看到的「第 N 张图是什么」清单。 */}
-              <TextInput
-                dense
-                className="min-w-0 flex-1"
-                value={img.caption ?? ""}
-                onChange={(event) => setImageCaption(i, event.target.value)}
-                placeholder={t("图片说明（可选，例如：报错弹窗）")}
-                aria-label={t("第 {0} 张图片的说明", i + 1)}
-              />
-            </div>
-          ))}
-        </div>
-      )}
+      <ComposerImagePreviews
+        images={images}
+        onSetImageCaption={setImageCaption}
+        onRemoveImage={removeImage}
+      />
 
-      {/* slash-command popup: all prefix matches, keyboard navigable */}
-      {cmdMatches.length > 0 && (
-        <div className="acrylic-pop shadow-float dropdown-in absolute inset-x-3 bottom-full z-20 mb-1 max-h-56 overflow-y-auto rounded-xl border border-border">
-          {cmdMatches.map((c, i) => (
-            <button
-              key={c.name}
-              ref={i === cmdIndex ? cmdActiveRef : undefined}
-              className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-ui-label ${
-                i === cmdIndex ? "bg-accent/70" : "hover:bg-accent/50"
-              }`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setText(`/${c.name} `);
-                taRef.current?.focus();
-              }}
-            >
-              {/* The command name must not wrap: a long skill name ("skill
-                  code-review") used to break the row into three lines, so the
-                  rows had ragged heights and the "Tab 补全" hint was squeezed
-                  into a vertical strip. The name keeps its own width (only
-                  ellipsised when it exceeds the row), the description takes
-                  the rest and truncates, the hint stays on one line. */}
-              <span className="max-w-[62%] shrink-0 truncate font-mono text-primary" title={`/${c.name}`}>
-                /{c.name}
-              </span>
-              {/* truncate 必配 title：省略号里的原文只有 hover 才拿得到 */}
-              <span
-                className="min-w-0 flex-1 truncate text-ui-caption text-muted-foreground"
-                title={c.description ?? undefined}
-              >
-                {c.description}
-              </span>
-              {i === cmdIndex && (
-                <kbd className="ml-auto shrink-0 whitespace-nowrap rounded border border-border px-1 font-mono text-ui-micro text-muted-foreground">
-                  {t("Tab 补全")}
-                </kbd>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+      <ComposerSlashMenu
+        matches={cmdMatches}
+        activeIndex={cmdIndex}
+        activeRef={cmdActiveRef}
+        onPick={(name) => {
+          setText(`/${name} `);
+          taRef.current?.focus();
+        }}
+      />
 
-      {/* @-mention popup (M2 P0-4): source-action rows (@problems / @git /
-          @url) first, then file or folder hits. Selecting a source resolves a
-          context card via the host instead of inserting text. */}
-      {mentionQuery !== null && (
-        <div className="acrylic-pop shadow-float dropdown-in absolute inset-x-3 bottom-full z-20 mb-1 max-h-56 overflow-y-auto rounded-xl border border-border">
-          {sourceActions.map((a, i) => {
-            const Icon = a.icon;
-            return (
-              <button
-                key={`src-${a.kind}`}
-                ref={i === mentionIndex ? mentionActiveRef : undefined}
-                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-ui-label ${
-                  i === mentionIndex ? "bg-accent/70" : "hover:bg-accent/50"
-                }`}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  if (a.kind === "url") attachUrlContext();
-                  else resolveKeywordContext(a.kind);
-                }}
-              >
-                <Icon className="size-3.5 shrink-0 text-primary" />
-                <span className="font-mono text-ui-caption text-primary">
-                  @{a.kind === "url" ? `url:${a.label}` : a.keyword}
-                </span>
-                <span className="truncate text-ui-caption text-muted-foreground" title={a.label}>
-                  {a.label}
-                </span>
-              </button>
-            );
-          })}
-          {mentionKind !== "url" && mentionHits.length === 0 && sourceActions.length === 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 text-ui-label text-muted-foreground" aria-live="polite">
-              {mentionSearching ? (
-                <>
-                  <Loader2 className="size-3 shrink-0 animate-spin" />
-                  {t("搜索中…")}
-                </>
-              ) : mentionKind === "folder" ? (
-                t("无匹配文件夹")
-              ) : (
-                t("无匹配文件")
-              )}
-            </div>
-          )}
-          {mentionKind !== "url" &&
-            mentionHits.map((hit, i) => {
-              const idx = sourceActions.length + i;
-              const dir = hit.path.split("/").slice(0, -1).join("/");
-              return (
-                <button
-                  key={hit.path}
-                  ref={idx === mentionIndex ? mentionActiveRef : undefined}
-                  className={`flex w-full items-baseline gap-1 px-3 py-1.5 text-left text-ui-label ${
-                    idx === mentionIndex ? "bg-accent/70" : "hover:bg-accent/50"
-                  }`}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    if (mentionKind === "folder") resolveFolderContext(hit.path);
-                    else insertMention(hit.path);
-                  }}
-                >
-                  {mentionKind === "folder" && <FolderIcon className="size-3 shrink-0 self-center text-primary" />}
-                  {dir && (
-                    <span className="min-w-0 truncate text-ui-caption text-muted-foreground" title={dir}>
-                      {dir}/
-                    </span>
-                  )}
-                  {/* break-all: an unbroken long basename would otherwise force
-                      horizontal scroll on the max-h-56 popup (single-axis overflow
-                      makes the other axis auto). */}
-                  <span className="break-all font-medium">{hit.path.split("/").pop()}</span>
-                </button>
-              );
-            })}
-        </div>
-      )}
+      <ComposerMentionMenu
+        mentionQuery={mentionQuery}
+        sourceActions={sourceActions as MentionSourceAction[]}
+        mentionKind={mentionKind}
+        mentionHits={mentionHits}
+        mentionIndex={mentionIndex}
+        mentionActiveRef={mentionActiveRef}
+        mentionSearching={mentionSearching}
+        onSource={(kind) => {
+          if (kind === "url") attachUrlContext();
+          else resolveKeywordContext(kind);
+        }}
+        onHit={(path) => {
+          if (mentionKind === "folder") resolveFolderContext(path);
+          else insertMention(path);
+        }}
+      />
 
-      {/* Turn-end prediction in flight: the pill sits in the chips' slot so
-          the wait is visible instead of the row appearing from nowhere. */}
-      {suggestionsLoading && (suggestions?.length ?? 0) === 0 && !suggestionsHidden && (
-        <div
-          className={`flex items-center gap-1 rounded-lg border border-border bg-surface/80 px-2 text-ui-caption text-muted-foreground shadow-card transition-all duration-200 ${
-            remoteTakeover ? "mb-0 max-h-0 overflow-hidden py-0 opacity-0 pointer-events-none" : "mb-2 py-1"
-          }`}
-          aria-label={t("正在想下一步建议…")}
-        >
-          <Loader2 className="size-3 shrink-0 animate-spin" />
-          <span className="min-w-0 flex-1 truncate">{t("正在想下一步建议…")}</span>
-        </div>
-      )}
-
-      {/* Turn-end next-step suggestions: candidate-word chips from one
-          dedicated model call. Click inserts at the caret and keeps the rest
-          of the batch on screen; only the close button (or the host clearing
-          the batch when the user actually sends) retires the row. */}
-      {suggestions && suggestions.length > 0 && !suggestionsHidden && (
-        <div
-          className={`flex flex-wrap items-center gap-1.5 transition-all duration-200 ${
-            remoteTakeover ? "mb-0 max-h-0 overflow-hidden py-0 opacity-0 pointer-events-none" : "mb-2"
-          }`}
-          aria-label={t("iFlow 猜的下一步，点一下填进输入框")}
-        >
-          <span className="inline-flex shrink-0 items-center gap-1 text-ui-caption text-muted-foreground">
-            <Sparkles className="size-3" />
-            {t("建议")}
-          </span>
-          {/* UI-audit 4.6: neutral chips (primary used to compete with the send
-              button for attention) and at most 3 candidates. */}
-          {suggestions.slice(0, 3).map((s) => (
-            <button
-              key={s}
-              className={CANVAS_CHIP}
-              title={t("iFlow 猜的下一步，点一下填进输入框")}
-              onClick={() => applySuggestion(s)}
-            >
-              {/* truncate 与 title 成对：省略号里的建议全文只有 hover 拿得到。
-                  外层按钮的 title 说的是「点一下填进输入框」这个动作，不是建议本身。 */}
-              <span className="truncate" title={s}>
-                {s}
-              </span>
-            </button>
-          ))}
-          <IconButton
-            icon={<X className={ICON_INLINE} />}
-            label={t("关闭建议")}
-            size="sm"
-            className="ml-auto"
-            onClick={() => setSuggestionsHidden(true)}
-          />
-        </div>
-      )}
+      <ComposerSuggestions
+        suggestions={suggestions}
+        suggestionsLoading={suggestionsLoading}
+        suggestionsHidden={suggestionsHidden}
+        remoteTakeover={remoteTakeover}
+        onDismiss={() => setSuggestionsHidden(true)}
+        onApply={applySuggestion}
+      />
 
       <div className={`flex min-h-0 flex-1 flex-col transition-all duration-300 ${
         remoteTakeover ? "" : "rounded-lg border border-border bg-editor/60 shadow-card focus-within:border-primary/50 focus-within:shadow-focus"
@@ -2282,384 +1538,40 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
             }
           }}
         />
-        {/* P1-7: fixed single row, two zones — left = session settings +
-            status (shrinks via truncate / icon-only degradation), right =
-            actions at a constant anchor. No flex-wrap: wrapping used to drop
-            buttons to a second line and drift the send key's position. */}
-        <div
-          className={`flex shrink-0 items-center gap-1.5 transition-all duration-200 ${
-            remoteTakeover ? "justify-center px-2 py-1.5" : "px-2 pb-2 pt-2"
-          }`}
-        >
-          {/* The zone clips horizontally (the takeover collapse wipes the row
-              away) but must NOT clip vertically: the canvas buttons carry
-              `card-lift` (translateY(-1px) on hover) plus a card shadow, and
-              `overflow: hidden` sliced the button's top border off exactly at
-              the clip edge — the reported 「底部栏 hover 时上边缘被裁切掉一点」
-              (measured in Chromium: hovered top 850 vs clip edge 851).
-              `overflow-x: clip` keeps the horizontal wipe and, unlike
-              `overflow-x: hidden`, does not force the vertical axis to
-              `auto` — so the lift and the shadow paint outside the box. */}
-          <div
-            className={`flex min-w-0 items-center gap-1.5 overflow-x-clip overflow-y-visible transition-all duration-200 ${
-              remoteTakeover ? "max-w-0 flex-none opacity-0" : "max-w-full flex-1 opacity-100"
-            }`}
-          >
-          {/* model dropdown — refreshed at open time: the host re-queries
-              GET {baseUrl}/models, so newly added gateway models show up
-              without restarting the session.
-              UI-audit 4.6: ONE chip carries model + usage (occupancy bar and
-              cost ride the trigger; the full breakdown lives in the status-bar
-              tooltip, NOT in this menu), and the reasoning level is a sticky
-              footer row here instead of its own control. The trigger shows the
-              display NAME — it used to show the raw id while the menu listed
-              names, so the two disagreed. */}
-          {models.length > 0 && (
-            <Dropdown
-              direction="up"
-              menuClass="w-60 max-w-[calc(100vw-24px)] max-h-[min(60vh,22rem)] overflow-y-auto"
-              disabled={modelLocked}
-              onOpenChange={(o) => {
-                setModelMenuOpen(o);
-                setThinkPanel(false);
-                if (o) {
-                  send({ type: "refreshModels" });
-                  // keyboard highlight starts on the active model, not the top
-                  const idx = currentModelId ? models.findIndex((m) => m.id === currentModelId) : -1;
-                  setModelIndex(idx >= 0 ? idx : 0);
-                } else {
-                  setModelQuery("");
-                }
-              }}
-              trigger={(open) => (
-                <Button
-                  variant="canvas"
-                  className={`min-w-0${open ? " bg-surface-2" : ""}`}
-                  aria-haspopup="menu"
-                  aria-expanded={open}
-                  aria-busy={modelSwitching || undefined}
-                  title={modelSwitching ? t("切换中…") : t("模型")}
-                  disabled={modelLocked}
-                >
-                  <span className="max-w-[130px] truncate @max-[520px]:max-w-[84px] @max-[340px]:max-w-[60px]">
-                    {currentModelName}
-                  </span>
-                  <SessionUsageChip />
-                  {modelSwitching ? (
-                    <Loader2 className={`${ICON_INLINE} shrink-0 animate-spin text-primary`} />
-                  ) : (
-                    <ChevronDown className={`${ICON_INLINE} shrink-0 opacity-60`} />
-                  )}
-                </Button>
-              )}
-            >
-              {(close) => (
-                <>
-                  {/* fuzzy search box: matches name and id; sticky so it stays
-                      visible while the list scrolls. UI-audit 4.6: only worth a
-                      row once the catalog is long enough to need filtering. */}
-                  {models.length > MODEL_SEARCH_MIN && (
-                  <div className="sticky top-0 z-10 border-b border-border/60 bg-panel/50 p-1.5 backdrop-blur-md">
-                    <SearchInput
-                      autoFocus
-                      mono
-                      value={modelQuery}
-                      onChange={setModelQuery}
-                      placeholder={t("搜索模型…")}
-                      ariaLabel={t("搜索模型…")}
-                      onKeyDown={(e) => {
-                        if (e.key === "ArrowDown") {
-                          e.preventDefault();
-                          setModelIndex((i) => Math.min(filteredModels.length - 1, i + 1));
-                        } else if (e.key === "ArrowUp") {
-                          e.preventDefault();
-                          setModelIndex((i) => Math.max(0, i - 1));
-                        } else if (e.key === "Enter") {
-                          const hit = filteredModels[modelIndex];
-                          if (!hit) return;
-                          e.preventDefault();
-                          if (hit.m.id !== currentModelId) {
-                            beginPending("model", hit.m.id);
-                            send({ type: "setModel", modelId: hit.m.id });
-                          }
-                          close();
-                        }
-                      }}
-                    />
-                  </div>
-                  )}
-                  {filteredModels.length === 0 && (
-                    <div className="px-3 py-2 text-ui-label text-muted-foreground">{t("无匹配模型")}</div>
-                  )}
-                  {filteredModels.map(({ m }, i) => (
-                    <button
-                      key={m.id}
-                      role="menuitem"
-                      ref={m.id === currentModelId ? currentModelRef : undefined}
-                      onClick={() => {
-                        if (m.id !== currentModelId) {
-                          beginPending("model", m.id);
-                          send({ type: "setModel", modelId: m.id });
-                        }
-                        close();
-                      }}
-                      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left ${
-                        i === modelIndex ? "bg-accent/70" : "hover:bg-accent/50"
-                      }`}
-                    >
-                      {/* UI-audit 4.6: primary line = friendly name, secondary =
-                          the raw id. Gateways reuse display names, so the id is
-                          what actually disambiguates two entries. */}
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-ui-label text-foreground" title={m.name}>
-                          {m.name}
-                        </span>
-                        <span className="truncate font-mono text-ui-micro text-muted-foreground/80" title={m.id}>
-                          {m.id}
-                        </span>
-                      </span>
-                      {m.id === currentModelId && (
-                        <Check className="ml-auto size-3 shrink-0 text-primary" />
-                      )}
-                    </button>
-                  ))}
-
-                  {/* UI-audit 4.6 (revised 2026-10-20): the reasoning level is a
-                      STICKY footer row, never a section appended after the
-                      list — some gateways expose dozens of models, so anything
-                      at the end of a long scrolling list is unreachable.
-                      Clicking the row swaps the footer for the four levels. */}
-                  <div className="sticky bottom-0 z-10 border-t border-border/60 bg-panel/60 backdrop-blur-md">
-                    {thinkPanel ? (
-                      <div
-                        ref={thinkPanelRef}
-                        className="py-1"
-                        onKeyDown={(e) => {
-                          if (e.key !== "Escape") return;
-                          // Esc backs out one level (panel → row) instead of
-                          // dismissing the whole model menu; stopPropagation
-                          // keeps Dropdown's document-level Escape closer out.
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setThinkPanel(false);
-                          requestAnimationFrame(() => thinkRowRef.current?.focus());
-                        }}
-                      >
-                        <button
-                          role="menuitem"
-                          className="flex w-full items-center gap-1 px-3 py-1 text-left text-ui-caption text-muted-foreground hover:bg-accent/50"
-                          onClick={() => {
-                            setThinkPanel(false);
-                            // the clicked node disappears: hand focus back to
-                            // the row that replaces it.
-                            requestAnimationFrame(() => thinkRowRef.current?.focus());
-                          }}
-                        >
-                          <ChevronLeft className="size-3.5 shrink-0" />
-                          <span>{t("思考级别")}</span>
-                        </button>
-                        {THINK_LEVELS.map(([level, label, desc]) => {
-                          const blocked = thinkUnsupported && level !== "auto";
-                          return (
-                            <button
-                              key={level}
-                              role="menuitem"
-                              onClick={() => {
-                                if (level !== thinkLevel && !blocked) {
-                                  beginPending("think", level);
-                                  send({ type: "setThink", level });
-                                }
-                                close();
-                              }}
-                              title={blocked ? t("当前模型不支持思考模式") : undefined}
-                              className={`flex w-full flex-col items-start px-3 py-1 text-left hover:bg-accent/50 ${blocked ? "opacity-45" : ""}`}
-                            >
-                              <span className="text-ui-label text-foreground">
-                                {t(label)}
-                                {level === thinkLevel && <Check className="ml-1 inline size-3 text-primary" />}
-                              </span>
-                              <span className="text-ui-caption text-muted-foreground">{t(desc)}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <button
-                        role="menuitem"
-                        ref={thinkRowRef}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent/50"
-                        onClick={() => setThinkPanel(true)}
-                      >
-                        <Brain className="size-3.5 shrink-0 text-primary" />
-                        <span className="text-ui-label text-foreground">{t("思考级别")}</span>
-                        <span className="ml-auto flex items-center gap-1 text-ui-caption text-muted-foreground">
-                          {t(THINK_LEVELS.find(([level]) => level === thinkLevel)?.[1] ?? "自动")}
-                          <ChevronRight className="size-3.5 shrink-0 opacity-60" />
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
-            </Dropdown>
-          )}
-
-          {/* 提示词档位（效率开关）：刻意放在 models.length > 0 之外 ——
-              没有模型时也要能切档。窄面板（<360px）下隐藏，避免把模型名挤到
-              静默裁切；档位在设置页与 settings.json 里仍可改。 */}
-          <div className="flex shrink-0 items-center gap-1 @max-[360px]:hidden">
-            <Segmented
-              ariaLabel={t("提示词档位")}
-              options={[
-                {
-                  value: "steady",
-                  label: t("平稳"),
-                  title: t("平稳：使用默认规则，完整的探索与验证流程。"),
-                },
-                {
-                  value: "turbo",
-                  label: t("速推"),
-                  title: t("速推：优先快速产出，减少探索与反复确认，只跑相关验证。"),
-                },
-              ]}
-              value={efficiencyMode}
-              onChange={(value) => updateHostSetting({ efficiencyMode: value })}
-            />
-            <HelpTip label={t("档位说明")}>
-              <span className="block">{t("平稳：使用默认规则，完整的探索与验证流程。")}</span>
-              <span className="block">{t("速推：优先快速产出，减少探索与反复确认，只跑相关验证。")}</span>
-            </HelpTip>
-          </div>
-
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            {/* 远程接续开关：仅机器人已启用时显示。刻意不受 controlsLocked /
-                remoteTakeover 门控 —— 它是解冻的唯一出口，冻结自己会造成死锁。 */}
-            {qqEnabled && (
-              <Button
-                variant={remoteTakeover ? "danger" : "canvas"}
-                icon={remoteTakeover ? <Unplug className={ICON_INLINE} /> : <Radio className={ICON_INLINE} />}
-                aria-label={remoteTakeover ? t("关闭接续") : t("远程接续")}
-                title={remoteTakeover ? t("关闭远程接续，恢复本地操作") : t("开启后本地输入与审批将被冻结")}
-                onClick={() => {
-                  if (remoteTakeover) {
-                    // 关闭接续是解冻的唯一出口：先二次确认，确认后才真正 stop，
-                    // 避免误触把远程会话断掉。start 路径无需确认。
-                    setTakeoverConfirmOpen(true);
-                  } else {
-                    send({ type: "qqTakeover", action: "start" });
-                  }
-                }}
-              >
-                <span className="@max-[340px]:hidden">{remoteTakeover ? t("关闭接续") : t("远程接续")}</span>
-              </Button>
-            )}
-            {/* 接管态下其余操作按钮水平收缩隐藏，只留下方的「关闭接续」作为
-                解冻的唯一出口；用 CSS 过渡而非卸载 DOM，保持布局稳定。
-                横向裁剪（overflow-x: clip）负责收起动画；垂直方向必须放行，
-                否则 canvas 按钮 hover 时的 card-lift 抬升会被切掉上边框
-                （左侧模型分区同一个坑，两处一起修）。 */}
-            <div
-              className={`flex items-center gap-1.5 overflow-x-clip overflow-y-visible transition-all duration-200 ${
-                remoteTakeover ? "max-w-0 opacity-0" : "max-w-full opacity-100"
-              }`}
-            >
-            {/* UI-audit 4.6: the wand only appears once there is something to
-                enhance (or a rewrite to undo) — an always-present disabled
-                button just widened the row. */}
-            {(text.trim() !== "" || enhancing || enhanceOriginal.current !== null) && (
-              <Button
-                variant="canvas"
-                icon={enhancing ? <Loader2 className={`${ICON_INLINE} animate-spin`} /> : <Wand2 className={ICON_INLINE} />}
-                className={enhanceOriginal.current !== null ? "text-primary" : ""}
-                aria-label={enhancing ? t("取消增强") : t("增强提示词")}
-                title={
-                  enhancing
-                    ? t("正在增强，点击取消")
-                    : enhanceOriginal.current !== null
-                      ? t("还原原始输入")
-                      : t("增强提示词（AI 改写为更清晰的请求）")
-                }
-                disabled={!enhancing && (controlsLocked || (!text.trim() && enhanceOriginal.current === null))}
-                onClick={enhance}
-              />
-            )}
-            <Button
-              variant="canvas"
-              icon={<Paperclip className={ICON_INLINE} />}
-              aria-label={t("添加附件")}
-              title={t("添加附件")}
-              disabled={controlsLocked}
-              onClick={() => send({ type: "pickAttachments" })}
-            />
-            {/* 「压缩上下文」：主动发起一轮 `/compress`（与上下文警告 pill 的
-                「立即压缩」共用宿主入口）。压缩中显示 spinner 并禁用；无 user
-                块、会话未就绪、正在生成 / 正在停止时一律禁用。
-                图标用 ChevronsDownUp（两枚相向的折角 = 折叠收拢）：旧的
-                Minimize2 是「缩到角落」的斜箭头，读起来像最小化窗口，和
-                「压缩上下文」完全对不上号；折角相向一眼就是「把内容折短」，
-                且与左侧回形针、右侧纸飞机都不撞形。 */}
-            <Button
-              variant="canvas"
-              icon={
-                compressPending ? (
-                  <Loader2 className={`${ICON_INLINE} animate-spin`} />
-                ) : (
-                  <ChevronsDownUp className={ICON_INLINE} />
-                )
-              }
-              aria-label={t("压缩上下文，减少 token 占用")}
-              title={t("压缩上下文，减少 token 占用")}
-              aria-busy={compressPending || undefined}
-              disabled={compressBlocked}
-              onClick={compressNow}
-            />
-            {/* P1-7: stop and send share ONE slot (swap in place) — the old
-                separate stop button made the primary action area jump every
-                time a turn started/ended. Sending while generating stays on
-                Enter, where the host dispatches a child session (the
-                textarea's delegateMode placeholder says so). */}
-            {canStop ? (
-              <Button
-                variant="emphasis"
-                icon={stopPending ? <Loader2 className={`${ICON_INLINE} animate-spin`} /> : <Square className={ICON_INLINE} />}
-                title={stopPending ? t("正在停止…") : t("停止生成")}
-                aria-label={stopPending ? t("正在停止…") : t("停止生成")}
-                aria-busy={stopPending || undefined}
-                disabled={stopPending}
-                onClick={stopGeneration}
-              >
-                <span className="@max-[340px]:hidden">{stopPending ? t("正在停止…") : t("停止生成")}</span>
-              </Button>
-            ) : (
-              <Button
-                variant={delegateMode ? "primary-soft" : "primary"}
-                icon={delegateMode ? <ListOrdered className={ICON_INLINE} /> : <SendHorizontal className={ICON_INLINE} />}
-                title={delegateMode ? t("派发为超流体 (Enter)") : t("发送 (Enter)")}
-                disabled={sendBlocked || (!text.trim() && images.length === 0 && attachments.length === 0 && contexts.length === 0)}
-                onClick={submit}
-              >
-                <span className="@max-[340px]:hidden">{delegateMode ? t("派发") : t("发送")}</span>
-              </Button>
-            )}
-            </div>
-          </div>
-        </div>
+      <ComposerToolbar
+        models={models}
+        currentModelId={currentModelId}
+        thinkLevel={thinkLevel}
+        thinkUnsupported={thinkUnsupported}
+        modelLocked={modelLocked}
+        modelSwitching={modelSwitching}
+        currentModelName={currentModelName}
+        beginPending={beginPending}
+        send={send}
+        efficiencyMode={efficiencyMode}
+        updateHostSetting={updateHostSetting}
+        qqEnabled={qqEnabled}
+        remoteTakeover={remoteTakeover}
+        takeoverConfirmOpen={takeoverConfirmOpen}
+        setTakeoverConfirmOpen={setTakeoverConfirmOpen}
+        enhancing={enhancing}
+        textAvailable={text.trim() !== ""}
+        enhanceAvailable={enhanceOriginal.current !== null}
+        controlsLocked={controlsLocked}
+        sendBlocked={sendBlocked}
+        canStop={canStop}
+        stopPending={stopPending}
+        compressPending={compressPending}
+        compressBlocked={compressBlocked}
+        delegateMode={delegateMode}
+        hasPayload={text.trim() !== "" || images.length > 0 || attachments.length > 0 || contexts.length > 0}
+        onEnhance={enhance}
+        onPickAttachments={() => send({ type: "pickAttachments" })}
+        onCompress={compressNow}
+        onStop={stopGeneration}
+        onSubmit={submit}
+      />
       </div>
-      {takeoverConfirmOpen && (
-        <ConfirmDialog
-          title={t("确认关闭远程接续？")}
-          message={t("关闭后将恢复本地操作，远程用户将无法继续控制本会话。")}
-          confirmLabel={t("确认关闭")}
-          cancelLabel={t("取消")}
-          onCancel={() => setTakeoverConfirmOpen(false)}
-          onConfirm={() => {
-            setTakeoverConfirmOpen(false);
-            send({ type: "qqTakeover", action: "stop" });
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { CurationAction } from "../../shared/memory-curate.js";
+import { digObjectDetailed } from "../../shared/json-extract.js";
 
 /**
  * L2 语义合并层（纯逻辑 + 可注入接口）。
@@ -115,28 +116,23 @@ function validateSuggestion(
 /**
  * 解析模型回复里的 JSON 信封 `{ "merges": [...] }`。
  *
- * 取首个 `{` 到末个 `}` 做 `JSON.parse`（与 `shared/turn-followup.ts` 的 digObject
- * 同一范式）；解析失败、顶层不是对象、`merges` 不是数组都降级为「空建议 + 一条
+  * 取首个 `{` 到末个 `}` 做 `JSON.parse`（统一实现见 `shared/json-extract.ts` 的
+  * digObjectDetailed，与 `shared/turn-followup.ts` 共用）；
+ 解析失败、顶层不是对象、`merges` 不是数组都降级为「空建议 + 一条
  * rejected」，绝不抛错。逐条校验通过的建议进 `suggestions`，其余进 `rejected`。
  */
 export function parseMergeResponse(raw: string, facts: readonly string[]): MergeParseResult {
-  const text = raw.trim();
-  const first = text.indexOf("{");
-  const last = text.lastIndexOf("}");
-  if (first === -1 || last <= first) {
-    return { suggestions: [], rejected: [{ suggestion: text, reason: "回复中没有 JSON 对象" }] };
+  const parsed = digObjectDetailed(raw);
+  if (!parsed.ok) {
+    if (parsed.reason === "no-object") {
+      return { suggestions: [], rejected: [{ suggestion: raw.trim(), reason: "回复中没有 JSON 对象" }] };
+    }
+    if (parsed.reason === "parse-error") {
+      return { suggestions: [], rejected: [{ suggestion: parsed.body, reason: "JSON 解析失败" }] };
+    }
+    return { suggestions: [], rejected: [{ suggestion: parsed.value, reason: "JSON 顶层不是对象" }] };
   }
-  const body = text.slice(first, last + 1);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return { suggestions: [], rejected: [{ suggestion: body, reason: "JSON 解析失败" }] };
-  }
-  if (!isRecord(parsed)) {
-    return { suggestions: [], rejected: [{ suggestion: parsed, reason: "JSON 顶层不是对象" }] };
-  }
-  const merges = parsed.merges;
+  const merges = parsed.value.merges;
   if (!Array.isArray(merges)) {
     return { suggestions: [], rejected: [{ suggestion: parsed, reason: "缺少 merges 数组" }] };
   }

@@ -144,7 +144,7 @@ describe("Super Agent 完成提示：超流体 / 主会话汇报分档", () => {
     calls = [];
     children = [];
     manager = { list: () => children };
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     p.ensureClient = async () => ({});
     p.promptWithRetry = vi.fn(
       (_c: unknown, _s: string, prompt: Array<{ type: string; text?: string }>) =>

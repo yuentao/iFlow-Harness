@@ -17,40 +17,14 @@
  * directory + its body), plus the user's own instruction. That makes
  * `/skill <name>` a DETERMINISTIC trigger instead of a request the model may
  * ignore.
- */
-
-/** The slash command that triggers a skill: `/skill <name> [instruction]`. */
-export const SKILL_COMMAND = "skill";
-
-export interface SkillInvocation {
-  /** Skill name as reported by the CLI (the SKILL.md frontmatter `name`). */
-  name: string;
-  /** Everything after the skill name — the user's instruction (may be empty). */
-  args: string;
-}
-
-/**
- * Parse `/skill <name> [args]`.
  *
- * Returns null when the text is not a skill invocation at all. A
- * `/skill` without a name is NOT an invocation (there is nothing to run) —
- * the caller may treat it as plain text.
+ * Invocation parsing, frontmatter and scan/visibility semantics live in
+ * `shared/skill-scan.ts` (the single source of truth) and are re-exported
+ * here so existing host/WebView imports keep working.
  */
-export function parseSkillInvocation(text: string): SkillInvocation | null {
-  const s = text.trim();
-  if (!s.startsWith("/")) return null;
-  const rest = s.slice(1);
-  const space = rest.indexOf(" ");
-  const head = space === -1 ? rest : rest.slice(0, space);
-  if (head.toLowerCase() !== SKILL_COMMAND) return null;
-  const tail = space === -1 ? "" : rest.slice(space + 1).trim();
-  if (!tail) return null;
-  const tailSpace = tail.indexOf(" ");
-  const name = tailSpace === -1 ? tail : tail.slice(0, tailSpace);
-  const args = tailSpace === -1 ? "" : tail.slice(tailSpace + 1).trim();
-  if (!name) return null;
-  return { name, args };
-}
+
+export { SKILL_COMMAND, parseSkillInvocation } from "./skill-scan.js";
+export type { SkillInvocation } from "./skill-scan.js";
 
 /**
  * The text the agent receives for a skill invocation.
@@ -60,6 +34,14 @@ export function parseSkillInvocation(text: string): SkillInvocation | null {
  * relative to it), then the skill body, then the user's instruction. The
  * skill body is passed through verbatim — the host transports it, it never
  * rewrites or summarises it.
+ *
+ * The base directory is the MAIN workspace's absolute path. It locates only
+ * files bundled with the skill; a path inside the project (a relative path in
+ * the skill body that means a project file) must be resolved against the
+ * current working directory. When the turn is delegated to an independent
+ * worktree, the current working directory is that worktree's root, NOT this
+ * base directory — otherwise the agent would read/write the main workspace
+ * copy instead of the worktree copy.
  */
 export function buildSkillPrompt(input: {
   baseDirectory: string;
@@ -67,7 +49,7 @@ export function buildSkillPrompt(input: {
   args: string;
 }): string {
   const parts = [
-    `Base directory for this skill:\n${input.baseDirectory}`,
+    `Base directory for this skill:\n${input.baseDirectory}\nNote: this base directory locates files bundled with the skill only; resolve project files relative to the current working directory instead. When this task is delegated to an independent worktree, the current working directory is the worktree root, not this base directory.`,
     input.content.trim(),
     input.args,
   ].filter((part) => part.trim() !== "");

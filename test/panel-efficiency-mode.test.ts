@@ -304,7 +304,7 @@ describe("ChatPanel 效率开关注入", () => {
 
   it("hidden 宿主回合不消耗档位变化，随后的真实用户回合仍注入", async () => {
     setConfigOverrides({ checkpoints: false, efficiencyMode: "turbo" });
-    const hiddenTurn = p.sendPrompt("[子会话状态上报] ok", undefined, undefined, undefined, {
+    const hiddenTurn = p.sendPrompt("[child session status report] ok", undefined, undefined, undefined, {
       hidden: true,
       delegateOnBusy: false,
     });

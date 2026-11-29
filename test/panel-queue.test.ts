@@ -334,10 +334,10 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
     expect(calls).toHaveLength(2);
     const backfill = calls[1]!.prompt;
     const text = backfill.map((b) => b.text ?? "").join("\n");
-    expect(text).toContain("[补投用户消息]");
+    expect(text).toContain("[redelivered user message]");
     expect(text).toContain("the USER typed while the main session was generating");
     expect(text).toContain("look at this");
-    expect(text).not.toContain("[子会话状态上报]"); // 不伪装成子会话汇报
+    expect(text).not.toContain("[child session status report]"); // 不伪装成子会话汇报
     expect(text).toContain(AGENT_ATTACHMENT_HEADER);
     expect(text).toContain("- note.txt → C:/tmp/note.txt");
     expect(backfill).toContainEqual({ type: "image", data: "QUJD", mimeType: "image/png" });
@@ -361,8 +361,8 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
     const first = send("first turn");
     await flush();
     expect(p.store.getState().status).toBe("streaming");
-    const reportPrompt = vi.fn(() => "[子会话状态上报] ok");
-    Object.assign(p, {
+    const reportPrompt = vi.fn(() => "[child session status report] ok");
+    Object.assign((p as any).superHost, {
       superAgent: {
         reportPrompt,
         list: () => [{ id: "super-1", status: "completed" }],
@@ -387,11 +387,11 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
     expect(calls).toHaveLength(2);
     expect(reportPrompt).toHaveBeenCalledTimes(1);
     const text = calls[1]!.prompt.map((b) => b.text ?? "").join("\n");
-    expect(text).toContain("[子会话状态上报]");
+    expect(text).toContain("[child session status report]");
     // 汇报回合走 internal 通道：**不再附加看板摘要**。汇报正文已经自带这一批
     // 子会话的终态，而看板摘要每回合约 1,000 tokens，逐个即时汇报会按回合数
     // 线性叠加（用户回合仍然带看板摘要，见下面的用例）。
-    expect(text).not.toContain("[子会话看板]");
+    expect(text).not.toContain("[child session board]");
     // 仍是主会话的一次真实回合：角色由汇报协议标记承担（见 shared 的
     // buildSuperReportPrompt 头部角色锚点）。
     // Hidden instruction: the assistant answers in the transcript, but no
@@ -407,8 +407,8 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
       { id: "super-1", status: "running" },
       { id: "super-2", status: "running" },
     ];
-    const reportPrompt = vi.fn((_entries: unknown[]) => "[子会话状态上报] ok");
-    Object.assign(p, { superAgent: { reportPrompt, list: () => sessions } });
+    const reportPrompt = vi.fn((_entries: unknown[]) => "[child session status report] ok");
+    Object.assign((p as any).superHost, { superAgent: { reportPrompt, list: () => sessions } });
     const internals = p as unknown as {
       queueSuperReport: (entries: unknown[]) => void;
       drainSuperReports: () => Promise<void>;
@@ -438,8 +438,8 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
   });
 
   it("keeps a queued report while the host is replaying history, delivers it afterwards", async () => {
-    const reportPrompt = vi.fn(() => "[子会话状态上报] ok");
-    Object.assign(p, {
+    const reportPrompt = vi.fn(() => "[child session status report] ok");
+    Object.assign((p as any).superHost, {
       superAgent: { reportPrompt, list: () => [{ id: "super-1", status: "completed" }] },
     });
     p.store.replaceState({ ...p.store.getState(), status: "idle", replaying: true });
@@ -586,7 +586,7 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
     const turn = send("继续");
     await flush();
     const sent = calls[0]!.prompt[0]!.text!;
-    expect(sent.startsWith("[子会话看板]")).toBe(true);
+    expect(sent.startsWith("[child session board]")).toBe(true);
     expect(sent).toContain("super-board-1");
     expect(sent).toContain("继续");
     calls[0]!.resolve({ stopReason: "end_turn" });
@@ -597,10 +597,10 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
   it("普通回合（无超流体）也注入看板标记，作为主会话的角色信号", async () => {
     const turn = send("你好");
     await flush();
-    // 系统提示用「有没有 [子会话看板]」区分主会话与子会话；空看板若返回空串，
+    // 系统提示用「有没有 [child session board]」区分主会话与子会话；空看板若返回空串，
     // 首轮主会话会被误判成子会话而自己动手干活（测到的真实缺陷）。
     const text = calls[0]!.prompt[0]!.text!;
-    expect(text.startsWith("[子会话看板]")).toBe(true);
+    expect(text.startsWith("[child session board]")).toBe(true);
     expect(text.endsWith("你好")).toBe(true);
     calls[0]!.resolve({ stopReason: "end_turn" });
     await turn;
@@ -768,7 +768,7 @@ describe("ChatPanel 停止生成", () => {
     );
     p.captureWorkspaceSnapshot = async () => null;
     const cancelAll = vi.fn(async (_source: string, _options?: { mainSessionId?: string | null }) => 3);
-    p.superAgent = { cancelAll } as never;
+    (p as any).superHost.superAgent = { cancelAll } as never;
 
     const turn = p.handleWebviewMessage({ type: "sendPrompt", text: "调度一批超流体" });
     await flush();
@@ -789,7 +789,7 @@ describe("ChatPanel 停止生成", () => {
 
     // 假 manager 只服务于上面的取消断言；回合收尾的家务（动作围栏审计等）
     // 需要真实 manager，这里还原，避免替身缺方法把成功路径打成 error。
-    p.superAgent = null;
+    (p as any).superHost.superAgent = null;
 
     releasePrompt({ stopReason: "cancelled" });
     await turn;
@@ -804,8 +804,8 @@ describe("ChatPanel 停止生成", () => {
     // 因为 status !== "streaming" 而静默丢掉停止意图，紧接着的汇报又把面板
     // 翻回「生成中」。停止意图必须无条件成立。
     const cancelAll = vi.fn(async () => 0);
-    p.superAgent = { cancelAll } as never;
-    p.autoTurnsStoppedFor = null;
+    (p as any).superHost.superAgent = { cancelAll } as never;
+    (p as any).superHost.autoTurnsStoppedFor = null;
 
     await p.handleWebviewMessage({ type: "cancel" });
 
@@ -824,7 +824,7 @@ describe("ChatPanel 停止生成", () => {
     const forced = vi.fn(async () => {});
     p.performCliRestart = forced;
     const toast = vi.spyOn(p.store, "sendToast");
-    p.superAgent = { cancelAll: vi.fn(async () => 0) } as never;
+    (p as any).superHost.superAgent = { cancelAll: vi.fn(async () => 0) } as never;
 
     void p.handleWebviewMessage({ type: "sendPrompt", text: "跑个长任务" });
     await flush();

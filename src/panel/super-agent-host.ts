@@ -64,6 +64,7 @@ import {
   effectiveMcpServerNamesForTrust,
 } from "../../shared/super-tool-policy.js";
 import { parseContextWindowOverrides, parseCostTable, resolveCost } from "../../shared/context-window.js";
+import { normalizePathKey } from "../../shared/path-key.js";
 import {
   resolveSuperWorkspaceRoot,
   type SuperWorkspaceEnsureOutcome,
@@ -74,6 +75,11 @@ import {
   type ContextRefUi,
   type WebviewToHost,
 } from "../../shared/messages.js";
+import {
+  SUPER_ARCHIVE_THROTTLE_MS,
+  SUPER_HEARTBEAT_MS,
+} from "../../shared/panel-constants.js";
+import { swallow } from "../../shared/swallow.js";
 import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
@@ -134,10 +140,6 @@ import type { QqHost } from "./qq-host.js";
 import { isWithin } from "../memory/files.js";
 import { attachmentSessionDir } from "./attachments.js";
 
-/** 子会话归档的节流写窗口（毫秒）。Mirrors the panel constant (阶段 6). */
-const SUPER_ARCHIVE_THROTTLE_MS = 800;
-/** Child-wait heartbeat / merge wakeup interval (mirrors the panel constant). */
-const SUPER_HEARTBEAT_MS = 1_500;
 /** 已归档子会话迟到结论 toast 截断长度. */
 const SUPER_ARCHIVED_REPORT_MAX_CHARS = 480;
 
@@ -167,12 +169,6 @@ interface SuperSpawnPlan {
   spec: SuperApiSpec;
   configured: boolean;
   modelConfigured: boolean;
-}
-
-/** 路径比较键（Windows 文件系统大小写不敏感）。Mirrors the panel helper (阶段 6). */
-function normalizePathKey(target: string): string {
-  const resolved = path.resolve(target);
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
 type SuperToolCallOutcome = "pending" | "dispatched" | "actions" | "rejected" | "dropped" | "failed";
@@ -258,6 +254,13 @@ export interface SuperAgentHostCallbacks {
   /** Self-calls tests spy on through the panel delegate (one-way re-delegation). */
   getSuperAgent(): SuperAgentManager | null;
   refreshSuperWaitHeartbeat(): void;
+  /**
+   * Fired exactly once when the heartbeat observes that all super work has
+   * settled (no live children, no pending reports/action receipts/merges).
+   * Optional — the panel uses it to retry a `/init` managed-pointer injection
+   * that was deferred while a child session owned the target memory file.
+   */
+  onSuperWorkSettled?: () => void;
   deliverQqMainIntermediateText(...args: Parameters<QqHost["deliverQqMainIntermediateText"]>): ReturnType<QqHost["deliverQqMainIntermediateText"]>;
   forwardQqMainTaskChildQuestion(...args: Parameters<QqHost["forwardQqMainTaskChildQuestion"]>): ReturnType<QqHost["forwardQqMainTaskChildQuestion"]>;
   forwardQqTaskQuestion(...args: Parameters<QqHost["forwardQqTaskQuestion"]>): ReturnType<QqHost["forwardQqTaskQuestion"]>;
@@ -512,6 +515,12 @@ export class SuperAgentHost {
     images: { data: string; mimeType: string }[];
     files: { name: string; path: string }[];
   } | null = null;
+  /**
+   * 本回合是否由 slash 命令发起（提交的 prompt 文本以 `/` 开头）。
+   * 由 panel.ts 在 prepareTurn 写入、回合收尾清除；prepareSuperSpec 据此给
+   * 本回合派发的任务打上 originSlashCommand 标记。模型不能自己声明这个标记。
+   */
+  currentTurnOriginSlashCommand = false;
   pendingDelegatedUserTurns: Array<{
     mainSessionId: string | null;
     text: string;
@@ -806,7 +815,10 @@ export class SuperAgentHost {
   async listSuperResidue(): Promise<SuperResidueItem[]> {
     const manager = this.deps.getSuperAgent();
     if (!manager || typeof manager.listResidueItems !== "function") return [];
-    return manager.listResidueItems().catch(() => []);
+    return manager.listResidueItems().catch((error: unknown) => {
+      swallow(this.deps.log, "super.listResidueItems", error);
+      return [];
+    });
   }
 
   /**
@@ -1371,7 +1383,9 @@ export class SuperAgentHost {
     this.lastSuperWorkspaceResolution = null;
     if (manager) {
       this.superAgent = null;
-      void manager.dispose().catch(() => undefined);
+      void manager.dispose().catch((error: unknown) =>
+        swallow(this.deps.log, "super.invalidateDefaultWorkspace.dispose", error),
+      );
     }
   }
 
@@ -1465,7 +1479,9 @@ export class SuperAgentHost {
       if (idle && typeof this.superAgent.dispose === "function") {
         const stale = this.superAgent;
         this.superAgent = null;
-        void stale.dispose().catch(() => undefined);
+        void stale.dispose().catch((error: unknown) =>
+          swallow(this.deps.log, "super.adoptDefaultWorkspaceRoot.dispose", error),
+        );
       } else {
         this.log.warn(
           `super agent: 默认工作区已改为 ${root}，但仍有子会话绑定旧根 ${previous ?? ""}，本次不切换`,
@@ -1641,6 +1657,9 @@ export class SuperAgentHost {
       // 会在派发前被静默丢掉（子会话照旧用超流体指针/主链路）。
       ...(spec.profileId ? { profileId: spec.profileId } : {}),
       ...(spec.modelId ? { modelId: spec.modelId } : {}),
+      // 回合来源由宿主单方面注入：模型载荷里即使写了 originSlashCommand 也绝不
+      // 拷贝（否则一条普通任务就能伪造 slash 来源绕过合并守卫）。
+      ...(this.currentTurnOriginSlashCommand ? { originSlashCommand: true } : {}),
     };
     if (attachments.length > 0) next.attachments = attachments;
     return next;
@@ -3497,7 +3516,7 @@ export class SuperAgentHost {
    * dispatch and then be blind until the user narrates the board.
    *
    * Never empty: the system prompt tells the agent that a turn WITHOUT a
-   * `[子会话看板]` section is a CHILD session, so an empty board on the first
+   * `[child session board]` section is a CHILD session, so an empty board on the first
    * turn would make the main agent classify itself as a child and do the work
    * itself instead of delegating. The board marker is the role signal.
    */
@@ -3879,7 +3898,7 @@ export class SuperAgentHost {
           hidden: true,
           // **internal：纯内部回灌，不附加看板摘要。**
           //
-          // 汇报回合的正文已经自带这一批子会话的终态（[子会话状态上报] + 逐条
+          // 汇报回合的正文已经自带这一批子会话的终态（[child session status report] + 逐条
           // 汇报 + 「还有 N 个在跑」），而 sendPrompt 在每个主会话回合开头还会
           // 再注入一份**完整看板摘要**（id / 状态 / 分支 / 集成结果 / 派发
           // 提示 / 管理动作说明，约 1,000 tokens）。逐个即时汇报意味着子会话
@@ -3937,7 +3956,7 @@ export class SuperAgentHost {
         // 由 sendPrompt 收尾的 deliverQqMainFinalAnswer 作为最终结果投递。
         //
         // 来源判别（2026-11-19 重复转发修复）：本批若全是「被中断」的子会话
-        // （用户点了取消 / 面板关闭），这条 [子会话状态上报] 是宿主注入的纯
+        // （用户点了取消 / 面板关闭），这条 [child session status report] 是宿主注入的纯
         // host-state 通知，主 Agent 对它的确认 / 复述不是给用户的新结论 ——
         // 一次取消会连带 interrupted 状态上报 + cancel 动作回执两条通知，旧实现
         // 把每条的 assistant 正文都当进度转发，QQ 上连续收到多条相近回复。
@@ -4202,7 +4221,13 @@ export class SuperAgentHost {
     } catch (error) {
       this.log.warn(`super agent heartbeat tick failed: ${errorMessage(error)}`);
     }
-    if (!this.hasSuperWork()) this.stopSuperHeartbeat();
+    if (!this.hasSuperWork()) {
+      this.stopSuperHeartbeat();
+      // All children / reports / merges are settled — the workspace is quiet,
+      // so any `/init` injection deferred by the single-writer gate can now be
+      // retried. Fired once per settle episode (the heartbeat stops here).
+      this.deps.onSuperWorkSettled?.();
+    }
   }
 
   /** Outstanding Super Agent work (queued turns, or children still running). */

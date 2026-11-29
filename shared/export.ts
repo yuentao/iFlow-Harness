@@ -5,20 +5,13 @@
  * Defensive redaction: a transcript never carries credentials by design, but
  * an exported file leaves the extension's trust boundary, so the Markdown and
  * JSON serializers run one more apiKey-shaped filter over the text before it
- * reaches disk (mirrors the wire-log redaction discipline).
+ * reaches disk (shared/redact.ts is also used by the ACP wire-log export).
  */
 
 import type { Block, SessionState, SubAgentBlock, ToolBlock } from "./messages.js";
+import { redactSecrets } from "./redact.js";
 
-/** Rough API-key shapes: `sk-…`, `sk-ant-…`, long bearer-ish tokens.
- * Deliberately conservative (long runs only) so ordinary code samples —
- * which DO belong in an export — are not mangled. */
-const SECRET_RE = /\b(sk-(?:ant-)?[A-Za-z0-9_-]{16,})\b/g;
-
-/** Replace credential-shaped substrings with a fixed marker. */
-export function redactSecrets(text: string): string {
-  return text.replace(SECRET_RE, "«redacted»");
-}
+export { redactSecrets } from "./redact.js";
 
 function fence(text: string, lang = ""): string {
   // A transcript body may itself contain ``` fences — widen the delimiter so

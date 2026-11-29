@@ -63,7 +63,6 @@ import {
   type QqConfig,
 } from "../qq/config.js";
 import {
-  isTerminalSuperStatus as isQqTerminalSuperStatus,
   planQqWorkspaceChange,
   QQ_SETTLE_POLL_MS,
   shouldRestartOnPatch,
@@ -91,6 +90,7 @@ import {
   createQqChannelDispatch,
   deliverViaQqBotAdapter,
   QQBOT_APP_ID_SECRET_KEY,
+  QQBOT_USER_OPENID_SECRET_KEY,
   qrFailureMessage,
   qrProgressMessage,
   qrReadyMessage,
@@ -102,6 +102,14 @@ import {
   type QqBotBindRuntimeDeps,
   type QqChannelDispatchDeps,
 } from "./qqbot-host.js";
+import type { QqTranslate } from "../qq/translate.js";
+
+/**
+ * QQ 纯逻辑层本地可见文案的翻译器：宿主注入 `vscode.l10n.t`，纯模块保持零
+ * vscode 依赖。中文原文作 key，参数透传由 l10n.t 按 `{0}` / `{1}` 替换。
+ */
+const qqTranslate: QqTranslate = (message, ...args) =>
+  vscode.l10n.t(message, ...(args as Array<string | number | boolean>));
 
 
 /**
@@ -1164,11 +1172,18 @@ export class QqHost {
   ): Promise<void> {
     const creds = await readQqBotCredentials(io);
     if (!creds) {
-      const detail = "QQBot 尚未扫码绑定，请先在设置页完成扫码绑定";
-      this.store.sendToast("warning", vscode.l10n.t(detail));
+      const detail = vscode.l10n.t("QQBot 尚未扫码绑定，请先在设置页完成扫码绑定");
+      this.store.sendToast("warning", detail);
       this.pushQqStatus(false, detail);
       this.postToWebview(qrFailureMessage(detail));
       return;
+    }
+    if (!creds.userOpenid) {
+      // 向后兼容：升级前绑定的用户只存了 appId/appSecret，没有扫码者
+      // openid。身份未知是安全缺省——QQ 侧 /qq unbind 与代审批会被门禁拒绝；
+      // 请重新扫码绑定，或在面板直接解绑（本地操作不经过该门禁）。
+      // 不打印 openid（这里本就没有），更不打前几位，避免任何身份泄漏。
+      this.log.warn("QQBot 绑定者身份未知（旧绑定未保存 openid）：QQ 侧解绑/审批将拒绝，请重新扫码绑定或在面板解绑");
     }
 
     const root = path.join(
@@ -1179,8 +1194,13 @@ export class QqHost {
     const service = new QqService({
       config,
       store: taskStore,
-      host: createQqServiceHost(this.createQqHostPorts()),
+      host: createQqServiceHost(this.createQqHostPorts(), { translate: qqTranslate }),
       log: (line) => this.log.info(line),
+      translate: qqTranslate,
+      // 显式注入扫码者身份：服务层读不到 SecretStorage，不注入就只能拿
+      // 白名单首项退化值，binderIdentityKnown=false 会让合法绑定者的
+      // 解绑/审批永久被拒。绝不传 allowedUsers[0] 兜底（那是提权入口）。
+      binderOpenid: creds.userOpenid?.trim() || undefined,
       // 服务里每一次任务状态变化（派发 / 运行 / 终态 / 回包）都要回写到看板
       // 投影：否则卡片永远停在「已校验 · 耗时 0 秒 · 停止」。
       onChanged: () => this.refreshQqTaskProjection(),
@@ -1235,7 +1255,7 @@ export class QqHost {
       await this.disposeQqOwner(owner);
       return;
     }
-    this.pushQqStatus(true, "QQBot 官方网关已连接");
+    this.pushQqStatus(true, vscode.l10n.t("QQBot 官方网关已连接"));
     this.refreshQqTasks();
     this.log.info("QQBot 官方通道已启动（无 bridge / 无外部托管进程）");
   }
@@ -1267,13 +1287,13 @@ export class QqHost {
     this.stopQqBotBinding();
     const runtime = createQqBotBindRuntime(this.services.qqbotDeps?.bind ?? {});
     this.qqbotBinding = runtime.session;
-    this.postManagedStatus({ phase: "checking", message: "正在获取 QQBot 登录二维码" });
+    this.postManagedStatus({ phase: "checking", message: vscode.l10n.t("正在获取 QQBot 登录二维码") });
     try {
       await runtime.session.start({
         onQr: (dataUrl, expiresAt) => {
           if (this.disposed) return;
           this.postToWebview(sanitizeQrLoginMessage(qrReadyMessage(dataUrl, expiresAt)));
-          this.postManagedStatus({ phase: "waiting_login", message: "请用 QQ 扫码绑定机器人" });
+          this.postManagedStatus({ phase: "waiting_login", message: vscode.l10n.t("请用 QQ 扫码绑定机器人") });
         },
         onProgress: (phase) => {
           if (this.disposed) return;
@@ -1395,10 +1415,10 @@ export class QqHost {
           );
         }
       }
-      this.postManagedStatus({ phase: "logged_in", message: "QQBot 绑定成功，官方网关已连接" });
+      this.postManagedStatus({ phase: "logged_in", message: vscode.l10n.t("QQBot 绑定成功，官方网关已连接") });
       // 连接状态显式再推一次：startQqBotChannel 成功路径已推过，这里保证即便
       // 该路径因代际变化提前返回、只要本面板仍持有通道，webview 也拿到已连接。
-      if (this.qq) this.pushQqStatus(true, "QQBot 官方网关已连接");
+      if (this.qq) this.pushQqStatus(true, vscode.l10n.t("QQBot 官方网关已连接"));
       await this.deps.pushQqSettings();
     } catch (error) {
       this.stopQqBotBinding();
@@ -1424,7 +1444,7 @@ export class QqHost {
     if (action === "stop") {
       this.stopQqBotBinding();
       if (!this.disposed) {
-        this.postToWebview({ type: "qqManagedStatus", phase: "idle", message: "QQBot 扫码已停止" });
+        this.postToWebview({ type: "qqManagedStatus", phase: "idle", message: vscode.l10n.t("QQBot 扫码已停止") });
       }
       return;
     }
@@ -1470,7 +1490,7 @@ export class QqHost {
       // （refreshQqTaskProjection 的 onChanged 竞态）不经过这里、也不会清空。
       setQqTasks(this.store.getState(), []);
       this.store.pushSnapshot();
-      this.pushQqStatus(false, "QQ 通道已停止");
+      this.pushQqStatus(false, vscode.l10n.t("QQ 通道已停止"));
     } finally {
       this.qqStopping = false;
     }
@@ -1567,7 +1587,7 @@ export class QqHost {
         "warning",
         vscode.l10n.t("QQ 通道已失活且自动重启次数已用尽，请重新扫码绑定"),
       );
-      this.pushQqStatus(false, "QQ 通道已失活，请重新扫码绑定");
+      this.pushQqStatus(false, vscode.l10n.t("QQ 通道已失活，请重新扫码绑定"));
       return false;
     }
     this.qqHealthRestarts += 1;
@@ -1585,13 +1605,13 @@ export class QqHost {
         "info",
         vscode.l10n.t("QQ 通道已失活，已自动重启一次；若仍无法收发消息，请重新扫码绑定"),
       );
-      this.pushQqStatus(true, "QQ 通道已重启");
+      this.pushQqStatus(true, vscode.l10n.t("QQ 通道已重启"));
     } else {
       this.store.sendToast(
         "warning",
         vscode.l10n.t("QQ 通道已失活且无法自动恢复，请重新扫码绑定"),
       );
-      this.pushQqStatus(false, "QQ 通道已失活，请重新扫码绑定");
+      this.pushQqStatus(false, vscode.l10n.t("QQ 通道已失活，请重新扫码绑定"));
     }
     return alive;
   }
@@ -1781,14 +1801,14 @@ export class QqHost {
           const session = this.findQqSuperSession(superSessionId);
           if (session) {
             appeared = true;
-            if (isQqTerminalSuperStatus(session.status)) return;
+            if (isTerminalSuperStatus(session.status)) return;
           } else if (appeared) {
             return;
           } else if (!this.getSuperAgent()?.get(superSessionId)) {
             throw new Error(`QQ 任务指向的超流体不存在：${superSessionId}`);
           }
           const remain = deadline - Date.now();
-          if (remain <= 0) throw new QqSettleTimeoutError(superSessionId, cap);
+          if (remain <= 0) throw new QqSettleTimeoutError(superSessionId, cap, qqTranslate);
           await new Promise<void>((resolve) => {
             const timer = setTimeout(resolve, Math.min(QQ_SETTLE_POLL_MS, remain));
             timer.unref?.();
@@ -1819,7 +1839,7 @@ export class QqHost {
         if (session.integration?.state === "merged") {
           return { ok: true, detail: "改动已经在当前分支上" };
         }
-        if (!isQqTerminalSuperStatus(session.status)) {
+        if (!isTerminalSuperStatus(session.status)) {
           return { ok: false, detail: "超流体还没结束，完成后再合并" };
         }
         if (session.isolation.kind !== "git_worktree" || !session.isolation.branch) {
@@ -2817,16 +2837,18 @@ export class QqHost {
   }
 
   /**
-   * 解除绑定并清除本地授权：删除扫码写入的 appId / appSecret、清空用户白名单
-   * （群白名单不动）、把 enabled 落盘为 false，然后停掉通道。
+   * 解除绑定并清除本地授权：删除扫码写入的 appId / appSecret / userOpenid、
+   * 清空用户白名单（群白名单不动）、把 enabled 落盘为 false，然后停掉通道。
    *
    * 手填凭据移除后这是唯一「忘掉机器人」的入口，所以必须连 SecretStorage
    * 里的凭据一起删 —— 只清白名单会让用户以为已经解绑，实际机器人凭据仍在。
+   * userOpenid 是绑定者身份依据，残留会让旧扫码者继续通过解绑/审批门禁。
    */
   async unbindQqAccount(): Promise<{ ok: boolean; message: string }> {
     const io = this.qq?.io ?? createVscodeQqSettingsIo(this.context.secrets);
     await io.deleteSecret(QQBOT_APP_ID_SECRET_KEY);
     await io.deleteSecret(QQ_SECRET_KEYS.appSecret);
+    await io.deleteSecret(QQBOT_USER_OPENID_SECRET_KEY);
     let writeError: string | null = null;
     try {
       await applyQqSettingsPatch(io, { allowedUsers: [], enabled: false });
@@ -2845,7 +2867,7 @@ export class QqHost {
         message: vscode.l10n.t("已解除绑定，但设置写入失败：{0}（{1}）", "QQ 设置", writeError),
       };
     }
-    return { ok: true, message: "已解除绑定并清除本地授权" };
+    return { ok: true, message: vscode.l10n.t("已解除绑定并清除本地授权") };
   }
 
   // --- QQ 设置 / 凭据 / 状态消息 --------------------------------------------
@@ -2891,7 +2913,7 @@ export class QqHost {
       case "testConnection": {
         const adapter = this.qq?.qqbot?.adapter;
         if (!adapter) {
-          this.pushQqStatus(false, "QQBot 未连接");
+          this.pushQqStatus(false, vscode.l10n.t("QQBot 未连接"));
           return;
         }
         const health = await adapter.health();
@@ -3001,7 +3023,7 @@ export class QqHost {
       // 只停仍在跑的通道：内存里的 enabled 已经是 false（刚停过 / 从未起过）
       // 时再调 stopQq 会白白推进代次并打断正在收尾的启动。
       if (this.qq && this.qq.config.enabled !== false) await this.stopQq();
-      this.pushQqStatus(false, "QQ 通道已停用");
+      this.pushQqStatus(false, vscode.l10n.t("QQ 通道已停用"));
       return;
     }
     if (!this.qq) {

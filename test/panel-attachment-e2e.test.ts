@@ -182,7 +182,7 @@ describe("agent attachment header · end-to-end (panel → CLI)", () => {
     // 回合结束后的补投回合：主会话也拿到与 idle 发送同构的附件头/路径与图片块。
     expect(prompts).toHaveLength(2);
     const recorded = prompts[1]!.map((part) => part.text ?? "").join("\n");
-    expect(recorded).toContain("[补投用户消息]");
+    expect(recorded).toContain("[redelivered user message]");
     expect(recorded).toContain("look at this");
     expect(recorded).toContain(AGENT_ATTACHMENT_HEADER);
     expect(recorded).toContain("- note.txt → C:/tmp/note.txt");

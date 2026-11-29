@@ -353,6 +353,11 @@ export interface CompressionBlock extends BlockBase {
    * into this number instead of re-counting the discarded blocks, so the
    * context counter drops to the compressed context. */
   newTokenCount: number | null;
+  /** Present only on a pending card created from an `isPending:true` item.
+   * The reducer upgrades such a card in place when the completed item
+   * arrives instead of stacking a second card. Absent on completed and
+   * restored cards (falsy is treated as completed). */
+  isPending?: boolean;
 }
 
 /** One entry of an InjectedContextBlock: a source auto-injected into the
@@ -1833,6 +1838,9 @@ export interface MemoryStateUi {
  *     `name` (required), `description`, `license`; global wins over project
  *     for the same skill name (Map semantics — a project skill shadowed by a
  *     global one is NOT loaded, we surface it flagged rather than hiding it).
+ *     Roots, SKILL.md recognition, frontmatter parsing and visibility are
+ *     single-sourced in `shared/skill-scan.ts` — `/skill` resolution and the
+ *     asset cards both consume those pure functions.
  * Harness injects no IFLOW_HOME, so the global dirs sit under the same
  * hardcoded `os.homedir()/.iflow` as `memoryHome()`.
  */
@@ -2573,7 +2581,11 @@ export type HostToWebview =
       phase: "idle" | "checking" | "downloading" | "configuring" | "starting" | "waiting_login" | "logged_in" | "error";
       message: string;
       progress?: number;
-    };
+    }
+  /** Right-click "加入 iFlow 上下文": the host pushes the editor selection
+   * here so the webview renders a styled, removable code-context card above
+   * the composer. Host→Webview only — the card rides back via `sendPrompt`. */
+  | { type: "setCodeContext"; path: string; range: string; code: string };
 
 // ---------------------------------------------------------------------------
 // WebView → Host commands
@@ -2801,11 +2813,6 @@ export type WebviewToHost =
    * 已有会话跨根迁移会破坏 CLI 会话文件定位（见 session-persistence.ts）。
    */
   | { type: "setSessionRoots"; roots: string[] }
-  /** Right-click "加入 iFlow 上下文": attach the editor selection as a
-   * structured code-context card above the composer (styled, removable) —
-   * a plain textarea cannot render a fenced block. At most one card; the
-   * host assembles the final prompt text at send time. */
-  | { type: "setCodeContext"; path: string; range: string; code: string }
   /** Non-image files dropped/pasted into the composer: the webview only has
    * File objects it cannot persist, so the host writes them into a session
    * temp dir and replies `stagedFiles` with absolute paths. */

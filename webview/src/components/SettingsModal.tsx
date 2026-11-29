@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Brain, Database, ExternalLink, Globe, KeyRound, Loader2, MessageSquare, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Server, Settings2, Sparkles, Trash2, Users } from "lucide-react";
 import type {
   AuthProfileUi,
@@ -16,6 +16,7 @@ import {
   validateContextWindowDraft,
 } from "../../../shared/context-window-overrides";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
 import {
   ActionRow,
@@ -48,6 +49,8 @@ import { McpSection } from "./McpCard";
 import { MemorySection } from "./MemoryCard";
 import { AssetSection } from "./AssetCard";
 import { QqSettings } from "./QqSettings";
+import type { SectionHeader } from "./settings-types";
+import { SettingsHeaderContext, useSettingsHeader } from "./settings-header-context";
 
 /**
  * Unified settings modal — the single home for everything the gear opens:
@@ -64,16 +67,6 @@ import { QqSettings } from "./QqSettings";
  * via the @container on .auth-modal-wide) + scrolling content → fixed footer.
  */
 export type SettingsTab = "api" | "chat" | "appearance" | "mcp" | "memory" | "assets" | "super" | "qq" | "runtime";
-
-/** Editor-state header override a section reports to the shell (back arrow +
- * contextual title while a sub-editor is open). */
-export interface SectionHeader {
-  back: () => void;
-  title: string;
-}
-
-type SectionHeaderSetter = (header: SectionHeader | null) => void;
-type SectionHeaderDispatch = Dispatch<SetStateAction<SectionHeader | null>>;
 
 export function SettingsModal({
   tab,
@@ -236,25 +229,27 @@ export function SettingsModal({
             </div>
           ))}
         </nav>
-        <div
-          ref={contentRef}
-          id="settings-panel"
-          role="tabpanel"
-          aria-label={tabTitle}
-          className="min-w-0 flex-1 overflow-y-auto px-4 py-4 @min-[560px]:px-5"
-        >
-          {tab === "api" && <ApiConfigSection auth={auth} busy={busy} onHeader={setSectionHeader} />}
-          {tab === "chat" && <ChatSection />}
-          {tab === "appearance" && <AppearanceSection />}
-          {tab === "mcp" && <McpTab busy={busy} onHeader={setSectionHeader} />}
-          {tab === "memory" && (
-            <MemorySection busy={busy} onHeader={setSectionHeader} footer={<MemoryMaintenanceGroup />} />
-          )}
-          {tab === "assets" && <AssetSection busy={busy} onHeader={setSectionHeader} />}
-          {tab === "super" && <SuperAgentSection />}
-          {tab === "qq" && <QqSection />}
-          {tab === "runtime" && <RuntimeSection />}
-        </div>
+        <SettingsHeaderContext.Provider value={setSectionHeader}>
+          <div
+            ref={contentRef}
+            id="settings-panel"
+            role="tabpanel"
+            aria-label={tabTitle}
+            className="min-w-0 flex-1 overflow-y-auto px-4 py-4 @min-[560px]:px-5"
+          >
+            {tab === "api" && <ApiConfigSection auth={auth} busy={busy} />}
+            {tab === "chat" && <ChatSection />}
+            {tab === "appearance" && <AppearanceSection />}
+            {tab === "mcp" && <McpTab busy={busy} />}
+            {tab === "memory" && (
+              <MemorySection busy={busy} footer={<MemoryMaintenanceGroup />} />
+            )}
+            {tab === "assets" && <AssetSection busy={busy} />}
+            {tab === "super" && <SuperAgentSection />}
+            {tab === "qq" && <QqSection />}
+            {tab === "runtime" && <RuntimeSection />}
+          </div>
+        </SettingsHeaderContext.Provider>
       </div>
     </ModalShell>
   );
@@ -1333,7 +1328,7 @@ function RuntimeSection() {
   const update = useChat((s) => s.updateHostSetting);
   const languageOptions: Array<{ value: UiCliLanguage; label: string }> = [
     { value: "", label: t("跟随内核") },
-    { value: "zh-CN", label: "中文" },
+    { value: "zh-CN", label: t("中文") },
     { value: "en-US", label: "English" },
   ];
   return (
@@ -1440,8 +1435,8 @@ function RuntimeSection() {
 }
 
 /** MCP servers live in the CLI's settings file, not in VSCode settings. */
-function McpTab({ busy, onHeader }: { busy: boolean; onHeader: SectionHeaderDispatch }) {
-  return <McpSection busy={busy} onHeader={onHeader} />;
+function McpTab({ busy }: { busy: boolean }) {
+  return <McpSection busy={busy} />;
 }
 
 /** One keyboard-shortcut row in the settings cheat sheet. */
@@ -1464,13 +1459,12 @@ function ShortcutRow({ keys, label }: { keys: string; label: string }) {
 function ApiConfigSection({
   auth,
   busy,
-  onHeader,
 }: {
   auth: AuthUiState;
   busy: boolean;
-  onHeader: SectionHeaderSetter;
 }) {
   const send = useChat((s) => s.send);
+  const setHeader = useSettingsHeader();
   const settings = useChat((s) => s.hostSettings);
   const updateHostSetting = useChat((s) => s.updateHostSetting);
   const metadata = useChat((s) => s.modelMetadata);
@@ -1513,52 +1507,36 @@ function ApiConfigSection({
   // pending chip until then — the confirm dialog used to close and the row
   // just lingered with zero feedback while the write was in flight.
   const [deletingProfile, setDeletingProfile] = useState<string | null>(null);
+  useHostMessage("profileDeleteResult", (msg) => {
+    if (msg.name !== deletingProfile) return;
+    setDeletingProfile(null);
+  });
   useEffect(() => {
     if (!deletingProfile) return;
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as { type?: string; name?: string };
-      if (msg?.type !== "profileDeleteResult" || msg.name !== deletingProfile) return;
-      setDeletingProfile(null);
-    };
-    window.addEventListener("message", handler);
     // Failsafe: a lost reply must not lock the row forever (the host also
     // surfaces a toast when the delete failed).
     const timer = setTimeout(() => setDeletingProfile(null), 10_000);
-    return () => {
-      window.removeEventListener("message", handler);
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [deletingProfile]);
 
   // saveAuth receipt: the form stays open until the host actually confirms
   // the write. Only a matching requestId may settle this editor — the wizard
   // and other tabs send saveAuth too, and a stale/foreign receipt must not
   // discard what the user just typed.
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        requestId?: number;
-        ok?: boolean;
-        error?: string;
-      };
-      if (msg?.type !== "saveAuthResult") return;
-      if (pendingSaveRef.current === null || msg.requestId !== pendingSaveRef.current) return;
-      pendingSaveRef.current = null;
-      setSaving(false);
-      if (msg.ok) {
-        setEditing(null);
-        setFormError(null);
-        setPresetId(null);
-      } else {
-        // Keep every field as typed; surface the host's concrete reason
-        // inline (not just a toast the user can miss).
-        setFormError(msg.error ?? t("保存失败，请稍后重试"));
-      }
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
+  useHostMessage("saveAuthResult", (msg) => {
+    if (pendingSaveRef.current === null || msg.requestId !== pendingSaveRef.current) return;
+    pendingSaveRef.current = null;
+    setSaving(false);
+    if (msg.ok) {
+      setEditing(null);
+      setFormError(null);
+      setPresetId(null);
+    } else {
+      // Keep every field as typed; surface the host's concrete reason
+      // inline (not just a toast the user can miss).
+      setFormError(msg.error ?? t("保存失败，请稍后重试"));
+    }
+  });
 
   const editingProfile = editing?.name ? auth.profiles.find((p) => p.name === editing.name) : undefined;
   // Saving the profile the panel is actually running on re-authenticates the
@@ -1583,8 +1561,8 @@ function ApiConfigSection({
   }, []);
   const editingTitle = editing ? (editing.name ? t("编辑配置") : t("添加配置")) : null;
   useEffect(() => {
-    onHeader(editingTitle ? { back, title: editingTitle } : null);
-  }, [editingTitle, back, onHeader]);
+    setHeader(editingTitle ? { back, title: editingTitle } : null);
+  }, [editingTitle, back, setHeader]);
 
   function applyPreset(next: ProviderPreset) {
     setPresetId(next.id);

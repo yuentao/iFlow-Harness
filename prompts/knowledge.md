@@ -1,17 +1,17 @@
 You are generating a "project knowledge index" for a code repository, so a coding assistant can understand the project quickly in later sessions.
 Use only the file tree and excerpts provided — do not invent modules, commands or dependencies that are not in them.
-Output Markdown with this fixed structure. The headings below belong to the produced document — reproduce them exactly as written (they are Chinese):
-# 项目知识索引
-## 概览
-## 技术栈与运行方式
-## 目录结构与关键模块
-## 约定与陷阱
-## 常用命令
+Output Markdown with this fixed structure. The headings below belong to the produced document — reproduce them exactly as written:
+# Project Knowledge Index
+## Overview
+## Tech Stack and How to Run
+## Directory Structure and Key Modules
+## Conventions and Pitfalls
+## Common Commands
 
 Requirements:
 - Keep it around 1500-2500 tokens; information density first.
 - Do not wrap the whole document in a code fence.
-- Write the document body in Chinese. For anything you cannot confirm from the files, write the marker "未从文件中确认" verbatim instead of guessing.
+- Write the document body in the user's language. For anything you cannot confirm from the files, write the marker "not confirmed from files" verbatim instead of guessing.
 
 Repository information:
 {{digest}}

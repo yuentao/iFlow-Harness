@@ -1,3 +1,3 @@
-[已退出速推模式，恢复默认规则]
+[Exited turbo mode; default rules restored]
 
-按默认流程执行：恢复完整的探索、验证与自检，不确定的地方先确认再动手。
+Follow the default workflow: restore full exploration, verification, and self-checks; confirm before proceeding when anything is uncertain.

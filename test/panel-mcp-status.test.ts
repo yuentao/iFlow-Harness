@@ -75,7 +75,7 @@ function harness(opts: {
       return opts.report ?? null;
     }),
   };
-  panel.mcpBroker = opts.broker ? { statuses: () => opts.broker! } : null;
+  (panel as any).superHost.mcpBroker = opts.broker ? { statuses: () => opts.broker! } : null;
   panel.store = { getState: () => ({ sessionId: "session-1" }) };
   panel.log = { warn: vi.fn() };
   panel.readMcpScopes = () => ({ global: {}, project: null });
@@ -166,7 +166,7 @@ describe("sendMcpStatus · host 合成", () => {
   it("broker 状态变化主动推 mcpStatus，连接完成后 token 随之更新", async () => {
     let brokerStatuses = [brokerEntry({ name: "api", connected: false, connecting: true })];
     const { panel, posted, lastStatus } = harness({ report: report({ api: cliView() }) });
-    panel.mcpBroker = { statuses: () => brokerStatuses };
+    (panel as any).superHost.mcpBroker = { statuses: () => brokerStatuses };
 
     panel.refreshMcpStatusFromBroker();
     await flush();

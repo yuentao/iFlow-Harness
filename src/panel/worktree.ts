@@ -1,5 +1,7 @@
 /**
- * Super Agent — git worktree 隔离（Extension Host only，零 vscode 依赖）。
+ * Super Agent — git worktree 隔离（Extension Host only）。worktree 操作本身零 vscode
+ * 依赖；唯一的例外是托管块「仅差异」判定复用了 `src/memory/init-index.ts` 的写块原语
+ * （该模块经 vscode.l10n 做本地化），保证判定与宿主写块共用同一套标记。
  *
  * 每个子会话一个独立的 git worktree：分支独立、目录独立，因此多个子会话同时
  * 改同一批文件时不会互相踩踏（这正是用户要求的「防止会话之间操作文件导致
@@ -42,6 +44,7 @@ import { existsSync } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
 import {
   appendFile,
+  chmod,
   link,
   lstat,
   mkdir,
@@ -52,7 +55,15 @@ import {
   rm,
   stat,
   symlink,
+  writeFile,
 } from "node:fs/promises";
+// 托管块的唯一事实来源在 init-index.ts（宿主写块就走 setManagedIndexBlock）。
+// 这里直接复用同一套标记与读写原语，避免另起一套常量导致两边判定漂移。
+import {
+  INDEX_MANAGED_START,
+  readManagedIndexPointers,
+  setManagedIndexBlock,
+} from "../memory/init-index.js";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -314,8 +325,32 @@ export function resolveSuperWorktreeRoot(
 
 const warnedSuperWorktreeRoots = new Set<string>();
 
+/**
+ * 仅测试用：覆盖 `superWorktreeRoot` 的解析结果（生产代码永不调用）。
+ *
+ * 测试仓库常建在 `os.tmpdir()` 的子目录里，其祖先（工作区里的 `.git`、
+ * `~/.iflow/AGENTS.md` 等）会让 `resolveSuperWorktreeRoot` 回退到真实的
+ * `~/.iflow/super/worktrees/<repoKey>` —— 每跑一次测试就在用户 homedir 下
+ * 留一组无界增长的目录。注入把落点改到 `mkdtempSync` 临时根，测试结束由
+ * `afterAll` 传 `null` 恢复，生产默认行为完全不变。
+ *
+ * 用函数而不是固定路径：不同测试仓库可映射到临时根下的不同子目录，避免
+ * 同一轮测试里 slug / unique 撞名；个别用例也可按 repoRoot 决定是否覆盖。
+ */
+export type SuperWorktreeRootTestOverride = (repoRoot: string) => string;
+let testSuperWorktreeRootOverride: SuperWorktreeRootTestOverride | null = null;
+
+/** 仅供测试：安装 / 恢复（`null`）worktree 根覆盖。 */
+export function setSuperWorktreeRootForTests(
+  override: SuperWorktreeRootTestOverride | null,
+): void {
+  testSuperWorktreeRootOverride = override;
+}
+
 /** 生产用：解析 worktree 根；回退到主仓内时记一条清晰 warning（不静默）。 */
 export function superWorktreeRoot(repoRoot: string): string {
+  const override = testSuperWorktreeRootOverride?.(repoRoot);
+  if (override !== undefined) return override;
   const { root, external } = resolveSuperWorktreeRoot(repoRoot);
   if (!external && !warnedSuperWorktreeRoots.has(repoRoot)) {
     warnedSuperWorktreeRoots.add(repoRoot);
@@ -337,10 +372,15 @@ export function superWorktreeRoot(repoRoot: string): string {
  */
 export function superWorktreeRoots(repoRoot: string): string[] {
   const current = superWorktreeRoot(repoRoot);
+  // 测试注入生效时，homedir 根已被替换成临时根 —— 扫描集合里不能再保留真实
+  // homedir 落点，否则残留清扫 / 统计仍会去读用户的 `~/.iflow/super/worktrees`。
+  const home = testSuperWorktreeRootOverride?.(repoRoot) === undefined
+    ? [homeSuperWorktreeRoot(repoRoot)]
+    : [];
   const roots = [
     current,
     externalSuperWorktreeRoot(repoRoot),
-    homeSuperWorktreeRoot(repoRoot),
+    ...home,
     superIsolationDir(repoRoot, "worktrees"),
   ];
   return [...new Set(roots)];
@@ -900,22 +940,37 @@ export interface WorktreeCreateDeps {
 }
 
 /**
- * 创建串行化的模块级 promise 链。
+ * 按仓库根分锁的创建串行化表。
  *
  * 多个子会话同时 prepare 时会并发走到这里：并发 `git worktree add` 会在同一个
  * 仓库里争 index / 锁目录（实测同一瞬间三个任务失败，unique 后缀只差几毫秒），
  * 紧随其后的依赖预置还会并发建三万级硬链接。串起来以后每个 worktree 都是
  * 「建目录 → checkout → 预置依赖」完整跑完，下一个才开始。
  *
- * 链在失败后必须继续可用：`createLock` 接的是**吞掉错误**的 promise，某次
- * 创建失败不会让后续调用永久挂起（调用方拿到的 `run` 仍然如实 reject）。
- * 只读探测（`probeGitRepo` 等）不进这条链 —— 它们不写仓库，没有争用。
+ * **按仓库根分锁**：慢仓库 120s 超时不该阻塞其它仓库的创建。key 走
+ * `normalizePathKey`（`path.resolve` + 分隔符 / 大小写归一），win32 下同一目录的
+ * 不同写法不会被拆成两把锁。
+ *
+ * 链在失败后必须继续可用：表里的 tail 是**吞掉错误**的 promise，某次创建失败
+ * 不会让后续调用永久挂起（调用方拿到的 `run` 仍然如实 reject）。tail 结束（含
+ * 失败）后在 `finally` 里删掉对应 key，Map 不会无界增长；仅当自己仍是队尾时才
+ * 删，避免误删后来者的锁。只读探测（`probeGitRepo` 等）不进这条链 —— 它们不写仓库。
  */
-let createLock: Promise<unknown> = Promise.resolve();
+const createLocks = new Map<string, Promise<unknown>>();
 
-function withCreateLock<T>(task: () => Promise<T>): Promise<T> {
-  const run = createLock.then(task, task);
-  createLock = run.catch(() => undefined);
+function withCreateLock<T>(repoRoot: string, task: () => Promise<T>): Promise<T> {
+  const key = normalizePathKey(repoRoot);
+  const previous = createLocks.get(key) ?? Promise.resolve();
+  const run = previous.then(task, task);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  createLocks.set(key, tail);
+  // 成功 / 失败都清理；若后来者已入队，key 指向它的 tail，本次不得误删。
+  void tail.finally(() => {
+    if (createLocks.get(key) === tail) createLocks.delete(key);
+  });
   return run;
 }
 
@@ -1058,7 +1113,7 @@ export async function createWorktree(options: {
   const retryDelays = options.deps?.retryDelaysMs ?? WORKTREE_CREATE_RETRY_DELAYS_MS;
   const args = worktreeAddArgs(options, platform);
 
-  return withCreateLock(async () => {
+  return withCreateLock(options.repoRoot, async () => {
     await mkdir(path.dirname(options.targetPath), { recursive: true });
     let lastError: unknown = null;
     for (let attempt = 1; attempt <= WORKTREE_CREATE_MAX_ATTEMPTS; attempt += 1) {
@@ -1204,6 +1259,17 @@ export interface WorktreeState {
  *
  * Windows 上 git 的 `--show-toplevel` 用正斜杠并保留盘符原样大小写，而
  * `path.resolve` 给的是反斜杠 —— 不归一化就会把同一个目录判成两个。
+ *
+ * 【与 shared/path-key.ts 的同名 helper 故意不同，勿直接替换】
+ * 本函数：① 长度 > 1 时剥掉尾部 `/`（盘符根 `J:\` → `j:`）；② **无条件**
+ * `toLowerCase()`（非 win32 也小写）。shared 版：① 保留尾部 `/`（`J:\` →
+ * `j:/`）；② 只有 `process.platform === "win32"` 才小写。两处 key 不等价：
+ * `withCreateLock` 的分锁 key、`comparisonPathKey` / `inspectWorktreeState`
+ * 的 realpath 比对都吃这版语义，直接换成 shared 会让根路径两种写法分裂成
+ * 两把锁 / 残留清扫漏判。要统一必须先改这三个调用点，并复核依赖旧行为的
+ * 测试（如 `test/worktree.test.ts`、`test/panel-super-residue-cleanup.test.ts`、
+ * `test/super-agent.test.ts` 等约 50 处），确认等价后再动实现。差异由
+ * `test/worktree.test.ts` 的钉子用例守住。
  */
 function normalizePathKey(p: string): string {
   const resolved = path.resolve(p).replace(/\\/g, "/");
@@ -1626,7 +1692,18 @@ export async function mergeBranch(options: {
     const ours =
       beforeMergeHead === null && afterMergeHead === branchTip && afterHead === beforeHead;
     if (ours) {
-      await d.run(options.repoRoot, ["merge", "--abort"], GIT_TIMEOUT_MS).catch(() => undefined);
+      // 自动 abort 失败绝不能静默吞掉：仓库会停在合并中间态，用户必须知情并亲自收尾。
+      // 沿用本模块 `{ ok: false, error }` 的上抛约定，把 abort 的原文一起带回去。
+      try {
+        await d.run(options.repoRoot, ["merge", "--abort"], GIT_TIMEOUT_MS);
+      } catch (abortError) {
+        return {
+          ok: false,
+          error:
+            `${errorMessage(error)}; automatic abort failed (${errorMessage(abortError)}); ` +
+            "please run git merge --abort manually to clean up the in-progress merge",
+        };
+      }
       return { ok: false, error: errorMessage(error) };
     }
     return {
@@ -1634,6 +1711,595 @@ export async function mergeBranch(options: {
       error: `${errorMessage(error)}; a merge is in progress but was not started by this operation, refusing to abort it`,
     };
   }
+}
+
+// ---------------------------------------------------------------------------
+// 托管块「仅差异」合并：宿主写入的 init-index 托管块不算用户改动
+// ---------------------------------------------------------------------------
+//
+// 事故：宿主在 /init 开头 fire-and-forget 把托管块写进 AGENTS.md（applyIndexPointers
+// 写后不 stage/commit），工作区立刻变脏；子会话改了同一个文件时，重叠判定
+// `trackedPaths ∩ preview.paths` 命中，合并永远被跳过 —— 宿主自己把自己挡住了。
+//
+// 修复口径刻意保守：只有「剥离托管块后与 HEAD blob 逐字节相等」的路径才算宿主
+// 产物；多一个空格、换一行、多一个指针都按用户改动处理，行为完全不变。
+
+/** 合并托管块时可注入的接缝（单测用来制造失败 / 假文件系统；生产用默认实现）。 */
+export interface ManagedBlockMergeDeps extends WorktreeMergeDeps {
+  readFile?: (absPath: string) => Promise<string | null>;
+  writeFile?: (absPath: string, content: string) => Promise<void>;
+  /** 剥离托管块 —— 生产是 setManagedIndexBlock(content, [])。 */
+  strip?: (content: string) => string;
+  /** 注入托管块 —— 生产是 setManagedIndexBlock(content, pointers)。 */
+  inject?: (content: string, pointers: readonly string[]) => string;
+  /** 读出托管块里的指针列表 —— 生产是 readManagedIndexPointers。 */
+  pointers?: (content: string) => string[];
+}
+
+interface ManagedBlockFs {
+  read: (absPath: string) => Promise<string | null>;
+  write: (absPath: string, content: string) => Promise<void>;
+  strip: (content: string) => string;
+  inject: (content: string, pointers: readonly string[]) => string;
+  pointers: (content: string) => string[];
+}
+
+const defaultManagedBlockFs: ManagedBlockFs = {
+  read: async (absPath) => {
+    try {
+      return await readFile(absPath, "utf8");
+    } catch {
+      return null;
+    }
+  },
+  write: (absPath, content) => writeFile(absPath, content, "utf8"),
+  strip: (content) => setManagedIndexBlock(content, []),
+  inject: (content, pointers) => setManagedIndexBlock(content, pointers),
+  pointers: (content) => readManagedIndexPointers(content),
+};
+
+function managedBlockFs(deps?: ManagedBlockMergeDeps): ManagedBlockFs {
+  return {
+    read: deps?.readFile ?? defaultManagedBlockFs.read,
+    write: deps?.writeFile ?? defaultManagedBlockFs.write,
+    strip: deps?.strip ?? defaultManagedBlockFs.strip,
+    inject: deps?.inject ?? defaultManagedBlockFs.inject,
+    pointers: deps?.pointers ?? defaultManagedBlockFs.pointers,
+  };
+}
+
+/** CRLF / LF 归一：git blob 恒为 LF，autocrlf 仓库的工作区可能是 CRLF。 */
+function normalizeNewlines(text: string): string {
+  return text.replace(/\r\n/g, "\n");
+}
+
+/** git 输出的是仓库相对路径；挡掉绝对路径与 `..` 逃逸。 */
+function isRepoRelativePath(rel: string): boolean {
+  return (
+    rel.length > 0 &&
+    !path.isAbsolute(rel) &&
+    !rel.startsWith("..") &&
+    !rel.includes("\0")
+  );
+}
+
+/**
+ * 判定哪些已跟踪脏路径「只有 init-index 托管块差异」。
+ *
+ * 对每个路径：读工作区原文 → setManagedIndexBlock(content, []) 剥离托管块 →
+ * 与 `git show HEAD:<path>` 的 blob 比对（换行归一后逐字节相等）。读不到文件 /
+ * 读不到 blob / 没有成块标记 / 有任何其它差异，一律不收录 —— 用户改动绝不特殊对待。
+ */
+export async function findManagedBlockOnlyPaths(
+  repoRoot: string,
+  trackedPaths: readonly string[],
+  deps?: ManagedBlockMergeDeps,
+): Promise<string[]> {
+  const fsx = managedBlockFs(deps);
+  const run = deps?.run ?? defaultGitRunner;
+  const out: string[] = [];
+  for (const rel of trackedPaths) {
+    if (!isRepoRelativePath(rel)) continue;
+    const current = await fsx.read(path.join(repoRoot, rel));
+    if (current === null || !current.includes(INDEX_MANAGED_START)) continue;
+    const stripped = fsx.strip(current);
+    if (normalizeNewlines(stripped) === normalizeNewlines(current)) continue;
+    let head: string;
+    try {
+      head = (await run(repoRoot, ["show", `HEAD:${rel}`], GIT_TIMEOUT_MS)).stdout;
+    } catch {
+      continue;
+    }
+    if (normalizeNewlines(stripped) === normalizeNewlines(head)) out.push(rel);
+  }
+  return [...new Set(out)];
+}
+
+/** 合并成功但托管块回注失败的统计（返回给调用方如实告知，不阻断合并结果）。 */
+export interface ManagedBlockMergeSuccess {
+  ok: true;
+  reinjectFailed?: string[];
+}
+
+/**
+ * 带着「仅托管块差异」路径合并：临时恢复 HEAD 版本 → 合并 → 幂等重新注入托管块。
+ *
+ * 任何异常都先把原始内容写回去再返回失败 —— 绝不丢用户内容、绝不自动提交、
+ * 绝不删分支。合并失败沿用 mergeBranch 原有的中间态归属判定与 abort 逻辑。
+ */
+export async function mergeBranchWithManagedBlock(options: {
+  repoRoot: string;
+  branch: string;
+  managedOnlyPaths: readonly string[];
+  deps?: ManagedBlockMergeDeps;
+}): Promise<ManagedBlockMergeSuccess | { ok: false; error: string }> {
+  const fsx = managedBlockFs(options.deps);
+  const rels = [...new Set(options.managedOnlyPaths)].filter(isRepoRelativePath);
+  if (rels.length === 0) {
+    return mergeBranch({ repoRoot: options.repoRoot, branch: options.branch, deps: options.deps });
+  }
+
+  interface Backup {
+    rel: string;
+    abs: string;
+    original: string;
+    pointers: string[];
+  }
+  const backups: Backup[] = [];
+  const restoreAll = async (): Promise<string[]> => {
+    const failures: string[] = [];
+    for (const backup of backups) {
+      try {
+        await fsx.write(backup.abs, backup.original);
+      } catch (error) {
+        failures.push(`${backup.rel}: ${errorMessage(error)}`);
+      }
+    }
+    return failures;
+  };
+
+  const run = options.deps?.run ?? defaultGitRunner;
+  try {
+    for (const rel of rels) {
+      const abs = path.join(options.repoRoot, rel);
+      const original = await fsx.read(abs);
+      if (original === null) continue; // 文件已不在 —— 没什么可恢复
+      const head = (await run(options.repoRoot, ["show", `HEAD:${rel}`], GIT_TIMEOUT_MS)).stdout;
+      backups.push({ rel, abs, original, pointers: fsx.pointers(original) });
+      await fsx.write(abs, head);
+    }
+  } catch (error) {
+    const failures = await restoreAll();
+    const suffix = failures.length > 0 ? `; failed to restore original content: ${failures.join(", ")}` : "";
+    return {
+      ok: false,
+      error: `failed to prepare managed-block paths for merge: ${errorMessage(error)}${suffix}`,
+    };
+  }
+
+  let result: Awaited<ReturnType<typeof mergeBranch>>;
+  try {
+    result = await mergeBranch({
+      repoRoot: options.repoRoot,
+      branch: options.branch,
+      deps: options.deps,
+    });
+  } catch (error) {
+    const failures = await restoreAll();
+    const suffix = failures.length > 0 ? `; failed to restore original content: ${failures.join(", ")}` : "";
+    return { ok: false, error: `${errorMessage(error)}${suffix}` };
+  }
+
+  if (!result.ok) {
+    const failures = await restoreAll();
+    return failures.length > 0
+      ? { ok: false, error: `${result.error}; failed to restore original content: ${failures.join(", ")}` }
+      : result;
+  }
+
+  const reinjectFailed: string[] = [];
+  for (const backup of backups) {
+    try {
+      const merged = await fsx.read(backup.abs);
+      if (merged === null) continue; // 分支删掉了这个文件 —— 绝不复活宿主产物
+      const next = fsx.inject(merged, backup.pointers);
+      if (next !== merged) await fsx.write(backup.abs, next);
+    } catch (error) {
+      reinjectFailed.push(`${backup.rel}: ${errorMessage(error)}`);
+    }
+  }
+  return reinjectFailed.length > 0 ? { ok: true, reinjectFailed } : { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// slash 回合任务：备份用户脏文件后越过重叠守卫合并
+// ---------------------------------------------------------------------------
+//
+// 由 slash 命令回合派发的子会话，用户明确要求「直接放行」。但 git merge 会拒绝
+// 覆盖工作区里未提交的改动 —— 所以放行不能是「忽略重叠硬合」，必须先把这些
+// 文件**逐字节**备份到仓库外，清掉工作区冲突路径，再合；成功时备份留给用户
+// 取回，失败 / 异常时原样还原（含索引），仓库不留下半截 MERGE_HEAD。
+//
+// 仅托管块差异的路径优先级更高：它不进备份清单，继续走
+// mergeBranchWithManagedBlock 的「临时恢复 HEAD → 合并 → 幂等回注」，能不动
+// 用户文件就不动。
+
+/** 备份根目录测试覆盖钩子（与 worktree 根覆盖同款；生产恒为 null）。 */
+export type MergeBackupRootTestOverride = (repoRoot: string) => string;
+let testMergeBackupRootOverride: MergeBackupRootTestOverride | null = null;
+
+/** 仅供测试：安装 / 恢复（`null`）备份根覆盖。 */
+export function setMergeBackupRootForTests(
+  override: MergeBackupRootTestOverride | null,
+): void {
+  testMergeBackupRootOverride = override;
+}
+
+/**
+ * 合并备份的根目录（**仓库外**，CLI 全局目录 `~/.iflow/super/...`）。
+ *
+ * 不用系统临时目录：临时清理会扫掉它，用户还没取回的改动会凭空消失。按
+ * `superRepoKey` 分仓，跨仓库清理不会互相误伤。每份备份一个子目录，名字 =
+ * `<时间戳36>-<分支slug>-<随机后缀>`，确定性可通过注入 now/suffix 测试。
+ */
+export function mergeBackupRoot(
+  repoRoot: string,
+  globalDir: string = superGlobalDir(),
+): string {
+  const override = testMergeBackupRootOverride?.(repoRoot);
+  if (override !== undefined) return override;
+  return path.join(globalDir, "super", "merge-backups", superRepoKey(repoRoot));
+}
+
+/** 每个仓库最多保留多少份备份；超出按清单 createdAt 从旧到新删（防无限堆积）。 */
+export const MAX_MERGE_BACKUPS = 10;
+
+/** 备份清单文件名；prune 只认带这份清单的子目录，绝不误删用户数据。 */
+const MERGE_BACKUP_MANIFEST = "iflow-merge-backup.json";
+
+export interface DirtyBackupMergeDeps extends ManagedBlockMergeDeps {
+  /** 时钟（单测注入固定值，让目录名确定）。 */
+  now?: () => number;
+  /** 目录名随机后缀（单测注入固定值）。 */
+  suffix?: () => string;
+  /** 单测注入：替换真正的合并调用，用来制造失败 / 抛错路径。 */
+  merge?: (options: {
+    repoRoot: string;
+    branch: string;
+    managedOnlyPaths: readonly string[];
+  }) => Promise<ManagedBlockMergeSuccess | { ok: false; error: string }>;
+}
+
+export interface DirtyBackupMergeSuccess {
+  ok: true;
+  /** 备份目录（仓库外）：合并成功后保留，并把位置如实告诉用户。 */
+  backupDir: string;
+  /** 实际备份的相对路径。 */
+  backedUp: string[];
+  reinjectFailed?: string[];
+}
+
+export interface DirtyBackupMergeFailure {
+  ok: false;
+  error: string;
+  backupDir: string;
+  /** 逐字节恢复失败的路径（正常为空）。 */
+  restoreFailures: string[];
+}
+
+export type DirtyBackupMergeResult = DirtyBackupMergeSuccess | DirtyBackupMergeFailure;
+
+interface DirtyBackupFile {
+  rel: string;
+  abs: string;
+  /** 原始字节（备份与恢复都走 Buffer，绝不经过 utf8 解码）。 */
+  data: Buffer | null;
+  mode: number;
+  tracked: boolean;
+}
+
+/**
+ * 列出未跟踪文件（相对仓库根、正斜杠；排除宿主生成的索引产物）。
+ *
+ * `inspectWorkingTree` 只暴露未跟踪文件**数量**，备份必须知道具体路径 ——
+ * 分支新增文件与用户未跟踪文件同名时 git 会在动手前拒绝合并，这类冲突也要
+ * 备份。查询失败一律按空处理（保守：少备份一个，绝不因此误报）。
+ */
+export async function listUntrackedPaths(repoRoot: string): Promise<string[]> {
+  try {
+    const { stdout } = await git(repoRoot, [
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "-z",
+    ]);
+    return splitNul(stdout).filter(
+      (file) =>
+        isRepoRelativePath(file) && !file.startsWith(GENERATED_INDEX_PATH_PREFIX),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 清理过旧备份：只回收带 `iflow-merge-backup.json` 的目录，按 mtime 保留最近
+ * `keep` 份。清理是 best-effort（失败静默），绝不因此挡住合并。
+ */
+async function pruneMergeBackups(root: string, keep: number): Promise<void> {
+  if (keep <= 0) return;
+  let entries: Dirent[];
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  const candidates: { name: string; created: number }[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const abs = path.join(root, entry.name);
+    try {
+      const manifest = path.join(abs, MERGE_BACKUP_MANIFEST);
+      await lstat(manifest);
+      let created = (await stat(abs)).mtimeMs;
+      try {
+        const parsed = JSON.parse(await readFile(manifest, "utf8")) as { createdAt?: number };
+        if (typeof parsed.createdAt === "number" && Number.isFinite(parsed.createdAt)) {
+          created = parsed.createdAt;
+        }
+      } catch {
+        // 清单损坏：回退到 mtime，仍然只认带清单的目录。
+      }
+      candidates.push({ name: entry.name, created });
+    } catch {
+      // 不是我们的备份目录 —— 一个字节都不碰。
+    }
+  }
+  candidates.sort((a, b) => b.created - a.created || (a.name < b.name ? 1 : -1));
+  for (const old of candidates.slice(keep)) {
+    try {
+      await rm(path.join(root, old.name), { recursive: true, force: true });
+    } catch {
+      // 清理由下一次再试；备份本身绝不能因为清理失败而被删。
+    }
+  }
+}
+
+/**
+ * 备份用户脏文件 → 清掉冲突路径 → 合并分支。
+ *
+ * 契约：
+ *  - 成功：`backupDir` 永久保留，用户从那里取回被让路的改动；
+ *  - 失败 / 异常：所有文件逐字节写回原路径（含权限位），git 索引原件写回，
+ *    本次合并留下的 MERGE_HEAD 一律 abort；`restoreFailures` 如实回报。
+ *  - 全程不 `git add` / `git commit`、不删分支；仅托管块差异路径不进备份。
+ */
+export async function mergeBranchWithDirtyBackups(options: {
+  repoRoot: string;
+  branch: string;
+  /** 与 preview.paths 求交后的用户脏**已跟踪**路径（已排除 managedOnly）。 */
+  trackedPaths: readonly string[];
+  /** 与 preview.paths 同名的未跟踪文件。 */
+  untrackedPaths: readonly string[];
+  /** 仅托管块差异路径（优先级更高，不备份，交给合并函数原样处理）。 */
+  managedOnlyPaths: readonly string[];
+  /** 备份根目录（单测注入；生产走 mergeBackupRoot）。 */
+  backupRoot?: string;
+  deps?: DirtyBackupMergeDeps;
+}): Promise<DirtyBackupMergeResult> {
+  const d = mergeDeps(options.deps);
+  const now = options.deps?.now ?? Date.now;
+  const createdAt = now();
+  const suffix =
+    options.deps?.suffix ??
+    (() => createHash("sha1").update(`${createdAt}-${Math.random()}`).digest("hex").slice(0, 6));
+  const root = options.backupRoot ?? mergeBackupRoot(options.repoRoot);
+  const dir = path.join(
+    root,
+    `${createdAt.toString(36)}-${sanitizeWorktreeName(options.branch)}-${suffix()}`,
+  );
+
+  // 入口再确认一次：仓库已经停在别人的 merge/rebase 上时，既不叠加也不 abort。
+  if (await detectInProgress(options.repoRoot, d)) {
+    return {
+      ok: false,
+      error: "a git operation is already in progress; the merge was not started",
+      backupDir: dir,
+      restoreFailures: [],
+    };
+  }
+
+  // 备份索引原件：合并失败时把「暂存了什么」也逐字节还原。
+  const indexAbs = await d
+    .run(options.repoRoot, ["rev-parse", "--git-path", "index"], GIT_TIMEOUT_MS)
+    .then((r) => path.resolve(options.repoRoot, r.stdout.trim()))
+    .catch(() => "");
+  let indexData: Buffer | null = null;
+  if (indexAbs) {
+    try {
+      indexData = await readFile(indexAbs);
+    } catch {
+      indexData = null;
+    }
+  }
+
+  const files: DirtyBackupFile[] = [];
+  const restoreAll = async (): Promise<string[]> => {
+    const failures: string[] = [];
+    for (const file of files) {
+      try {
+        if (file.data === null) {
+          await rm(file.abs, { force: true });
+        } else {
+          await mkdir(path.dirname(file.abs), { recursive: true });
+          await writeFile(file.abs, file.data);
+          await chmod(file.abs, file.mode);
+        }
+      } catch (error) {
+        failures.push(`${file.rel}: ${errorMessage(error)}`);
+      }
+    }
+    if (indexAbs && indexData) {
+      try {
+        await writeFile(indexAbs, indexData);
+      } catch (error) {
+        failures.push(`(git index): ${errorMessage(error)}`);
+      }
+    }
+    return failures;
+  };
+  /** 只 abort 本次合并留下的中间态（进入函数时已确认仓库没有中间态）。 */
+  const abortOurs = async (): Promise<string> => {
+    if ((await detectInProgress(options.repoRoot, d)) !== "merge") return "";
+    try {
+      await d.run(options.repoRoot, ["merge", "--abort"], GIT_TIMEOUT_MS);
+      return "";
+    } catch (error) {
+      return `; automatic merge --abort failed (${errorMessage(error)}); please run git merge --abort manually`;
+    }
+  };
+
+  try {
+    await mkdir(dir, { recursive: true });
+    const managed = new Set(options.managedOnlyPaths);
+    const rels = [
+      ...new Set([
+        ...options.trackedPaths.filter((rel) => isRepoRelativePath(rel) && !managed.has(rel)),
+        ...options.untrackedPaths.filter((rel) => isRepoRelativePath(rel) && !managed.has(rel)),
+      ]),
+    ];
+    const trackedSet = new Set(options.trackedPaths);
+    for (const rel of rels) {
+      const abs = path.join(options.repoRoot, rel);
+      let info: Stats | null = null;
+      try {
+        info = await lstat(abs);
+      } catch {
+        // 已跟踪但工作区里被删掉了：没有字节可备份，恢复时再删一次。
+      }
+      if (info && !info.isFile()) {
+        throw new Error(`refusing to back up non-regular path ${rel} (symlink or directory)`);
+      }
+      const data = info ? await readFile(abs) : null;
+      files.push({ rel, abs, data, mode: info?.mode ?? 0o644, tracked: trackedSet.has(rel) });
+      const backupAbs = path.join(dir, rel);
+      await mkdir(path.dirname(backupAbs), { recursive: true });
+      // 被删文件留一个空占位，清单里 deleted=true，恢复时删掉原路径。
+      await writeFile(backupAbs, data ?? Buffer.alloc(0));
+    }
+    await writeFile(
+      path.join(dir, MERGE_BACKUP_MANIFEST),
+      JSON.stringify(
+        {
+          kind: "iflow-merge-backup",
+          version: 1,
+          repoRoot: options.repoRoot,
+          branch: options.branch,
+          createdAt,
+          files: files.map((file) => ({
+            rel: file.rel,
+            tracked: file.tracked,
+            deleted: file.data === null,
+            bytes: file.data?.length ?? 0,
+            mode: file.mode.toString(8),
+          })),
+        },
+        null,
+        2,
+      ) + "\n",
+      "utf8",
+    );
+    await pruneMergeBackups(root, MAX_MERGE_BACKUPS);
+  } catch (error) {
+    const restoreFailures = await restoreAll();
+    return {
+      ok: false,
+      error: `failed to back up local changes: ${errorMessage(error)}`,
+      backupDir: dir,
+      restoreFailures,
+    };
+  }
+
+  // 把冲突路径恢复成 HEAD：已跟踪的索引+工作区一起恢复；未跟踪的（会被分支
+  // 新增的同名文件挡住）直接删掉 —— 字节都在备份里。
+  try {
+    const headPaths: string[] = [];
+    const addedPaths: string[] = [];
+    for (const file of files) {
+      if (!file.tracked) continue;
+      const probe = await d.runRaw(options.repoRoot, ["cat-file", "-e", `HEAD:${file.rel}`]);
+      (probe.code === 0 ? headPaths : addedPaths).push(file.rel);
+    }
+    if (headPaths.length > 0) {
+      await d.run(options.repoRoot, ["checkout", "HEAD", "--", ...headPaths], GIT_TIMEOUT_MS);
+    }
+    if (addedPaths.length > 0) {
+      await d.run(
+        options.repoRoot,
+        ["rm", "-f", "--cached", "--ignore-unmatch", "--", ...addedPaths],
+        GIT_TIMEOUT_MS,
+      );
+      for (const rel of addedPaths) await rm(path.join(options.repoRoot, rel), { force: true });
+    }
+    for (const file of files) {
+      if (!file.tracked && file.data !== null) await rm(file.abs, { force: true });
+    }
+  } catch (error) {
+    const restoreFailures = await restoreAll();
+    return {
+      ok: false,
+      error: `failed to clear local changes before merge: ${errorMessage(error)}`,
+      backupDir: dir,
+      restoreFailures,
+    };
+  }
+
+  const doMerge =
+    options.deps?.merge ??
+    ((o: {
+      repoRoot: string;
+      branch: string;
+      managedOnlyPaths: readonly string[];
+    }) => mergeBranchWithManagedBlock({ ...o, deps: options.deps }));
+  let result: Awaited<ReturnType<typeof doMerge>>;
+  try {
+    result = await doMerge({
+      repoRoot: options.repoRoot,
+      branch: options.branch,
+      managedOnlyPaths: options.managedOnlyPaths,
+    });
+  } catch (error) {
+    const abortNote = await abortOurs();
+    const restoreFailures = await restoreAll();
+    return {
+      ok: false,
+      error: `merge threw: ${errorMessage(error)}${abortNote}`,
+      backupDir: dir,
+      restoreFailures,
+    };
+  }
+
+  if (result.ok) {
+    return {
+      ok: true,
+      backupDir: dir,
+      backedUp: files.map((file) => file.rel),
+      ...(result.reinjectFailed ? { reinjectFailed: result.reinjectFailed } : {}),
+    };
+  }
+
+  const abortNote = await abortOurs();
+  const restoreFailures = await restoreAll();
+  const restoreNote =
+    restoreFailures.length > 0
+      ? `; failed to restore original content: ${restoreFailures.join(", ")}`
+      : "; original local content was restored byte-for-byte";
+  return {
+    ok: false,
+    error: `${result.error}${abortNote}${restoreNote}`,
+    backupDir: dir,
+    restoreFailures,
+  };
 }
 
 export interface MergePreview {
@@ -1779,6 +2445,15 @@ export async function detectInProgress(
   return null;
 }
 
+/**
+ * 宿主生成的代码索引前缀（相对仓库根；git 的路径输出恒为正斜杠）。
+ *
+ * `.iflow/index/` 是扩展宿主写出的索引产物，不代表用户的未提交工作，不该让
+ * 工作区被判脏、进而阻断子会话分支的自动合并。判定刻意只认这一个前缀：
+ * `.iflow/knowledge/` 等其它条目依然是未跟踪文件，行为不变。
+ */
+const GENERATED_INDEX_PATH_PREFIX = ".iflow/index/";
+
 export async function inspectWorkingTree(repoRoot: string): Promise<WorkingTreeState> {
   // `git diff HEAD` 覆盖已暂存 + 未暂存的已跟踪改动（不含未跟踪文件）；
   // `--no-renames` 让重命名拆成删除 + 新增两侧，两边路径都进集合（保守）。
@@ -1789,7 +2464,11 @@ export async function inspectWorkingTree(repoRoot: string): Promise<WorkingTreeS
     const tracked = await git(repoRoot, ["diff", "--no-renames", "--name-only", "-z", "HEAD"]);
     trackedPaths = splitNul(tracked.stdout);
     const untracked = await git(repoRoot, ["ls-files", "--others", "--exclude-standard", "-z"]);
-    untrackedCount = splitNul(untracked.stdout).length;
+    // 只把宿主生成的索引产物从「脏」计数里摘掉；前缀带尾斜杠，避免误伤
+    // `.iflow/index.ts` 之类同名的用户文件。
+    untrackedCount = splitNul(untracked.stdout).filter(
+      (file) => !file.startsWith(GENERATED_INDEX_PATH_PREFIX),
+    ).length;
   } catch {
     // 连状态都拿不到 —— 保守当作不可合并。
     return {
@@ -1835,22 +2514,63 @@ export async function remoteOriginUrl(repoRoot: string): Promise<string | null> 
 }
 
 /**
- * gh CLI 是否可用。探测一次后缓存（AGENTS.md 陷阱 #18：外部进程探测必须
- * 异步，绝不在扩展宿主里同步阻塞 —— `where gh` 在 Windows 上可达数秒）。
+ * gh 探测失败后的缓存有效期（毫秒）。
+ *
+ * 成功结果永久缓存（gh 一旦可用就不会中途消失）；失败只缓存 TTL —— gh 可能是
+ * 会话途中才装上 / 才完成登录 / PATH 才刷新，永久缓存会让整个进程永远以为它
+ * 不存在（AGENTS.md 陷阱 #18 的纪律是「异步探测、失败不缓存」，这里给失败
+ * 一个短 TTL 兼顾不重复 spawn）。TTL 内仍复用上一次结果，并发去重保留。
  */
+export const GH_PROBE_FAILURE_TTL_MS = 60_000;
+
+/** gh 探测的可注入依赖（**仅供单测**；生产代码一律不传）。 */
+export interface GhProbeDeps {
+  /** 执行 `gh --version`；默认走异步 execFile（不阻塞扩展宿主）。 */
+  exec?: () => Promise<unknown>;
+  /** 时钟（毫秒）；默认 `Date.now`，单测注入可控时钟验证 TTL。 */
+  now?: () => number;
+}
+
 let ghProbe: Promise<boolean> | null = null;
-export function ghAvailable(): Promise<boolean> {
-  if (!ghProbe) {
-    ghProbe = execFileAsync("gh", ["--version"], {
-      timeout: GIT_TIMEOUT_MS,
-      windowsHide: true,
-      encoding: "utf8",
-    }).then(
-      () => true,
-      () => false,
-    );
+/** 最近一次**失败**的时间戳；成功永久缓存时保持 null。 */
+let ghProbeFailedAt: number | null = null;
+
+/** 仅供单测：清空 gh 探测缓存（生产代码不调用）。 */
+export function resetGhProbeForTests(): void {
+  ghProbe = null;
+  ghProbeFailedAt = null;
+}
+
+export function ghAvailable(deps?: GhProbeDeps): Promise<boolean> {
+  const now = deps?.now ?? Date.now;
+  // 成功（failedAt === null）永久缓存；失败只在 TTL 内复用。
+  if (
+    ghProbe !== null &&
+    (ghProbeFailedAt === null || now() - ghProbeFailedAt < GH_PROBE_FAILURE_TTL_MS)
+  ) {
+    return ghProbe;
   }
-  return ghProbe;
+  // TTL 到期 → 允许重试；并发调用共享同一个 probe，不会各自 spawn 一个 gh。
+  const exec =
+    deps?.exec ??
+    (() =>
+      execFileAsync("gh", ["--version"], {
+        timeout: GIT_TIMEOUT_MS,
+        windowsHide: true,
+        encoding: "utf8",
+      }));
+  ghProbeFailedAt = null;
+  const probe = exec().then(
+    () => true,
+    () => false,
+  );
+  ghProbe = probe;
+  void probe.then((available) => {
+    // 只有本次 probe 仍是缓存中的那一个才打失败时间戳，避免旧探测的迟到回包
+    // 污染后来重试的时间窗口。
+    if (!available && ghProbe === probe) ghProbeFailedAt = now();
+  });
+  return probe;
 }
 
 /** 推送分支到远程（不做 force push）。 */

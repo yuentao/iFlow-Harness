@@ -11,6 +11,15 @@ import type {
 } from "../../shared/messages.js";
 import { parseCommandToml } from "../../shared/asset-toml.js";
 import {
+  frontmatterValue as firstScalar,
+  isSkillRelativePath,
+  parseFrontmatter,
+  readSkillDescriptor,
+  skillFilePath,
+  skillRoots,
+  withSkillVisibility,
+} from "../../shared/skill-scan.js";
+import {
   displayPathFor,
   isWithin,
   memoryHome,
@@ -50,53 +59,9 @@ const ASSET_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const COMMAND_SCAN_CAP = 200;
 const COMMAND_MAX_DEPTH = 8;
 
-/**
- * Minimal frontmatter reader. Not a YAML parser: the CLI's zod validation
- * stays authoritative, and anything misread only decorates a row (or, for
- * skills, yields no name → the skill is skipped exactly like the CLI does).
- * Scalars keep quotes stripped; `- item` continuations collect under the
- * previous key (so both `allowed-tools: Read, Edit` and the list form
- * render). Exported for the skill resolver, which needs the frontmatter
- * `name` and the body that follows it.
- */
-export function parseFrontmatter(text: string): { meta: Record<string, string[]>; body: string } {
-  const lines = text.replace(/\r\n/g, "\n").split("\n");
-  if (lines[0]?.trim() !== "---") return { meta: {}, body: text };
-  let end = -1;
-  for (let i = 1; i < lines.length; i++) {
-    const t = lines[i]?.trim() ?? "";
-    if (t === "---" || t === "...") {
-      end = i;
-      break;
-    }
-  }
-  if (end === -1) return { meta: {}, body: text };
-  const meta: Record<string, string[]> = {};
-  let currentKey: string | null = null;
-  for (let i = 1; i < end; i++) {
-    const line = lines[i] ?? "";
-    const listItem = /^\s+-\s+(.*\S)\s*$/.exec(line);
-    if (listItem && currentKey !== null) {
-      meta[currentKey]?.push(listItem[1]!.trim());
-      continue;
-    }
-    const match = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(line);
-    if (!match) continue;
-    currentKey = match[1]!;
-    const raw = match[2]!.trim();
-    const value = /^["'](.*)["']$/.exec(raw);
-    meta[currentKey] = raw === "" ? [] : [value ? value[1]! : raw];
-  }
-  return { meta, body: lines.slice(end + 1).join("\n") };
-}
-
-function firstScalar(meta: Record<string, string[]>, keys: readonly string[]): string | null {
-  for (const key of keys) {
-    const values = meta[key];
-    if (values && values.length > 0 && values[0]!.trim()) return values[0]!.trim();
-  }
-  return null;
-}
+/** Frontmatter parsing, scalar lookup and all skill scan/visibility semantics
+ * are single-sourced in `shared/skill-scan.ts` (imported above). The CLI's zod
+ * validation stays authoritative; a misread only decorates a card. */
 
 /** allowed-tools/tools: comma string or YAML list; `["*"]` passes through. */
 function toolsList(meta: Record<string, string[]>): string[] | null {
@@ -138,18 +103,20 @@ export class AssetsService {
    * project per kind hung off the session cwd (CLI projectRoot). */
   private assetRoots(): Array<{ kind: AssetKind; scope: AssetScope; dir: string }> {
     const home = this.home();
+    const cwd = this.options.getCwd();
+    // Skill roots come from the shared descriptor table — never rebuilt here.
+    const skillDirs = new Map(skillRoots(home, cwd).map((root) => [root.scope, root.dir]));
     const roots: Array<{ kind: AssetKind; scope: AssetScope; dir: string }> = [
       { kind: "command", scope: "global", dir: path.join(home, "commands") },
       { kind: "agent", scope: "global", dir: path.join(home, "agents") },
-      { kind: "skill", scope: "global", dir: path.join(home, "skills") },
+      { kind: "skill", scope: "global", dir: skillDirs.get("global")! },
     ];
-    const cwd = this.options.getCwd();
     if (cwd) {
       const dot = path.join(cwd, ".iflow");
       roots.push(
         { kind: "command", scope: "project", dir: path.join(dot, "commands") },
         { kind: "agent", scope: "project", dir: path.join(dot, "agents") },
-        { kind: "skill", scope: "project", dir: path.join(dot, "skills") },
+        { kind: "skill", scope: "project", dir: skillDirs.get("project")! },
       );
     }
     return roots;
@@ -271,41 +238,45 @@ export class AssetsService {
     return items.sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** Skills: one level deep `<dir>/SKILL.md`; CLI requires frontmatter name
-   * (missing → skipped). Global-first Map semantics: a project skill whose
-   * name matches a loaded global one is NOT loaded — we list it flagged. */
-  private async scanSkills(root: { kind: AssetKind; scope: AssetScope; dir: string }): Promise<AssetUi[]> {
-    const entries = await this.listDir(root.dir);
-    const items: AssetUi[] = [];
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const skillFile = path.join(root.dir, entry.name, "SKILL.md");
-      const content = await readIfExists(skillFile);
-      if (content === null) continue;
-      const { meta } = parseFrontmatter(content);
-      const skillName = firstScalar(meta, ["name", "Name"]);
-      if (!skillName) continue; // CLI: missing 'name' → null (not loaded)
-      items.push(await this.buildItem(root.kind, root.scope, skillFile, entry.name));
+  /** Skills: one level deep `<dir>/SKILL.md` across all skill roots. The CLI
+   * requires a frontmatter `name` (missing → skipped), and a project copy
+   * whose FRONTMATTER name matches a loaded global one is NOT loaded. Both
+   * rules come from `shared/skill-scan.ts` — the same function `/skill`
+   * resolution uses — so a card and a `/skill` call can never disagree about
+   * whether a given SKILL.md is visible. */
+  private async scanSkills(roots: readonly { kind: AssetKind; scope: AssetScope; dir: string }[]): Promise<AssetUi[]> {
+    const discovered: Array<{ item: AssetUi; name: string | null }> = [];
+    for (const root of roots) {
+      const entries = await this.listDir(root.dir);
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        const skillFile = skillFilePath(root.dir, entry.name);
+        const content = await readIfExists(skillFile);
+        if (content === null) continue;
+        const descriptor = readSkillDescriptor(content);
+        if (!descriptor.enabled) continue; // CLI: missing 'name' → not loaded
+        const item = await this.buildItem(root.kind, root.scope, skillFile, entry.name);
+        discovered.push({ item, name: descriptor.name });
+      }
     }
-    return items.sort((a, b) => a.name.localeCompare(b.name));
+    const candidates = discovered.map(({ item, name }) => ({ item, scope: item.scope, name }));
+    return withSkillVisibility(candidates)
+      .map((decision) => ({
+        ...decision.item.item,
+        ...(decision.visibility === "shadowed" ? { shadowed: true } : {}),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   private async scanAll(): Promise<AssetsStateUi> {
     const roots = this.assetRoots();
     const commands: AssetUi[] = [];
     const agents: AssetUi[] = [];
-    const skills: AssetUi[] = [];
     for (const root of roots) {
       if (root.kind === "command") commands.push(...(await this.scanCommands(root)));
       else if (root.kind === "agent") agents.push(...(await this.scanAgents(root)));
-      else skills.push(...(await this.scanSkills(root)));
     }
-    const globalSkillNames = new Set(
-      skills.filter((s) => s.scope === "global").map((s) => s.name),
-    );
-    for (const skill of skills) {
-      if (skill.scope === "project" && globalSkillNames.has(skill.name)) skill.shadowed = true;
-    }
+    const skills = await this.scanSkills(roots.filter((root) => root.kind === "skill"));
     return {
       home: this.home(),
       cwd: this.options.getCwd(),
@@ -364,10 +335,7 @@ export class AssetsService {
           if (ext === ".md" && !path.dirname(rel)) return { kind: "agent", scope: root.scope, path: file };
           continue;
         case "skill": {
-          const parts = rel.split(path.sep);
-          if (parts.length === 2 && parts[1]!.toUpperCase() === "SKILL.MD") {
-            return { kind: "skill", scope: root.scope, path: file };
-          }
+          if (isSkillRelativePath(rel)) return { kind: "skill", scope: root.scope, path: file };
           continue;
         }
       }
@@ -502,7 +470,7 @@ export class AssetsService {
     }
     const file =
       input.kind === "skill"
-        ? path.join(root.dir, input.name, "SKILL.md")
+        ? skillFilePath(root.dir, input.name)
         : path.join(root.dir, `${input.name}.md`);
     await this.enqueue(async () => {
       const current = await readIfExists(file);

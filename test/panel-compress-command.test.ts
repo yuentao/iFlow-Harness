@@ -84,7 +84,7 @@ async function waitFor(predicate: () => boolean, timeoutMs = 2000): Promise<void
  * 根因：宿主把看板摘要拼在用户正文前面，CLI 只在 `prompt[0].text.trim()`
  * 以 "/" 开头时才走命令分支 —— `/compress`、`/compact` 与自定义命令因此
  * 全部退化成普通正文；主会话忙时更糟：整条消息（含 "/" 原文）会被 spawn
- * 成子会话，回合末还用 `[补投用户消息]` 散文补投。
+ * 成子会话，回合末还用 `[redelivered user message]` 散文补投。
  */
 describe("slash 归属与主会话压缩", () => {
   let panel: ChatPanel;
@@ -147,7 +147,7 @@ describe("slash 归属与主会话压缩", () => {
     const prompt = calls[0]!;
     expect(prompt[0]).toEqual({ type: "text", text: "/compress" });
     expect(prompt[1]?.type).toBe("text");
-    expect(prompt[1]?.text?.startsWith("[子会话看板]")).toBe(true);
+    expect(prompt[1]?.text?.startsWith("[child session board]")).toBe(true);
   });
 
   it("② 带上下文时：上下文块排在命令之后", async () => {
@@ -163,7 +163,7 @@ describe("slash 归属与主会话压缩", () => {
     const prompt = calls[0]!;
     expect(prompt[0]).toEqual({ type: "text", text: "/compress" });
     const rest = prompt.slice(1).map((b) => b.text ?? "").join("\n\n");
-    expect(rest.startsWith("[子会话看板]")).toBe(true);
+    expect(rest.startsWith("[child session board]")).toBe(true);
     expect(rest).toContain("export const answer = 42;");
   });
 

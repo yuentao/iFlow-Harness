@@ -14,6 +14,7 @@
  */
 
 import type { WireTap } from "../acp/jsonrpc.js";
+import { REDACTED_MARKER, SECRET_RE } from "../../shared/redact.js";
 
 export interface WireFrame {
   ts: number;
@@ -39,20 +40,17 @@ const SECRET_KEYS = new Set([
   "x-api-key",
 ]);
 
-/** Value-shaped credential (sk-… style) inside an otherwise innocuous string. */
-const SECRET_VALUE_RE = /\b(sk-(?:ant-)?[A-Za-z0-9_-]{16,})\b/g;
-
 /** Recursively replace credential values with `«redacted»`. */
 export function redactWireValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((v) => redactWireValue(v));
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = SECRET_KEYS.has(k.toLowerCase()) ? "«redacted»" : redactWireValue(v);
+      out[k] = SECRET_KEYS.has(k.toLowerCase()) ? REDACTED_MARKER : redactWireValue(v);
     }
     return out;
   }
-  if (typeof value === "string") return value.replace(SECRET_VALUE_RE, "«redacted»");
+  if (typeof value === "string") return value.replace(SECRET_RE, REDACTED_MARKER);
   return value;
 }
 
@@ -64,7 +62,7 @@ export function wireFrameLine(frame: WireFrame): string {
   } catch {
     // Unparseable payloads (shouldn't happen — the tap sees parsed frames)
     // still get the value-shaped pass.
-    msg = frame.line.replace(SECRET_VALUE_RE, "«redacted»");
+    msg = frame.line.replace(SECRET_RE, REDACTED_MARKER);
   }
   return JSON.stringify({ ts: frame.ts, dir: frame.direction, msg });
 }

@@ -71,6 +71,7 @@ import {
 } from "../../shared/super-agent-guard.js";
 import { EFFICIENCY_TURBO_PROMPT, renderPrompt } from "../../prompts/index.js";
 import { estimateCost } from "../../shared/context-window.js";
+import { normalizePathKey } from "../../shared/path-key.js";
 import {
   EVICT_KEEP_BLOCKS,
   evictBlockPayloads,
@@ -125,12 +126,15 @@ import {
   deleteSuperBranch,
   discardFailedWorktree,
   ensureSuperIsolationIgnored,
+  findManagedBlockOnlyPaths,
   ghAvailable,
   inspectWorkingTree,
   isBranchMerged,
   listSuperBranches,
+  listUntrackedPaths,
   listWorktrees,
-  mergeBranch,
+  mergeBranchWithDirtyBackups,
+  mergeBranchWithManagedBlock,
   previewMerge,
   probeGitRepo,
   pruneWorktrees,
@@ -1300,6 +1304,9 @@ export class SuperAgentManager {
       wave,
       ...(spec.dependsOn && spec.dependsOn.length > 0 ? { dependsOn: [...spec.dependsOn] } : {}),
       ...(spec.batch !== undefined ? { batch: spec.batch } : {}),
+      // slash 回合来源定格在派发时：集成是排队异步的，回合早已收尾，不能靠
+      // panel 的实时标记判断。非 slash 任务不带这个字段。
+      ...(spec.originSlashCommand ? { originSlashCommand: true } : {}),
       // 尝试上限在**派发时**定格：设置改完对下一个启动的子会话生效（与设置项
       // 文案一致）。取值走夹取，脏值（NaN / 越界）落到统一的缺省常量，绝不
       // 出现「声明 2、运行时 0」这种分裂。
@@ -3799,9 +3806,20 @@ export class SuperAgentManager {
         );
         return;
       }
+      // 宿主在 /init 开头 fire-and-forget 写入的 init-index 托管块会让 AGENTS.md
+      // 立刻变脏，但它不是用户改动。只有剥离托管块后与 HEAD 逐字节相等的路径才算
+      // 宿主产物并排除；判定失败一律按用户改动处理，行为不变。
+      const managedOnly = tree.clean
+        ? []
+        : await findManagedBlockOnlyPaths(this.deps.repoRoot, tree.trackedPaths).catch(
+            () => [] as string[],
+          );
       // 脏工作区不再一律挡路：git 能带着未提交改动合并其它文件（用户的改动原样
       // 保留在工作区）。只有合并会改动「你正在改的已跟踪文件」时才必须让路 ——
       // 未跟踪文件只在同名时才被 git 拒绝，而那次拒绝发生在动手之前。
+      // slash 回合任务会把这些冲突路径备份后放行；非 slash 保持原判据。
+      let backupTracked: string[] = [];
+      let backupUntracked: string[] = [];
       if (!tree.clean) {
         if (!preview.available) {
           record(
@@ -3814,17 +3832,31 @@ export class SuperAgentManager {
           );
           return;
         }
-        const overlap = tree.trackedPaths.filter((file) => preview.paths.includes(file));
+        const userDirty = tree.trackedPaths.filter((file) => !managedOnly.includes(file));
+        const overlap = userDirty.filter((file) => preview.paths.includes(file));
         if (overlap.length > 0) {
-          record(
-            {
-              state: "skipped",
-              needsAction: true,
-              detail: `主工作区有未提交改动，其中 ${overlap.length} 个文件与超流体的改动重叠（${describePaths(overlap)}），分支已保留待你手动合并`,
-            },
-            `the main workspace has uncommitted changes in ${overlap.length} file(s) that overlap the child session's changes (${describePathsEn(overlap)})`,
+          if (!session.originSlashCommand) {
+            record(
+              {
+                state: "skipped",
+                needsAction: true,
+                detail: `主工作区有未提交改动，其中 ${overlap.length} 个文件与超流体的改动重叠（${describePaths(overlap)}），分支已保留待你手动合并`,
+              },
+              `the main workspace has uncommitted changes in ${overlap.length} file(s) that overlap the child session's changes (${describePathsEn(overlap)})`,
+            );
+            return;
+          }
+          // slash 命令回合派发的任务：用户明确要求直接放行。先把冲突文件
+          // 备份到仓库外，再让 git 合并（见 mergeBranchWithDirtyBackups）。
+          backupTracked = overlap;
+        }
+        if (session.originSlashCommand) {
+          // 同名未跟踪文件也会让 git 在动手前拒绝合并，一并纳入备份清单。
+          // 仅 slash 回合付这次额外扫描开销；非 slash 行为逐字节不变。
+          const untracked = await listUntrackedPaths(this.deps.repoRoot).catch(() => [] as string[]);
+          backupUntracked = untracked.filter(
+            (file) => preview.paths.includes(file) && !managedOnly.includes(file),
           );
-          return;
         }
       }
       // 最后一道闸：真正动手合并前再确认一次这一轮仍然算数。
@@ -3835,7 +3867,39 @@ export class SuperAgentManager {
         this.recordInterrupted(id, stillBlocked);
         return;
       }
-      const result = await mergeBranch({ repoRoot: this.deps.repoRoot, branch: isolation.branch });
+      const managedOnlyInPreview = managedOnly.filter((file) => preview.paths.includes(file));
+      const needsBackup = backupTracked.length > 0 || backupUntracked.length > 0;
+      const result:
+        | { ok: true; backupDir?: string; backedUp?: string[]; reinjectFailed?: string[] }
+        | { ok: false; error: string; backupDir?: string; restoreFailures?: string[] } =
+        needsBackup
+          ? await mergeBranchWithDirtyBackups({
+              repoRoot: this.deps.repoRoot,
+              branch: isolation.branch,
+              trackedPaths: backupTracked,
+              untrackedPaths: backupUntracked,
+              managedOnlyPaths: managedOnlyInPreview,
+            })
+          : await mergeBranchWithManagedBlock({
+              repoRoot: this.deps.repoRoot,
+              branch: isolation.branch,
+              managedOnlyPaths: managedOnlyInPreview,
+            });
+      const backupPath = result.backupDir;
+      const reinjectNote =
+        result.ok && result.reinjectFailed?.length
+          ? `（托管块重新注入失败：${result.reinjectFailed.join(", ")}）`
+          : "";
+      const backupNote =
+        result.ok && backupPath
+          ? `（用户原有改动已备份到仓库外：${backupPath}，可从中找回）`
+          : "";
+      const restoreNote =
+        !result.ok && needsBackup
+          ? result.restoreFailures?.length
+            ? `（${result.restoreFailures.length} 个文件恢复失败：${result.restoreFailures.join(", ")}）`
+            : "（原内容已逐字节恢复）"
+          : "";
       if (result.ok) {
         const target = (await currentBranch(this.deps.repoRoot)) ?? "当前分支";
         // 文案以**合并之后**的实时工作区为准：合并前的 `tree` 只是一次快照，
@@ -3845,12 +3909,13 @@ export class SuperAgentManager {
         // 未提交改动」。探测失败（null）时什么都不声称，只报已合入。
         const live = await this.readWorkingTree().catch(() => null);
         const kept = describeKeptLocalChanges(live);
+        const detail = kept ? `已合入 ${target}（${kept.zh}）` : `已合入 ${target}`;
         record(
           {
             state: "merged",
-            detail: kept ? `已合入 ${target}（${kept.zh}）` : `已合入 ${target}`,
+            detail: `${detail}${reinjectNote}${backupNote}`,
           },
-          kept ? `merged into ${target} (${kept.en})` : `merged into ${target}`,
+          `${kept ? `merged into ${target} (${kept.en})` : `merged into ${target}`}${backupPath ? `; local changes backed up outside the repo at ${backupPath}` : ""}`,
         );
       } else {
         // 合并没成：确认它到底有没有启动（预演之后 HEAD 可能被别处改过）。
@@ -3860,7 +3925,7 @@ export class SuperAgentManager {
             {
               state: "conflict",
               needsAction: true,
-              detail: `合并冲突且自动撤销失败，仓库可能停在合并中间态（可用 git merge --abort 恢复）；分支 ${isolation.branch} 仍在：${result.error}`,
+              detail: `合并冲突且自动撤销失败，仓库可能停在合并中间态（可用 git merge --abort 恢复）；分支 ${isolation.branch} 仍在：${result.error}${restoreNote}`,
             },
             "the merge conflicted and the automatic rollback failed; the repository may be stuck in a merge state (recover it with `git merge --abort`)",
           );
@@ -3869,7 +3934,7 @@ export class SuperAgentManager {
             {
               state: "skipped",
               needsAction: true,
-              detail: `git 拒绝合并，工作区未被改动（常见原因：未跟踪文件与超流体新增的文件同名，请先移走或提交它）；分支 ${isolation.branch} 已保留：${result.error}`,
+              detail: `git 拒绝合并，工作区未被改动（常见原因：未跟踪文件与超流体新增的文件同名，请先移走或提交它）；分支 ${isolation.branch} 已保留：${result.error}${restoreNote}`,
             },
             "git refused the merge and the working tree was not modified (a common cause is an untracked file with the same name as a file the child session added)",
           );
@@ -5141,17 +5206,6 @@ export function capTail(text: string, max: number): string {
   if (text.length <= max) return text;
   const tail = text.slice(text.length - max);
   return tail.startsWith("…") ? tail : `…${tail}`;
-}
-
-/**
- * 路径比较键：统一分隔符，Windows 上忽略大小写。
- *
- * git 的 worktree 列表用正斜杠输出，主仓给的路径是反斜杠 —— 不归一化就比不出
- * 同一个目录（残留清扫会因此把在用的 worktree 误判成孤儿）。
- */
-function normalizePathKey(target: string): string {
-  const resolved = path.resolve(target).replace(/\\/g, "/");
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, vi } from "vitest";
+import { describe, it, expect, afterAll, beforeAll, vi } from "vitest";
 
 // 本文件跑真实 git（建仓 / worktree / 分支删除），在 CI runner 与全量并发下
 // 单个用例可能跑十几秒。按文件放宽超时，不动全局 testTimeout。
@@ -9,42 +9,79 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   rmdirSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { removeTempDir } from "./helpers/temp-dir";
 import {
   branchHasUnmergedCommits,
   commitWorktree,
+  comparisonPathKey,
   createWorktree,
   currentBranch,
   detectInProgress,
   ensureSuperIsolationIgnored,
   externalSuperWorktreeRoot,
+  findManagedBlockOnlyPaths,
+  ghAvailable,
+  GH_PROBE_FAILURE_TTL_MS,
   homeSuperWorktreeRoot,
   inspectWorktreeState,
   inspectWorkingTree,
   isBranchMerged,
+  MAX_MERGE_BACKUPS,
+  listUntrackedPaths,
   listWorktrees,
   mergeBranch,
+  mergeBranchWithDirtyBackups,
+  mergeBranchWithManagedBlock,
   previewMerge,
   probeGitRepo,
   remoteOriginUrl,
   removeWorktree,
+  resetGhProbeForTests,
   resolveSuperWorktreeRoot,
   sanitizeWorktreeName,
+  setMergeBackupRootForTests,
+  setSuperWorktreeRootForTests,
   superBranchName,
+  superIsolationDir,
+  superRepoKey,
+  superWorktreeRoot,
+  superWorktreeRoots,
   worktreeHasUncommittedChanges,
   worktreePathFor,
 } from "../src/panel/worktree.js";
+import { normalizePathKey as sharedNormalizePathKey } from "../shared/path-key.js";
+import {
+  INDEX_MANAGED_START,
+  INDEX_POINTER,
+  setManagedIndexBlock,
+} from "../src/memory/init-index.js";
 
 const roots: string[] = [];
 /** 装着 symlink/junction 的临时父目录（清理时先拆链接，再删目录）。 */
 const linkParents: string[] = [];
+
+/**
+ * 测试专用 worktree 根（mkdtemp 临时目录）。
+ *
+ * 不注入时，仓库子目录场景下的 `worktreePathFor` 会回退到真实的
+ * `~/.iflow/super/worktrees/<repoKey>` —— 每跑一次测试就在用户 homedir 下
+ * 留一组目录（本机已积累 500+ 条）。这里统一把落点改到临时根，生产默认
+ * 行为不变；`afterAll` 里恢复钩子并删掉整棵临时树。
+ */
+const testWorktreeRoot = mkdtempSync(path.join(tmpdir(), "iflow-wt-root-"));
+
+beforeAll(() => {
+  setSuperWorktreeRootForTests((repo) => path.join(testWorktreeRoot, superRepoKey(repo)));
+});
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, {
@@ -123,9 +160,31 @@ function readText(file: string): string {
   return readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 }
 
-afterAll(() => {
+afterAll(async () => {
+  setSuperWorktreeRootForTests(null);
   for (const parent of linkParents) removeLinkedRoot(parent);
-  for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  // 临时树里的 git 子进程可能刚退出、句柄尚未释放（Windows 上 EPERM），
+  // 统一走有界重试 + 只读位兜底；重试耗尽仍失败会如实抛错，不静默吞。
+  for (const root of roots) await removeTempDir(root);
+  await removeTempDir(testWorktreeRoot);
+});
+
+describe("worktree · 测试根隔离（守卫）", () => {
+  it("测试进程内 worktree 根落在 mkdtemp 临时根下，不落在真实 homedir 落点", () => {
+    // Windows 上 os.tmpdir() 本身在 os.homedir() 之下，所以不能断言「不以
+    // homedir 开头」；要挡的是生产落点 `~/.iflow/super/worktrees`。
+    const syntheticRepo = path.join(tmpdir(), "iflow-wt-guard", "repo");
+    const root = superWorktreeRoot(syntheticRepo);
+    const realHomeRoot = path.resolve(path.join(homedir(), ".iflow", "super", "worktrees"));
+
+    expect(root.startsWith(testWorktreeRoot + path.sep)).toBe(true);
+    expect(path.resolve(root).startsWith(realHomeRoot + path.sep)).toBe(false);
+    // worktreePathFor 与残留扫描集合也必须走临时根，不回头碰 homedir。
+    expect(worktreePathFor(syntheticRepo, "guard", "x").startsWith(root + path.sep)).toBe(true);
+    expect(superWorktreeRoots(syntheticRepo).some((candidate) =>
+      path.resolve(candidate).startsWith(realHomeRoot + path.sep),
+    )).toBe(false);
+  });
 });
 
 describe("worktree · 命名（纯函数）", () => {
@@ -220,7 +279,7 @@ describe("worktree · 真实 git 仓库", () => {
     const repo = makeRepo();
     await ensureSuperIsolationIgnored(repo);
     const probe = await probeGitRepo(repo);
-    const target = worktreePathFor(repo, "in-repo", "abc");
+    const target = path.join(superIsolationDir(repo, "worktrees"), "in-repo-abc");
     await createWorktree({
       repoRoot: repo,
       targetPath: target,
@@ -554,6 +613,61 @@ describe("worktree · 自动合并的前置检查", () => {
     expect(state.dirtyCount).toBe(state.untrackedCount);
     // 未跟踪文件不在 trackedPaths 里：合并不会因为它们而必须让路。
     expect(state.trackedPaths).toEqual([]);
+  }, 30000);
+
+  it("宿主生成的 .iflow/index/ 未跟踪文件不让工作区判脏", async () => {
+    const repo = makeRepo();
+    mkdirSync(path.join(repo, ".iflow", "index"), { recursive: true });
+    writeFileSync(path.join(repo, ".iflow", "index", "code.json"), "{}\n", "utf8");
+    writeFileSync(path.join(repo, ".iflow", "index", "symbols.json"), "[]\n", "utf8");
+
+    const state = await inspectWorkingTree(repo);
+    expect(state.available).toBe(true);
+    expect(state.clean).toBe(true);
+    expect(state.dirtyCount).toBe(0);
+    expect(state.untrackedCount).toBe(0);
+    expect(state.trackedPaths).toEqual([]);
+  }, 30000);
+
+  it(".iflow/index/ 之外还有未跟踪文件时工作区仍判脏", async () => {
+    const repo = makeRepo();
+    mkdirSync(path.join(repo, ".iflow", "index"), { recursive: true });
+    writeFileSync(path.join(repo, ".iflow", "index", "code.json"), "{}\n", "utf8");
+    mkdirSync(path.join(repo, "src"), { recursive: true });
+    writeFileSync(path.join(repo, "src", "foo.ts"), "export const x = 1;\n", "utf8");
+
+    const state = await inspectWorkingTree(repo);
+    expect(state.available).toBe(true);
+    expect(state.clean).toBe(false);
+    expect(state.dirtyCount).toBe(1);
+    expect(state.untrackedCount).toBe(1);
+    expect(state.trackedPaths).toEqual([]);
+  }, 30000);
+
+  it("排除只限 .iflow/index/ 前缀，.iflow/knowledge/ 等仍算未跟踪", async () => {
+    const repo = makeRepo();
+    mkdirSync(path.join(repo, ".iflow", "knowledge"), { recursive: true });
+    writeFileSync(path.join(repo, ".iflow", "knowledge", "note.md"), "# note\n", "utf8");
+
+    const state = await inspectWorkingTree(repo);
+    expect(state.available).toBe(true);
+    expect(state.clean).toBe(false);
+    expect(state.untrackedCount).toBe(1);
+    expect(state.dirtyCount).toBe(1);
+  }, 30000);
+
+  it("已跟踪文件改动仍判脏（不受索引产物影响）", async () => {
+    const repo = makeRepo();
+    mkdirSync(path.join(repo, ".iflow", "index"), { recursive: true });
+    writeFileSync(path.join(repo, ".iflow", "index", "code.json"), "{}\n", "utf8");
+    writeFileSync(path.join(repo, "a.txt"), "edited\n", "utf8");
+
+    const state = await inspectWorkingTree(repo);
+    expect(state.available).toBe(true);
+    expect(state.clean).toBe(false);
+    expect(state.dirtyCount).toBe(1);
+    expect(state.trackedPaths).toContain("a.txt");
+    expect(state.untrackedCount).toBe(0);
   }, 30000);
 
   it("已跟踪改动按路径列出（供与合并路径求交）", async () => {
@@ -897,6 +1011,30 @@ describe("worktree · 删除可靠性与状态判定", () => {
     expect(state.branch).toBeNull();
   }, 30000);
 
+  // worktree 私有 normalizePathKey 与 shared/path-key.ts 的同名 helper 故意
+  // 语义不同，禁止顺手「统一」。私有函数未导出，这里经导出的
+  // comparisonPathKey（内部 realpath 归一时调用私有实现）断言其公开行为。
+  it("路径键差异钉子：私有版去盘符根尾斜杠 + 无条件小写，shared 版不去尾 + 仅 win32 小写", async () => {
+    const isWin = process.platform === "win32";
+    // win32：盘符根 `J:\` → 私有 `j:`、shared `j:/`。
+    // 非 win32：不存在的混合大小写路径 → 私有全小写、shared 保留原样。
+    const probe = isWin
+      ? path.parse(process.cwd()).root
+      : "/IfLoW-PathKey-Divergence-Probe/MiXeD";
+    const privateKey = await comparisonPathKey(probe);
+    const sharedKey = sharedNormalizePathKey(probe);
+
+    expect(privateKey).not.toBe(sharedKey);
+    if (isWin) {
+      const root = probe.replace(/\\/g, "/").toLowerCase();
+      expect(privateKey).toBe(root.replace(/\/+$/, ""));
+      expect(sharedKey).toBe(root);
+    } else {
+      expect(privateKey).toBe(probe.toLowerCase());
+      expect(sharedKey).toBe(probe);
+    }
+  });
+
   it("worktreeHasUncommittedChanges：普通子目录不继承父仓库的「干净」结论", async () => {
     const repo = makeRepo();
     // 主仓是干净的 —— 旧实现在这里会报 false（当成干净，可以删），
@@ -1127,4 +1265,414 @@ describe("worktree · 创建可靠性（重试 / 串行 / 超时 / 清理）", (
     // 一次都没真正建出分支 —— 不该留下占着名字的空分支。
     expect(() => git(repo, "rev-parse", "--verify", "refs/heads/iflow/super/always-fails")).toThrow();
   }, 30000);
+
+  it("不同仓库的创建互不阻塞：一个仓库卡在 worktree add 时另一个照常进行", async () => {
+    const repoA = makeRepo();
+    const repoB = makeRepo();
+    const probeA = await probeGitRepo(repoA);
+    const probeB = await probeGitRepo(repoB);
+
+    // 可控闸门：注入 runner 进入 worktree add 才放行。旧代码的全进程全局锁会让
+    // 第二个仓库排在第一个后面，第一个不放闸门时它永远进不到自己的 add。
+    let releaseA!: () => void;
+    let releaseB!: () => void;
+    const gateA = new Promise<void>((resolve) => {
+      releaseA = resolve;
+    });
+    const gateB = new Promise<void>((resolve) => {
+      releaseB = resolve;
+    });
+    const started: string[] = [];
+    let bothStarted!: () => void;
+    const both = new Promise<void>((resolve) => {
+      bothStarted = resolve;
+    });
+    const runner = async (cwd: string, args: string[]) => {
+      if (isWorktreeAdd(args)) {
+        started.push(cwd);
+        if (started.length === 2) bothStarted();
+        await (cwd === repoA ? gateA : gateB);
+      }
+      return realGitRunner(cwd, args);
+    };
+
+    const taskA = createWorktree({
+      repoRoot: repoA,
+      targetPath: targetPath("wt-per-repo-a"),
+      branch: superBranchName("per-repo-a"),
+      baseRef: probeA.head!,
+      deps: { gitRunner: runner, retryDelaysMs: [] },
+    });
+    const taskB = createWorktree({
+      repoRoot: repoB,
+      targetPath: targetPath("wt-per-repo-b"),
+      branch: superBranchName("per-repo-b"),
+      baseRef: probeB.head!,
+      deps: { gitRunner: runner, retryDelaysMs: [] },
+    });
+
+    // A 的闸门还没放开就要求两个 add 都已进入 —— 这正是「不串行」的证据。
+    const timedOut = await Promise.race([
+      both.then(() => false),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 3000)),
+    ]);
+    releaseA();
+    releaseB();
+    expect(timedOut).toBe(false);
+    expect(started).toHaveLength(2);
+
+    const [a, b] = await Promise.all([taskA, taskB]);
+    expect(a.attempts).toBe(1);
+    expect(b.attempts).toBe(1);
+    expect(existsSync(path.join(a.path, "a.txt"))).toBe(true);
+    expect(existsSync(path.join(b.path, "a.txt"))).toBe(true);
+  }, 30000);
+});
+
+describe("worktree · gh 探测缓存（陷阱 #18：失败不永久缓存）", () => {
+  it("失败在 TTL 内复用、到期后重试；成功永久缓存", async () => {
+    resetGhProbeForTests();
+    let now = 1_000;
+    let calls = 0;
+    let fail = true;
+    const deps = {
+      now: () => now,
+      exec: () => {
+        calls += 1;
+        return fail
+          ? Promise.reject(new Error("gh not found"))
+          : Promise.resolve({ stdout: "gh version 2.0.0\n", stderr: "" });
+      },
+    };
+
+    expect(await ghAvailable(deps)).toBe(false);
+    now += GH_PROBE_FAILURE_TTL_MS - 1;
+    expect(await ghAvailable(deps)).toBe(false);
+    expect(calls).toBe(1); // TTL 内不重试
+
+    now += 1; // 刚好到期
+    fail = false;
+    expect(await ghAvailable(deps)).toBe(true);
+    expect(calls).toBe(2);
+
+    now += GH_PROBE_FAILURE_TTL_MS * 3;
+    expect(await ghAvailable(deps)).toBe(true);
+    expect(calls).toBe(2); // 成功永久缓存
+  });
+
+  it("并发探测共享同一个 promise，只 spawn 一次", async () => {
+    resetGhProbeForTests();
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const deps = {
+      now: () => 0,
+      exec: () => {
+        calls += 1;
+        return gate.then(() => ({ stdout: "gh version 2.0.0\n", stderr: "" }));
+      },
+    };
+    const first = ghAvailable(deps);
+    const second = ghAvailable(deps);
+    expect(second).toBe(first);
+    release();
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(calls).toBe(1);
+  });
+});
+
+describe("worktree · 自动 abort 失败必须可观测", () => {
+  it("merge --abort 抛错时，错误原文与手动恢复指引一并返回", async () => {
+    const branch = "iflow/super/abort-fails";
+    const head = "aaaaaaa\n";
+    const tip = "bbbbbbb\n";
+    let mergeAttempted = false;
+    const abortCalls: string[][] = [];
+    const run = async (_cwd: string, args: string[]) => {
+      if (args[0] === "rev-parse") {
+        if (args.includes("MERGE_HEAD")) {
+          // 合并前没有 MERGE_HEAD → null；合并失败后指向本次分支 tip。
+          if (!mergeAttempted) throw new Error("Command failed: git\nfatal: no MERGE_HEAD");
+          return { stdout: tip, stderr: "" };
+        }
+        if (args.includes(branch)) return { stdout: tip, stderr: "" };
+        return { stdout: head, stderr: "" };
+      }
+      if (args[0] === "merge" && args[1] === "--abort") {
+        abortCalls.push(args);
+        throw new Error("Command failed: git merge --abort\nfatal: abort failed unexpectedly");
+      }
+      if (args[0] === "merge") {
+        mergeAttempted = true;
+        throw new Error("Command failed: git merge\nAutomatic merge failed; fix conflicts");
+      }
+      throw new Error(`unexpected git args: ${args.join(" ")}`);
+    };
+
+    const result = await mergeBranch({
+      repoRoot: "/fake/repo",
+      branch,
+      deps: { run, marker: async () => false },
+    });
+
+    expect(result.ok).toBe(false);
+    const error = (result as { error?: string }).error ?? "";
+    expect(error).toContain("Automatic merge failed; fix conflicts");
+    expect(error).toContain("fatal: abort failed unexpectedly");
+    expect(error).toContain("automatic abort failed");
+    expect(error).toMatch(/git merge --abort/);
+    expect(abortCalls).toHaveLength(1);
+  });
+});
+
+describe("worktree · 托管块仅差异不再阻断合并", () => {
+  /** 带一份已提交 AGENTS.md 的真实 git 仓库；core.autocrlf 关闭避免跨平台换行干扰。 */
+  function makeManagedRepo(): string {
+    const dir = mkdtempSync(path.join(tmpdir(), "iflow-managed-merge-"));
+    roots.push(dir);
+    git(dir, "init");
+    git(dir, "config", "user.name", "test");
+    git(dir, "config", "user.email", "test@example.com");
+    git(dir, "config", "core.autocrlf", "false");
+    writeFileSync(path.join(dir, "AGENTS.md"), "base line\n", "utf8");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-m", "init");
+    return dir;
+  }
+
+  it("① AGENTS.md 仅有托管块差异 + 分支改同一文件：合并成功，内容完整，托管块仍在", async () => {
+    const repo = makeManagedRepo();
+    const agents = path.join(repo, "AGENTS.md");
+    const branch = "iflow/super/managed-only";
+
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(agents, "base line\nbranch addition\n", "utf8");
+    git(repo, "add", "AGENTS.md");
+    git(repo, "commit", "-m", "child change");
+    git(repo, "checkout", "-");
+
+    // 宿主写入托管块后不 stage / commit —— 正是形成自阻断的那份脏改动。
+    const injected = setManagedIndexBlock("base line\n", [INDEX_POINTER]);
+    writeFileSync(agents, injected, "utf8");
+
+    expect(await findManagedBlockOnlyPaths(repo, ["AGENTS.md"])).toEqual(["AGENTS.md"]);
+    const result = await mergeBranchWithManagedBlock({
+      repoRoot: repo,
+      branch,
+      managedOnlyPaths: ["AGENTS.md"],
+    });
+    expect(result.ok).toBe(true);
+
+    // 合并真的发生了：HEAD 与工作区都带上了分支内容。
+    expect(git(repo, "show", "HEAD:AGENTS.md")).toContain("branch addition");
+    const working = readFileSync(agents, "utf8");
+    expect(working).toContain("branch addition");
+    expect(working).toContain(INDEX_MANAGED_START);
+    expect(working).toContain(INDEX_POINTER);
+    // 回注后仍然只剩托管块差异（幂等，没有把托管块提交进分支）。
+    expect(await findManagedBlockOnlyPaths(repo, ["AGENTS.md"])).toEqual(["AGENTS.md"]);
+  });
+
+  it("② AGENTS.md 有用户手写改动 + 分支改同一文件：判定不收录，合并仍被拒绝", async () => {
+    const repo = makeManagedRepo();
+    const agents = path.join(repo, "AGENTS.md");
+    const branch = "iflow/super/user-edit";
+
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(agents, "base line\nbranch addition\n", "utf8");
+    git(repo, "add", "AGENTS.md");
+    git(repo, "commit", "-m", "child change");
+    git(repo, "checkout", "-");
+
+    const withUserEdit = setManagedIndexBlock("base line\nuser handwritten\n", [INDEX_POINTER]);
+    writeFileSync(agents, withUserEdit, "utf8");
+
+    // 剥离托管块后仍与 HEAD 不同 → 用户改动，绝不特殊对待。
+    expect(await findManagedBlockOnlyPaths(repo, ["AGENTS.md"])).toEqual([]);
+    const result = await mergeBranchWithManagedBlock({
+      repoRoot: repo,
+      branch,
+      managedOnlyPaths: [],
+    });
+    expect(result.ok).toBe(false);
+    // 用户原文（含手写行与托管块）逐字节保留。
+    expect(readFileSync(agents, "utf8")).toBe(withUserEdit);
+  });
+
+  it("③ 合并失败时原内容完整恢复，且不残留合并中间态", async () => {
+    const repo = makeManagedRepo();
+    const agents = path.join(repo, "AGENTS.md");
+    const branch = "iflow/super/conflict";
+
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(agents, "branch version\n", "utf8");
+    git(repo, "add", "AGENTS.md");
+    git(repo, "commit", "-m", "child conflict");
+    git(repo, "checkout", "-");
+    writeFileSync(agents, "main version\n", "utf8");
+    git(repo, "add", "AGENTS.md");
+    git(repo, "commit", "-m", "main conflict");
+
+    const original = setManagedIndexBlock("main version\n", [INDEX_POINTER]);
+    writeFileSync(agents, original, "utf8");
+    expect(await findManagedBlockOnlyPaths(repo, ["AGENTS.md"])).toEqual(["AGENTS.md"]);
+
+    const result = await mergeBranchWithManagedBlock({
+      repoRoot: repo,
+      branch,
+      managedOnlyPaths: ["AGENTS.md"],
+    });
+    expect(result.ok).toBe(false);
+
+    // 合并已 abort，但托管块原文也一字不改地写回来了。
+    expect(readFileSync(agents, "utf8")).toBe(original);
+    expect(existsSync(path.join(repo, ".git", "MERGE_HEAD"))).toBe(false);
+  });
+});
+
+describe("worktree · slash 回合任务的脏路径备份合并（真实 git）", () => {
+  let sharedBackupRoot: string;
+
+  beforeAll(() => {
+    sharedBackupRoot = mkdtempSync(path.join(tmpdir(), "iflow-merge-backup-"));
+    roots.push(sharedBackupRoot);
+    setMergeBackupRootForTests(() => sharedBackupRoot);
+  });
+
+  afterAll(() => {
+    setMergeBackupRootForTests(null);
+  });
+
+  /** 造一个「子分支改 a.txt，主工作区又手写了 a.txt」的仓库。 */
+  function makeOverlapRepo(conflictOnB = false): { repo: string; branch: string } {
+    const repo = makeRepo();
+    const branch = superBranchName("slash-overlap");
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(path.join(repo, "a.txt"), "child version\n", "utf8");
+    git(repo, "add", "a.txt");
+    git(repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "child edits a");
+    if (conflictOnB) {
+      writeFileSync(path.join(repo, "b.txt"), "child b\n", "utf8");
+      git(repo, "add", "b.txt");
+      git(repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "child edits b");
+    }
+    git(repo, "checkout", "-");
+    if (conflictOnB) {
+      writeFileSync(path.join(repo, "b.txt"), "main b\n", "utf8");
+      git(repo, "add", "b.txt");
+      git(repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "main edits b");
+    }
+    // 用户手写、未提交的改动，与子分支改动重叠。
+    writeFileSync(path.join(repo, "a.txt"), "user handwritten\n", "utf8");
+    return { repo, branch };
+  }
+
+  it("① slash 标记 + 主工作区重叠改动：备份后合并成功，用户改动可从备份找回", async () => {
+    const { repo, branch } = makeOverlapRepo();
+    const result = await mergeBranchWithDirtyBackups({
+      repoRoot: repo,
+      branch,
+      trackedPaths: ["a.txt"],
+      untrackedPaths: [],
+      managedOnlyPaths: [],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.backedUp).toContain("a.txt");
+    expect(existsSync(result.backupDir)).toBe(true);
+    expect(existsSync(path.join(result.backupDir, "iflow-merge-backup.json"))).toBe(true);
+    // 备份逐字节等于用户的手写原文。
+    expect(readFileSync(path.join(result.backupDir, "a.txt"))).toEqual(
+      Buffer.from("user handwritten\n"),
+    );
+    // 子分支的改动合进工作区；备份在仓库外，主工作区不留脏状态。
+    expect(readText(path.join(repo, "a.txt"))).toBe("child version\n");
+    expect(git(repo, "status", "--porcelain").trim()).toBe("");
+  });
+
+  it("② 合并失败：原内容逐字节恢复，仓库不留 MERGE_HEAD", async () => {
+    const { repo, branch } = makeOverlapRepo(true);
+    const result = await mergeBranchWithDirtyBackups({
+      repoRoot: repo,
+      branch,
+      trackedPaths: ["a.txt"],
+      untrackedPaths: [],
+      managedOnlyPaths: [],
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.restoreFailures).toEqual([]);
+    expect(readFileSync(path.join(repo, "a.txt"))).toEqual(Buffer.from("user handwritten\n"));
+    expect(existsSync(path.join(repo, ".git", "MERGE_HEAD"))).toBe(false);
+    // 备份保留下来供排查（失败也要能找回）。
+    expect(existsSync(path.join(result.backupDir, "a.txt"))).toBe(true);
+  });
+
+  it("③ 未跟踪同名文件也备份：分支新增同名文件不再被 git 拒绝", async () => {
+    const repo = makeRepo();
+    const branch = superBranchName("slash-add");
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(path.join(repo, "new.txt"), "child new\n", "utf8");
+    git(repo, "add", "new.txt");
+    git(repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "child adds new.txt");
+    git(repo, "checkout", "-");
+    writeFileSync(path.join(repo, "new.txt"), "user untracked\n", "utf8");
+    expect(await listUntrackedPaths(repo)).toContain("new.txt");
+
+    const result = await mergeBranchWithDirtyBackups({
+      repoRoot: repo,
+      branch,
+      trackedPaths: [],
+      untrackedPaths: ["new.txt"],
+      managedOnlyPaths: [],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(readFileSync(path.join(result.backupDir, "new.txt"))).toEqual(
+      Buffer.from("user untracked\n"),
+    );
+    expect(readText(path.join(repo, "new.txt"))).toBe("child new\n");
+  });
+
+  it("④ 备份命名确定、清单完整，最多保留 MAX_MERGE_BACKUPS 份", async () => {
+    const repo = makeRepo();
+    const branch = superBranchName("backup-prune");
+    const localRoot = mkdtempSync(path.join(tmpdir(), "iflow-merge-prune-"));
+    roots.push(localRoot);
+    let seq = 0;
+    const deps = {
+      now: () => 1_700_000_000_000 + seq,
+      suffix: () => "fixed",
+      // 不跑真实 merge：只验证备份目录的命名 / 清单 / 清理。
+      merge: async () => ({ ok: true as const }),
+    };
+    for (let i = 0; i < MAX_MERGE_BACKUPS + 2; i++) {
+      seq = i;
+      writeFileSync(path.join(repo, "a.txt"), `user ${i}\n`, "utf8");
+      const result = await mergeBranchWithDirtyBackups({
+        repoRoot: repo,
+        branch,
+        trackedPaths: ["a.txt"],
+        untrackedPaths: [],
+        managedOnlyPaths: [],
+        backupRoot: localRoot,
+        deps,
+      });
+      expect(result.ok).toBe(true);
+      if (i === 0 && result.ok) {
+        expect(result.backupDir).toBe(
+          path.join(
+            localRoot,
+            `${(1_700_000_000_000).toString(36)}-${sanitizeWorktreeName(branch)}-fixed`,
+          ),
+        );
+      }
+    }
+    const kept = readdirSync(localRoot, { withFileTypes: true }).filter(
+      (entry) => entry.isDirectory() && entry.name.includes("backup-prune"),
+    );
+    expect(kept).toHaveLength(MAX_MERGE_BACKUPS);
+  });
 });

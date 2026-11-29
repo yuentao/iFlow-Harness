@@ -8,6 +8,8 @@
  * this is a shortcut, not a whitelist.
  */
 
+import { normalizeBaseUrl } from "./url.js";
+
 export interface ProviderPreset {
   id: string;
   /** Brand name (same in every locale). */
@@ -88,9 +90,10 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
   },
 ];
 
-/** Trailing-slash and case-insensitive endpoint comparison. */
+/** Trailing-slash and case-insensitive endpoint comparison. Preset matching
+ * deliberately does NOT add a scheme (see shared/url.ts). */
 function normalizeEndpoint(value: string): string {
-  return value.trim().replace(/\/+$/, "").toLowerCase();
+  return normalizeBaseUrl(value).toLowerCase();
 }
 
 /** Resolve the preset an existing base URL belongs to (edit-flow guidance). */

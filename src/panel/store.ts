@@ -16,6 +16,7 @@ import type {
   ToolBlock,
 } from "../../shared/messages.js";
 import { initialSessionState } from "../../shared/messages.js";
+import { buildSnapshotMessage } from "./snapshot-builder.js";
 import {
   appendApprovalResolution,
   appendInjectedContext,
@@ -653,51 +654,27 @@ export class SessionStore {
     }
     this.onStateChange?.(this.state);
 
-    const blocks = this.state.blocks;
-    // Same array identity and monotonic growth — the reducer never removes
-    // blocks, and swaps (replaceState/replaceTranscript) change the identity.
-    const anchorIntact = this.syncedBlocks === blocks && blocks.length >= this.syncedLen;
-    const webviewSynced = this.syncedVersion > 0 && this.syncedVersion === this.blockVersion;
+    // Payload assembly (anchor classification + tail slicing + version-stamp
+    // semantics) is a pure function in snapshot-builder.ts; the version stamp,
+    // the post and the anchor write-back stay here — they are state mutations /
+    // side effects, not snapshot computation. Order matters: the stamp lands
+    // before the payload is built, and the message is posted before the
+    // anchors move, exactly as before the extraction.
     this.blockVersion++;
     this.state.blockVersion = this.blockVersion; // wire anchor stamp
-
-    if (anchorIntact && webviewSynced) {
-      // Incremental path: re-send the transcript tail [tailStart, end) — from
-      // the earliest block mutated since the last push (the reducer reports
-      // every mutation index, so mid-list tool updates stay incremental) —
-      // plus the small non-block metadata. Block objects travel by reference;
-      // `postMessage` serializes synchronously before we regain control (P-1:
-      // the unchanged prefix is never copied, neither host-side nor to the
-      // webview).
-      // A null `mutatedFrom` with a length drift means an untracked direct
-      // mutation of getState().blocks (nothing in the host does this today) —
-      // fall back to re-sending from the anchored tail block.
-      const tailStart = this.mutatedFrom ?? Math.max(0, this.syncedLen - 1);
-      // Runtime strip: Omit<…> is type-level only, a plain spread would
-      // smuggle the whole blocks array back into the patch payload.
-      const { blocks: _stripped, ...tail } = this.state;
-      this.post({
-        type: "blockPatch",
-        baseVersion: this.blockVersion - 1,
-        tailStart,
-        blocks: this.mutatedFrom !== null || blocks.length !== this.syncedLen ? blocks.slice(tailStart) : [],
-        tail,
-      });
-      this.syncedLen = blocks.length;
-      this.syncedVersion = this.blockVersion;
-    } else {
-      // Full path: one state-shell copy; blocks are carried by reference —
-      // the wire serialization happens inside `postMessage` (synchronous),
-      // so no `structuredClone` is needed here (P-1).
-      this.post({
-        type: "snapshot",
-        state: { ...this.state },
-        locale: this.language,
-      });
-      this.syncedBlocks = blocks;
-      this.syncedLen = blocks.length;
-      this.syncedVersion = this.blockVersion;
-    }
+    const built = buildSnapshotMessage({
+      state: this.state,
+      blockVersion: this.blockVersion,
+      syncedBlocks: this.syncedBlocks,
+      syncedLen: this.syncedLen,
+      syncedVersion: this.syncedVersion,
+      mutatedFrom: this.mutatedFrom,
+      language: this.language,
+    });
+    this.post(built.message);
+    this.syncedBlocks = built.syncedBlocks;
+    this.syncedLen = built.syncedLen;
+    this.syncedVersion = built.syncedVersion;
     this.mutatedFrom = null;
   }
 

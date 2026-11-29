@@ -12,11 +12,11 @@ import type { SessionUsageUi } from "../shared/messages.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * 面板在用户文本前注入看板快照（首轮也注入 —— 空看板的 `[子会话看板]`
+ * 面板在用户文本前注入看板快照（首轮也注入 —— 空看板的 `[child session board]`
  * 标记是主会话与子会话的角色信号）。断言用户文本时先把它剥掉。
  */
 function userText(raw: string): string {
-  if (!raw.startsWith("[子会话看板]")) return raw;
+  if (!raw.startsWith("[child session board]")) return raw;
   const split = raw.indexOf("\n\n");
   return split === -1 ? "" : raw.slice(split + 2).trim();
 }

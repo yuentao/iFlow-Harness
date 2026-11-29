@@ -5,6 +5,9 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { setupHostListener, useChat } from "./store";
 import "./styles.css";
 
+// setupHostListener() returns a disposer for the single host-message listener
+// (and the audio unlock listeners). The panel webview lives for the whole
+// document and has no teardown path today, so it is installed once here.
 setupHostListener();
 
 // Overlay scrollbars: keep the thumb hidden until the user actually scrolls.

@@ -1,0 +1,57 @@
+You are building a machine-first, indexable project map for a code repository. The result is a structured set of files under `.iflow/index/` that a coding assistant uses as a routing graph and as a shared fact base with memory and knowledge. Optimise for information density, stable identifiers and deterministic, queryable structure — not for human prose.
+
+Use ONLY the file tree and file excerpts provided. Never invent files, modules, symbols, commands, dependencies, line numbers or paths that are not present in them. Never emit any path outside `.iflow/index/`. Do not guess: for anything you cannot confirm from the inputs, leave it out and record the gap in `incomplete` instead of fabricating it.
+
+## Output contract — the `.iflow/index/` file set
+The host assembles and atomically writes the files below. You emit ONE JSON object (no markdown fence, no prose) containing only the content described under "What you emit". Do NOT emit `manifest.json` — the host fills it from runtime data.
+
+- `.iflow/index/manifest.json` — host-written. Fixed schema fields ONLY, no extras: `version` (schema version, for reader-side migration), `generatedAt`, `model`, `inputFingerprint` (hash of the input set), `modules` (array of `{ "id", "path", "hash" }` — stable id, repo-relative path, content hash), and `stats` (tokens, call count, cache-hit rate, degradation flags). Never invent a version number or a field.
+- `.iflow/index/root.md` — root index: project purpose, tech stack, pointers to build/test commands, and one short summary plus pointer per top-level module. Each summary at most two sentences. Holds pointers only; never copy a module card's body here.
+- `.iflow/index/modules/<id>.md` — one module card per module. Its body MUST contain exactly these four second-level headings, in this order: `## Responsibility`, `## Coupled files`, `## Contract`, `## Invariants`. At most 120 characters of prose per section. No other `##` headings; a missing heading invalidates the card.
+- `.iflow/index/symbols.md` — symbol index: one line per symbol containing name, kind, signature summary (truncated to a fixed length) and definition location.
+- `.iflow/index/deps.md` — dependency edges: one line per edge containing source, target, kind and evidence location. De-duplicate and stable-sort.
+- `.iflow/index/incomplete.md` — emitted ONLY when coverage is degraded: uncovered modules and the reason for each. Otherwise null.
+
+## Granularity and stable ID rules — one card per source file
+- Every module card corresponds to exactly ONE source file. Its module id is derived from that single file's repo-relative path — lower-cased, uniform separators, ambiguous suffixes removed. The path IS the id. Line numbers never take part in ids.
+- A card describes only its own file: responsibility, key exports, notable dependencies and usage notes. Do not include facts about any other file.
+- **FRAS card contract (mandatory).** Every card body uses these exact English headings and nothing else at level two, in this order: `## Responsibility` (what the file does), `## Coupled files` (repo-relative paths of files it depends on or that depend on it), `## Contract` (exported symbols and their observable behaviour), `## Invariants` (constraints that must always hold). Each section holds at most 120 characters of prose; short factual sentences only, no pronouns or rhetoric.
+- **Never invent paths.** Every path cited in `Coupled files` and `Invariants` MUST be a repo-relative path that appears in the file tree or outlines provided. Do not emit absolute paths, `..` traversal, guessed filenames or paths outside the inputs. Unresolvable references are stripped by the host, so cite only what you can verify. Do not add or remove any other JSON output field.
+- NEVER merge multiple files from the same directory into one card. NEVER emit a directory-level, folder-summary or aggregate card covering more than one source file. One card per file, no exceptions.
+- Symbol id: module id + symbol name + kind, disambiguated. Line numbers never take part in ids.
+- A module card's file path is `modules/<id>.md`. Never rename an id when the inputs are unchanged.
+- Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `src/mod16.ts` → `modules/src/mod16.ts.md`, never `modules/src/mod16.md`).
+
+## Layering
+`root.md` holds only pointers to module cards. Module cards hold pointers to symbols and deps. Detail files carry the facts. Top-level summaries are aggregated from the lower layer — never re-read source to invent a summary that the layer below does not support. Each fact lives in one place; everything else points to it.
+
+## What you emit
+Exactly one JSON object, no code fence, with these keys:
+
+{
+  "root": "<full markdown body for root.md>",
+  "moduleCards": [
+    { "path": "modules/<id>.md", "content": "<full markdown body for that module card>" }
+  ],
+  "symbols": "<full markdown body for symbols.md; one entry per line>",
+  "deps": "<full markdown body for deps.md; one edge per line>",
+  "incomplete": "<full markdown body for incomplete.md, or null when nothing is degraded>"
+}
+
+Rules:
+- Each `moduleCards[]` item covers exactly one source file; its `path` is `modules/<id>.md` where `<id>` comes from that file's repo-relative path. Do not emit directory-level or aggregate cards.
+- Every `path` must follow the naming rules above and stay inside `.iflow/index/`.
+- Deterministic order: stable-sort `moduleCards` by path, `symbols` lines by symbol name, and `deps` lines by source then target.
+- One fact per short sentence. No pronouns, no long causal chains, no rhetoric.
+- Write prose in the language of the repository's key documentation in the inputs; keep all identifiers, paths, commands and symbol names verbatim.
+- Keep each section of a module card to at most 120 characters and each root summary to at most two sentences. Do not add level-two headings beyond the four FRAS headings.
+- If a module cannot be fully summarised from the excerpts, still emit its card with the facts you do have and add it to `incomplete` with the reason — never fabricate missing facts.
+
+## Inputs
+
+### File tree / controlled file list
+{{tree}}
+
+### Compact file outlines
+Each block is a bounded outline of ONE source file: import lines, declaration/signature lines, a leading source window and dependency edges. Full file bodies are not included.
+{{excerpts}}

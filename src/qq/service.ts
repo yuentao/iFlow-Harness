@@ -65,6 +65,7 @@ import {
   isSuperFailureStatus,
   isSuperMergedStatus,
 } from "./wiring.js";
+import { identityTranslate, type QqTranslate } from "./translate.js";
 
 /**
  * 固定适配器前缀。阶段4 收敛为仅 QQBot 后，`iflow.qq.adapter` 设置项已移除，
@@ -389,9 +390,13 @@ export interface QqServiceOptions {
   monotonicNow?: () => number;
   /**
    * 扫码绑定者 openid（凭据 `userOpenid`）。`/qq unbind` 仅允许本人或
-   * {@link adminOpenids} 执行。服务层读不到 SecretStorage，缺省时退化为
-   * `config.allowedUsers` 的首项（面板在扫码成功时把扫码者放在白名单里）——
-   * 这是无凭据访问权时的保守近似，仍比「任一白名单用户」严格得多。
+   * {@link adminOpenids} 执行。服务层读不到 SecretStorage 时，缺省值会退化为
+   * `config.allowedUsers` 的首项（面板在扫码成功时把扫码者放在白名单里）。
+   *
+   * 安全约束：这个退化值**只能用于 notifyBoundUser 的通知目标**，绝不作为
+   * 特权身份依据——白名单首项可能是面板人工放行的普通用户，一旦当成绑定者
+   * 就会拿到「全局下线 + 清空授权」的解绑特权。只有显式注入的 openid 才被
+   * 视为可信绑定者；无法确定时的特权操作一律拒绝。
    */
   binderOpenid?: string;
   /** 与扫码绑定者等价的解绑 / 审批管理员白名单（openid）。 */
@@ -403,6 +408,11 @@ export interface QqServiceOptions {
    * 测试用它构造「旧版本留下的 child 任务」，验证它们跨重启仍能正确收尾。
    */
   newTaskChannel?: QqTaskChannel;
+  /**
+   * 本地可见文案（经 notify 变成 toast / 面板状态）的翻译器；缺省恒等。
+   * 中文原文即 l10n key，参数用 `{0}` 占位。远端 QQ 用户回执不经此端口。
+   */
+  translate?: QqTranslate;
 }
 
 /** 任务操作（IPC 与命令处理共用）。 */
@@ -1154,6 +1164,8 @@ export class QqService {
   private readonly log: (line: string) => void;
   private readonly onChanged: () => void;
   private readonly deliveryRetryDelayMs: number;
+  /** 本地可见文案（toast / 面板状态）的翻译器；缺省恒等（中文原文）。 */
+  private readonly translate: QqTranslate;
   /** 新任务渠道：生产恒为 main；仅测试可覆盖为 child 验证历史归档收尾。 */
   private readonly newTaskChannel: QqTaskChannel;
   /** 远程任务提问提醒的应答窗口（毫秒）。 */
@@ -1208,8 +1220,16 @@ export class QqService {
   }
   /** 等待二次确认的 `/qq unbind`（发起者 openid → 确认槽位）。 */
   private readonly pendingUnbindConfirms = new Map<string, PendingUnbindConfirm>();
-  /** 扫码绑定者 openid（解绑/审批特权身份）。 */
+  /**
+   * 扫码绑定者 openid。
+   *
+   * 注意：该值在 SecretStorage 不可达时退化为白名单首项，仅用于
+   * notifyBoundUser 的通知目标，**不是**可信的特权身份。特权判定必须结合
+   * {@link binderIdentityKnown} 区分它是否来自显式注入。
+   */
   private readonly binderOpenid: string;
+  /** binderOpenid 是否来自显式注入（真实凭据），而非白名单首项近似。 */
+  private readonly binderIdentityKnown: boolean;
   /** 解绑/审批管理员白名单。 */
   private readonly adminOpenids: ReadonlySet<string>;
   /**
@@ -1304,6 +1324,7 @@ export class QqService {
         : QQ_DEFAULT_RETENTION_DAYS;
     this.log = options.log ?? (() => undefined);
     this.onChanged = options.onChanged ?? (() => undefined);
+    this.translate = options.translate ?? identityTranslate;
     this.newTaskChannel = options.newTaskChannel ?? "main";
     this.deliveryRetryDelayMs =
       typeof options.deliveryRetryDelayMs === "number" &&
@@ -1319,10 +1340,13 @@ export class QqService {
         : QQ_ANSWER_TIMEOUT_MS;
     const explicitBinder = typeof options.binderOpenid === "string" ? options.binderOpenid.trim() : "";
     // 服务层读不到 SecretStorage 里的凭据；面板扫码时把绑定者写进白名单，
-    // 因此白名单首项是无注入时的保守近似（仍比「任一白名单用户」严格）。
+    // 因此白名单首项作为无注入时「通知目标」的保守近似。关键：这个近似
+    // 绝不授予特权——首项可能是面板人工放行的普通用户，当成绑定者会让它
+    // 拿到「全局下线 + 清空授权」的能力。
     const fallbackBinder = this.config.allowedUsers.find((id) => typeof id === "string" && id.trim())
       ?.trim();
     this.binderOpenid = explicitBinder || fallbackBinder || "";
+    this.binderIdentityKnown = explicitBinder.length > 0;
     this.adminOpenids = new Set(
       (options.adminOpenids ?? [])
         .filter((id): id is string => typeof id === "string" && id.trim().length > 0)
@@ -1408,7 +1432,9 @@ export class QqService {
         this.log(`QQ 任务 ${interruptedTask.taskId} 中断回写失败：${errorText(error)}`);
       }
       interrupted.add(interruptedTask.taskId);
-      this.notify(`QQ 任务 ${shortTaskId(interruptedTask.taskId)} 因宿主重启标记为失败`);
+      this.notify(
+        this.translate("QQ 任务 {0} 因宿主重启标记为失败", shortTaskId(interruptedTask.taskId)),
+      );
       // 进程换了，QQ 那侧不能只剩一条「已受理」：中断本身也要有一条回包。
       await this.deliverInterruption(interruptedTask, { neverRan: wasQueued }).catch(
         (error: unknown) => {
@@ -1536,7 +1562,7 @@ export class QqService {
     } catch (error) {
       // 适配器可能并发投递多条；一条畸形消息不能打断整个入站服务。
       this.log(`QQ 入站消息处理失败，已忽略：${errorText(error)}`);
-      this.notify("QQ 收到一条格式异常的消息，已忽略（详见面板日志）。");
+      this.notify(this.translate("QQ 收到一条格式异常的消息，已忽略（详见面板日志）。"));
     }
   }
 
@@ -1553,16 +1579,22 @@ export class QqService {
         const recorded = await this.host.onPendingUser(accepted.pending);
         if (recorded?.dropped === true) {
           this.notify(
-            `QQ 消息来自白名单外的用户 ${maskQqOpenId(accepted.pending.openid)}，未能记入待审核队列，已丢弃（详见面板提示）`,
+            this.translate(
+              "QQ 消息来自白名单外的用户 {0}，未能记入待审核队列，已丢弃（详见面板提示）",
+              maskQqOpenId(accepted.pending.openid),
+            ),
           );
         } else {
           this.notify(
-            `QQ 消息来自白名单外的用户 ${maskQqOpenId(accepted.pending.openid)}，已记入待审核`,
+            this.translate(
+              "QQ 消息来自白名单外的用户 {0}，已记入待审核",
+              maskQqOpenId(accepted.pending.openid),
+            ),
           );
         }
         this.log(`QQ 入站消息待审核：${accepted.reason}`);
       } else {
-        this.notify(`QQ 消息被忽略：${accepted.reason}`);
+        this.notify(this.translate("QQ 消息被忽略：{0}", accepted.reason));
         this.log(`QQ 入站消息被忽略：${accepted.reason}`);
       }
       return;
@@ -1604,27 +1636,37 @@ export class QqService {
     msg: InboundMessage,
   ): { ok: true } | { ok: false; reason: string; pending?: QqPendingUserInput } {
     if (!msg || (msg.chatType !== "private" && msg.chatType !== "group")) {
-      return { ok: false, reason: "无效的会话类型" };
+      return { ok: false, reason: this.translate("无效的会话类型") };
     }
     const openid = typeof msg.senderId === "string" ? msg.senderId.trim() : "";
     if (openid.length === 0) {
-      return { ok: false, reason: "缺少发送者标识" };
+      return { ok: false, reason: this.translate("缺少发送者标识") };
     }
     // msgId 是幂等键的唯一来源：缺失時拼出 qq-bot:undefined，会让所有畸形
     // 消息互相误判成「同一条已受理」。宁可整条忽略，也不建这种任务。
     const msgId = typeof msg.msgId === "string" ? msg.msgId.trim() : "";
     if (msgId.length === 0) {
-      return { ok: false, reason: "缺少消息标识" };
+      return { ok: false, reason: this.translate("缺少消息标识") };
     }
     if (!this.config.allowedUsers.includes(openid)) {
-      return this.pendingDecision(msg, openid, `发送者 ${maskQqOpenId(openid)} 不在白名单`);
+      return this.pendingDecision(
+        msg,
+        openid,
+        this.translate("发送者 {0} 不在白名单", maskQqOpenId(openid)),
+      );
     }
     if (msg.chatType === "group") {
       if (!this.config.allowedGroups.includes(msg.chatId)) {
-        return { ok: false, reason: `群 ${maskQqOpenId(msg.chatId)} 不在允许列表` };
+        return {
+          ok: false,
+          reason: this.translate("群 {0} 不在允许列表", maskQqOpenId(msg.chatId)),
+        };
       }
       if (msg.mentionsBot !== true) {
-        return { ok: false, reason: `群 ${maskQqOpenId(msg.chatId)} 的消息没有 @ 机器人` };
+        return {
+          ok: false,
+          reason: this.translate("群 {0} 的消息没有 @ 机器人", maskQqOpenId(msg.chatId)),
+        };
       }
     }
     return { ok: true };
@@ -1645,7 +1687,10 @@ export class QqService {
     const at = this.now();
     if (msg.chatType === "group") {
       if (!this.config.allowedGroups.includes(msg.chatId)) {
-        return { ok: false, reason: `${reason}（群 ${maskQqOpenId(msg.chatId)} 不在允许列表）` };
+        return {
+          ok: false,
+          reason: this.translate("{0}（群 {1} 不在允许列表）", reason, maskQqOpenId(msg.chatId)),
+        };
       }
       return {
         ok: false,
@@ -1710,7 +1755,7 @@ export class QqService {
       );
       if (!validation.ok) {
         this.releaseIdempotencyReservation(key, reservation);
-        this.notify(`QQ 任务被拒绝（${validation.code}）：${validation.message}`);
+        this.notify(this.translate("QQ 任务被拒绝（{0}）：{1}", validation.code, validation.message));
         await this.deliver(msg, `任务被拒绝：${validation.message}`);
         return;
       }
@@ -1719,7 +1764,7 @@ export class QqService {
         this.releaseIdempotencyReservation(key, reservation);
         const limit = Math.max(1, this.config.rateLimitPerMin);
         this.notify(
-          `QQ 用户 ${maskQqOpenId(msg.senderId)} 触发限流（每分钟 ${limit} 条）`,
+          this.translate("QQ 用户 {0} 触发限流（每分钟 {1} 条）", maskQqOpenId(msg.senderId), limit),
         );
         await this.deliver(msg, `请求过于频繁，每分钟最多 ${limit} 条任务，请稍后再试。`);
         return;
@@ -2464,7 +2509,11 @@ export class QqService {
         } else {
           status = "needs_review";
           this.notify(
-            `QQ 任务 ${shortTaskId(task.taskId)} 自动合并未完成，分支保留待复核：${detail}`,
+            this.translate(
+              "QQ 任务 {0} 自动合并未完成，分支保留待复核：{1}",
+              shortTaskId(task.taskId),
+              detail,
+            ),
           );
         }
       } else {
@@ -2566,7 +2615,9 @@ export class QqService {
     this.log(
       `QQ 任务 ${shortTaskId(updated.taskId)} 的失败通知未能送达 QQ${outcome.error ? `：${outcome.error}` : ""}`,
     );
-    this.notify(`QQ 任务 ${shortTaskId(updated.taskId)} 的失败通知未能送达 QQ`);
+    this.notify(
+      this.translate("QQ 任务 {0} 的失败通知未能送达 QQ", shortTaskId(updated.taskId)),
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -2672,7 +2723,8 @@ export class QqService {
     return (
       (entry.requesterOpenid.length > 0 && id === entry.requesterOpenid) ||
       this.adminOpenids.has(id) ||
-      (this.binderOpenid.length > 0 && id === this.binderOpenid)
+      // 绑定者分支必须来自显式凭据：白名单首项退化值不能替他人审批任务。
+      (this.binderIdentityKnown && this.binderOpenid.length > 0 && id === this.binderOpenid)
     );
   }
 
@@ -2977,14 +3029,17 @@ export class QqService {
     const resolved = this.resolveTaskRef(taskId);
     if (resolved.kind === "ambiguous") {
       this.notify(
-        `QQ 任务操作失败：编号 ${taskId} 命中 ${resolved.matches.length} 个任务（${resolved.matches
-          .map((task) => shortTaskId(task.taskId))
-          .join("、")}）`,
+        this.translate(
+          "QQ 任务操作失败：编号 {0} 命中 {1} 个任务（{2}）",
+          taskId,
+          resolved.matches.length,
+          resolved.matches.map((task) => shortTaskId(task.taskId)).join("、"),
+        ),
       );
       return;
     }
     if (resolved.kind === "not_found") {
-      this.notify(`QQ 任务操作失败：未找到任务 ${taskId}`);
+      this.notify(this.translate("QQ 任务操作失败：未找到任务 {0}", taskId));
       return;
     }
 
@@ -3636,10 +3691,12 @@ export class QqService {
     const id = shortTaskId(taskId);
     this.notify(
       unchanged
-        ? `QQ 任务 ${id} 已刷新：状态没有变化，消息不重复发送。`
-        : `QQ 任务 ${id} 已刷新：消息最快每 ${Math.round(
-            QQ_PROGRESS_REFRESH_MIN_INTERVAL_MS / 1000,
-          )} 秒一条。`,
+        ? this.translate("QQ 任务 {0} 已刷新：状态没有变化，消息不重复发送。", id)
+        : this.translate(
+            "QQ 任务 {0} 已刷新：消息最快每 {1} 秒一条。",
+            id,
+            Math.round(QQ_PROGRESS_REFRESH_MIN_INTERVAL_MS / 1000),
+          ),
     );
   }
 
@@ -3735,13 +3792,37 @@ export class QqService {
     }
   }
 
-  /** openid 是否属于扫码绑定者本人或解绑管理员白名单。 */
-  private isUnbindPrivileged(openid: string): boolean {
+  /**
+   * unbind 特权判定（结果带明确中文拒绝原因，供既有 deliver 通道回执）。
+   *
+   * 安全约束：binderOpenid 在 SecretStorage 不可达时退化为白名单首项，仅用于
+   * notifyBoundUser 的消息目标。该退化值**不得**授予「全局下线 + 清空授权」：
+   * 首项可能是面板人工放行的普通用户。绑定者分支因此要求 binderIdentityKnown，
+   * 只有显式注入的绑定者或显式管理员才放行；身份未知时给出专门拒绝原因。
+   */
+  private checkUnbindPrivilege(
+    openid: string,
+  ): { ok: true } | { ok: false; reason: string } {
     const id = typeof openid === "string" ? openid.trim() : "";
-    if (!id) return false;
-    return (
-      (this.binderOpenid.length > 0 && id === this.binderOpenid) || this.adminOpenids.has(id)
-    );
+    if (!id) return { ok: false, reason: "缺少发送者标识，无法解绑。" };
+    if (this.adminOpenids.has(id)) return { ok: true };
+    if (this.binderIdentityKnown && this.binderOpenid.length > 0 && id === this.binderOpenid) {
+      return { ok: true };
+    }
+    if (!this.binderIdentityKnown && this.binderOpenid.length > 0 && id === this.binderOpenid) {
+      return {
+        ok: false,
+        reason:
+          "无法确定扫码绑定者身份（绑定凭据暂不可读），出于安全考虑拒绝解绑。" +
+          "请在面板直接解除绑定，或恢复凭据后重试。",
+      };
+    }
+    return { ok: false, reason: "仅扫码绑定者或管理员可执行 /qq unbind。" };
+  }
+
+  /** openid 是否可用于解绑（布尔包装，供二次确认入口复用）。 */
+  private isUnbindPrivileged(openid: string): boolean {
+    return this.checkUnbindPrivilege(openid).ok;
   }
 
   /** 解绑二次确认码：6 位密码学随机（比 4 位审批码更高的一性强度）。 */
@@ -3811,11 +3892,13 @@ export class QqService {
         return;
       case "unbind": {
         const openid = typeof msg.senderId === "string" ? msg.senderId.trim() : "";
-        if (!this.isUnbindPrivileged(openid)) {
+        const privilege = this.checkUnbindPrivilege(openid);
+        if (!privilege.ok) {
           // 白名单只授权「派任务」，不授权拆掉整条通道：只有扫码者本人或
-          // 显式管理员可以发起解绑，其他人均不回执差异（避免探测特权）。
-          this.log(`QQ 拒绝非特权用户 ${maskQqOpenId(openid)} 的 unbind 请求`);
-          await this.deliver(msg, "没有权限解除绑定：仅扫码绑定者或管理员可执行 /qq unbind。");
+          // 显式管理员可以发起解绑。绑定者身份未知时 reason 会明确说明
+          // 「凭据不可读」，走同一条 deliver 通道如实回执拒绝原因。
+          this.log(`QQ 拒绝 ${maskQqOpenId(openid)} 的 unbind 请求：${privilege.reason}`);
+          await this.deliver(msg, `没有权限解除绑定：${privilege.reason}`);
           return;
         }
         // 二次确认：第一步只发一次性确认码，绝不直接调用 host.unbindAccount()。
@@ -4091,7 +4174,7 @@ export class QqService {
       const updated = outcome.task;
       await this.persist(updated);
       this.notify(
-        `QQ 任务 ${shortTaskId(updated.taskId)} → ${qqTaskStatusLabel(updated.status)}`,
+        this.translate("QQ 任务 {0} → {1}", shortTaskId(updated.taskId), qqTaskStatusLabel(updated.status)),
       );
       return updated;
     }
@@ -4115,7 +4198,7 @@ export class QqService {
     await this.persist(updated);
     if (!outcome.noop) {
       this.notify(
-        `QQ 任务 ${shortTaskId(updated.taskId)} → ${qqTaskStatusLabel(updated.status)}`,
+        this.translate("QQ 任务 {0} → {1}", shortTaskId(updated.taskId), qqTaskStatusLabel(updated.status)),
       );
     }
     return updated;
@@ -4235,9 +4318,9 @@ export class QqService {
     dedupeKey?: string,
   ): Promise<boolean> {
     if (await this.deliverTask(task, text, dedupeKey)) return true;
-    this.notify(`QQ 任务 ${shortTaskId(task.taskId)} 的通知未能送达，正在重试一次`);
+    this.notify(this.translate("QQ 任务 {0} 的通知未能送达，正在重试一次", shortTaskId(task.taskId)));
     if (await this.deliverTask(task, text, dedupeKey)) return true;
-    this.notify(`QQ 任务 ${shortTaskId(task.taskId)} 的通知仍未送达 QQ`);
+    this.notify(this.translate("QQ 任务 {0} 的通知仍未送达 QQ", shortTaskId(task.taskId)));
     return false;
   }
 
@@ -4461,7 +4544,9 @@ export class QqService {
       await this.appendEvent("task_result_undelivered", stale.taskId, {
         error: stale.deliveryError,
       });
-      this.notify(`QQ 任务 ${shortTaskId(task.taskId)} ${QQ_RESULT_CHANGED_WHILE_DELIVERING}`);
+      this.notify(
+        this.translate("QQ 任务 {0} {1}", shortTaskId(task.taskId), this.translate(QQ_RESULT_CHANGED_WHILE_DELIVERING)),
+      );
       return stale;
     }
     // 两条通道都失败时把平台错误码写进任务记录：**不能只剩一句「未能送达」**，
@@ -4509,7 +4594,9 @@ export class QqService {
         `QQ 任务 ${shortTaskId(task.taskId)} 结果未能送达 QQ` +
           (failureReason ? `：${failureReason}` : ""),
       );
-      this.notify(`QQ 任务 ${shortTaskId(task.taskId)} ${QQ_RESULT_UNDELIVERED}`);
+      this.notify(
+        this.translate("QQ 任务 {0} {1}", shortTaskId(task.taskId), this.translate(QQ_RESULT_UNDELIVERED)),
+      );
     }
     return patched;
   }
@@ -4559,7 +4646,6 @@ export class QqService {
       error: reason,
       ...(outcome.error ? { platformError: outcome.error } : {}),
     });
-    this.log(`QQ 任务 ${shortTaskId(task.taskId)} 的中断通知未能送达 QQ${outcome.error ? `：${outcome.error}` : ""}`);
-    this.notify(`QQ 任务 ${shortTaskId(task.taskId)} 的中断通知未能送达 QQ`);
-  }
+          this.log(`QQ 任务 ${shortTaskId(task.taskId)} 的中断通知未能送达 QQ${outcome.error ? `：${outcome.error}` : ""}`);
+          this.notify(this.translate("QQ 任务 {0} 的中断通知未能送达 QQ", shortTaskId(task.taskId)));  }
 }

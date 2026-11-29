@@ -189,7 +189,7 @@ describe("超流体汇报 · 归属与投递时机", () => {
     calls = [];
     toasts = [];
     manager = makeManager([child()]);
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     p.ensureClient = async () => ({});
     p.promptWithRetry = vi.fn(
       (_c: unknown, _s: string, prompt: Array<{ type: string; text?: string }>) =>

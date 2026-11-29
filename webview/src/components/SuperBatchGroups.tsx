@@ -28,7 +28,7 @@ import type {
   SuperBoardUsage,
   SuperBoardWave,
 } from "../../../shared/super-board";
-import { ICON_INLINE, Chip, DisclosureButton } from "./ui";
+import { ICON_INLINE, Chip, DisclosureButton, EmptyState } from "./ui";
 import { t } from "../i18n";
 
 /** HH:MM:SS。与 SuperAgentBoard 内同款格式化，仅用于 tooltip / 行内区间。 */
@@ -191,11 +191,7 @@ export function SuperBatchGroups({
   };
 
   if (groups.length === 0) {
-    return (
-      <div className="px-2 py-3 text-ui-caption text-muted-foreground">
-        {t("暂无运行组")}
-      </div>
-    );
+    return <EmptyState>{t("暂无运行组")}</EmptyState>;
   }
 
   return (

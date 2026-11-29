@@ -22,6 +22,7 @@
  * 校验、不再参与启动门控。
  */
 
+import { l10n } from "vscode";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
   normalizeQqAllowEntries,
@@ -314,8 +315,9 @@ export function validateQqConfig(
     issues.push({
       severity: "warning",
       code: "allowlist_empty",
-      message:
+      message: l10n.t(
         "已启用 QQ 通道，但用户白名单与群白名单都为空：任何人都无法派发任务，只会收到待审核记录；扫码绑定会自动加入扫码者，其余人可在面板里审核放行。",
+      ),
     });
   }
 
@@ -325,7 +327,7 @@ export function validateQqConfig(
     issues.push({
       severity: "warning",
       code: "workspace_relative",
-      message: `workspace 不是绝对路径（${workspace}）：远程任务的工作目录无法可靠定位。`,
+      message: l10n.t("workspace 不是绝对路径（{0}）：远程任务的工作目录无法可靠定位。", workspace),
     });
   }
   if (
@@ -337,7 +339,7 @@ export function validateQqConfig(
     issues.push({
       severity: "error",
       code: "workspace_not_in_roots",
-      message: `workspace 不在当前工作区目录列表内（${workspace}）：远程任务无法在该目录启动。`,
+      message: l10n.t("workspace 不在当前工作区目录列表内（{0}）：远程任务无法在该目录启动。", workspace),
     });
   }
 
@@ -346,7 +348,7 @@ export function validateQqConfig(
     issues.push({
       severity: "warning",
       code: "trusted_policy",
-      message: "remotePolicy=trusted 表示远程任务免确认执行（审批不再拦路），风险自负。",
+      message: l10n.t("remotePolicy=trusted 表示远程任务免确认执行（审批不再拦路），风险自负。"),
     });
   }
 
@@ -413,7 +415,7 @@ export function checkQqStartupGate(
     issues.push({
       severity: "error",
       code: "workspace_not_active_root",
-      message: "QQ 任务暂只支持当前工作区，请改为当前工作区根或清空该设置",
+      message: l10n.t("QQ 任务暂只支持当前工作区，请改为当前工作区根或清空该设置"),
     });
   }
 

@@ -51,6 +51,7 @@ const completionMock = vi.hoisted(() => {
       timeoutMs: number;
       idleMs: number;
       signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void };
+      extraBody?: Record<string, unknown>;
     }>;
     next: () => Promise<CompletionResult>;
   } = { calls: [], next: () => Promise.resolve({ text: "", reason: "failed" }) };
@@ -64,9 +65,10 @@ const completionMock = vi.hoisted(() => {
         timeoutMs: number;
         idleMs: number;
         signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void };
+        extraBody?: Record<string, unknown>;
       },
     ) => {
-      state.calls.push({ model, prompt, timeoutMs: opts.timeoutMs, idleMs: opts.idleMs, signal: opts.signal });
+      state.calls.push({ model, prompt, timeoutMs: opts.timeoutMs, idleMs: opts.idleMs, signal: opts.signal, extraBody: opts.extraBody });
       const pending = state.next();
       // Mirror the real module: an onAbort hook receives a synchronous
       // settle-canceller, so a user cancel releases the panel lane at once.
@@ -578,6 +580,45 @@ describe("ChatPanel merged turn-end follow-up (one gateway call)", () => {
     expect(p.titledSessionIds.has(SESSION_ID)).toBe(true);
   });
 
+  it("retries once when a Chinese request gets an English title", async () => {
+    queueSequence([
+      { text: JSON.stringify({ title: "Refactor login and add tests" }), reason: "complete" },
+      { text: JSON.stringify({ title: "登录改用 PKCE" }), reason: "complete" },
+    ]);
+    await p.runTurnFollowup(SESSION_ID, { allowTitle: true, conversationTasks: false });
+
+    expect(completionMock.state.calls).toHaveLength(2);
+    expect(completionMock.state.calls[1]?.prompt).toContain("CRITICAL — OUTPUT LANGUAGE");
+    expect(completionMock.state.calls[1]?.prompt).toContain("Do NOT use English");
+    expect(p.store.getState().sessions[0]?.label).toBe("登录改用 PKCE");
+    const lines = (panel as unknown as { log: { lines: { message: string }[] } }).log.lines;
+    expect(lines.some((line) => line.message.includes("retrying once"))).toBe(true);
+  });
+
+  it("falls back to the mechanical label after a second English title, with no third call", async () => {
+    queueSequence([
+      { text: JSON.stringify({ title: "Refactor login" }), reason: "complete" },
+      { text: JSON.stringify({ title: "Use PKCE for login flow" }), reason: "complete" },
+    ]);
+    await p.runTurnFollowup(SESSION_ID, { allowTitle: true, conversationTasks: false });
+
+    expect(completionMock.state.calls).toHaveLength(2);
+    expect(p.store.getState().sessions[0]?.label).toBe(clampSessionLabel(FIRST_REQUEST));
+    const lines = (panel as unknown as { log: { lines: { message: string }[] } }).log.lines;
+    expect(lines.some((line) => line.message.includes("no third model call"))).toBe(true);
+  });
+
+  it("does not retry when the generated title already carries Chinese", async () => {
+    queueSequence([
+      { text: JSON.stringify({ title: "登录改用 PKCE" }), reason: "complete" },
+      { text: JSON.stringify({ title: "should not be requested" }), reason: "complete" },
+    ]);
+    await p.runTurnFollowup(SESSION_ID, { allowTitle: true, conversationTasks: false });
+
+    expect(completionMock.state.calls).toHaveLength(1);
+    expect(p.store.getState().sessions[0]?.label).toBe("登录改用 PKCE");
+  });
+
   it("asks for exactly the enabled tasks", async () => {
     setConfigOverrides({
       checkpoints: false,
@@ -880,25 +921,25 @@ describe("prompt templates (prompts/)", () => {
     // 改为细化单层拆解 + 子会话用 in-process `task` 做只读探查。两份 prompt
     // 都必须写明，防止后续 agent 误以为嵌套是遗漏而重新实现。
     const text = readFileSync(path.join(here, "..", "prompts", "system-prompt.md"), "utf8");
-    expect(text).toContain("## 只做单层拆解（single-level，刻意为之）");
-    expect(text).toContain("这是刻意设计，不是遗漏");
-    expect(text).toContain("递归合并的拓扑序可能丢失孙会话改动");
-    expect(text).toContain("worktree 只含已提交内容，嵌套的额外收益有限");
-    expect(text).toContain("免确认且能跑真实 shell");
-    expect(text).toContain("**禁止让子会话再派发 super-agent**");
-    expect(text).toContain("主会话是唯一的派发者");
-    expect(text).toContain("每个子会话职责单一，任务描述自包含");
-    expect(text).toContain("看不到主工作区的未提交改动，也看不到彼此的工作");
-    expect(text).toContain("优先用 CLI 进程内 `task` 子代理做只读探查");
+    expect(text).toContain("## Single-level decomposition only");
+    expect(text).toContain("deliberate, not an oversight");
+    expect(text).toContain("recursive merge topological order can lose changes from grandchild sessions");
+    expect(text).toContain("a worktree contains only committed content, so nesting offers limited additional benefit");
+    expect(text).toContain("child sessions run without approval and can execute real shell commands");
+    expect(text).toContain("**Do not let child sessions dispatch `super-agent` themselves**");
+    expect(text).toContain("the main session is the only dispatcher");
+    expect(text).toContain("each child session owns a single responsibility and its task description is self-contained");
+    expect(text).toContain("cannot see the main workspace's uncommitted changes or other child sessions' work");
+    expect(text).toContain("in-process `task` subagent for read-only probing");
 
     const brief = readFileSync(path.join(here, "..", "prompts", "super-agent-task.md"), "utf8");
-    expect(brief).toContain("## 单层拆解与只读探查（single-level decomposition）");
-    expect(brief).toContain("每个子会话职责单一，任务描述自包含");
-    expect(brief).toContain("看不到主工作区的未提交改动，也看不到其它子会话的工作");
-    expect(brief).toContain("优先用 CLI 进程内的 `task` 子代理做只读探查");
-    expect(brief).toContain("**禁止嵌套派发**");
-    expect(brief).toContain("本设计刻意只保留「主会话 → 子会话」一层");
-    expect(brief).toContain("递归合并的拓扑序可能丢失孙会话的改动");
+    expect(brief).toContain("## Single-level decomposition and read-only probing");
+    expect(brief).toContain("each child session owns a single responsibility and its task description is self-contained");
+    expect(brief).toContain("cannot see the main workspace's uncommitted changes or other child sessions' work");
+    expect(brief).toContain("in-process `task` subagent for read-only probing");
+    expect(brief).toContain("**No nested dispatch**");
+    expect(brief).toContain('only the "main session → child session" layer');
+    expect(brief).toContain("Recursive merge topological order can lose grandchild sessions' changes");
   });
 
   it("keeps the child-session concurrency limit configurable instead of hard-coding 4", () => {
@@ -981,6 +1022,32 @@ describe("prompt templates (prompts/)", () => {
     expect(text).toContain("not a failed child session");
     // interrupted 不算失败，不自动 retry。
     expect(text).toContain("is **not** a failure — do not auto-retry it unless the user asks");
+  });
+
+  it("keeps global instructions out of project memory files (AGENTS.md /init leak)", () => {
+    // 2026-11-30 实测缺陷：新版 `/init` 派子会话写项目 AGENTS.md 时，把注入到
+    // 子会话上下文的全局记忆（~/.iflow/AGENTS.md）整段抄进了项目文件。主会话的
+    // `/init` 指引、任务书模板与子会话通用提示词都必须显式禁止，且本仓库的
+    // AGENTS.md 不得残留跨项目偏好章节。
+    const main = readFileSync(path.join(here, "..", "prompts", "system-prompt.md"), "utf8");
+    const child = readFileSync(path.join(here, "..", "prompts", "system-prompt-child.md"), "utf8");
+    for (const text of [main, child]) {
+      expect(text).toContain(
+        "facts supported by evidence inside this repository and belonging to this project alone",
+      );
+      expect(text).toContain("Never copy global prompts, global memory entries, user preferences");
+      expect(text).toContain("cross-project conventions");
+      expect(text).toContain("If you are unsure whether an item is project-specific, leave it out");
+    }
+    // /init 专节与任务书模板各自也要带上约束：子会话看不到主会话对话。
+    expect(main).toContain("Project scope only — never copy global instructions into the project memory file");
+    expect(main).toContain("Project scope only: write only facts supported by this repository's own files");
+
+    const agents = readFileSync(path.join(here, "..", "AGENTS.md"), "utf8");
+    expect(agents).not.toContain("用户偏好与协作纪律");
+    expect(agents).not.toContain("跨项目记忆条目");
+    expect(agents).not.toContain("RTX 5070 Ti");
+    expect(agents).not.toContain("Invoke-WebRequest");
   });
 
   it("fills every placeholder in the assembled prompts", () => {
@@ -1260,5 +1327,70 @@ describe("ChatPanel L2 语义合并 (suggestMemoryMerges)", () => {
     const warns = internals(panel).log.lines.filter((line) => line.level === "warn");
     expect(warns.some((line) => line.message.includes("第 1/3 批"))).toBe(true);
     expect(warns.some((line) => line.message.includes("1/3 批调用失败"))).toBe(true);
+  });
+});
+
+// --- shared disable-thinking capability at every internal call site -----------
+
+describe("internal call sites share the disable-thinking capability", () => {
+  type CallSiteInternals = {
+    runInternalPrompt: (text: string) => Promise<string | null>;
+    enhancePrompt: (requestId: number, text: string) => Promise<void>;
+    suggestMemoryMerges: (facts: string[]) => Promise<unknown>;
+    runKnowledgePrompt: (text: string) => Promise<string | null>;
+    generateAsset: (
+      requestId: number,
+      kind: "command" | "agent" | "skill",
+      name: string,
+      requirement: string,
+    ) => Promise<void>;
+  };
+  const sites = (panel: ChatPanel) => panel as unknown as CallSiteInternals;
+
+  let panel: ChatPanel;
+  let storageDir: string;
+
+  beforeEach(async () => {
+    completionMock.state.calls = [];
+    queueCompletion({ text: "", reason: "failed" });
+    storageDir = await mkdtemp(path.join(os.tmpdir(), "iflow-disable-thinking-sites-"));
+    panel = makePanel(storageDir).panel;
+  });
+
+  afterEach(async () => {
+    await panel.dispose();
+    await rm(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+
+  const expectThinkingDisabled = () => {
+    expect(completionMock.state.calls.length).toBeGreaterThan(0);
+    for (const call of completionMock.state.calls) {
+      expect(call.extraBody).toEqual({ thinking: { type: "disabled" } });
+    }
+  };
+
+  it("runInternalPrompt (enhance / title / followup / memory extract / metadata leaf)", async () => {
+    await sites(panel).runInternalPrompt("rewrite this");
+    expectThinkingDisabled();
+  });
+
+  it("enhancePrompt", async () => {
+    await sites(panel).enhancePrompt(1, "帮我写一个周报模板");
+    expectThinkingDisabled();
+  });
+
+  it("suggestMemoryMerges (L2 curation)", async () => {
+    await sites(panel).suggestMemoryMerges(["回答使用中文", "回复统一中文"]);
+    expectThinkingDisabled();
+  });
+
+  it("runKnowledgePrompt (knowledge index refresh)", async () => {
+    await sites(panel).runKnowledgePrompt("summarise the project");
+    expectThinkingDisabled();
+  });
+
+  it("generateAsset (draft)", async () => {
+    await sites(panel).generateAsset(7, "command", "deploy", "发布到生产环境");
+    expectThinkingDisabled();
   });
 });

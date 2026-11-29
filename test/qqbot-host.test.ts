@@ -11,6 +11,7 @@ import type { InboundMessage, OutboundMessage } from "../src/qq/adapter/types.js
 import type { QqBotQrProtocolLike, QqBotCredentials } from "../src/qq/qqbot/bind.js";
 import {
   QQBOT_APP_ID_SECRET_KEY,
+  QQBOT_USER_OPENID_SECRET_KEY,
   buildConfirmedQrMessage,
   createQqBotBindRuntime,
   createQqChannelDispatch,
@@ -170,18 +171,30 @@ describe("QQBot 宿主编排（M3-C）", () => {
     expect(isQrDataUrl(frame.dataUrl)).toBe(false);
   });
 
-  it("凭据写 SecretStorage 的两个键；不完整凭据不落盘", async () => {
+  it("凭据写 SecretStorage 的三个键；userOpenid round-trip 且解绑后清除", async () => {
     const secrets = new Map<string, string>();
     const io = {
       getSecret: async (k: string) => secrets.get(k),
       setSecret: async (k: string, v: string) => {
         secrets.set(k, v);
       },
+      deleteSecret: async (k: string) => {
+        secrets.delete(k);
+      },
     };
-    await storeQqBotCredentials(io, { appId: " app ", appSecret: " sec ", userOpenid: "o" });
+    await storeQqBotCredentials(io, { appId: " app ", appSecret: " sec ", userOpenid: " o " });
     expect(secrets.get(QQBOT_APP_ID_SECRET_KEY)).toBe("app");
     expect(secrets.get(QQ_SECRET_KEYS.appSecret)).toBe("sec");
+    expect(secrets.get(QQBOT_USER_OPENID_SECRET_KEY)).toBe("o");
+    expect(await readQqBotCredentials(io)).toEqual({ appId: "app", appSecret: "sec", userOpenid: "o" });
+    // 解绑删除 secret 后身份变未知，绝不退回白名单首项近似值。
+    await io.deleteSecret(QQBOT_USER_OPENID_SECRET_KEY);
     expect(await readQqBotCredentials(io)).toEqual({ appId: "app", appSecret: "sec" });
+    // 重绑但这次没有 openid：残留的旧身份必须清掉。
+    await storeQqBotCredentials(io, { appId: "app", appSecret: "sec", userOpenid: "o" });
+    await storeQqBotCredentials(io, { appId: "app", appSecret: "sec" });
+    expect(secrets.has(QQBOT_USER_OPENID_SECRET_KEY)).toBe(false);
+    expect((await readQqBotCredentials(io))?.userOpenid).toBeUndefined();
     await expect(storeQqBotCredentials(io, { appId: "", appSecret: "sec" })).rejects.toThrow(
       /不完整/,
     );
