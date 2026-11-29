@@ -75,6 +75,48 @@ const templates: Record<string, string> = {
   "system-prompt-child": normalize(systemPromptChild),
 };
 
+/**
+ * Whitelist of prompts whose OUTPUT is read by a human. Every one of these
+ * must write in the language of the user's request / conversation, regardless
+ * of the English prompt shell around it. This is the single source of truth
+ * for that rule; `test/prompt-language-contract.test.ts` walks this list.
+ *
+ * When you register a NEW user-visible template in `templates` above, you MUST
+ * add its name here AND give its `.md` a language clause equivalent to
+ * `USER_VISIBLE_LANGUAGE_RULE` — otherwise the contract test fails. Do not
+ * "fix" the test by widening it until an unconstrained template passes.
+ *
+ * Deliberately NOT in this whitelist — machine / input-only templates whose
+ * output is parsed or fed back into the system, never shown as prose:
+ *   - `system-prompt`, `system-prompt-child`
+ *   - `super-agent-task`
+ *   - `init-index`, `init-index-incremental`
+ *   - `knowledge`, `knowledge-incremental`
+ *   - `ask-selection`
+ *   - `model-metadata`
+ * Injected fragments (`asset-gen-contracts`, `asset-gen-nouns`,
+ * `followup-keys`, `efficiency-steady`, `efficiency-turbo`) are likewise not
+ * standalone user-visible output.
+ */
+export const USER_VISIBLE_PROMPT_TEMPLATES: readonly string[] = [
+  "followup-title",
+  "followup-next-steps",
+  "followup-memory",
+  "enhance",
+  "memory-curate",
+  "asset-gen",
+];
+
+/**
+ * The authoritative phrasing of the language rule, in the same (English)
+ * language as the templates themselves. Templates keep their own wording;
+ * this sentence is the canonical reference for reviewers and is checked by
+ * the contract test. It is NOT injected at runtime: prompt bytes stay exactly
+ * as authored so generation cannot drift.
+ */
+export const USER_VISIBLE_LANGUAGE_RULE =
+  "Write all user-visible output in the same language as the user's request or conversation, never because the surrounding prompt is English.";
+
 /** Raw template text; throws when the name is not one of the registered templates. */
 export function loadPrompt(name: string): string {
   const template = templates[name];
