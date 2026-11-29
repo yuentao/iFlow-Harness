@@ -5,18 +5,23 @@ import { sanitizeSuggestions } from "./session-state.js";
 /**
  * Language buckets detected from the user's own wording so the title prompt
  * can pin an EXPLICIT output language instead of relying on the model to
- * infer it from an all-English prompt shell. `latin` covers English and every
- * other Latin-script language (titles for those are written in English).
+ * infer it from an all-English prompt shell. `latin` covers every Latin-script
+ * language (English, French, German, Spanish, ...) and is deliberately NOT
+ * mapped to a concrete name: forcing English on a French / German / Spanish
+ * user is wrong. For `latin` only the template's generic "follow the user's
+ * language" rule applies.
  */
 export type TitleLanguageTag = "zh" | "ja" | "ko" | "ru" | "ar" | "latin";
 
-const TITLE_LANGUAGE_NAMES: Record<TitleLanguageTag, string> = {
+/** The buckets a concrete language name can be pinned (and verified) for. */
+export type ExplicitTitleLanguage = Exclude<TitleLanguageTag, "latin">;
+
+const TITLE_LANGUAGE_NAMES: Record<ExplicitTitleLanguage, string> = {
   zh: "Simplified Chinese",
   ja: "Japanese",
   ko: "Korean",
   ru: "Russian",
   ar: "Arabic",
-  latin: "English",
 };
 
 /** Code and bare placeholders carry no natural language to anchor on. */
@@ -100,6 +105,26 @@ export function detectTitleLanguage(text: string): TitleLanguageTag | null {
 }
 
 /**
+ * Deterministic post-generation check: does `title` actually carry the script
+ * demanded by `language`? Uses the SAME character classifier as the request
+ * detector, so the check cannot drift from the language pinned in the prompt.
+ *
+ * `null` and `latin` carry no single verifiable script → true (never reject).
+ * Japanese also accepts bare Han: Japanese titles are routinely written in
+ * kanji only, with no kana to tell them apart from Chinese.
+ */
+export function titleMatchesLanguage(title: string, language: TitleLanguageTag | null): boolean {
+  if (!language || language === "latin") return true;
+  let hasHan = false;
+  for (const ch of title) {
+    const tag = languageOfCodePoint(ch.codePointAt(0) ?? 0);
+    if (tag === language) return true;
+    if (tag === "zh") hasHan = true;
+  }
+  return language === "ja" && hasHan;
+}
+
+/**
  * Turn-end conveniences (AI title / next-step prediction / memory extraction)
  * used to be three separate internal prompts — one gateway call each, so a
  * single turn could burn three model calls regardless of how many features
@@ -138,6 +163,15 @@ export interface FollowupResult {
   memoryRaw: string | null;
 }
 
+/** Options that alter how the merged follow-up prompt is assembled. */
+export interface FollowupPromptOptions {
+  /**
+   * One-retry mode: front-load a hard language instruction ("do NOT use
+   * English") so the model cannot fall back to the English prompt shell.
+   */
+  retryLanguage?: ExplicitTitleLanguage;
+}
+
 /**
  * One prompt covering exactly the enabled tasks. The wording lives in
  * `prompts/followup.md` (shell), the per-task templates and the key specs in
@@ -147,20 +181,30 @@ export interface FollowupResult {
  * into "should I read a file first" loops, and demand a bare JSON envelope so
  * every part stays parseable.
  */
-export function buildFollowupPrompt(input: FollowupInput): string {
+export function buildFollowupPrompt(input: FollowupInput, options: FollowupPromptOptions = {}): string {
   const kinds = (Object.keys(input) as FollowupTaskKind[]).filter((kind) => input[kind] !== undefined);
   const sections: string[] = [];
   const title = input.title;
   if (title) {
     const language = detectTitleLanguage(title.request);
-    const languageInstruction = language ? `Write the title in ${TITLE_LANGUAGE_NAMES[language]}.` : "";
+    // Latin-script requests include French / German / Spanish: pinning
+    // "English" for all of them would be a language error. Keep only the
+    // template's generic "follow the user's language" rule for those.
+    const explicit: ExplicitTitleLanguage | null =
+      language === null || language === "latin" ? null : language;
+    const languageInstruction = explicit ? `Write the title in ${TITLE_LANGUAGE_NAMES[explicit]}.` : "";
     const cjk = language === "zh" || language === "ja" || language === "ko";
     const lengthConstraint = cjk ? "of 8 to 20 characters" : "of 6 to 10 words";
+    const retry = options.retryLanguage;
+    const retryInstruction = retry
+      ? `CRITICAL — OUTPUT LANGUAGE: ${TITLE_LANGUAGE_NAMES[retry]} ONLY. Do NOT use English. The user's request is in ${TITLE_LANGUAGE_NAMES[retry]}, so the title MUST be written in ${TITLE_LANGUAGE_NAMES[retry]}. An English title will be rejected. Write the title in the same language as the user's request.`
+      : "";
     sections.push(
       renderPrompt("followup-title", {
         request: title.request,
         languageInstruction,
         lengthConstraint,
+        retryInstruction,
       }),
     );
   }
@@ -193,6 +237,53 @@ export function buildFollowupPrompt(input: FollowupInput): string {
     keys: kinds.map((kind) => promptKey("followup-keys", kind)).join("\n"),
     sections: sections.join("\n\n"),
   });
+}
+
+/** Build the one-retry prompt: the language requirement is its FIRST line. */
+export function buildTitleRetryPrompt(request: string, language: ExplicitTitleLanguage): string {
+  return buildFollowupPrompt({ title: { request } }, { retryLanguage: language });
+}
+
+export type TitleLanguageOutcome = "accept" | "retry-accepted" | "fallback";
+
+export interface FollowupTitleResolution {
+  /** Title to apply; `fallbackTitle` when both attempts fail. */
+  title: string;
+  language: TitleLanguageTag | null;
+  /** Model title attempts actually made (1 normally, 2 after a retry). */
+  attempts: number;
+  retried: boolean;
+  outcome: TitleLanguageOutcome;
+}
+
+/**
+ * Resolve the final title with AT MOST ONE language-corrected retry. Pure
+ * orchestration so it is testable without VSCode: the caller supplies the
+ * single retry gateway call and the mechanical first-message truncation.
+ * The normal path (first title is correct, or no script can be pinned) makes
+ * zero extra calls.
+ */
+export async function resolveFollowupTitle(
+  request: string,
+  firstTitle: string,
+  fallbackTitle: string,
+  generateRetry: (prompt: string) => Promise<string | null>,
+  log?: (message: string) => void,
+): Promise<FollowupTitleResolution> {
+  const language = detectTitleLanguage(request);
+  if (language === null || language === "latin" || titleMatchesLanguage(firstTitle, language)) {
+    return { title: firstTitle, language, attempts: 1, retried: false, outcome: "accept" };
+  }
+  log?.(`title language: expected ${language}, generated title carries no ${language} script; retrying once`);
+  const retryTitle = (await generateRetry(buildTitleRetryPrompt(request, language)))?.trim() || null;
+  if (retryTitle && titleMatchesLanguage(retryTitle, language)) {
+    log?.(`title language: retry produced a ${language} title`);
+    return { title: retryTitle, language, attempts: 2, retried: true, outcome: "retry-accepted" };
+  }
+  log?.(
+    `title language: retry still lacks ${language} script; falling back to the message-truncated label (no third model call)`,
+  );
+  return { title: fallbackTitle, language, attempts: 2, retried: true, outcome: "fallback" };
 }
 
 /** Balanced-bracket dig for one array key (used when the envelope parse failed).

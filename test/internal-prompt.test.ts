@@ -580,6 +580,45 @@ describe("ChatPanel merged turn-end follow-up (one gateway call)", () => {
     expect(p.titledSessionIds.has(SESSION_ID)).toBe(true);
   });
 
+  it("retries once when a Chinese request gets an English title", async () => {
+    queueSequence([
+      { text: JSON.stringify({ title: "Refactor login and add tests" }), reason: "complete" },
+      { text: JSON.stringify({ title: "登录改用 PKCE" }), reason: "complete" },
+    ]);
+    await p.runTurnFollowup(SESSION_ID, { allowTitle: true, conversationTasks: false });
+
+    expect(completionMock.state.calls).toHaveLength(2);
+    expect(completionMock.state.calls[1]?.prompt).toContain("CRITICAL — OUTPUT LANGUAGE");
+    expect(completionMock.state.calls[1]?.prompt).toContain("Do NOT use English");
+    expect(p.store.getState().sessions[0]?.label).toBe("登录改用 PKCE");
+    const lines = (panel as unknown as { log: { lines: { message: string }[] } }).log.lines;
+    expect(lines.some((line) => line.message.includes("retrying once"))).toBe(true);
+  });
+
+  it("falls back to the mechanical label after a second English title, with no third call", async () => {
+    queueSequence([
+      { text: JSON.stringify({ title: "Refactor login" }), reason: "complete" },
+      { text: JSON.stringify({ title: "Use PKCE for login flow" }), reason: "complete" },
+    ]);
+    await p.runTurnFollowup(SESSION_ID, { allowTitle: true, conversationTasks: false });
+
+    expect(completionMock.state.calls).toHaveLength(2);
+    expect(p.store.getState().sessions[0]?.label).toBe(clampSessionLabel(FIRST_REQUEST));
+    const lines = (panel as unknown as { log: { lines: { message: string }[] } }).log.lines;
+    expect(lines.some((line) => line.message.includes("no third model call"))).toBe(true);
+  });
+
+  it("does not retry when the generated title already carries Chinese", async () => {
+    queueSequence([
+      { text: JSON.stringify({ title: "登录改用 PKCE" }), reason: "complete" },
+      { text: JSON.stringify({ title: "should not be requested" }), reason: "complete" },
+    ]);
+    await p.runTurnFollowup(SESSION_ID, { allowTitle: true, conversationTasks: false });
+
+    expect(completionMock.state.calls).toHaveLength(1);
+    expect(p.store.getState().sessions[0]?.label).toBe("登录改用 PKCE");
+  });
+
   it("asks for exactly the enabled tasks", async () => {
     setConfigOverrides({
       checkpoints: false,
