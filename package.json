@@ -662,7 +662,7 @@
         },
         "iflow.initIndex.tokenBudget": {
           "type": "number",
-          "default": 20000,
+          "default": 10000,
           "minimum": 1000,
           "maximum": 200000,
           "description": "%iflow.configuration.initIndex.tokenBudget.description%"
