@@ -5,9 +5,10 @@
  * is injected through `deps` — the file list + content IO, the direct-gateway
  * completion function, the clock and the tokenizer. The production adapter
  * `createVscodeIndexFs` is the only place that touches `vscode.workspace.fs`
- * (pitfall #9); the completion seam is the `streamChatCompletion` wrapper
- * `createDirectCompletion` (pitfall #26 — no CLI session, no ~61K fixed
- * prompt). Tests therefore never touch the real disk, credentials or network.
+ * (pitfall #9); the completion seam is the shared `createInternalCompletion`
+ * factory (`src/acp/internal-completion.ts`, pitfall #26 — no CLI session, no
+ * ~61K fixed prompt). Tests therefore never touch the real disk, credentials
+ * or network.
  *
  * All schema/version/hash/diff/budget primitives come from `shared/init-index.ts`
  * and are deliberately NOT reimplemented here.
@@ -50,13 +51,11 @@ import {
 } from "../../shared/init-index.js";
 import { buildWorkspaceTreeSummary } from "./knowledge.js";
 import { isWithin, resolveContextFileNames } from "./files.js";
-import { streamChatCompletion, type CompletionResult } from "../acp/complete.js";
+import type { CompletionResult } from "../acp/complete.js";
 import {
   INTERNAL_PROMPT_IDLE_MS,
   INTERNAL_PROMPT_TIMEOUT_MS,
 } from "../../shared/panel-constants.js";
-import type { ActiveEndpoint } from "../acp/models-query.js";
-import { normalizeBaseUrl } from "../../shared/url.js";
 
 // ---------------------------------------------------------------------------
 // Constants & public types
@@ -415,124 +414,6 @@ export function createVscodeIndexFs(workspaceRoot: string): IndexFs {
     async createDirectory(dir) {
       await vscode.workspace.fs.createDirectory(vscode.Uri.file(dir));
     },
-  };
-}
-
-/** Which disable-thinking request shape answered a completion. */
-export type ThinkingMode = "thinking-disabled" | "chat-template" | "none";
-
-/**
- * Ask OpenAI-compatible gateways to skip the reasoning phase for internal
- * pure-text tasks. Gateway-probed 2026-11-29 against the active endpoint
- * (model auto/deepseek-v4.1-flash): that gateway answers 200 with ZERO body
- * to `chat_template_kwargs.enable_thinking=false` (thinking runs as usual),
- * while `thinking:{type:"disabled"}` is the only shape that returns the body.
- * So the default is now `thinking.type=disabled`; a 4xx (endpoint does not
- * know the field) — or a reasoning-only 200 — advances to the vLLM/Qwen
- * spelling, then to no extra field at all. Whichever shape produces a body
- * is latched per endpoint+model for the rest of the process.
- */
-const THINKING_DISABLE_SHAPES: ReadonlyArray<{
-  mode: ThinkingMode;
-  extraBody: Record<string, unknown> | null;
-}> = [
-  { mode: "thinking-disabled", extraBody: { thinking: { type: "disabled" } } },
-  { mode: "chat-template", extraBody: { chat_template_kwargs: { enable_thinking: false } } },
-  { mode: "none", extraBody: null },
-];
-
-/** Shape #1 (default): the spelling the SenseTime-style gateway needs. */
-export const THINKING_DISABLED_EXTRA_BODY: Record<string, unknown> = {
-  thinking: { type: "disabled" },
-};
-/** Shape #2 (fallback): kept as a named export for callers/tests that build
- * the body by hand; the adapter no longer sends it first. */
-export const DISABLE_THINKING_EXTRA_BODY: Record<string, unknown> = {
-  chat_template_kwargs: { enable_thinking: false },
-};
-
-/**
- * Process-wide shape latch: `baseUrl\0model` → the shape that actually
- * produced a body (or the last one tried if none did). Shared by every
- * adapter created for the same endpoint, so a large index build never
- * re-probes a gateway whose accepted shape is already known.
- */
-const thinkingShapeLatch = new Map<string, ThinkingMode>();
-
-function withThinkingDiagnostics(
-  result: CompletionResult,
-  mode: ThinkingMode,
-): CompletionResult {
-  // "none" means no disable-thinking field was sent; any non-default shape
-  // implies a fallback happened (now, or on an earlier latched call).
-  const fallback = mode !== "thinking-disabled";
-  return {
-    ...result,
-    reasoningDisabled: mode !== "none",
-    reasoningDisableFallback: fallback,
-    thinkingMode: mode,
-    thinkingShapeFallback: fallback,
-  };
-}
-
-/**
- * Production completion adapter: one-shot direct gateway call.
- *
- * `disableThinking` defaults to true (index enrichment is a pure-text task —
- * reasoning only delays/blocks the answer). The ordered shape chain below is
- * walked only until one shape returns a body; the winning shape is latched by
- * endpoint+model so subsequent batches pay exactly one HTTP request.
- */
-export function createDirectCompletion(
-  endpoint: ActiveEndpoint,
-  model: string,
-  disableThinking = true,
-): IndexCompletion {
-  const latchKey = `${normalizeBaseUrl(endpoint.baseUrl)}\u0000${model}`;
-  return (prompt, opts) => {
-    // Index enrichment always opts into reasoning salvage: a JSON envelope
-    // streamed through `delta.reasoning` is a valid answer, not chatter.
-    // Callers that explicitly opt out keep their historical result shape.
-    if (!disableThinking) {
-      return streamChatCompletion(endpoint, model, prompt, {
-        ...opts,
-        salvageFromReasoning: true,
-      }).then((result) => ({
-        ...result,
-        reasoningDisabled: false,
-      }));
-    }
-    return (async () => {
-      const latched = thinkingShapeLatch.get(latchKey);
-      const found = latched ? THINKING_DISABLE_SHAPES.findIndex((s) => s.mode === latched) : 0;
-      const start = found >= 0 ? found : 0;
-      let last: CompletionResult | undefined;
-      for (let i = start; i < THINKING_DISABLE_SHAPES.length; i++) {
-        const shape = THINKING_DISABLE_SHAPES[i]!;
-        const result = await streamChatCompletion(endpoint, model, prompt, {
-          ...opts,
-          ...(shape.extraBody ? { extraBody: shape.extraBody } : {}),
-          salvageFromReasoning: true,
-        });
-        last = result;
-        const status = result.httpStatus;
-        // A 4xx means "field unknown"; a reasoning-only 200 (empty-content)
-        // means "field understood but useless". Both move to the next shape.
-        // Transport failures / timeouts are inconclusive — keep this shape.
-        const rejected = status !== undefined && status >= 400 && status < 500;
-        const unusable = result.reason === "empty-content";
-        if (!rejected && !unusable) {
-          // Only a real body proves the shape usable; latch that verdict.
-          if (result.text.trim()) thinkingShapeLatch.set(latchKey, shape.mode);
-          return withThinkingDiagnostics(result, shape.mode);
-        }
-      }
-      // Every shape was rejected or reasoning-only. Latch the last shape so
-      // later batches do not re-walk the chain, and surface the final failure.
-      const finalShape = THINKING_DISABLE_SHAPES[THINKING_DISABLE_SHAPES.length - 1]!;
-      thinkingShapeLatch.set(latchKey, finalShape.mode);
-      return withThinkingDiagnostics(last!, finalShape.mode);
-    })();
   };
 }
 

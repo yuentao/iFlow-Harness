@@ -5,6 +5,9 @@ import { ensureHttpScheme, normalizeBaseUrl, withPathSuffix } from "../../shared
 import { normalizeModelOutput } from "../../shared/reasoning-salvage.js";
 import type { ActiveEndpoint } from "./models-query.js";
 
+/** Which disable-thinking request shape answered an internal completion. */
+export type ThinkingMode = "thinking-disabled" | "chat-template" | "none";
+
 /** Result of one direct gateway completion. */
 export interface CompletionResult {
   /** Accumulated assistant text (partial when reason is timeout/stalled; empty
@@ -30,7 +33,7 @@ export interface CompletionResult {
   readonly reasoningChars?: number;
   /** Diagnostic marker from the index adapter: which disable-thinking request
    * shape actually answered this call. Absent for callers below the adapter. */
-  readonly thinkingMode?: "thinking-disabled" | "chat-template" | "none";
+  readonly thinkingMode?: ThinkingMode;
   /** Diagnostic marker from the index adapter: this endpoint+model needed a
    * shape fallback (i.e. the default shape was rejected or produced no body),
    * either on this call or on an earlier latched call. Absent below the adapter. */
