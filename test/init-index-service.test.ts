@@ -28,7 +28,7 @@ import {
   extractDependencies,
   extractSymbols,
 } from "../src/memory/init-index.js";
-import { parseManifest, type Tokenizer } from "../shared/init-index.js";
+import { hashContent, parseManifest, type Tokenizer } from "../shared/init-index.js";
 
 const tempDirs: string[] = [];
 let root: string;
@@ -59,6 +59,15 @@ class FakeIndexFs implements IndexFs {
   }
   async listFiles(): Promise<IndexSourceFile[]> {
     return [...this.list];
+  }
+  async listIndexFiles(): Promise<string[]> {
+    const prefix = `${INDEX_DIR}/`;
+    const out: string[] = [];
+    for (const key of this.files.keys()) {
+      const rel = path.relative(root, key).replace(/\\/g, "/");
+      if (rel.startsWith(prefix) && !rel.endsWith("/")) out.push(rel);
+    }
+    return out.sort();
   }
   async readFile(abs: string): Promise<string | null> {
     return this.get(abs);
@@ -162,7 +171,8 @@ const SOURCE_FILES: Record<string, string> = {
   "src/b.ts": "export class Engine { start(): void {} }\n",
 };
 
-const FULL_IDS = ["(root)", "src"];
+/** One card per source file; ids are normalized lowercase file paths. */
+const FILE_IDS = ["readme.md", "src/a.ts", "src/b.ts"] as const;
 
 function runFull(s: ReturnType<typeof scene>, memoryFiles = s.memoryFiles) {
   return runIndexGeneration({
@@ -174,11 +184,11 @@ function runFull(s: ReturnType<typeof scene>, memoryFiles = s.memoryFiles) {
 }
 
 describe("init-index service: full generation", () => {
-  it("writes the expected index file set and injects the pointer", async () => {
+  it("writes one card per source file and injects the pointer", async () => {
     const s = scene({
       files: SOURCE_FILES,
       memory: { "AGENTS.md": "# 项目记忆\n\n## 约定\n\n- keep me\n" },
-      complete: async () => ({ text: fullEnvelope(FULL_IDS), reason: "complete" }),
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
     });
     const result = await runFull(s);
 
@@ -189,17 +199,29 @@ describe("init-index service: full generation", () => {
     expect(result.files).toContain(INDEX_ROOT_CARD);
     expect(result.files).toContain(`${INDEX_DIR}/symbols.md`);
     expect(result.files).toContain(`${INDEX_DIR}/deps.md`);
-    expect(result.files).toContain(`${INDEX_DIR}/modules/src.md`);
-    expect(result.written).toContain(`${INDEX_DIR}/modules/src.md`);
-    expect(result.written).toContain("AGENTS.md");
+    for (const id of FILE_IDS) {
+      const rel = `${INDEX_DIR}/modules/${id}.md`;
+      expect(result.files).toContain(rel);
+      expect(result.written).toContain(rel);
+      expect(s.fs.get(abs(rel))).toContain(`LLM summary for ${id}`);
+    }
+    // Directory-level cards must no longer be generated.
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toBeNull();
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/(root).md`))).toBeNull();
+    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@.iflow/index/modules/src/a.ts.md");
 
-    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toContain("LLM summary for src");
-    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@.iflow/index/modules/src.md");
     const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
     expect(manifest.ok).toBe(true);
     if (manifest.ok) {
       expect(manifest.manifest.version).toBe(1);
-      expect(manifest.manifest.modules.map((m) => m.id)).toEqual(["(root)", "src"]);
+      expect(manifest.manifest.modules.map((m) => m.id)).toEqual([...FILE_IDS]);
+      expect(manifest.manifest.modules.map((m) => m.path)).toEqual([
+        "README.md",
+        "src/a.ts",
+        "src/b.ts",
+      ]);
+      const a = manifest.manifest.modules.find((m) => m.path === "src/a.ts");
+      expect(a?.hash).toBe(hashContent(SOURCE_FILES["src/a.ts"]!));
       expect(manifest.manifest.stats.incomplete).toBe(false);
     }
 
@@ -214,7 +236,7 @@ describe("init-index service: full generation", () => {
     const s = scene({
       files: SOURCE_FILES,
       memory: { "AGENTS.md": "# 项目记忆\n" },
-      complete: async () => ({ text: fullEnvelope(FULL_IDS), reason: "complete" }),
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
     });
     await runFull(s);
     const writesAfterFirst = s.fs.writes.length;
@@ -232,7 +254,7 @@ describe("init-index service: full generation", () => {
     const s = scene({
       files: SOURCE_FILES,
       memory: { "AGENTS.md": "# 项目记忆\n" },
-      complete: async () => ({ text: fullEnvelope(FULL_IDS), reason: "complete" }),
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
     });
     await runFull(s);
     expect(s.prompts).toHaveLength(1);
@@ -245,7 +267,7 @@ describe("init-index service: full generation", () => {
 });
 
 describe("init-index service: incremental generation", () => {
-  it("rewrites only added/changed cards and deletes removed ones", async () => {
+  it("rewrites only added/changed file cards and deletes removed ones", async () => {
     const initial: Record<string, string> = {
       "src/a.ts": "export function run(): void {}\n",
       "src/b.ts": "export class Engine {}\n",
@@ -254,13 +276,18 @@ describe("init-index service: incremental generation", () => {
     const first = scene({
       files: initial,
       memory: { "AGENTS.md": "# 项目记忆\n" },
-      complete: async () => ({ text: fullEnvelope(["docs", "src"]), reason: "complete" }),
+      complete: async () => ({
+        text: fullEnvelope(["docs/readme.md", "src/a.ts", "src/b.ts"]),
+        reason: "complete",
+      }),
     });
     await runFull(first);
-    const srcCard = first.fs.get(abs(`${INDEX_DIR}/modules/src.md`));
-    const docsCard = first.fs.get(abs(`${INDEX_DIR}/modules/docs.md`));
-    expect(srcCard).toContain("LLM summary for src");
-    expect(docsCard).toContain("LLM summary for docs");
+    expect(first.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain(
+      "LLM summary for src/a.ts",
+    );
+    expect(first.fs.get(abs(`${INDEX_DIR}/modules/docs/readme.md.md`))).toContain(
+      "LLM summary for docs/readme.md",
+    );
 
     const changed: Record<string, string> = {
       "src/a.ts": "export function run(): number { return 1; }\n",
@@ -274,10 +301,11 @@ describe("init-index service: incremental generation", () => {
       complete: async () => ({
         text: JSON.stringify({
           upsertCards: [
-            { path: "modules/src.md", content: "# 模块 src\n\nUPDATED\n" },
-            { path: "modules/tests.md", content: "# 模块 tests\n\nNEW\n" },
+            { path: "modules/src/a.ts.md", content: "# 模块 src/a.ts\n\nUPDATED\n" },
+            { path: "modules/src/c.ts.md", content: "# 模块 src/c.ts\n\nNEW\n" },
+            { path: "modules/tests/x.ts.md", content: "# 模块 tests/x.ts\n\nNEW\n" },
           ],
-          removePaths: ["modules/docs.md"],
+          removePaths: ["modules/docs/readme.md.md"],
         }),
         reason: "complete",
       }),
@@ -301,31 +329,43 @@ describe("init-index service: incremental generation", () => {
 
     expect(result.mode).toBe("incremental");
     expect(result.degraded).toBe(false);
-    expect(result.written).toContain(`${INDEX_DIR}/modules/src.md`);
-    expect(result.written).toContain(`${INDEX_DIR}/modules/tests.md`);
-    expect(result.written).not.toContain(`${INDEX_DIR}/modules/docs.md`);
+    expect(result.written).toContain(`${INDEX_DIR}/modules/src/a.ts.md`);
+    expect(result.written).toContain(`${INDEX_DIR}/modules/src/c.ts.md`);
+    expect(result.written).toContain(`${INDEX_DIR}/modules/tests/x.ts.md`);
+    expect(result.written).not.toContain(`${INDEX_DIR}/modules/docs/readme.md.md`);
     expect(result.written).not.toContain(INDEX_ROOT_CARD);
     expect(result.written).not.toContain(`${INDEX_DIR}/symbols.md`);
-    expect(result.removed).toContain(`${INDEX_DIR}/modules/docs.md`);
-    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toContain("UPDATED");
-    expect(second.fs.get(abs(`${INDEX_DIR}/modules/tests.md`))).toContain("NEW");
-    expect(second.fs.get(abs(`${INDEX_DIR}/modules/docs.md`))).toBeNull();
-    // Unchanged docs-only card and root card keep their original bytes.
+    expect(result.removed).toContain(`${INDEX_DIR}/modules/docs/readme.md.md`);
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("UPDATED");
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/c.ts.md`))).toContain("NEW");
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/docs/readme.md.md`))).toBeNull();
+    // Unchanged file card and root card keep their original bytes.
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toBe(
+      first.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`)),
+    );
     expect(second.fs.get(abs(INDEX_ROOT_CARD))).toBe(first.fs.get(abs(INDEX_ROOT_CARD)));
     const manifest = parseManifest(second.fs.get(abs(INDEX_MANIFEST)));
     if (manifest.ok) {
-      expect(manifest.manifest.modules.map((m) => m.id)).toEqual(["src", "tests"]);
+      expect(manifest.manifest.modules.map((m) => m.id)).toEqual([
+        "src/a.ts",
+        "src/b.ts",
+        "src/c.ts",
+        "tests/x.ts",
+      ]);
     }
   });
 
-  it("degrades incrementally: static cards for changed modules, stale cards removed", async () => {
+  it("degrades incrementally: static cards for changed files, stale cards removed", async () => {
     const first = scene({
       files: {
         "src/a.ts": "export function run(): void {}\n",
         "docs/readme.md": "# Guide\n",
       },
       memory: { "AGENTS.md": "# 项目记忆\n" },
-      complete: async () => ({ text: fullEnvelope(["docs", "src"]), reason: "complete" }),
+      complete: async () => ({
+        text: fullEnvelope(["docs/readme.md", "src/a.ts"]),
+        reason: "complete",
+      }),
     });
     await runFull(first);
 
@@ -337,10 +377,7 @@ describe("init-index service: incremental generation", () => {
       complete: null,
     });
     for (const [key, content] of first.fs.files) second.fs.set(key, content);
-    second.fs.set(
-      abs("src/a.ts"),
-      "export function run(): number { return 2; }\n",
-    );
+    second.fs.set(abs("src/a.ts"), "export function run(): number { return 2; }\n");
     second.fs.list = [
       { path: abs("src/a.ts"), rel: "src/a.ts", size: 30, mtimeMs: 2 },
     ];
@@ -353,11 +390,143 @@ describe("init-index service: incremental generation", () => {
     });
 
     expect(result.degraded).toBe(true);
-    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toContain("`src/a.ts`");
-    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toContain("符号数: 1");
+    const card = second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`));
+    expect(card).toContain("`src/a.ts`");
+    expect(card).toContain("符号数: 1");
+    expect(card).toContain("## 关键导出");
+    expect(card).toContain("## 显著依赖");
     expect(second.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("run");
-    expect(second.fs.get(abs(`${INDEX_DIR}/modules/docs.md`))).toBeNull();
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/docs/readme.md.md`))).toBeNull();
     expect(second.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+  });
+
+  it("removes a deleted file's card and manifest entry", async () => {
+    const first = scene({
+      files: {
+        "src/a.ts": "export function run(): void {}\n",
+        "src/b.ts": "export class Engine {}\n",
+      },
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: null,
+    });
+    await runFull(first);
+    expect(first.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).not.toBeNull();
+    expect(first.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).not.toBeNull();
+
+    const second = scene({
+      files: { "src/b.ts": "export class Engine {}\n" },
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: null,
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    second.fs.list = [
+      {
+        path: abs("src/b.ts"),
+        rel: "src/b.ts",
+        size: "export class Engine {}\n".length,
+        mtimeMs: 2,
+      },
+    ];
+
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: second.memoryFiles },
+      deps: second.deps,
+    });
+
+    expect(result.removed).toContain(`${INDEX_DIR}/modules/src/a.ts.md`);
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toBeNull();
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).not.toBeNull();
+    const manifest = parseManifest(second.fs.get(abs(INDEX_MANIFEST)));
+    if (manifest.ok) {
+      expect(manifest.manifest.modules.map((m) => m.id)).toEqual(["src/b.ts"]);
+    }
+  });
+
+  it("reconciles stale directory-level cards after switching to file-level", async () => {
+    const legacyManifest = {
+      version: 1,
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      model: null,
+      inputFingerprint: "legacy-directory-index",
+      modules: [
+        { id: "(root)", path: "(root)", hash: "h0" },
+        { id: "src", path: "src", hash: "h1" },
+        { id: "docs", path: "docs", hash: "h2" },
+      ],
+      aliases: {},
+      stats: { tokens: 0, calls: 0, cacheHitRate: 0, incomplete: false },
+    };
+    const s = scene({
+      files: {
+        "src/a.ts": "export function run(): void {}\n",
+        "docs/readme.md": "# Guide\n",
+      },
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: null,
+    });
+    s.fs.set(abs(INDEX_MANIFEST), JSON.stringify(legacyManifest, null, 2));
+    s.fs.set(abs(`${INDEX_DIR}/modules/(root).md`), "# legacy root card\n");
+    s.fs.set(abs(`${INDEX_DIR}/modules/src.md`), "# legacy src card\n");
+    s.fs.set(abs(`${INDEX_DIR}/modules/docs.md`), "# legacy docs card\n");
+    s.fs.set(abs(`${INDEX_DIR}/modules/orphan.md`), "# orphan card, not in any manifest\n");
+
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: s.memoryFiles },
+      deps: s.deps,
+    });
+
+    expect(result.degraded).toBe(true);
+    expect(result.removed).toContain(`${INDEX_DIR}/modules/src.md`);
+    expect(result.removed).toContain(`${INDEX_DIR}/modules/docs.md`);
+    expect(result.removed).toContain(`${INDEX_DIR}/modules/(root).md`);
+    expect(result.removed).toContain(`${INDEX_DIR}/modules/orphan.md`);
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toBeNull();
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/docs.md`))).toBeNull();
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/orphan.md`))).toBeNull();
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("路径: src/a.ts");
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/docs/readme.md.md`))).toContain(
+      "路径: docs/readme.md",
+    );
+    // Nothing outside .iflow/index/ was touched.
+    expect(s.fs.get(abs("src/a.ts"))).toBe("export function run(): void {}\n");
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
+    if (manifest.ok) {
+      expect(manifest.manifest.modules.map((m) => m.id)).toEqual([
+        "docs/readme.md",
+        "src/a.ts",
+      ]);
+    }
+  });
+
+  it("stays zero-write on a second incremental run with unchanged files", async () => {
+    const files: Record<string, string> = {
+      "src/a.ts": "export function run(): void {}\n",
+      "src/b.ts": "export class Engine {}\n",
+    };
+    const first = scene({ files, memory: { "AGENTS.md": "# 项目记忆\n" }, complete: null });
+    await runFull(first);
+
+    const second = scene({ files, memory: { "AGENTS.md": "# 项目记忆\n" }, complete: null });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    second.fs.list = Object.entries(files).map(([rel, content]) => ({
+      path: abs(rel),
+      rel,
+      size: content.length,
+      mtimeMs: 2,
+    }));
+    const opts = { workspaceRoot: root, mode: "incremental" as const, options: { memoryFiles: second.memoryFiles }, deps: second.deps };
+    await runIndexGeneration(opts);
+    const writesAfterFirst = second.fs.writes.length;
+    const manifestAfterFirst = second.fs.get(abs(INDEX_MANIFEST));
+
+    const again = await runIndexGeneration(opts);
+    expect(again.written).toEqual([]);
+    expect(second.fs.writes.length).toBe(writesAfterFirst);
+    expect(second.fs.get(abs(INDEX_MANIFEST))).toBe(manifestAfterFirst);
   });
 });
 
@@ -375,7 +544,7 @@ describe("init-index service: degradation and envelope parsing", () => {
     expect(result.files).toContain(`${INDEX_DIR}/incomplete.md`);
     expect(s.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("run");
     expect(s.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("Engine");
-    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@.iflow/index/modules/src.md");
+    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@.iflow/index/modules/src/a.ts.md");
     const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
     if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
   });
@@ -395,10 +564,10 @@ describe("init-index service: degradation and envelope parsing", () => {
     const fenced = scene({
       files: SOURCE_FILES,
       memory: { "AGENTS.md": "# 项目记忆\n" },
-      complete: async () => ({ text: fullEnvelope(FULL_IDS, true), reason: "complete" }),
+      complete: async () => ({ text: fullEnvelope(FILE_IDS, true), reason: "complete" }),
     });
     expect((await runFull(fenced)).degraded).toBe(false);
-    expect(fenced.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toContain("LLM summary");
+    expect(fenced.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("LLM summary");
 
     const broken = scene({
       files: SOURCE_FILES,
@@ -433,7 +602,9 @@ describe("init-index service: degradation and envelope parsing", () => {
 
 describe("init-index service: path safety", () => {
   it("validates card paths and rejects traversal / absolute paths", () => {
-    expect(validateIndexCardPath("modules/src.md")).toBe(`${INDEX_DIR}/modules/src.md`);
+    expect(validateIndexCardPath("modules/src/a.ts.md")).toBe(
+      `${INDEX_DIR}/modules/src/a.ts.md`,
+    );
     expect(validateIndexCardPath("modules/../evil.md")).toBeNull();
     expect(validateIndexCardPath("../evil.md")).toBeNull();
     expect(validateIndexCardPath("/etc/passwd")).toBeNull();
@@ -546,7 +717,7 @@ describe("init-index service: file filtering and token budget", () => {
     const s = scene({
       files: SOURCE_FILES,
       memory: { "AGENTS.md": "# 项目记忆\n" },
-      complete: async () => ({ text: fullEnvelope(FULL_IDS), reason: "complete" }),
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
       tokenizer: () => 999_999,
     });
     const result = await runFull(s);
@@ -561,6 +732,7 @@ describe("init-index service: file filtering and token budget", () => {
   it("exposes a VSCode adapter without touching the filesystem at import time", () => {
     expect(typeof createVscodeIndexFs).toBe("function");
     expect(typeof createVscodeIndexFs(root).listFiles).toBe("function");
+    expect(typeof createVscodeIndexFs(root).listIndexFiles).toBe("function");
   });
 });
 

@@ -95,6 +95,9 @@ export interface IndexSourceFile {
  */
 export interface IndexFs {
   listFiles(): Promise<IndexSourceFile[]>;
+  /** Workspace-relative paths of files currently under `.iflow/index/`.
+   * Optional: without it, reconciliation falls back to the previous manifest. */
+  listIndexFiles?(): Promise<string[]>;
   /** UTF-8 text; `null` for missing / binary / unreadable files. */
   readFile(absPath: string): Promise<string | null>;
   writeRaw(absPath: string, content: string): Promise<void>;
@@ -184,6 +187,28 @@ export function createVscodeIndexFs(workspaceRoot: string): IndexFs {
       }
       out.sort((a, b) => cmp(a.rel, b.rel));
       return out;
+    },
+    async listIndexFiles() {
+      const out: string[] = [];
+      const walk = async (relDir: string): Promise<void> => {
+        let entries: Array<[string, vscode.FileType]>;
+        try {
+          entries = await vscode.workspace.fs.readDirectory(
+            vscode.Uri.file(path.join(workspaceRoot, relDir)),
+          );
+        } catch {
+          return; // index directory does not exist yet
+        }
+        for (const [name, type] of entries) {
+          if (!name || name === "." || name === "..") continue;
+          if ((type & vscode.FileType.SymbolicLink) !== 0) continue;
+          const rel = `${relDir}/${name}`;
+          if ((type & vscode.FileType.Directory) !== 0) await walk(rel);
+          else if ((type & vscode.FileType.File) !== 0) out.push(rel);
+        }
+      };
+      await walk(INDEX_DIR);
+      return out.sort(cmp);
     },
     async readFile(absPath) {
       try {
@@ -326,12 +351,17 @@ interface DepEdge {
   evidence: string;
 }
 
+/** One module card == one source file (file-level granularity).
+ * `docs` always holds exactly one document; `symbols` and `deps` stay
+ * attributed to that file instead of being merged at directory level. */
 interface ModuleView {
+  /** Repo-relative source file path. */
   path: string;
   id: string;
   hash: string;
   docs: SourceDoc[];
   symbols: ExtractedSymbol[];
+  deps: DepEdge[];
 }
 
 const DECL_RE =
@@ -383,33 +413,17 @@ export function extractDependencies(doc: SourceDoc): DepEdge[] {
     .sort((a, b) => cmp(a.source, b.source) || cmp(a.target, b.target));
 }
 
-function moduleKeyOf(rel: string): string {
-  const idx = rel.lastIndexOf("/");
-  return idx < 0 ? "(root)" : rel.slice(0, idx);
-}
-
+/** Build one module card per source file. No two files are ever merged, even
+ * when they live in the same directory. */
 function buildModules(docs: readonly SourceDoc[]): ModuleView[] {
-  const grouped = new Map<string, SourceDoc[]>();
-  for (const doc of docs) {
-    const key = moduleKeyOf(doc.rel);
-    const bucket = grouped.get(key) ?? [];
-    bucket.push(doc);
-    grouped.set(key, bucket);
-  }
-  const modules: ModuleView[] = [];
-  for (const [dir, bucket] of grouped) {
-    const sorted = [...bucket].sort((a, b) => cmp(a.rel, b.rel));
-    const symbols = sorted
-      .flatMap((doc) => extractSymbols(doc))
-      .sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id));
-    modules.push({
-      path: dir,
-      id: makeModuleId(dir),
-      hash: hashContent(sorted.map((doc) => `${doc.rel}\n${doc.text}`).join("\n")),
-      docs: sorted,
-      symbols,
-    });
-  }
+  const modules: ModuleView[] = docs.map((doc) => ({
+    path: doc.rel,
+    id: makeModuleId(doc.rel),
+    hash: hashContent(doc.text),
+    docs: [doc],
+    symbols: extractSymbols(doc).sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id)),
+    deps: extractDependencies(doc),
+  }));
   modules.sort((a, b) => cmp(a.id, b.id));
   return modules;
 }
@@ -429,16 +443,33 @@ export function cardIndexPath(moduleId: string): string {
 // ---------------------------------------------------------------------------
 
 function renderStaticCard(module: ModuleView): string {
+  const exports = module.symbols.length
+    ? module.symbols.map((symbol) => `- ${symbol.name} | ${symbol.kind} | ${symbol.signature}`)
+    : ["- (none)"];
+  const dependencies = module.deps.length
+    ? module.deps.map((dep) => `- ${dep.target} | ${dep.evidence}`)
+    : ["- (none)"];
   const lines = [
     `# 模块 ${module.id}`,
     "",
     `- 路径: ${module.path}`,
-    `- 文件数: ${module.docs.length}`,
     `- 符号数: ${module.symbols.length}`,
     "",
-    "## 文件",
+    "## 职责",
     "",
-    ...module.docs.map((doc) => `- \`${doc.rel}\``),
+    `- 由源文件 \`${module.path}\` 静态提取生成；语义摘要待 LLM 补全。`,
+    "",
+    "## 关键导出",
+    "",
+    ...exports,
+    "",
+    "## 显著依赖",
+    "",
+    ...dependencies,
+    "",
+    "## 注意事项",
+    "",
+    "- 静态骨架仅含可验证事实；细节见符号与依赖索引。",
     "",
     "## 指针",
     "",
@@ -458,7 +489,7 @@ function renderStaticRoot(modules: readonly ModuleView[]): string {
     "",
   ];
   for (const module of modules) {
-    lines.push(`- ${module.id} — ${module.docs.length} files, ${module.symbols.length} symbols`);
+    lines.push(`- ${module.path} — ${module.symbols.length} symbols`);
     lines.push(`@${cardIndexPath(module.id)}`);
     lines.push("");
   }
@@ -1175,21 +1206,45 @@ export async function runIndexGeneration(input: {
     await writeIfChanged(fs, resolveIndexPath(workspaceRoot, rel), content, written, relOf);
   }
   const finalFiles = new Set(assembled.files.keys());
-  for (const rel of [...new Set(assembled.removes)]) {
-    if (finalFiles.has(rel)) continue;
-    const abs = resolveIndexPath(workspaceRoot, rel);
-    if ((await fs.readFile(abs)) === null) continue;
+  // Expected final index set. In incremental mode unchanged cards and the
+  // shared root/symbols/deps files are kept on disk without being re-emitted,
+  // so they must be excluded from reconciliation.
+  const expected = new Set(finalFiles);
+  if (effectiveMode === "incremental") {
+    for (const module of modules) expected.add(cardIndexPath(module.id));
+    expected.add(INDEX_ROOT_CARD);
+    expected.add(`${INDEX_DIR}/symbols.md`);
+    expected.add(`${INDEX_DIR}/deps.md`);
+  }
+  for (const rel of assembled.removes) expected.delete(rel);
+
+  const removeStale = async (raw: string): Promise<void> => {
+    if (expected.has(raw) || finalFiles.has(raw)) return;
+    const rel = normalizeRepoPath(raw).replace(/\\/g, "/");
+    if (!rel.startsWith(`${INDEX_DIR}/`) || rel.endsWith("/")) return;
+    let abs: string;
+    try {
+      abs = resolveIndexPath(workspaceRoot, rel);
+    } catch {
+      return; // never touch anything outside .iflow/index/
+    }
+    if ((await fs.readFile(abs)) === null) return;
     await fs.remove(abs);
     removed.push(rel);
-  }
-  if (effectiveMode === "full" && previous.ok) {
-    const stale = previous.manifest.modules.map((entry) => cardIndexPath(entry.id));
-    for (const rel of stale) {
-      if (finalFiles.has(rel)) continue;
-      const abs = resolveIndexPath(workspaceRoot, rel);
-      if ((await fs.readFile(abs)) === null) continue;
-      await fs.remove(abs);
-      removed.push(rel);
+  };
+
+  for (const rel of [...new Set(assembled.removes)]) await removeStale(rel);
+
+  // Migration / reconciliation: after switching from directory-level to
+  // file-level cards, old cards (and orphan files) can linger because they
+  // are no longer named by any manifest entry. Enumerate the index directory
+  // and drop everything not in the new expected set. The scope is strictly
+  // limited to .iflow/index/ by both checks below.
+  if (fs.listIndexFiles) {
+    for (const rel of await fs.listIndexFiles()) await removeStale(rel);
+  } else if (effectiveMode === "full" && previous.ok) {
+    for (const entry of previous.manifest.modules) {
+      await removeStale(cardIndexPath(entry.id));
     }
   }
 
