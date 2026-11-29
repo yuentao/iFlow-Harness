@@ -301,6 +301,11 @@ export interface IndexGenerationResult {
   batches: number;
   /** Batches whose cards were accepted (partial output counts as accepted). */
   successfulBatches: number;
+  /** Accepted batches whose text was salvaged from a JSON candidate in the
+   * reasoning stream (`CompletionResult.salvagedFromReasoning`). Only counted
+   * AFTER `parseIndexEnvelope` accepted the text, so a salvage is never a
+   * degradation signal by itself. */
+  salvagedBatches: number;
   /** Batches rejected because of a parse error, throw, timeout or out-of-batch cards. */
   failedBatches: number;
   /** Per-batch wall-clock milliseconds in deterministic batch order. */
@@ -449,8 +454,14 @@ export function createDirectCompletion(
 ): IndexCompletion {
   let thinkingDisableUnsupported = false;
   return (prompt, opts) => {
+    // Index enrichment always opts into reasoning salvage: a JSON envelope
+    // streamed through `delta.reasoning` is a valid answer, not chatter.
+    // The flag is carried on both the extra-body attempt and the retry.
     if (!disableThinking || thinkingDisableUnsupported) {
-      return streamChatCompletion(endpoint, model, prompt, opts).then((result) => ({
+      return streamChatCompletion(endpoint, model, prompt, {
+        ...opts,
+        salvageFromReasoning: true,
+      }).then((result) => ({
         ...result,
         reasoningDisabled: false,
       }));
@@ -459,6 +470,7 @@ export function createDirectCompletion(
       const first = await streamChatCompletion(endpoint, model, prompt, {
         ...opts,
         extraBody: DISABLE_THINKING_EXTRA_BODY,
+        salvageFromReasoning: true,
       });
       const status = first.httpStatus;
       const rejected = status !== undefined && status >= 400 && status < 500;
@@ -469,7 +481,10 @@ export function createDirectCompletion(
       // The endpoint either rejected the field or reasoning swallowed the
       // answer: latch the verdict and retry once with no extra field at all.
       thinkingDisableUnsupported = true;
-      const retry = await streamChatCompletion(endpoint, model, prompt, opts);
+      const retry = await streamChatCompletion(endpoint, model, prompt, {
+        ...opts,
+        salvageFromReasoning: true,
+      });
       return { ...retry, reasoningDisabled: false, reasoningDisableFallback: true };
     })();
   };
@@ -1973,6 +1988,7 @@ export async function runIndexGeneration(input: {
   };
   let batches = 0;
   let successfulBatches = 0;
+  let salvagedBatches = 0;
   let failedBatches = 0;
   let batchRetries = 0;
   let splitBatches = 0;
@@ -2216,6 +2232,10 @@ export async function runIndexGeneration(input: {
                   partial,
                   message: vscode.l10n.t("索引补全第 {0}/{1} 批完成：{2} 个文件", index + 1, batchesPlan.length, batch.files.length),
                 };
+                // Diagnostic ONLY: the text already passed `parseIndexEnvelope`
+                // above, so a reasoning salvage is a valid answer, not a
+                // degraded run. No `degrade()` call is made here.
+                if (result.salvagedFromReasoning) salvagedBatches += 1;
                 if (parsed.envelope.emptyCards.length > 0) {
                   degrade(vscode.l10n.t("模型返回空卡片，已回退静态骨架：{0}", parsed.envelope.emptyCards.join(", ")));
                   for (const rel of parsed.envelope.emptyCards) {
@@ -2732,6 +2752,7 @@ export async function runIndexGeneration(input: {
     errors,
     batches,
     successfulBatches,
+    salvagedBatches,
     failedBatches,
     batchDurationsMs,
     enrichmentDurationMs,
