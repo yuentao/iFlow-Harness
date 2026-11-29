@@ -21,6 +21,20 @@ export interface CompletionResult {
    * failure. Absent on 2xx/transport paths so existing callers' exact result
    * assertions stay valid. */
   httpStatus?: number;
+  /** Characters accumulated from the thinking channel (`delta.reasoning` /
+   * `delta.reasoning_content`). Populated ONLY for callers that opt into
+   * `salvageFromReasoning` — default callers never read reasoning, so their
+   * result stays field-for-field identical to the historical shape. Lets the
+   * index adapter tell "reasoning filled the output but no body arrived"
+   * (unsplittable) apart from a genuinely empty/slow gateway (retryable). */
+  readonly reasoningChars?: number;
+  /** Diagnostic marker from the index adapter: which disable-thinking request
+   * shape actually answered this call. Absent for callers below the adapter. */
+  readonly thinkingMode?: "thinking-disabled" | "chat-template" | "none";
+  /** Diagnostic marker from the index adapter: this endpoint+model needed a
+   * shape fallback (i.e. the default shape was rejected or produced no body),
+   * either on this call or on an earlier latched call. Absent below the adapter. */
+  readonly thinkingShapeFallback?: boolean;
   /** Diagnostic marker from the index adapter: whether this completion was
    * sent with a "disable thinking" extra body. */
   reasoningDisabled?: boolean;
@@ -268,6 +282,7 @@ export async function streamChatCompletion(
         reason: finalReason,
         ...(httpStatus !== undefined ? { httpStatus } : {}),
         ...(salvaged ? { salvagedFromReasoning: true } : {}),
+        ...(opts.salvageFromReasoning ? { reasoningChars: reasoningBuffer.value.length } : {}),
       });
     };
     const req = transport.request(

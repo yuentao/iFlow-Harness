@@ -1944,6 +1944,63 @@ describe("init-index service: bounded split-retry", () => {
     }
   });
 
+  it("does NOT split-retry a stalled/timeout batch whose output was consumed by thinking", async () => {
+    const reasonText = "模型思考占满输出导致停滞，未返回索引正文；拆分重试无法解决，请更换模型或关闭思考模式";
+    for (const reason of ["stalled", "timeout"] as const) {
+      const files = manyFiles(4);
+      const s = scene({
+        files,
+        memory: { "AGENTS.md": "# 记忆\n" },
+        complete: async () => ({ text: "", reason, reasoningChars: 2_000 }),
+      });
+      const progress: EnrichmentBatchProgress[] = [];
+      const result = await runBatched(s, { enrichConcurrency: 1 }, (p) => progress.push(p));
+
+      // One real HTTP call only: splitting cannot produce a body when the
+      // thinking channel swallowed the whole output window.
+      expect(result.batches).toBe(1);
+      expect(result.calls).toBe(1);
+      expect(result.batchRetries).toBe(0);
+      expect(result.splitBatches).toBe(0);
+      expect(result.failedBatches).toBe(1);
+      expect(result.degraded).toBe(true);
+      expect(result.staticRetainedFiles).toEqual(Object.keys(files).sort());
+      expect(result.errors.join("\n")).toContain(reasonText);
+      expect(result.degradationReason).toContain(reasonText);
+      expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`)) ?? "").toContain(reasonText);
+      expect(progress[0]?.message).toContain(reasonText);
+      const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+      if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
+      for (const rel of Object.keys(files)) {
+        const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
+        expect(card).toContain("路径: ");
+        expect(card).not.toContain("LLM summary");
+      }
+    }
+  });
+
+  it("still split-retries a stalled batch when no reasoning was produced", async () => {
+    const files = manyFiles(4);
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        if (attempt === 1) return { text: "", reason: "stalled", reasoningChars: 0 };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.calls).toBe(3); // 1 stalled + 2 retried halves
+    expect(result.batchRetries).toBe(1);
+    expect(result.splitBatches).toBe(2);
+    expect(result.failedBatches).toBe(0);
+    expect(result.successfulBatches).toBe(1);
+    expect(result.staticRetainedFiles).toEqual([]);
+  });
+
   it("caps split depth at INDEX_RETRY_MAX_DEPTH", () => {
     expect(INDEX_RETRY_MAX_DEPTH).toBe(3);
   });
