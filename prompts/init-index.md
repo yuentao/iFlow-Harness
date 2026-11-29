@@ -18,6 +18,7 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 - NEVER merge multiple files from the same directory into one card. NEVER emit a directory-level, folder-summary or aggregate card covering more than one source file. One card per file, no exceptions.
 - Symbol id: module id + symbol name + kind, disambiguated. Line numbers never take part in ids.
 - A module card's file path is `modules/<id>.md`. Never rename an id when the inputs are unchanged.
+- Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `src/mod16.ts` → `modules/src/mod16.ts.md`, never `modules/src/mod16.md`).
 
 ## Layering
 `root.md` holds only pointers to module cards. Module cards hold pointers to symbols and deps. Detail files carry the facts. Top-level summaries are aggregated from the lower layer — never re-read source to invent a summary that the layer below does not support. Each fact lives in one place; everything else points to it.

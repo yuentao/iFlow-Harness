@@ -892,6 +892,10 @@ export interface ParsedIndexEnvelope {
   emptyCards: string[];
   /** Cards dropped solely for exceeding the per-card token budget. */
   overBudgetCards: OverBudgetCard[];
+  /** Raw card paths dropped because they could not be resolved to exactly one
+   * module in the batch (illegal / ambiguous / out-of-batch). Such a card is
+   * never written; its source file keeps the static skeleton. */
+  droppedCards: string[];
   removePaths: string[];
   symbols: string | null;
   deps: string | null;
@@ -917,6 +921,77 @@ export function validateIndexCardPath(raw: unknown): string | null {
   const segments = normalized.split("/");
   if (segments.some((segment) => !segment || segment === "." || segment === "..")) return null;
   return `${INDEX_DIR}/${segments.join("/")}`;
+}
+
+/** A module in the current batch, used to resolve a model-emitted card path
+ * back to exactly one on-disk card. */
+interface IndexCardModule {
+  id: string;
+  path: string;
+}
+
+/** Strip a trailing file extension (`src/mod16.ts` → `src/mod16`). A leading
+ * dot in a dotfile is not treated as an extension. */
+function stripCardExtension(value: string): string {
+  const dot = value.lastIndexOf(".");
+  return dot > 0 ? value.slice(0, dot) : value;
+}
+
+/**
+ * Tolerantly map a model-emitted card `path` to the canonical on-disk card
+ * path of EXACTLY ONE module in a batch. Resolution is per-card by design:
+ * an unresolvable / ambiguous / unsafe path drops only that card — never the
+ * whole batch (a single drifted path must not cost eight good files).
+ *
+ * The security gate runs BEFORE any matching, in lockstep with
+ * `validateIndexCardPath` / `resolveIndexPath`: absolute paths, `..`
+ * traversal and empty/dot segments are rejected outright, so a hostile path
+ * can never be turned into a file that lands on disk.
+ *
+ * Matching order, restricted to `modules`:
+ *   1. exact `cardIndexPath(id)`;
+ *   2. case-insensitive equality with the module id;
+ *   3. trailing-extension-stripped equality with the module id
+ *      (`modules/src/mod16.md` → `src/mod16` ↔ `src/mod16.ts`);
+ *   4. a bare repo-relative source path (no `modules/` prefix).
+ * A candidate that matches more than one module (e.g. `a.ts` and `a.js`) is
+ * ambiguous and dropped — we never guess.
+ */
+function resolveIndexCardPath(raw: unknown, modules: readonly IndexCardModule[]): string | null {
+  if (typeof raw !== "string") return null;
+  const normalized = normalizeRepoPath(raw).replace(/\\/g, "/");
+  if (!normalized) return null;
+  if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized) || path.isAbsolute(normalized)) {
+    return null;
+  }
+  const segments = normalized.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) return null;
+
+  const prefixed = /^modules\//i.test(normalized);
+  let middle = prefixed ? normalized.slice("modules/".length) : normalized;
+  // `modules/<id>.md` is the card convention; peel the marker before matching
+  // (bare source paths keep their own extension).
+  if (prefixed && /\.md$/i.test(middle)) middle = middle.slice(0, -3);
+  if (!middle) return null;
+
+  const unique = (matches: readonly IndexCardModule[]): string | null =>
+    matches.length === 1 ? cardIndexPath(matches[0]!.id) : null;
+
+  const exact = modules.filter((module) => module.id === middle);
+  if (exact.length > 0) return unique(exact);
+  const folded = middle.toLowerCase();
+  const insensitive = modules.filter((module) => module.id.toLowerCase() === folded);
+  if (insensitive.length > 0) return unique(insensitive);
+  const stripped = stripCardExtension(folded);
+  const byExtension = modules.filter((module) => stripCardExtension(module.id) === stripped);
+  if (byExtension.length > 0) return unique(byExtension);
+  if (!prefixed) {
+    const bySource = modules.filter(
+      (module) => normalizeRepoPath(module.path).toLowerCase() === folded,
+    );
+    if (bySource.length > 0) return unique(bySource);
+  }
+  return null;
 }
 
 /** Resolve a workspace-relative index path to an absolute path, refusing any
@@ -955,7 +1030,10 @@ function stripJsonFence(raw: string): string {
  * Read a card array into path→content maps. Empty/whitespace-only content is
  * dropped into `empty`, and content over the per-card token budget into
  * `overBudget` — in BOTH cases only that file falls back to its static card.
- * A malformed array/row still rejects the whole envelope (contract violation).
+ * When `batchModules` is supplied (the enrichment path), a card whose path is
+ * illegal or cannot be mapped to exactly one module is dropped into `dropped`
+ * instead of rejecting the envelope; the caller keeps that file static. A
+ * malformed array/row still rejects the whole envelope (contract violation).
  * There is intentionally NO "sum of all cards" rejection: cards are lazy
  * loaded and a large repo has a legitimately large on-disk total.
  */
@@ -964,16 +1042,34 @@ function readCardArray(
   mode: IndexMode,
   cardTokenLimit: number,
   tokenizer?: Tokenizer,
-): { cards: Map<string, string>; empty: string[]; overBudget: OverBudgetCard[] } | null {
+  batchModules?: readonly IndexCardModule[],
+): {
+  cards: Map<string, string>;
+  empty: string[];
+  overBudget: OverBudgetCard[];
+  dropped: string[];
+} | null {
   if (!Array.isArray(value)) return null;
   const cards = new Map<string, string>();
   const empty: string[] = [];
   const overBudget: OverBudgetCard[] = [];
+  const dropped: string[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const row = item as Record<string, unknown>;
-    const rel = validateIndexCardPath(row.path);
-    if (!rel || typeof row.content !== "string") return null;
+    const rel = batchModules
+      ? resolveIndexCardPath(row.path, batchModules)
+      : validateIndexCardPath(row.path);
+    if (!rel) {
+      if (batchModules) {
+        // Per-card tolerance: only this card is discarded. A hostile path is
+        // rejected here too, so it can never reach disk.
+        dropped.push(typeof row.path === "string" ? row.path : "<non-string path>");
+        continue;
+      }
+      return null;
+    }
+    if (typeof row.content !== "string") return null;
     if (row.content.length > MAX_CARD_CHARS) return null;
     if (!row.content.trim()) {
       empty.push(rel);
@@ -987,7 +1083,7 @@ function readCardArray(
     if (mode === "full" && cards.has(rel)) return null;
     cards.set(rel, row.content);
   }
-  return { cards, empty, overBudget };
+  return { cards, empty, overBudget, dropped };
 }
 
 function readOptionalText(value: unknown): string | null | undefined {
@@ -1001,6 +1097,7 @@ export function parseIndexEnvelope(
   raw: string,
   mode: IndexMode,
   budget: { cardTokenLimit?: number; tokenizer?: Tokenizer } = {},
+  batchModules?: readonly IndexCardModule[],
 ): EnvelopeParseResult {
   const cardTokenLimit = Math.max(0, budget.cardTokenLimit ?? INDEX_TOKEN_BUDGETS.cardOutput);
   const tokenizer = budget.tokenizer;
@@ -1026,6 +1123,7 @@ export function parseIndexEnvelope(
     cards: new Map(),
     emptyCards: [],
     overBudgetCards: [],
+    droppedCards: [],
     removePaths: [],
     symbols: null,
     deps: null,
@@ -1037,7 +1135,7 @@ export function parseIndexEnvelope(
     if (typeof obj.root !== "string" || typeof obj.symbols !== "string" || typeof obj.deps !== "string") {
       return { ok: false, reason: "missing-required-fields" };
     }
-    const parsedCards = readCardArray(obj.moduleCards, mode, cardTokenLimit, tokenizer);
+    const parsedCards = readCardArray(obj.moduleCards, mode, cardTokenLimit, tokenizer, batchModules);
     if (!parsedCards) return { ok: false, reason: "invalid-moduleCards" };
     envelope.root = obj.root;
     envelope.symbols = obj.symbols;
@@ -1045,6 +1143,7 @@ export function parseIndexEnvelope(
     envelope.cards = parsedCards.cards;
     envelope.emptyCards = parsedCards.empty;
     envelope.overBudgetCards = parsedCards.overBudget;
+    envelope.droppedCards = parsedCards.dropped;
     envelope.overrides = new Set(["root", "symbols", "deps"]);
     const incomplete = readOptionalText(obj.incomplete);
     if (incomplete === undefined && obj.incomplete !== undefined) {
@@ -1055,7 +1154,7 @@ export function parseIndexEnvelope(
     return { ok: true, envelope };
   }
 
-  const parsedCards = readCardArray(obj.upsertCards, mode, cardTokenLimit, tokenizer);
+  const parsedCards = readCardArray(obj.upsertCards, mode, cardTokenLimit, tokenizer, batchModules);
   if (!parsedCards) return { ok: false, reason: "invalid-upsertCards" };
   if (!Array.isArray(obj.removePaths)) return { ok: false, reason: "invalid-removePaths" };
   const removes: string[] = [];
@@ -1067,6 +1166,7 @@ export function parseIndexEnvelope(
   envelope.cards = parsedCards.cards;
   envelope.emptyCards = parsedCards.empty;
   envelope.overBudgetCards = parsedCards.overBudget;
+  envelope.droppedCards = parsedCards.dropped;
   envelope.removePaths = [...new Set(removes)].sort(cmp);
   for (const key of ["root", "symbols", "deps", "incomplete"] as const) {
     const value = readOptionalText(obj[key]);
@@ -1479,6 +1579,7 @@ export async function runIndexGeneration(input: {
     cards: new Map(),
     emptyCards: [],
     overBudgetCards: [],
+    droppedCards: [],
     removePaths: [],
     symbols: null,
     deps: null,
@@ -1630,10 +1731,11 @@ export async function runIndexGeneration(input: {
               ? { kind: "retryable", reason: why, message }
               : { kind: "failed", reason: why, message };
           } else {
+            const batchModules = batch.files.map((rel) => ({ id: makeModuleId(rel), path: rel }));
             const parsed = parseIndexEnvelope(result.text, "incremental", {
               cardTokenLimit: cardBudget,
               tokenizer,
-            });
+            }, batchModules);
             if (!parsed.ok) {
               const why = vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason);
               outcome = {
@@ -1642,92 +1744,98 @@ export async function runIndexGeneration(input: {
                 message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, parsed.reason),
               };
             } else {
-              const allowedCards = new Set(batch.files.map((rel) => cardIndexPath(makeModuleId(rel))));
               const allowedRemoves = new Set(staleCards);
-              const outOfBatch = [
-                ...[...parsed.envelope.cards.keys()].filter((rel) => !allowedCards.has(rel)),
-                ...parsed.envelope.removePaths.filter((rel) => !allowedRemoves.has(rel)),
-              ];
-              if (outOfBatch.length > 0) {
-                const why = vscode.l10n.t("索引补全批次越界：{0}", outOfBatch.join(", "));
-                outcome = {
-                  kind: "failed",
-                  reason: why,
-                  message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, why),
-                };
+              // Card paths are resolved to this batch's canonical paths by
+              // `parseIndexEnvelope` (see `batchModules`), so an unresolvable
+              // card was already dropped per-card. Only stale-card removals
+              // still need a batch-scope guard: an out-of-range removal is
+              // discarded rather than failing the whole batch.
+              parsed.envelope.removePaths = parsed.envelope.removePaths.filter(
+                (rel) => allowedRemoves.has(rel),
+              );
+              const charge = estimateIndexTokens(
+                [...parsed.envelope.cards.values()].join("\n"),
+                tokenizer,
+              );
+              if (charge > outputBudget) {
+                // Per-batch output overrun degrades ONLY this batch.
+                const why = vscode.l10n.t("单批输出超出 token 预算：{0} > {1}，该批保留静态卡片", charge, outputBudget);
+                budgetExceeded.push({
+                  kind: "llmWrite",
+                  batch: index + 1,
+                  estimate: charge,
+                  limit: outputBudget,
+                  action: "batch-rejected",
+                });
+                outcome = { kind: "failed", reason: why, message: why };
+              } else if (batchOutputTokens + charge > budgetCeiling) {
+                budgetStopped = true;
+                const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
+                budgetExceeded.push({
+                  kind: "enrichmentTotal",
+                  estimate: batchOutputTokens + charge,
+                  limit: budgetCeiling,
+                  action: "stopped",
+                });
+                outcome = { kind: "budget", reason: why, message: why };
               } else {
-                const charge = estimateIndexTokens(
-                  [...parsed.envelope.cards.values()].join("\n"),
-                  tokenizer,
-                );
-                if (charge > outputBudget) {
-                  // Per-batch output overrun degrades ONLY this batch.
-                  const why = vscode.l10n.t("单批输出超出 token 预算：{0} > {1}，该批保留静态卡片", charge, outputBudget);
-                  budgetExceeded.push({
-                    kind: "llmWrite",
-                    batch: index + 1,
-                    estimate: charge,
-                    limit: outputBudget,
-                    action: "batch-rejected",
-                  });
-                  outcome = { kind: "failed", reason: why, message: why };
-                } else if (batchOutputTokens + charge > budgetCeiling) {
-                  budgetStopped = true;
-                  const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
-                  budgetExceeded.push({
-                    kind: "enrichmentTotal",
-                    estimate: batchOutputTokens + charge,
-                    limit: budgetCeiling,
-                    action: "stopped",
-                  });
-                  outcome = { kind: "budget", reason: why, message: why };
-                } else {
-                  batchOutputTokens += charge;
-                  const partial = result.reason !== "complete";
-                  outcome = {
-                    kind: "accepted",
-                    envelope: parsed.envelope,
-                    partial,
-                    message: vscode.l10n.t("索引补全第 {0}/{1} 批完成：{2} 个文件", index + 1, batchesPlan.length, batch.files.length),
-                  };
-                  if (parsed.envelope.emptyCards.length > 0) {
-                    degrade(vscode.l10n.t("模型返回空卡片，已回退静态骨架：{0}", parsed.envelope.emptyCards.join(", ")));
-                    for (const rel of parsed.envelope.emptyCards) {
-                      const source = cardToSource.get(rel);
-                      if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
-                    }
+                batchOutputTokens += charge;
+                const partial = result.reason !== "complete";
+                outcome = {
+                  kind: "accepted",
+                  envelope: parsed.envelope,
+                  partial,
+                  message: vscode.l10n.t("索引补全第 {0}/{1} 批完成：{2} 个文件", index + 1, batchesPlan.length, batch.files.length),
+                };
+                if (parsed.envelope.emptyCards.length > 0) {
+                  degrade(vscode.l10n.t("模型返回空卡片，已回退静态骨架：{0}", parsed.envelope.emptyCards.join(", ")));
+                  for (const rel of parsed.envelope.emptyCards) {
+                    const source = cardToSource.get(rel);
+                    if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
                   }
-                  if (parsed.envelope.overBudgetCards.length > 0) {
-                    for (const card of parsed.envelope.overBudgetCards) {
-                      const source = cardToSource.get(card.path);
-                      const path = source ?? card.path;
-                      if (!staticRetainedFiles.includes(path)) staticRetainedFiles.push(path);
-                      budgetExceeded.push({
-                        kind: "cardOutput",
-                        path,
-                        estimate: card.estimate,
-                        limit: cardBudget,
-                        action: "static-fallback",
-                      });
-                    }
-                    degrade(vscode.l10n.t(
-                      "单卡超出 token 预算，已回退静态骨架：{0}",
-                      parsed.envelope.overBudgetCards.map((card) => card.path).join(", "),
-                    ));
+                }
+                if (parsed.envelope.overBudgetCards.length > 0) {
+                  for (const card of parsed.envelope.overBudgetCards) {
+                    const source = cardToSource.get(card.path);
+                    const path = source ?? card.path;
+                    if (!staticRetainedFiles.includes(path)) staticRetainedFiles.push(path);
+                    budgetExceeded.push({
+                      kind: "cardOutput",
+                      path,
+                      estimate: card.estimate,
+                      limit: cardBudget,
+                      action: "static-fallback",
+                    });
                   }
-                  if (partial) {
-                    degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
+                  degrade(vscode.l10n.t(
+                    "单卡超出 token 预算，已回退静态骨架：{0}",
+                    parsed.envelope.overBudgetCards.map((card) => card.path).join(", "),
+                  ));
+                }
+                if (parsed.envelope.droppedCards.length > 0) {
+                  degrade(vscode.l10n.t(
+                    "卡片路径无法对应到本批文件，已丢弃该卡：{0}",
+                    parsed.envelope.droppedCards.join(", "),
+                  ));
+                  // Only files whose card was discarded stay static; files
+                  // with an adopted card keep their model-written content.
+                  for (const rel of batch.files) {
+                    if (parsed.envelope.cards.has(cardIndexPath(makeModuleId(rel)))) continue;
+                    if (!staticRetainedFiles.includes(rel)) staticRetainedFiles.push(rel);
                   }
-                  if (parsed.envelope.overrides.has("root")) {
-                    const expected = new Set([
-                      INDEX_ROOT_CARD,
-                      `${INDEX_DIR}/symbols.md`,
-                      `${INDEX_DIR}/deps.md`,
-                      ...batch.files.map((rel) => cardIndexPath(makeModuleId(rel))),
-                    ]);
-                    const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
-                    if (!check.ok) degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
-                  }
+                }
+                if (partial) {
+                  degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
+                }
+                if (parsed.envelope.overrides.has("root")) {
+                  const expected = new Set([
+                    INDEX_ROOT_CARD,
+                    `${INDEX_DIR}/symbols.md`,
+                    `${INDEX_DIR}/deps.md`,
+                    ...batch.files.map((rel) => cardIndexPath(makeModuleId(rel))),
+                  ]);
+                  const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
+                  if (!check.ok) degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
                 }
               }
             }
@@ -1872,6 +1980,7 @@ export async function runIndexGeneration(input: {
         }
         merged.emptyCards.push(...env.emptyCards);
         merged.overBudgetCards.push(...env.overBudgetCards);
+        merged.droppedCards.push(...env.droppedCards);
       }
     }
     merged.removePaths = [...new Set(merged.removePaths)].sort(cmp);
