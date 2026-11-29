@@ -86,6 +86,8 @@ type PanelInternals = {
   maybeAutoCompressOnIdle: (sessionId: string) => Promise<boolean>;
   handleWebviewMessage: (msg: { type: string; [k: string]: unknown }) => Promise<void>;
   pendingDelegatedUserTurns: unknown[];
+  pendingIndexInjectionRoot: string | null;
+  log: { lines: { level: string; message: string }[] };
   store: {
     getState: () => { status: string; sessionId: string | null; compressing: boolean; replaying?: boolean };
     sessionStarted: (meta: { sessionId: string }) => void;
@@ -357,5 +359,36 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
     expect(toasts.some((t) => t.message.includes("工作区根目录"))).toBe(true);
     expect(calls).toHaveLength(1);
+  });
+
+  it("⑯ 无记忆文件时：不打「跳过待补注入」误报日志，也不登记待补注入", async () => {
+    initIndexMock.runIndexGeneration.mockResolvedValueOnce({
+      ...INDEX_RESULT,
+      injectedMemoryFiles: [],
+      skippedInjectionFiles: [],
+    });
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    expect(p.log.lines.map((l) => l.message).some((m) => m.includes("单写入方门控跳过"))).toBe(false);
+    expect(p.pendingIndexInjectionRoot).toBeNull();
+  });
+
+  it("⑰ 有真实文件被门控挡住时：日志准确且登记待补注入", async () => {
+    initIndexMock.runIndexGeneration.mockResolvedValueOnce({
+      ...INDEX_RESULT,
+      injectedMemoryFiles: [],
+      skippedInjectionFiles: ["AGENTS.md"],
+    });
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(p.log.lines.map((l) => l.message)).toContain(
+      "项目索引：1 个记忆文件因单写入方门控跳过，待工作区安静后补注入",
+    );
+    expect(p.pendingIndexInjectionRoot).toBe(here);
   });
 });
