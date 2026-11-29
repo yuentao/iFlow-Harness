@@ -660,6 +660,13 @@ export interface SuperSessionUi {
   diagnostics?: SuperDiagnosticEvent[];
   /** 面向人的状态说明（如「上游任务失败，已跳过」）。 */
   statusDetail?: string;
+  /**
+   * true = 这个子会话由 slash 命令回合（`sendPrompt` 的 prompt 以 `/` 开头）
+   * 派发。合并集成时据此跳过「主工作区脏路径重叠」守卫，但先把冲突文件
+   * 备份到仓库外（见 src/panel/worktree.ts 的 mergeBranchWithDirtyBackups）。
+   * 非 slash 回合派发的任务不带这个字段，行为逐字节不变。
+   */
+  originSlashCommand?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1132,6 +1139,8 @@ export interface PersistedSuperSession {
   diagnostics?: SuperDiagnosticEvent[];
   /** 面向人的状态说明。 */
   statusDetail?: string;
+  /** 由 slash 命令回合派发（重启恢复后仍要保留这个来源标记）。 */
+  originSlashCommand?: boolean;
 }
 
 /**
@@ -1234,6 +1243,7 @@ export function toPersistedSuperSession(session: SuperSessionUi): PersistedSuper
     lastError: session.lastError,
     diagnostics: session.diagnostics,
     statusDetail: session.statusDetail,
+    ...(session.originSlashCommand ? { originSlashCommand: true } : {}),
   };
 }
 
@@ -1356,6 +1366,7 @@ export function fromPersistedSuperSession(
     // 看板投影的机会。
     diagnostics: normalizeRestoredDiagnostics(record.diagnostics),
     statusDetail: record.statusDetail,
+    ...(record.originSlashCommand ? { originSlashCommand: true } : {}),
   };
 }
 
@@ -1447,6 +1458,12 @@ export interface SuperTaskSpec {
    * 任务归 wave 0。
    */
   batch?: number;
+  /**
+   * 宿主注入（模型载荷不可指定）：任务由 slash 命令回合派发。
+   * 仅当本轮提交的 prompt 以 `/` 开头时为 true；合并集成据此走
+   * 「备份冲突文件后放行」路径。非 slash 回合创建的 spec 不带此字段。
+   */
+  originSlashCommand?: boolean;
 }
 
 // ---------------------------------------------------------------------------

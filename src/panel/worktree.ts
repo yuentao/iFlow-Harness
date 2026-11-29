@@ -44,6 +44,7 @@ import { existsSync } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
 import {
   appendFile,
+  chmod,
   link,
   lstat,
   mkdir,
@@ -1908,6 +1909,397 @@ export async function mergeBranchWithManagedBlock(options: {
     }
   }
   return reinjectFailed.length > 0 ? { ok: true, reinjectFailed } : { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// slash 回合任务：备份用户脏文件后越过重叠守卫合并
+// ---------------------------------------------------------------------------
+//
+// 由 slash 命令回合派发的子会话，用户明确要求「直接放行」。但 git merge 会拒绝
+// 覆盖工作区里未提交的改动 —— 所以放行不能是「忽略重叠硬合」，必须先把这些
+// 文件**逐字节**备份到仓库外，清掉工作区冲突路径，再合；成功时备份留给用户
+// 取回，失败 / 异常时原样还原（含索引），仓库不留下半截 MERGE_HEAD。
+//
+// 仅托管块差异的路径优先级更高：它不进备份清单，继续走
+// mergeBranchWithManagedBlock 的「临时恢复 HEAD → 合并 → 幂等回注」，能不动
+// 用户文件就不动。
+
+/** 备份根目录测试覆盖钩子（与 worktree 根覆盖同款；生产恒为 null）。 */
+export type MergeBackupRootTestOverride = (repoRoot: string) => string;
+let testMergeBackupRootOverride: MergeBackupRootTestOverride | null = null;
+
+/** 仅供测试：安装 / 恢复（`null`）备份根覆盖。 */
+export function setMergeBackupRootForTests(
+  override: MergeBackupRootTestOverride | null,
+): void {
+  testMergeBackupRootOverride = override;
+}
+
+/**
+ * 合并备份的根目录（**仓库外**，CLI 全局目录 `~/.iflow/super/...`）。
+ *
+ * 不用系统临时目录：临时清理会扫掉它，用户还没取回的改动会凭空消失。按
+ * `superRepoKey` 分仓，跨仓库清理不会互相误伤。每份备份一个子目录，名字 =
+ * `<时间戳36>-<分支slug>-<随机后缀>`，确定性可通过注入 now/suffix 测试。
+ */
+export function mergeBackupRoot(
+  repoRoot: string,
+  globalDir: string = superGlobalDir(),
+): string {
+  const override = testMergeBackupRootOverride?.(repoRoot);
+  if (override !== undefined) return override;
+  return path.join(globalDir, "super", "merge-backups", superRepoKey(repoRoot));
+}
+
+/** 每个仓库最多保留多少份备份；超出按清单 createdAt 从旧到新删（防无限堆积）。 */
+export const MAX_MERGE_BACKUPS = 10;
+
+/** 备份清单文件名；prune 只认带这份清单的子目录，绝不误删用户数据。 */
+const MERGE_BACKUP_MANIFEST = "iflow-merge-backup.json";
+
+export interface DirtyBackupMergeDeps extends ManagedBlockMergeDeps {
+  /** 时钟（单测注入固定值，让目录名确定）。 */
+  now?: () => number;
+  /** 目录名随机后缀（单测注入固定值）。 */
+  suffix?: () => string;
+  /** 单测注入：替换真正的合并调用，用来制造失败 / 抛错路径。 */
+  merge?: (options: {
+    repoRoot: string;
+    branch: string;
+    managedOnlyPaths: readonly string[];
+  }) => Promise<ManagedBlockMergeSuccess | { ok: false; error: string }>;
+}
+
+export interface DirtyBackupMergeSuccess {
+  ok: true;
+  /** 备份目录（仓库外）：合并成功后保留，并把位置如实告诉用户。 */
+  backupDir: string;
+  /** 实际备份的相对路径。 */
+  backedUp: string[];
+  reinjectFailed?: string[];
+}
+
+export interface DirtyBackupMergeFailure {
+  ok: false;
+  error: string;
+  backupDir: string;
+  /** 逐字节恢复失败的路径（正常为空）。 */
+  restoreFailures: string[];
+}
+
+export type DirtyBackupMergeResult = DirtyBackupMergeSuccess | DirtyBackupMergeFailure;
+
+interface DirtyBackupFile {
+  rel: string;
+  abs: string;
+  /** 原始字节（备份与恢复都走 Buffer，绝不经过 utf8 解码）。 */
+  data: Buffer | null;
+  mode: number;
+  tracked: boolean;
+}
+
+/**
+ * 列出未跟踪文件（相对仓库根、正斜杠；排除宿主生成的索引产物）。
+ *
+ * `inspectWorkingTree` 只暴露未跟踪文件**数量**，备份必须知道具体路径 ——
+ * 分支新增文件与用户未跟踪文件同名时 git 会在动手前拒绝合并，这类冲突也要
+ * 备份。查询失败一律按空处理（保守：少备份一个，绝不因此误报）。
+ */
+export async function listUntrackedPaths(repoRoot: string): Promise<string[]> {
+  try {
+    const { stdout } = await git(repoRoot, [
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "-z",
+    ]);
+    return splitNul(stdout).filter(
+      (file) =>
+        isRepoRelativePath(file) && !file.startsWith(GENERATED_INDEX_PATH_PREFIX),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 清理过旧备份：只回收带 `iflow-merge-backup.json` 的目录，按 mtime 保留最近
+ * `keep` 份。清理是 best-effort（失败静默），绝不因此挡住合并。
+ */
+async function pruneMergeBackups(root: string, keep: number): Promise<void> {
+  if (keep <= 0) return;
+  let entries: Dirent[];
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  const candidates: { name: string; created: number }[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const abs = path.join(root, entry.name);
+    try {
+      const manifest = path.join(abs, MERGE_BACKUP_MANIFEST);
+      await lstat(manifest);
+      let created = (await stat(abs)).mtimeMs;
+      try {
+        const parsed = JSON.parse(await readFile(manifest, "utf8")) as { createdAt?: number };
+        if (typeof parsed.createdAt === "number" && Number.isFinite(parsed.createdAt)) {
+          created = parsed.createdAt;
+        }
+      } catch {
+        // 清单损坏：回退到 mtime，仍然只认带清单的目录。
+      }
+      candidates.push({ name: entry.name, created });
+    } catch {
+      // 不是我们的备份目录 —— 一个字节都不碰。
+    }
+  }
+  candidates.sort((a, b) => b.created - a.created || (a.name < b.name ? 1 : -1));
+  for (const old of candidates.slice(keep)) {
+    try {
+      await rm(path.join(root, old.name), { recursive: true, force: true });
+    } catch {
+      // 清理由下一次再试；备份本身绝不能因为清理失败而被删。
+    }
+  }
+}
+
+/**
+ * 备份用户脏文件 → 清掉冲突路径 → 合并分支。
+ *
+ * 契约：
+ *  - 成功：`backupDir` 永久保留，用户从那里取回被让路的改动；
+ *  - 失败 / 异常：所有文件逐字节写回原路径（含权限位），git 索引原件写回，
+ *    本次合并留下的 MERGE_HEAD 一律 abort；`restoreFailures` 如实回报。
+ *  - 全程不 `git add` / `git commit`、不删分支；仅托管块差异路径不进备份。
+ */
+export async function mergeBranchWithDirtyBackups(options: {
+  repoRoot: string;
+  branch: string;
+  /** 与 preview.paths 求交后的用户脏**已跟踪**路径（已排除 managedOnly）。 */
+  trackedPaths: readonly string[];
+  /** 与 preview.paths 同名的未跟踪文件。 */
+  untrackedPaths: readonly string[];
+  /** 仅托管块差异路径（优先级更高，不备份，交给合并函数原样处理）。 */
+  managedOnlyPaths: readonly string[];
+  /** 备份根目录（单测注入；生产走 mergeBackupRoot）。 */
+  backupRoot?: string;
+  deps?: DirtyBackupMergeDeps;
+}): Promise<DirtyBackupMergeResult> {
+  const d = mergeDeps(options.deps);
+  const now = options.deps?.now ?? Date.now;
+  const createdAt = now();
+  const suffix =
+    options.deps?.suffix ??
+    (() => createHash("sha1").update(`${createdAt}-${Math.random()}`).digest("hex").slice(0, 6));
+  const root = options.backupRoot ?? mergeBackupRoot(options.repoRoot);
+  const dir = path.join(
+    root,
+    `${createdAt.toString(36)}-${sanitizeWorktreeName(options.branch)}-${suffix()}`,
+  );
+
+  // 入口再确认一次：仓库已经停在别人的 merge/rebase 上时，既不叠加也不 abort。
+  if (await detectInProgress(options.repoRoot, d)) {
+    return {
+      ok: false,
+      error: "a git operation is already in progress; the merge was not started",
+      backupDir: dir,
+      restoreFailures: [],
+    };
+  }
+
+  // 备份索引原件：合并失败时把「暂存了什么」也逐字节还原。
+  const indexAbs = await d
+    .run(options.repoRoot, ["rev-parse", "--git-path", "index"], GIT_TIMEOUT_MS)
+    .then((r) => path.resolve(options.repoRoot, r.stdout.trim()))
+    .catch(() => "");
+  let indexData: Buffer | null = null;
+  if (indexAbs) {
+    try {
+      indexData = await readFile(indexAbs);
+    } catch {
+      indexData = null;
+    }
+  }
+
+  const files: DirtyBackupFile[] = [];
+  const restoreAll = async (): Promise<string[]> => {
+    const failures: string[] = [];
+    for (const file of files) {
+      try {
+        if (file.data === null) {
+          await rm(file.abs, { force: true });
+        } else {
+          await mkdir(path.dirname(file.abs), { recursive: true });
+          await writeFile(file.abs, file.data);
+          await chmod(file.abs, file.mode);
+        }
+      } catch (error) {
+        failures.push(`${file.rel}: ${errorMessage(error)}`);
+      }
+    }
+    if (indexAbs && indexData) {
+      try {
+        await writeFile(indexAbs, indexData);
+      } catch (error) {
+        failures.push(`(git index): ${errorMessage(error)}`);
+      }
+    }
+    return failures;
+  };
+  /** 只 abort 本次合并留下的中间态（进入函数时已确认仓库没有中间态）。 */
+  const abortOurs = async (): Promise<string> => {
+    if ((await detectInProgress(options.repoRoot, d)) !== "merge") return "";
+    try {
+      await d.run(options.repoRoot, ["merge", "--abort"], GIT_TIMEOUT_MS);
+      return "";
+    } catch (error) {
+      return `; automatic merge --abort failed (${errorMessage(error)}); please run git merge --abort manually`;
+    }
+  };
+
+  try {
+    await mkdir(dir, { recursive: true });
+    const managed = new Set(options.managedOnlyPaths);
+    const rels = [
+      ...new Set([
+        ...options.trackedPaths.filter((rel) => isRepoRelativePath(rel) && !managed.has(rel)),
+        ...options.untrackedPaths.filter((rel) => isRepoRelativePath(rel) && !managed.has(rel)),
+      ]),
+    ];
+    const trackedSet = new Set(options.trackedPaths);
+    for (const rel of rels) {
+      const abs = path.join(options.repoRoot, rel);
+      let info: Stats | null = null;
+      try {
+        info = await lstat(abs);
+      } catch {
+        // 已跟踪但工作区里被删掉了：没有字节可备份，恢复时再删一次。
+      }
+      if (info && !info.isFile()) {
+        throw new Error(`refusing to back up non-regular path ${rel} (symlink or directory)`);
+      }
+      const data = info ? await readFile(abs) : null;
+      files.push({ rel, abs, data, mode: info?.mode ?? 0o644, tracked: trackedSet.has(rel) });
+      const backupAbs = path.join(dir, rel);
+      await mkdir(path.dirname(backupAbs), { recursive: true });
+      // 被删文件留一个空占位，清单里 deleted=true，恢复时删掉原路径。
+      await writeFile(backupAbs, data ?? Buffer.alloc(0));
+    }
+    await writeFile(
+      path.join(dir, MERGE_BACKUP_MANIFEST),
+      JSON.stringify(
+        {
+          kind: "iflow-merge-backup",
+          version: 1,
+          repoRoot: options.repoRoot,
+          branch: options.branch,
+          createdAt,
+          files: files.map((file) => ({
+            rel: file.rel,
+            tracked: file.tracked,
+            deleted: file.data === null,
+            bytes: file.data?.length ?? 0,
+            mode: file.mode.toString(8),
+          })),
+        },
+        null,
+        2,
+      ) + "\n",
+      "utf8",
+    );
+    await pruneMergeBackups(root, MAX_MERGE_BACKUPS);
+  } catch (error) {
+    const restoreFailures = await restoreAll();
+    return {
+      ok: false,
+      error: `failed to back up local changes: ${errorMessage(error)}`,
+      backupDir: dir,
+      restoreFailures,
+    };
+  }
+
+  // 把冲突路径恢复成 HEAD：已跟踪的索引+工作区一起恢复；未跟踪的（会被分支
+  // 新增的同名文件挡住）直接删掉 —— 字节都在备份里。
+  try {
+    const headPaths: string[] = [];
+    const addedPaths: string[] = [];
+    for (const file of files) {
+      if (!file.tracked) continue;
+      const probe = await d.runRaw(options.repoRoot, ["cat-file", "-e", `HEAD:${file.rel}`]);
+      (probe.code === 0 ? headPaths : addedPaths).push(file.rel);
+    }
+    if (headPaths.length > 0) {
+      await d.run(options.repoRoot, ["checkout", "HEAD", "--", ...headPaths], GIT_TIMEOUT_MS);
+    }
+    if (addedPaths.length > 0) {
+      await d.run(
+        options.repoRoot,
+        ["rm", "-f", "--cached", "--ignore-unmatch", "--", ...addedPaths],
+        GIT_TIMEOUT_MS,
+      );
+      for (const rel of addedPaths) await rm(path.join(options.repoRoot, rel), { force: true });
+    }
+    for (const file of files) {
+      if (!file.tracked && file.data !== null) await rm(file.abs, { force: true });
+    }
+  } catch (error) {
+    const restoreFailures = await restoreAll();
+    return {
+      ok: false,
+      error: `failed to clear local changes before merge: ${errorMessage(error)}`,
+      backupDir: dir,
+      restoreFailures,
+    };
+  }
+
+  const doMerge =
+    options.deps?.merge ??
+    ((o: {
+      repoRoot: string;
+      branch: string;
+      managedOnlyPaths: readonly string[];
+    }) => mergeBranchWithManagedBlock({ ...o, deps: options.deps }));
+  let result: Awaited<ReturnType<typeof doMerge>>;
+  try {
+    result = await doMerge({
+      repoRoot: options.repoRoot,
+      branch: options.branch,
+      managedOnlyPaths: options.managedOnlyPaths,
+    });
+  } catch (error) {
+    const abortNote = await abortOurs();
+    const restoreFailures = await restoreAll();
+    return {
+      ok: false,
+      error: `merge threw: ${errorMessage(error)}${abortNote}`,
+      backupDir: dir,
+      restoreFailures,
+    };
+  }
+
+  if (result.ok) {
+    return {
+      ok: true,
+      backupDir: dir,
+      backedUp: files.map((file) => file.rel),
+      ...(result.reinjectFailed ? { reinjectFailed: result.reinjectFailed } : {}),
+    };
+  }
+
+  const abortNote = await abortOurs();
+  const restoreFailures = await restoreAll();
+  const restoreNote =
+    restoreFailures.length > 0
+      ? `; failed to restore original content: ${restoreFailures.join(", ")}`
+      : "; original local content was restored byte-for-byte";
+  return {
+    ok: false,
+    error: `${result.error}${abortNote}${restoreNote}`,
+    backupDir: dir,
+    restoreFailures,
+  };
 }
 
 export interface MergePreview {

@@ -515,6 +515,12 @@ export class SuperAgentHost {
     images: { data: string; mimeType: string }[];
     files: { name: string; path: string }[];
   } | null = null;
+  /**
+   * 本回合是否由 slash 命令发起（提交的 prompt 文本以 `/` 开头）。
+   * 由 panel.ts 在 prepareTurn 写入、回合收尾清除；prepareSuperSpec 据此给
+   * 本回合派发的任务打上 originSlashCommand 标记。模型不能自己声明这个标记。
+   */
+  currentTurnOriginSlashCommand = false;
   pendingDelegatedUserTurns: Array<{
     mainSessionId: string | null;
     text: string;
@@ -1651,6 +1657,9 @@ export class SuperAgentHost {
       // 会在派发前被静默丢掉（子会话照旧用超流体指针/主链路）。
       ...(spec.profileId ? { profileId: spec.profileId } : {}),
       ...(spec.modelId ? { modelId: spec.modelId } : {}),
+      // 回合来源由宿主单方面注入：模型载荷里即使写了 originSlashCommand 也绝不
+      // 拷贝（否则一条普通任务就能伪造 slash 来源绕过合并守卫）。
+      ...(this.currentTurnOriginSlashCommand ? { originSlashCommand: true } : {}),
     };
     if (attachments.length > 0) next.attachments = attachments;
     return next;

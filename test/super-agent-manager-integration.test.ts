@@ -4,7 +4,7 @@ import { describe, it, expect, afterAll, beforeAll, vi } from "vitest";
 // 单个用例可能跑十几秒。按文件放宽超时，不动全局 testTimeout。
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { removeTempDir } from "./helpers/temp-dir";
@@ -12,6 +12,7 @@ import {
   SuperAgentManager,
 } from "../src/panel/super-agent.js";
 import {
+  setMergeBackupRootForTests,
   setSuperWorktreeRootForTests,
   superRepoKey,
 } from "../src/panel/worktree.js";
@@ -35,9 +36,12 @@ const roots: string[] = [];
  * 增长）。统一改到 mkdtemp 临时根，`afterAll` 恢复钩子并删除。
  */
 const testWorktreeRoot = mkdtempSync(path.join(tmpdir(), "iflow-super-wt-root-"));
+/** 同上：slash 回合任务的合并备份落点，也改到临时根。 */
+const testBackupRoot = mkdtempSync(path.join(tmpdir(), "iflow-super-backup-root-"));
 
 beforeAll(() => {
   setSuperWorktreeRootForTests((repo) => path.join(testWorktreeRoot, superRepoKey(repo)));
+  setMergeBackupRootForTests(() => testBackupRoot);
 });
 
 function git(cwd: string, ...args: string[]): void {
@@ -397,10 +401,12 @@ async function until(predicate: () => boolean, timeoutMs = 15_000): Promise<void
 
 afterAll(async () => {
   setSuperWorktreeRootForTests(null);
+  setMergeBackupRootForTests(null);
   // 临时树里的 git 子进程可能刚退出、句柄尚未释放（Windows 上 EPERM），
   // 统一走有界重试 + 只读位兜底；重试耗尽仍失败会如实抛错，不静默吞。
   for (const root of roots) await removeTempDir(root);
   await removeTempDir(testWorktreeRoot);
+  await removeTempDir(testBackupRoot);
 });
 
 describe("super agent · 自动集成", () => {
@@ -478,6 +484,55 @@ describe("super agent · 自动集成", () => {
     // 用户的改动没有被覆盖，分支保留。
     expect(readFileSync(path.join(repo, "a.txt"), "utf8").replace(/\r\n/g, "\n")).toBe("local edit\n");
     expect(harness.reports.at(-1)?.report.state).toBe("blocked");
+  }, 30000);
+
+  it("slash 回合派发的任务：主工作区重叠改动备份后合并成功，原文可从备份找回", async () => {
+    const repo = makeRepo();
+    writeFileSync(path.join(repo, "a.txt"), "local edit\n", "utf8");
+
+    const harness = makeManager(repo, "commit-a", "merge");
+    harness.manager.spawn({
+      title: "改 a.txt",
+      task: "干活",
+      originSlashCommand: true,
+    });
+    await until(() => harness.sessions[0]?.integration?.state === "merged");
+    await until(() => harness.reports.length > 0);
+
+    const session = harness.sessions[0]!;
+    expect(session.originSlashCommand).toBe(true);
+    expect(session.integration?.needsAction).toBeFalsy();
+    expect(session.integration?.detail).toContain("备份");
+    // 子会话的改动合进来了……
+    expect(readFileSync(path.join(repo, "a.txt"), "utf8").replace(/\r\n/g, "\n")).toBe("child side\n");
+    // ……用户的原文在仓库外的备份里，能找回。
+    const backupDirs = readdirSync(testBackupRoot, { withFileTypes: true }).filter(
+      (entry) =>
+        entry.isDirectory() &&
+        existsSync(path.join(testBackupRoot, entry.name, "iflow-merge-backup.json")),
+    );
+    expect(backupDirs.length).toBeGreaterThan(0);
+    const backup = path.join(testBackupRoot, backupDirs.at(-1)!.name);
+    expect(readFileSync(path.join(backup, "a.txt"), "utf8").replace(/\r\n/g, "\n")).toBe(
+      "local edit\n",
+    );
+    expect(harness.needMerges).toHaveLength(0);
+  }, 30000);
+
+  it("非 slash 派发的任务（显式 originSlashCommand:false）仍拒绝重叠合并", async () => {
+    const repo = makeRepo();
+    writeFileSync(path.join(repo, "a.txt"), "local edit\n", "utf8");
+
+    const harness = makeManager(repo, "commit-a", "merge");
+    harness.manager.spawn({
+      title: "改 a.txt",
+      task: "干活",
+      originSlashCommand: false,
+    });
+    await until(() => harness.sessions[0]?.integration?.state === "skipped");
+
+    expect(harness.sessions[0]?.integration?.detail).toContain("重叠");
+    expect(readFileSync(path.join(repo, "a.txt"), "utf8").replace(/\r\n/g, "\n")).toBe("local edit\n");
   }, 30000);
 
   it("改动没能自动合并时，自动请主会话智能体合并（不再等用户点按钮）", async () => {

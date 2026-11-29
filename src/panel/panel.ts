@@ -10962,6 +10962,10 @@ export class ChatPanel implements vscode.Disposable {
         (images?.length ?? 0) + (files?.length ?? 0) > 0
           ? { images: images ?? [], files: files ?? [] }
           : null;
+      // 本回合是否 slash 命令：buildPromptBlocks 已把真实命令判据算进 slashFirst
+      // （未知 "/" 文本被 toAgentPromptText 补了零宽空格，不会被误判）。内部回合
+      // 不覆盖，防止汇报/动作回执把进行中的 slash 回合标记清掉。
+      this.superHost.currentTurnOriginSlashCommand = slashFirst;
     }
     // `hidden`: the prompt goes to the agent but must not show up in the
     // transcript — no user bubble, no session rename. The agent's answer
@@ -11071,6 +11075,8 @@ export class ChatPanel implements vscode.Disposable {
     const { promptSessionId, result, internal, hidden, reportTurn, finalReport, finalFallbackText, finalReportAnchorId, finalReportAnchorLen, finalReportFallbackCount, qqTurn, isCompressTurn } = input;
     // 本轮已结束：委派指令只在流式期间出现，之后不该再把旧附件带给新子会话。
     if (!internal) this.superHost.currentTurnAttachments = null;
+    // 同理清掉 slash 回合标记：只有本回合流式期间派发的任务才带这个来源。
+    if (!internal) this.superHost.currentTurnOriginSlashCommand = false;
     // Session replaced mid-flight (新会话/profile switch cancelled the
     // in-flight turn): the completion must not settle the NEW session's
     // state (or overwrite its usage estimate) — drop like the catch path.
@@ -11217,6 +11223,7 @@ export class ChatPanel implements vscode.Disposable {
   /** Phase: classify and report a failed turn; always returns false for sendPrompt. */
   private handlePromptError(error: unknown, internal: boolean, promptSessionId: string | null, releaseLane: () => void): boolean {
     if (!internal) this.superHost.currentTurnAttachments = null;
+    if (!internal) this.superHost.currentTurnOriginSlashCommand = false;
     // Any failure exit also closes the stop window: an error banner must not
     // coexist with a Stop button frozen on 「正在停止…」.
     this.endStopWindow();
