@@ -854,6 +854,29 @@ describe("init-index service: path safety", () => {
   });
 });
 
+describe("init-index service: reasoning salvage diagnostics", () => {
+  it("counts a salvaged accepted batch without degrading the run", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({
+        text: fullEnvelope(FILE_IDS),
+        reason: "complete",
+        salvagedFromReasoning: true,
+      }),
+    });
+    const result = await runFull(s);
+    // The text already passed `parseIndexEnvelope`: salvage is a valid answer,
+    // never a degradation signal.
+    expect(result.degraded).toBe(false);
+    expect(result.degradationReason).toBeNull();
+    expect(result.failedBatches).toBe(0);
+    expect(result.successfulBatches).toBe(result.batches);
+    expect(result.salvagedBatches).toBe(result.batches);
+    expect(result.salvagedBatches).toBeGreaterThan(0);
+  });
+});
+
 describe("init-index service: per-card path tolerance", () => {
   it("maps a card missing the source extension to its .ts file and keeps every card", async () => {
     const files: Record<string, string> = {

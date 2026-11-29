@@ -1,7 +1,7 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { streamChatCompletion } from "../src/acp/complete.js";
+import { parseSseLine, streamChatCompletion } from "../src/acp/complete.js";
 import type { ActiveEndpoint } from "../src/acp/models-query.js";
 
 const openServers: Server[] = [];
@@ -103,5 +103,100 @@ describe("streamChatCompletion: empty-content vs failed", () => {
       idleMs: 1_000,
     });
     expect(result).toEqual({ text: "", reason: "failed" });
+  });
+});
+
+/** SenseTime-style gateway: thinking lives in `delta.reasoning`. */
+function senseReasoningDelta(text: string): string {
+  return `data: ${JSON.stringify({ choices: [{ delta: { reasoning: text } }] })}`;
+}
+
+/** A JSON envelope representative of what the index adapter validates. */
+function jsonEnvelope(): string {
+  return JSON.stringify({
+    root: "# 项目索引\n- @.iflow/index/root.md\n",
+    upsertCards: [{ path: "modules/a.md", content: "LLM summary" }],
+    removePaths: [],
+  });
+}
+
+describe("streamChatCompletion: reasoning salvage (opt-in)", () => {
+  const SALVAGE = { timeoutMs: 5_000, idleMs: 1_000, salvageFromReasoning: true };
+  const LEGACY = { timeoutMs: 5_000, idleMs: 1_000 };
+
+  it("promotes a JSON envelope carried only by SenseTime delta.reasoning", async () => {
+    const json = jsonEnvelope();
+    const endpoint = await endpointWith((res) =>
+      stream(res, [senseReasoningDelta(`思考中\n\`\`\`json\n${json}\n\`\`\``), DONE]),
+    );
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", SALVAGE);
+    expect(JSON.parse(result.text)).toEqual(JSON.parse(json));
+    expect(result.reason).toBe("complete");
+    expect(result.salvagedFromReasoning).toBe(true);
+  });
+
+  it("reports empty-content when delta.reasoning is plain thinking", async () => {
+    const endpoint = await endpointWith((res) =>
+      stream(res, [senseReasoningDelta("thinking ".repeat(100)), DONE]),
+    );
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", SALVAGE);
+    expect(result).toEqual({ text: "", reason: "empty-content" });
+  });
+
+  it("rejects a balanced-but-invalid JSON candidate (caller validation would fail)", async () => {
+    const endpoint = await endpointWith((res) =>
+      stream(res, [senseReasoningDelta("思考 {不是JSON} 结束"), DONE]),
+    );
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", SALVAGE);
+    expect(result).toEqual({ text: "", reason: "empty-content" });
+  });
+
+  it("strips thinking blocks from content and keeps only the surviving body", async () => {
+    const endpoint = await endpointWith((res) =>
+      stream(res, [
+        reasoningDelta("internal"),
+        contentDelta("前言<thinking>秘密</thinking>正文"),
+        DONE,
+      ]),
+    );
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", SALVAGE);
+    expect(result).toEqual({ text: "前言正文", reason: "complete" });
+  });
+
+  it("accumulates both delta.reasoning and delta.reasoning_content", async () => {
+    const json = jsonEnvelope();
+    const half = Math.ceil(json.length / 2);
+    const endpoint = await endpointWith((res) =>
+      stream(res, [reasoningDelta(json.slice(0, half)), senseReasoningDelta(json.slice(half)), DONE]),
+    );
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", SALVAGE);
+    expect(JSON.parse(result.text)).toEqual(JSON.parse(json));
+    expect(result.reason).toBe("complete");
+    expect(result.salvagedFromReasoning).toBe(true);
+  });
+
+  it("never reads reasoning when the switch is off (exact legacy result)", async () => {
+    const endpoint = await endpointWith((res) =>
+      stream(res, [senseReasoningDelta(jsonEnvelope()), contentDelta("hello"), DONE]),
+    );
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", LEGACY);
+    // Field-by-field identity: no stripThinkingBlocks, no salvage marker.
+    expect(result).toEqual({ text: "hello", reason: "complete" });
+  });
+
+  it("keeps empty-content when the body is empty and the switch is off", async () => {
+    const endpoint = await endpointWith((res) => stream(res, [senseReasoningDelta(jsonEnvelope()), DONE]));
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", LEGACY);
+    expect(result).toEqual({ text: "", reason: "empty-content" });
+  });
+
+  it("parseSseLine reads reasoning fields only when a buffer is supplied", () => {
+    const line = senseReasoningDelta("内部思考");
+    expect(parseSseLine(line)).toBe("");
+    const buffer = { value: "" };
+    expect(parseSseLine(line, buffer)).toBe("");
+    expect(buffer.value).toBe("内部思考");
+    expect(parseSseLine(contentDelta("正文"), buffer)).toBe("正文");
+    expect(buffer.value).toBe("内部思考"); // content never enters the buffer
   });
 });

@@ -248,6 +248,30 @@ describe("createDirectCompletion: disable-thinking", () => {
     });
   });
 
+  it("salvages a JSON envelope from delta.reasoning without a fallback retry", async () => {
+    const json = JSON.stringify({
+      root: "# 项目索引\n- @.iflow/index/root.md\n",
+      upsertCards: [{ path: "modules/a.md", content: "LLM summary" }],
+      removePaths: [],
+    });
+    const senseDelta = (t: string) =>
+      `data: ${JSON.stringify({ choices: [{ delta: { reasoning: t } }] })}`;
+    const gw = await fakeGateway((_call, res) =>
+      sse(res, [senseDelta(`思考\n\`\`\`json\n${json}\n\`\`\``), DONE]),
+    );
+    const complete = createDirectCompletion(gw.endpoint, "flash-lite");
+    const result = await complete("prompt", OPTS);
+    // The salvage produced a usable body, so empty-content was avoided and
+    // the disable-thinking fallback retry was never dispatched.
+    expect(gw.bodies).toHaveLength(1);
+    expect(JSON.parse(result.text)).toEqual(JSON.parse(json));
+    expect(result).toMatchObject({
+      reason: "complete",
+      salvagedFromReasoning: true,
+      reasoningDisabled: true,
+    });
+  });
+
   it("skips the disable-thinking field entirely when disabled", async () => {
     const gw = await fakeGateway((_call, res) => sse(res, [contentDelta("OK"), DONE]));
     const complete = createDirectCompletion(gw.endpoint, "flash-lite", false);
