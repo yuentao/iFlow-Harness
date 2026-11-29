@@ -1178,14 +1178,16 @@ describe("init-index service: single-writer injection gate", () => {
     expect(s.fs.get(abs("CLAUDE.md"))).toContain(`@${INDEX_POINTER}`);
   });
 
-  it("defers instead of creating a fallback memory file when every candidate is gated", async () => {
+  it("reports no skipped file when no memory file exists, and still creates no placeholder", async () => {
     const s = scene({ files: SRC, memory: {}, complete: null });
     s.deps.canInjectPointer = () => false;
     const result = await runIndexGeneration({
       workspaceRoot: root, mode: "full", options: {}, deps: s.deps,
     });
     expect(result.injectedMemoryFiles).toEqual([]);
-    expect(result.skippedInjectionFiles).toEqual(["AGENTS.md"]);
+    // No real file was gated — the fabricated fallback name must not leak into
+    // the report and trigger a "will re-inject later" log on the host.
+    expect(result.skippedInjectionFiles).toEqual([]);
     expect(s.fs.get(abs("AGENTS.md"))).toBeNull();
     expect(result.written).toContain(`${INDEX_DIR}/root.md`);
   });

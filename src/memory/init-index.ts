@@ -309,9 +309,8 @@ export interface IndexGenerationResult {
   /**
    * Memory files whose injection was skipped by `deps.canInjectPointer`.
    * Workspace-relative. Only already-existing, non-empty project memory files
-   * are injected into — no placeholder is ever created. When none exists the
-   * fallback name may still be reported for host bookkeeping, but there is
-   * nothing to re-inject until a real file actually appears.
+   * can appear here — a missing file is never reported under a fallback name,
+   * so there is nothing to re-inject until a real file actually appears.
    */
   skippedInjectionFiles: string[];
   /** Drift detected at the START of this run (four repo-relative path lists). */
@@ -2696,11 +2695,12 @@ export async function runIndexGeneration(input: {
     const allowed = deps.canInjectPointer ? await deps.canInjectPointer(file) : true;
     if (allowed) injectCandidates.push(file);
   }
-  const deferredTargets = gated && injectCandidates.length === 0
-    ? (memoryFiles.length > 0 ? memoryFiles : [path.join(workspaceRoot, fallbackName)])
-    : gated
-      ? memoryFiles.filter((file) => !injectCandidates.some((c) => pathKey(c) === pathKey(file)))
-      : [];
+  // Only real, on-disk files count as skipped: a missing memory file must not
+  // be reported under the fallback name — there is nothing to re-inject until
+  // a real file appears (applyIndexPointers still never fabricates one).
+  const deferredTargets = gated
+    ? memoryFiles.filter((file) => !injectCandidates.some((c) => pathKey(c) === pathKey(file)))
+    : [];
   const skippedInjectionFiles = [...new Set(deferredTargets.map(relOf))].sort(cmp);
   // applyIndexPointers NEVER fabricates a memory file: with no existing
   // non-empty memory file it is a no-op and only the .iflow/index/* files are

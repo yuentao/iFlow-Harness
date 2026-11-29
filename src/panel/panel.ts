@@ -4704,19 +4704,21 @@ export class ChatPanel implements vscode.Disposable {
           },
         },
       });
+      const deferred = result.skippedInjectionFiles?.length ?? 0;
       // A skipped injection is not a lost one: remember the root and retry
       // deterministically once no super task is running and the file is clean
       // (turn end / super-work settle). Idempotent — re-injection is a no-op
       // when the block is already correct. No eager retry here: the very next
       // quiet point is guaranteed (the /init turn end, then the hidden report
-      // turn after all children settle).
-      if (!this.disposed && result.injectedMemoryFiles.length === 0) {
+      // turn after all children settle). Only a REAL skipped file triggers
+      // this: with none (e.g. a project with no memory file at all) there is
+      // nothing to re-inject, so no pending marker and no misleading log.
+      if (!this.disposed && deferred > 0) {
         this.pendingIndexInjectionRoot = workspaceRoot;
       }
       this.log.info(
         vscode.l10n.t("项目索引生成完成：写入 {0} 个文件，token {1}{2}", result.written.length, result.tokens, result.degraded ? vscode.l10n.t("（已降级）") : ""),
       );
-      const deferred = result.skippedInjectionFiles?.length ?? 0;
       if (deferred > 0) {
         this.log.info(`项目索引：${deferred} 个记忆文件因单写入方门控跳过，待工作区安静后补注入`);
       }
