@@ -126,12 +126,13 @@ import {
   deleteSuperBranch,
   discardFailedWorktree,
   ensureSuperIsolationIgnored,
+  findManagedBlockOnlyPaths,
   ghAvailable,
   inspectWorkingTree,
   isBranchMerged,
   listSuperBranches,
   listWorktrees,
-  mergeBranch,
+  mergeBranchWithManagedBlock,
   previewMerge,
   probeGitRepo,
   pruneWorktrees,
@@ -3800,6 +3801,14 @@ export class SuperAgentManager {
         );
         return;
       }
+      // 宿主在 /init 开头 fire-and-forget 写入的 init-index 托管块会让 AGENTS.md
+      // 立刻变脏，但它不是用户改动。只有剥离托管块后与 HEAD 逐字节相等的路径才算
+      // 宿主产物并排除；判定失败一律按用户改动处理，行为不变。
+      const managedOnly = tree.clean
+        ? []
+        : await findManagedBlockOnlyPaths(this.deps.repoRoot, tree.trackedPaths).catch(
+            () => [] as string[],
+          );
       // 脏工作区不再一律挡路：git 能带着未提交改动合并其它文件（用户的改动原样
       // 保留在工作区）。只有合并会改动「你正在改的已跟踪文件」时才必须让路 ——
       // 未跟踪文件只在同名时才被 git 拒绝，而那次拒绝发生在动手之前。
@@ -3815,7 +3824,8 @@ export class SuperAgentManager {
           );
           return;
         }
-        const overlap = tree.trackedPaths.filter((file) => preview.paths.includes(file));
+        const userDirty = tree.trackedPaths.filter((file) => !managedOnly.includes(file));
+        const overlap = userDirty.filter((file) => preview.paths.includes(file));
         if (overlap.length > 0) {
           record(
             {
@@ -3836,7 +3846,15 @@ export class SuperAgentManager {
         this.recordInterrupted(id, stillBlocked);
         return;
       }
-      const result = await mergeBranch({ repoRoot: this.deps.repoRoot, branch: isolation.branch });
+      const result = await mergeBranchWithManagedBlock({
+        repoRoot: this.deps.repoRoot,
+        branch: isolation.branch,
+        managedOnlyPaths: managedOnly.filter((file) => preview.paths.includes(file)),
+      });
+      const reinjectNote =
+        result.ok && result.reinjectFailed?.length
+          ? `（托管块重新注入失败：${result.reinjectFailed.join(", ")}）`
+          : "";
       if (result.ok) {
         const target = (await currentBranch(this.deps.repoRoot)) ?? "当前分支";
         // 文案以**合并之后**的实时工作区为准：合并前的 `tree` 只是一次快照，
@@ -3846,10 +3864,11 @@ export class SuperAgentManager {
         // 未提交改动」。探测失败（null）时什么都不声称，只报已合入。
         const live = await this.readWorkingTree().catch(() => null);
         const kept = describeKeptLocalChanges(live);
+        const detail = kept ? `已合入 ${target}（${kept.zh}）` : `已合入 ${target}`;
         record(
           {
             state: "merged",
-            detail: kept ? `已合入 ${target}（${kept.zh}）` : `已合入 ${target}`,
+            detail: `${detail}${reinjectNote}`,
           },
           kept ? `merged into ${target} (${kept.en})` : `merged into ${target}`,
         );

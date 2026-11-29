@@ -1,5 +1,7 @@
 /**
- * Super Agent — git worktree 隔离（Extension Host only，零 vscode 依赖）。
+ * Super Agent — git worktree 隔离（Extension Host only）。worktree 操作本身零 vscode
+ * 依赖；唯一的例外是托管块「仅差异」判定复用了 `src/memory/init-index.ts` 的写块原语
+ * （该模块经 vscode.l10n 做本地化），保证判定与宿主写块共用同一套标记。
  *
  * 每个子会话一个独立的 git worktree：分支独立、目录独立，因此多个子会话同时
  * 改同一批文件时不会互相踩踏（这正是用户要求的「防止会话之间操作文件导致
@@ -52,7 +54,15 @@ import {
   rm,
   stat,
   symlink,
+  writeFile,
 } from "node:fs/promises";
+// 托管块的唯一事实来源在 init-index.ts（宿主写块就走 setManagedIndexBlock）。
+// 这里直接复用同一套标记与读写原语，避免另起一套常量导致两边判定漂移。
+import {
+  INDEX_MANAGED_START,
+  readManagedIndexPointers,
+  setManagedIndexBlock,
+} from "../memory/init-index.js";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -1700,6 +1710,204 @@ export async function mergeBranch(options: {
       error: `${errorMessage(error)}; a merge is in progress but was not started by this operation, refusing to abort it`,
     };
   }
+}
+
+// ---------------------------------------------------------------------------
+// 托管块「仅差异」合并：宿主写入的 init-index 托管块不算用户改动
+// ---------------------------------------------------------------------------
+//
+// 事故：宿主在 /init 开头 fire-and-forget 把托管块写进 AGENTS.md（applyIndexPointers
+// 写后不 stage/commit），工作区立刻变脏；子会话改了同一个文件时，重叠判定
+// `trackedPaths ∩ preview.paths` 命中，合并永远被跳过 —— 宿主自己把自己挡住了。
+//
+// 修复口径刻意保守：只有「剥离托管块后与 HEAD blob 逐字节相等」的路径才算宿主
+// 产物；多一个空格、换一行、多一个指针都按用户改动处理，行为完全不变。
+
+/** 合并托管块时可注入的接缝（单测用来制造失败 / 假文件系统；生产用默认实现）。 */
+export interface ManagedBlockMergeDeps extends WorktreeMergeDeps {
+  readFile?: (absPath: string) => Promise<string | null>;
+  writeFile?: (absPath: string, content: string) => Promise<void>;
+  /** 剥离托管块 —— 生产是 setManagedIndexBlock(content, [])。 */
+  strip?: (content: string) => string;
+  /** 注入托管块 —— 生产是 setManagedIndexBlock(content, pointers)。 */
+  inject?: (content: string, pointers: readonly string[]) => string;
+  /** 读出托管块里的指针列表 —— 生产是 readManagedIndexPointers。 */
+  pointers?: (content: string) => string[];
+}
+
+interface ManagedBlockFs {
+  read: (absPath: string) => Promise<string | null>;
+  write: (absPath: string, content: string) => Promise<void>;
+  strip: (content: string) => string;
+  inject: (content: string, pointers: readonly string[]) => string;
+  pointers: (content: string) => string[];
+}
+
+const defaultManagedBlockFs: ManagedBlockFs = {
+  read: async (absPath) => {
+    try {
+      return await readFile(absPath, "utf8");
+    } catch {
+      return null;
+    }
+  },
+  write: (absPath, content) => writeFile(absPath, content, "utf8"),
+  strip: (content) => setManagedIndexBlock(content, []),
+  inject: (content, pointers) => setManagedIndexBlock(content, pointers),
+  pointers: (content) => readManagedIndexPointers(content),
+};
+
+function managedBlockFs(deps?: ManagedBlockMergeDeps): ManagedBlockFs {
+  return {
+    read: deps?.readFile ?? defaultManagedBlockFs.read,
+    write: deps?.writeFile ?? defaultManagedBlockFs.write,
+    strip: deps?.strip ?? defaultManagedBlockFs.strip,
+    inject: deps?.inject ?? defaultManagedBlockFs.inject,
+    pointers: deps?.pointers ?? defaultManagedBlockFs.pointers,
+  };
+}
+
+/** CRLF / LF 归一：git blob 恒为 LF，autocrlf 仓库的工作区可能是 CRLF。 */
+function normalizeNewlines(text: string): string {
+  return text.replace(/\r\n/g, "\n");
+}
+
+/** git 输出的是仓库相对路径；挡掉绝对路径与 `..` 逃逸。 */
+function isRepoRelativePath(rel: string): boolean {
+  return (
+    rel.length > 0 &&
+    !path.isAbsolute(rel) &&
+    !rel.startsWith("..") &&
+    !rel.includes("\0")
+  );
+}
+
+/**
+ * 判定哪些已跟踪脏路径「只有 init-index 托管块差异」。
+ *
+ * 对每个路径：读工作区原文 → setManagedIndexBlock(content, []) 剥离托管块 →
+ * 与 `git show HEAD:<path>` 的 blob 比对（换行归一后逐字节相等）。读不到文件 /
+ * 读不到 blob / 没有成块标记 / 有任何其它差异，一律不收录 —— 用户改动绝不特殊对待。
+ */
+export async function findManagedBlockOnlyPaths(
+  repoRoot: string,
+  trackedPaths: readonly string[],
+  deps?: ManagedBlockMergeDeps,
+): Promise<string[]> {
+  const fsx = managedBlockFs(deps);
+  const run = deps?.run ?? defaultGitRunner;
+  const out: string[] = [];
+  for (const rel of trackedPaths) {
+    if (!isRepoRelativePath(rel)) continue;
+    const current = await fsx.read(path.join(repoRoot, rel));
+    if (current === null || !current.includes(INDEX_MANAGED_START)) continue;
+    const stripped = fsx.strip(current);
+    if (normalizeNewlines(stripped) === normalizeNewlines(current)) continue;
+    let head: string;
+    try {
+      head = (await run(repoRoot, ["show", `HEAD:${rel}`], GIT_TIMEOUT_MS)).stdout;
+    } catch {
+      continue;
+    }
+    if (normalizeNewlines(stripped) === normalizeNewlines(head)) out.push(rel);
+  }
+  return [...new Set(out)];
+}
+
+/** 合并成功但托管块回注失败的统计（返回给调用方如实告知，不阻断合并结果）。 */
+export interface ManagedBlockMergeSuccess {
+  ok: true;
+  reinjectFailed?: string[];
+}
+
+/**
+ * 带着「仅托管块差异」路径合并：临时恢复 HEAD 版本 → 合并 → 幂等重新注入托管块。
+ *
+ * 任何异常都先把原始内容写回去再返回失败 —— 绝不丢用户内容、绝不自动提交、
+ * 绝不删分支。合并失败沿用 mergeBranch 原有的中间态归属判定与 abort 逻辑。
+ */
+export async function mergeBranchWithManagedBlock(options: {
+  repoRoot: string;
+  branch: string;
+  managedOnlyPaths: readonly string[];
+  deps?: ManagedBlockMergeDeps;
+}): Promise<ManagedBlockMergeSuccess | { ok: false; error: string }> {
+  const fsx = managedBlockFs(options.deps);
+  const rels = [...new Set(options.managedOnlyPaths)].filter(isRepoRelativePath);
+  if (rels.length === 0) {
+    return mergeBranch({ repoRoot: options.repoRoot, branch: options.branch, deps: options.deps });
+  }
+
+  interface Backup {
+    rel: string;
+    abs: string;
+    original: string;
+    pointers: string[];
+  }
+  const backups: Backup[] = [];
+  const restoreAll = async (): Promise<string[]> => {
+    const failures: string[] = [];
+    for (const backup of backups) {
+      try {
+        await fsx.write(backup.abs, backup.original);
+      } catch (error) {
+        failures.push(`${backup.rel}: ${errorMessage(error)}`);
+      }
+    }
+    return failures;
+  };
+
+  const run = options.deps?.run ?? defaultGitRunner;
+  try {
+    for (const rel of rels) {
+      const abs = path.join(options.repoRoot, rel);
+      const original = await fsx.read(abs);
+      if (original === null) continue; // 文件已不在 —— 没什么可恢复
+      const head = (await run(options.repoRoot, ["show", `HEAD:${rel}`], GIT_TIMEOUT_MS)).stdout;
+      backups.push({ rel, abs, original, pointers: fsx.pointers(original) });
+      await fsx.write(abs, head);
+    }
+  } catch (error) {
+    const failures = await restoreAll();
+    const suffix = failures.length > 0 ? `; failed to restore original content: ${failures.join(", ")}` : "";
+    return {
+      ok: false,
+      error: `failed to prepare managed-block paths for merge: ${errorMessage(error)}${suffix}`,
+    };
+  }
+
+  let result: Awaited<ReturnType<typeof mergeBranch>>;
+  try {
+    result = await mergeBranch({
+      repoRoot: options.repoRoot,
+      branch: options.branch,
+      deps: options.deps,
+    });
+  } catch (error) {
+    const failures = await restoreAll();
+    const suffix = failures.length > 0 ? `; failed to restore original content: ${failures.join(", ")}` : "";
+    return { ok: false, error: `${errorMessage(error)}${suffix}` };
+  }
+
+  if (!result.ok) {
+    const failures = await restoreAll();
+    return failures.length > 0
+      ? { ok: false, error: `${result.error}; failed to restore original content: ${failures.join(", ")}` }
+      : result;
+  }
+
+  const reinjectFailed: string[] = [];
+  for (const backup of backups) {
+    try {
+      const merged = await fsx.read(backup.abs);
+      if (merged === null) continue; // 分支删掉了这个文件 —— 绝不复活宿主产物
+      const next = fsx.inject(merged, backup.pointers);
+      if (next !== merged) await fsx.write(backup.abs, next);
+    } catch (error) {
+      reinjectFailed.push(`${backup.rel}: ${errorMessage(error)}`);
+    }
+  }
+  return reinjectFailed.length > 0 ? { ok: true, reinjectFailed } : { ok: true };
 }
 
 export interface MergePreview {
