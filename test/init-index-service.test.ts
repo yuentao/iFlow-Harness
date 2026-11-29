@@ -28,7 +28,7 @@ import {
   extractDependencies,
   extractSymbols,
 } from "../src/memory/init-index.js";
-import { hashContent, parseManifest, type Tokenizer } from "../shared/init-index.js";
+import { hashContent, makeModuleId, parseManifest, type Tokenizer } from "../shared/init-index.js";
 
 const tempDirs: string[] = [];
 let root: string;
@@ -612,6 +612,44 @@ describe("init-index service: path safety", () => {
     expect(validateIndexCardPath("root.md")).toBeNull();
     expect(() => resolveIndexPath(root, `${INDEX_DIR}/../evil.md`)).toThrow();
     expect(resolveIndexPath(root, `${INDEX_DIR}/root.md`)).toBe(abs(`${INDEX_DIR}/root.md`));
+  });
+
+  it("round-trips card paths for nested / spaced / non-ASCII source files", async () => {
+    const files: Record<string, string> = {
+      "src/a/b c.ts": "export const x = 1;\n",
+      "src/中文/文档.ts": "export const y = 2;\n",
+    };
+    const ids = Object.keys(files).map((p) => makeModuleId(p));
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: fullEnvelope(ids), reason: "complete" }),
+    });
+    const result = await runFull(s);
+    expect(result.degraded).toBe(false);
+
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
+    expect(manifest.ok).toBe(true);
+    if (!manifest.ok) return;
+    for (const sourcePath of Object.keys(files)) {
+      const id = makeModuleId(sourcePath);
+      const cardRel = `${INDEX_DIR}/modules/${id}.md`;
+      // model-emitted path -> on-disk card path -> absolute path
+      expect(validateIndexCardPath(`modules/${id}.md`)).toBe(cardRel);
+      expect(resolveIndexPath(root, cardRel)).toBe(abs(cardRel));
+      // the LLM card actually lands at the mapped path
+      expect(result.files).toContain(cardRel);
+      expect(s.fs.get(abs(cardRel))).toContain(`LLM summary for ${id}`);
+      // manifest keeps the original source path; id round-trips back to it
+      const entry = manifest.manifest.modules.find((m) => m.path === sourcePath);
+      expect(entry).toBeDefined();
+      if (!entry) continue;
+      expect(entry.id).toBe(id);
+      expect(makeModuleId(entry.path)).toBe(id);
+    }
+    // `..` can never escape the index fence
+    expect(validateIndexCardPath("modules/../../evil.md")).toBeNull();
+    expect(() => resolveIndexPath(root, `${INDEX_DIR}/modules/../../evil.md`)).toThrow();
   });
 
   it("degrades instead of writing outside the index on a hostile envelope", async () => {
