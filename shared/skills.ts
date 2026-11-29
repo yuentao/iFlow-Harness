@@ -34,6 +34,14 @@ export type { SkillInvocation } from "./skill-scan.js";
  * relative to it), then the skill body, then the user's instruction. The
  * skill body is passed through verbatim — the host transports it, it never
  * rewrites or summarises it.
+ *
+ * The base directory is the MAIN workspace's absolute path. It locates only
+ * files bundled with the skill; a path inside the project (a relative path in
+ * the skill body that means a project file) must be resolved against the
+ * current working directory. When the turn is delegated to an independent
+ * worktree, the current working directory is that worktree's root, NOT this
+ * base directory — otherwise the agent would read/write the main workspace
+ * copy instead of the worktree copy.
  */
 export function buildSkillPrompt(input: {
   baseDirectory: string;
@@ -41,7 +49,7 @@ export function buildSkillPrompt(input: {
   args: string;
 }): string {
   const parts = [
-    `Base directory for this skill:\n${input.baseDirectory}`,
+    `Base directory for this skill:\n${input.baseDirectory}\nNote: this base directory locates files bundled with the skill only; resolve project files relative to the current working directory instead. When this task is delegated to an independent worktree, the current working directory is the worktree root, not this base directory.`,
     input.content.trim(),
     input.args,
   ].filter((part) => part.trim() !== "");
