@@ -654,6 +654,18 @@
           "default": 0,
           "minimum": 0,
           "description": "%iflow.configuration.checkpointMaxSizeMB.description%"
+        },
+        "iflow.initIndex.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "%iflow.configuration.initIndex.enabled.description%"
+        },
+        "iflow.initIndex.tokenBudget": {
+          "type": "number",
+          "default": 20000,
+          "minimum": 1000,
+          "maximum": 200000,
+          "description": "%iflow.configuration.initIndex.tokenBudget.description%"
         }
       }
     }

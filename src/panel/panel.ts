@@ -37,6 +37,11 @@ import {
 } from "../acp/auth.js";
 import { readCliSettings, type CliSettingsShape } from "../acp/models-query.js";
 import { streamChatCompletion } from "../acp/complete.js";
+import {
+  createDirectCompletion,
+  createVscodeIndexFs,
+  runIndexGeneration,
+} from "../memory/init-index.js";
 import type { AuthUiState } from "../../shared/messages.js";
 import type {
   ContentBlock,
@@ -1131,6 +1136,8 @@ export class ChatPanel implements vscode.Disposable {
    */
   private connectGeneration = 0;
   private disposed = false;
+  /** /init 宿主侧并行索引生成的在途 promise（不阻塞委派，仅用于串行化与测试观察）。 */
+  private initIndexTask: Promise<void> | null = null;
   /** Diagnostics trail visible in the Output panel (helps locate connect issues). */
   private readonly log: vscode.LogOutputChannel;
   /** Status-bar display (text / tooltip / lifecycle), extracted to
@@ -4618,6 +4625,63 @@ export class ChatPanel implements vscode.Disposable {
     }
     this.log.info(`internal prompt ${result.reason === "cancelled" ? "cancelled" : `failed (${result.reason})`}`);
     return null;
+  }
+
+  /**
+   * `/init` 宿主侧并行索引生成（设计「三阶段灰度」的阶段一：并行产出，不破坏
+   * 既有 AGENTS.md 委派流程）。由 `handleBusyGate` 的 `/init` 分支 fire-and-forget
+   * 调用：成功只写 `.iflow/index/`，失败只记日志、不弹错误卡、不回滚/阻塞委派。
+   *
+   * 端点/模型解析与 `completeInternalPrompt` 同源（陷阱 #26）——面板凭据优先、
+   * CLI settings.json profile 兜底；无凭据时 `complete` 传 `null`，服务降级为静态
+   * 骨架。token 预算来自 `iflow.initIndex.tokenBudget` 设置，按调用时读取（陷阱 #8）。
+   */
+  private generateInitIndex(): void {
+    const enabled = this.readUserSetting<boolean>("initIndex.enabled", true);
+    if (!enabled || this.disposed) return;
+    const workspaceRoot = this.services.workspaceRoot;
+    if (!workspaceRoot) return;
+
+    const task = (async (): Promise<void> => {
+      const endpoint =
+        (await this.resolveWorkspaceHandshakeCreds().catch(() => null)) ??
+        (await loadCredentials(this.context.secrets).catch(() => null)) ??
+        readActiveEndpoint();
+      if (this.disposed) return;
+      const model = this.store.getState().currentModelId || endpoint?.modelName || "";
+      const complete = endpoint && model ? createDirectCompletion(endpoint, model) : null;
+      const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
+      const result = await runIndexGeneration({
+        workspaceRoot,
+        mode: "full",
+        options: { indexOutputBudget: tokenBudget, model },
+        deps: {
+          fs: createVscodeIndexFs(workspaceRoot),
+          complete,
+          discoverMemoryFiles: async () => {
+            const files = await discoverMemoryFiles({
+              cwd: workspaceRoot,
+              workspaceRoots: [workspaceRoot],
+              contextFileName: readCliSettings(path.join(os.homedir(), ".iflow", "settings.json"))?.contextFileName ?? null,
+            });
+            return files
+              .filter((file) => file.scope === "project" && file.exists && file.editable)
+              .map((file) => file.path);
+          },
+        },
+      });
+      this.log.info(
+        vscode.l10n.t("项目索引生成完成：写入 {0} 个文件，token {1}{2}", result.written.length, result.tokens, result.degraded ? vscode.l10n.t("（已降级）") : ""),
+      );
+    })();
+
+    this.initIndexTask = task;
+    void task.catch((error: unknown) => {
+      // 失败不得阻塞或回滚 /init 委派：只记日志，绝不弹错误卡/toast。
+      this.log.warn(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", error instanceof Error ? error.message : String(error)));
+    }).finally(() => {
+      if (this.initIndexTask === task) this.initIndexTask = null;
+    });
   }
 
   /** P1-5: enhance the composer draft. Reply: `enhancedPrompt`. */
@@ -10491,6 +10555,9 @@ export class ChatPanel implements vscode.Disposable {
       const manager = await this.ensureSuperAgentForDispatch();
       if (!manager) return false;
       manager.spawn({ title, task });
+      // 阶段一并行产出：委派子会话照旧，宿主侧同时生成 .iflow/index/。
+      // fire-and-forget —— 服务失败只记日志，绝不阻塞/回滚已派发的委派。
+      this.generateInitIndex();
       if (gateState.status === "streaming" || laneBusy) {
         this.store.sendToast(
           "info",

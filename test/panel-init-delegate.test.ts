@@ -10,6 +10,33 @@ import { setConfigOverrides } from "./vscode-stub.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+/** /init 宿主侧并行索引生成的注入式替身：阻止真实写盘，记录调用参数。 */
+const initIndexMock = vi.hoisted(() => ({
+  runIndexGeneration: vi.fn(),
+  createVscodeIndexFs: vi.fn(() => ({})),
+  createDirectCompletion: vi.fn(() => async () => ({ text: "", reason: "complete" })),
+}));
+
+vi.mock("../src/memory/init-index.js", () => ({
+  runIndexGeneration: initIndexMock.runIndexGeneration,
+  createVscodeIndexFs: initIndexMock.createVscodeIndexFs,
+  createDirectCompletion: initIndexMock.createDirectCompletion,
+}));
+
+const INDEX_RESULT = {
+  mode: "full",
+  written: [] as string[],
+  removed: [] as string[],
+  files: [] as string[],
+  degraded: false,
+  degradationReason: null,
+  tokens: 0,
+  budget: { kind: "indexOutput", limit: 20_000, estimate: 0, withinBudget: true },
+  calls: 0,
+  injectedMemoryFiles: [] as string[],
+  errors: [] as string[],
+};
+
 function makeContext(storageDir: string): vscodeTypes.ExtensionContext {
   const store = new Map<string, unknown>();
   const state = {
@@ -89,7 +116,13 @@ describe("/init 直接委派超流体", () => {
       autoTitle: false,
       autoMemoryCapture: false,
       nextStepSuggestions: false,
+      "initIndex.enabled": true,
+      "initIndex.tokenBudget": 20000,
     });
+    initIndexMock.runIndexGeneration.mockReset();
+    initIndexMock.runIndexGeneration.mockResolvedValue({ ...INDEX_RESULT });
+    initIndexMock.createVscodeIndexFs.mockClear();
+    initIndexMock.createDirectCompletion.mockClear();
     storageDir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-delegate-"));
     panel = new ChatPanel(makeContext(storageDir), { workspaceRoot: here, watchers: makeWatchers() });
     p = panel as unknown as PanelInternals;
@@ -206,5 +239,48 @@ describe("/init 直接委派超流体", () => {
 
     expect(spawn).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
+  });
+
+  it("⑧ initIndex.enabled=false 时不生成索引，但委派照常", async () => {
+    setConfigOverrides({
+      "initIndex.enabled": false,
+      "initIndex.tokenBudget": 20000,
+    });
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("⑨ 索引服务抛错不影响 /init 委派，也不弹错误卡", async () => {
+    initIndexMock.runIndexGeneration.mockRejectedValueOnce(new Error("index boom"));
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(0);
+    // 失败只记日志，绝不弹错误/警告 toast。
+    expect(toasts.filter((t) => t.level === "error" || t.level === "warning")).toEqual([]);
+  });
+
+  it("⑩ tokenBudget 从设置传入索引服务的 indexOutputBudget", async () => {
+    setConfigOverrides({
+      "initIndex.enabled": true,
+      "initIndex.tokenBudget": 45678,
+    });
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    const input = initIndexMock.runIndexGeneration.mock.calls[0]![0] as {
+      options?: { indexOutputBudget?: number };
+    };
+    expect(input.options?.indexOutputBudget).toBe(45678);
   });
 });
