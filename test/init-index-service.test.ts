@@ -830,6 +830,137 @@ describe("init-index service: path safety", () => {
   });
 });
 
+describe("init-index service: per-card path tolerance", () => {
+  it("maps a card missing the source extension to its .ts file and keeps every card", async () => {
+    const files: Record<string, string> = {
+      "src/mod16.ts": "export function mod16(): void {}\n",
+      "src/ok.ts": "export function ok(): void {}\n",
+    };
+    const ids = Object.keys(files).map((rel) => makeModuleId(rel));
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(ids)) as {
+          upsertCards: Array<{ path: string; content: string }>;
+        };
+        const drifted = body.upsertCards.find((card) => card.path === "modules/src/mod16.ts.md");
+        if (drifted) drifted.path = "modules/src/mod16.md"; // missing `.ts`
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+    const result = await runFull(s);
+
+    expect(result.calls).toBe(1);
+    expect(result.failedBatches).toBe(0);
+    expect(result.degraded).toBe(false);
+    expect(result.staticRetainedFiles).toEqual([]);
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/mod16.ts.md`))).toContain(
+      "LLM summary for src/mod16.ts",
+    );
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/ok.ts.md`))).toContain(
+      "LLM summary for src/ok.ts",
+    );
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).toBeNull();
+  });
+
+  it("accepts case-insensitive card paths and bare repo-relative source paths", async () => {
+    const files: Record<string, string> = {
+      "src/A.ts": "export const A = 1;\n",
+      "src/b.ts": "export const b = 2;\n",
+    };
+    const ids = Object.keys(files).map((rel) => makeModuleId(rel));
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(ids)) as {
+          upsertCards: Array<{ path: string; content: string }>;
+        };
+        const upper = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
+        if (upper) upper.path = "modules/SRC/A.TS.MD";
+        const bare = body.upsertCards.find((card) => card.path === "modules/src/b.ts.md");
+        if (bare) bare.path = "src/b.ts";
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+    const result = await runFull(s);
+
+    expect(result.failedBatches).toBe(0);
+    expect(result.degraded).toBe(false);
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain(
+      "LLM summary for src/a.ts",
+    );
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain(
+      "LLM summary for src/b.ts",
+    );
+  });
+
+  it("drops an ambiguous card without failing the batch or writing a guessed path", async () => {
+    const files: Record<string, string> = {
+      "a.ts": "export const a = 1;\n",
+      "a.js": "export const j = 2;\n",
+    };
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({
+        text: JSON.stringify({
+          upsertCards: [{ path: "modules/a.md", content: "LLM summary for a" }],
+          removePaths: [],
+        }),
+        reason: "complete",
+      }),
+    });
+    const result = await runFull(s);
+
+    expect(result.failedBatches).toBe(0);
+    expect(result.degraded).toBe(true);
+    expect(result.degradationReason).toContain("丢弃");
+    expect(result.staticRetainedFiles).toEqual(["a.js", "a.ts"]);
+    for (const rel of ["a.ts", "a.js"]) {
+      const card = s.fs.get(abs(`${INDEX_DIR}/modules/${rel}.md`)) ?? "";
+      expect(card).toContain(`路径: ${rel}`);
+      expect(card).not.toContain("LLM summary");
+    }
+    // No card is written at the ambiguous path itself.
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/a.md`))).toBeNull();
+  });
+
+  it("keeps a legal card while dropping a traversal card without writing it", async () => {
+    const files: Record<string, string> = {
+      "src/a.ts": "export const a = 1;\n",
+      "src/b.ts": "export const b = 2;\n",
+    };
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({
+        text: JSON.stringify({
+          upsertCards: [
+            { path: "../evil.md", content: "pwned" },
+            { path: "modules/src/b.ts.md", content: "LLM summary for b" },
+          ],
+          removePaths: [],
+        }),
+        reason: "complete",
+      }),
+    });
+    const result = await runFull(s);
+
+    expect(result.failedBatches).toBe(0);
+    expect(result.degraded).toBe(true);
+    expect(result.staticRetainedFiles).toEqual(["src/a.ts"]);
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for b");
+    const staticA = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
+    expect(staticA).toContain("路径: src/a.ts");
+    expect(staticA).not.toContain("LLM summary");
+    expect(s.fs.get(abs("evil.md"))).toBeNull();
+    expect(s.fs.get(abs("../evil.md"))).toBeNull();
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/../evil.md`))).toBeNull();
+  });
+});
+
 describe("init-index service: managed pointer block", () => {
   it("appends, reads, replaces and removes only its own block", () => {
     const base = "# 项目记忆\n\n## 约定\n\n- keep me\n";
@@ -1188,7 +1319,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
   });
 
-  it("rejects a batch that emits a card outside its own file set", async () => {
+  it("drops an out-of-batch card without rejecting the batch", async () => {
     const files = manyFiles(32);
     const s = scene({
       files,
@@ -1211,9 +1342,17 @@ describe("init-index service: arbitrary-size batching", () => {
     });
     const result = await runBatched(s, { enrichConcurrency: 1 });
 
-    expect(result.failedBatches).toBe(1);
-    expect(result.successfulBatches).toBe(1);
+    // Previously a single out-of-batch path failed the whole batch. With
+    // per-card tolerance only that card is dropped: the batch succeeds and
+    // its files fall back to static cards.
+    expect(result.failedBatches).toBe(0);
+    expect(result.successfulBatches).toBe(2);
+    expect(result.degraded).toBe(true);
+    expect(result.degradationReason).toContain("丢弃");
     expect(result.staticRetainedFiles).toContain("src/f000.ts");
+    const f000 = s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`)) ?? "";
+    expect(f000).toContain("路径: src/f000.ts");
+    expect(f000).not.toContain("out of batch");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f031.ts.md`))).toContain("LLM summary");
   });
 
