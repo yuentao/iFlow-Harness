@@ -1743,6 +1743,8 @@ const en: Record<string, string> = {
   "索引补全第 {0}/{1} 批跳过（无凭据），保留静态卡片": "Enrichment batch {0}/{1} skipped (no credentials); keeping static cards",
   "索引补全第 {0}/{1} 批失败：{2}": "Enrichment batch {0}/{1} failed: {2}",
   "索引补全第 {0}/{1} 批完成：{2} 个文件": "Enrichment batch {0}/{1} complete: {2} files",
+  "索引补全第 {0}/{1} 批拆分重试后完成：{2} 个文件": "Enrichment batch {0}/{1} recovered after split retry: {2} files",
+  "索引补全第 {0}/{1} 批拆分重试后仍有失败，保留静态卡片": "Enrichment batch {0}/{1} still failed after split retry; keeping static cards",
   "索引补全批次越界：{0}": "Enrichment batch emitted out-of-range cards: {0}",
   "索引补全预算耗尽，剩余 {0} 个文件保留静态卡片": "Enrichment token budget exhausted; {0} remaining files kept as static cards",
   "单批输出超出 token 预算：{0} > {1}，该批保留静态卡片": "Batch output exceeds the token budget: {0} > {1}; keeping this batch's static cards",

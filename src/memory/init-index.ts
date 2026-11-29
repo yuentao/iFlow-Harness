@@ -88,9 +88,20 @@ export const ENRICH_BATCH_MAX_FILES = 16;
 export const ENRICH_BATCH_MAX_OUTPUT_TOKENS = INDEX_TOKEN_BUDGETS.llmWrite;
 export const ENRICH_FILE_OUTLINE_CHARS = 1_500;
 export const ENRICH_OUTLINE_HEAD_LINES = 60;
-/** Default three requests in flight; four is a hard ceiling. */
+/** Requests in flight (default 3, hard ceiling 4). */
 export const ENRICH_DEFAULT_CONCURRENCY = 3;
 export const ENRICH_MAX_CONCURRENCY = 4;
+
+/**
+ * Bounded adaptive split-retry ceiling for enrichment batches. Only a batch
+ * that failed for a transport reason (`timeout` / `stalled` / `failed`, or a
+ * thrown error) is retried: split into two deterministic halves, retry each
+ * half once, and repeat at most this many levels (16 → 8 → 4 → stop). This
+ * keeps the worst case at 1 + 2 + 4 = 7 attempts per batch instead of an
+ * unbounded retry loop. Parse / contract / budget / cancel failures are
+ * never retried (see `dispatchBatch`).
+ */
+export const INDEX_RETRY_MAX_DEPTH = 2;
 
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -258,6 +269,12 @@ export interface IndexGenerationResult {
    * out, was budget-skipped, returned an empty card, or whose card exceeded
    * the per-card token budget. */
   staticRetainedFiles: string[];
+  /** Number of ORIGINAL batches that entered the bounded split-retry path
+   * (their first attempt failed for timeout/stalled/failed only). */
+  batchRetries: number;
+  /** Number of half-batch completion attempts dispatched by split retries
+   * (included in `calls`). Zero when no batch needed a retry. */
+  splitBatches: number;
 }
 
 /** One deterministic enrichment batch: bounded by both excerpt characters and
@@ -436,6 +453,35 @@ async function loadIgnoreRules(root: string, fs: IndexFs): Promise<IgnoreRule[]>
     if (raw) lines.push(...raw.split(/\r?\n/));
   }
   return compileIgnoreRules(lines);
+}
+
+/**
+ * Self-reference guard (source enumeration). Files this very service writes
+ * must never be indexed as source files:
+ *  - `.iflow/` is our own output tree (also in `DEFAULT_IGNORE_PATTERNS`;
+ *    restated here so the contract stays explicit and cannot be broken by
+ *    editing that list in isolation).
+ *  - project memory files that receive our managed pointer block. On the
+ *    first run a memory file such as `AGENTS.md` may not exist yet and is
+ *    created by step 8; on the next run it would look like a BRAND-NEW source
+ *    file — one extra model call, card/manifest churn and a broken
+ *    "zero diff = zero writes" guarantee. The rel paths come from
+ *    `contextFileName` (including the fallback we create) and from every
+ *    file discovered for injection/update.
+ *
+ * Both kinds go through `compileIgnoreRules` / `isIgnoredByRules` — the SAME
+ * predicate as `.gitignore` / `DEFAULT_IGNORE_PATTERNS` — so "is this a
+ * source file?" has exactly one decision point.
+ */
+function selfReferenceIgnoreRules(
+  workspaceRoot: string,
+  memoryAbsPaths: readonly string[],
+): IgnoreRule[] {
+  const rels = memoryAbsPaths
+    .map((abs) => normalizeRepoPath(path.relative(workspaceRoot, abs).replace(/\\/g, "/")))
+    .filter((rel) => rel && !rel.startsWith("../") && !path.isAbsolute(rel));
+  // Leading `/` anchors each memory path to the workspace root.
+  return compileIgnoreRules([".iflow/", ...rels.map((rel) => `/${rel}`)]);
 }
 
 // ---------------------------------------------------------------------------
@@ -1343,8 +1389,20 @@ export async function runIndexGeneration(input: {
     }
   };
 
-  // 1. Controlled file list.
-  const rules = await loadIgnoreRules(workspaceRoot, fs);
+  // 1. Controlled file list. Resolve memory files BEFORE enumeration so the
+  // self-reference guard can exclude every file this service writes into
+  // (including the fallback AGENTS.md created later in step 8). See
+  // `selfReferenceIgnoreRules` for the rationale.
+  const memoryFiles = await resolveMemoryFiles(workspaceRoot, options, deps);
+  const contextNames = resolveContextFileNames(options.contextFileName);
+  const potentialMemoryAbs = uniqueMemoryFiles([
+    ...memoryFiles,
+    ...contextNames.map((name) => path.join(workspaceRoot, name)),
+  ]);
+  const rules = [
+    ...await loadIgnoreRules(workspaceRoot, fs),
+    ...selfReferenceIgnoreRules(workspaceRoot, potentialMemoryAbs),
+  ];
   const listed = filterIndexFiles(await fs.listFiles(), rules).slice(0, options.maxFiles ?? 2_000);
   const docs: SourceDoc[] = [];
   for (const file of listed) {
@@ -1430,6 +1488,8 @@ export async function runIndexGeneration(input: {
   let batches = 0;
   let successfulBatches = 0;
   let failedBatches = 0;
+  let batchRetries = 0;
+  let splitBatches = 0;
   let batchOutputTokens = 0;
   const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? INDEX_TOKEN_BUDGETS.enrichmentTotal);
   let enrichmentDurationMs = 0;
@@ -1459,8 +1519,12 @@ export async function runIndexGeneration(input: {
     batches = batchesPlan.length;
     const statuses: Array<EnrichmentBatchProgress["status"] | undefined> =
       new Array(batchesPlan.length).fill(undefined);
-    const accepted: Array<{ envelope: ParsedIndexEnvelope; partial: boolean } | null> =
-      new Array(batchesPlan.length).fill(null);
+    /** A retried batch can yield one accepted envelope per successful half, so
+     * each ORIGINAL batch index maps to a list instead of a single envelope. */
+    const accepted: Array<Array<{ envelope: ParsedIndexEnvelope; partial: boolean }>> =
+      Array.from({ length: batchesPlan.length }, () => []);
+    /** Source paths whose (sub)batch definitively failed and stayed static. */
+    const retained: Array<string[]> = Array.from({ length: batchesPlan.length }, () => []);
     const reported = new Set<number>();
     const report = (i: number, status: EnrichmentBatchProgress["status"], message: string): void => {
       if (reported.has(i)) return;
@@ -1480,6 +1544,32 @@ export async function runIndexGeneration(input: {
       }
     };
 
+    // Rebuild a deterministic sub-batch from an arbitrary subset of a batch's
+    // files. Outlines use the SAME options as the original plan, so each half
+    // is byte-identical to the matching slice of the parent prompt and stays
+    // within every batch ceiling. `batch.files` is code-point sorted, so both
+    // halves keep a deterministic order regardless of completion timing.
+    const docByRel = new Map(targetDocs.map((doc) => [doc.rel, doc] as const));
+    const outlineChars = options.enrichOutlineChars ?? ENRICH_FILE_OUTLINE_CHARS;
+    const headLines = options.enrichHeadLines ?? ENRICH_OUTLINE_HEAD_LINES;
+    const makeSubBatch = (files: string[], index: number): EnrichmentBatch => {
+      const chunks = files.map((rel) =>
+        buildEnrichmentOutline(
+          docByRel.get(rel) ?? { rel, text: "" },
+          outlineChars,
+          headLines,
+        ),
+      );
+      const excerpts = chunks.join("\n\n");
+      return {
+        index,
+        files,
+        excerpts,
+        chars: excerpts.length,
+        estimatedOutputTokens: chunks.reduce((sum, chunk) => sum + estimateIndexTokens(chunk), 0),
+      };
+    };
+
     const complete = deps.complete;
     if (!complete) {
       degrade(vscode.l10n.t("无可用模型凭据，生成静态索引"));
@@ -1496,148 +1586,233 @@ export async function runIndexGeneration(input: {
       let budgetStopped = false;
       let nextBatch = 0;
       const started = Date.now();
+
+      type AttemptOutcome =
+        | { kind: "accepted"; envelope: ParsedIndexEnvelope; partial: boolean; message: string }
+        | { kind: "retryable"; reason: string; message: string }
+        | { kind: "failed"; reason: string; message: string }
+        | { kind: "budget"; reason: string; message: string };
+
+      /**
+       * One completion call + strict validation of a single (possibly split)
+       * batch. `retryable` means "the gateway did not finish" (timeout /
+       * stalled / failed / thrown) — NOT a contract problem. Parse errors,
+       * out-of-batch cards, budget stops and cancellations are final.
+       */
+      const attemptBatch = async (
+        batch: EnrichmentBatch,
+        index: number,
+      ): Promise<AttemptOutcome> => {
+        const t0 = Date.now();
+        let outcome: AttemptOutcome;
+        try {
+          const result = await complete(
+            renderBatchPrompt(render, { manifest: manifestText, batch, tree }),
+            {
+              // Pitfall #26: same direct-gateway channel as enhance / AI
+              // titles; use the shared 180s/90s defaults instead of local
+              // 90s/30s literals that cut off slow-but-progressing gateways.
+              timeoutMs: options.timeoutMs ?? INTERNAL_PROMPT_TIMEOUT_MS,
+              idleMs: options.idleMs ?? INTERNAL_PROMPT_IDLE_MS,
+            },
+          );
+          calls += 1;
+          const unusable = !result.text.trim();
+          const reasonFailed = result.reason === "failed" || result.reason === "cancelled";
+          if (unusable || reasonFailed) {
+            const why = vscode.l10n.t("模型未返回可用结果：{0}", result.reason);
+            const message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, result.reason);
+            const retryable =
+              result.reason === "timeout" ||
+              result.reason === "stalled" ||
+              result.reason === "failed";
+            outcome = retryable
+              ? { kind: "retryable", reason: why, message }
+              : { kind: "failed", reason: why, message };
+          } else {
+            const parsed = parseIndexEnvelope(result.text, "incremental", {
+              cardTokenLimit: cardBudget,
+              tokenizer,
+            });
+            if (!parsed.ok) {
+              const why = vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason);
+              outcome = {
+                kind: "failed",
+                reason: why,
+                message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, parsed.reason),
+              };
+            } else {
+              const allowedCards = new Set(batch.files.map((rel) => cardIndexPath(makeModuleId(rel))));
+              const allowedRemoves = new Set(staleCards);
+              const outOfBatch = [
+                ...[...parsed.envelope.cards.keys()].filter((rel) => !allowedCards.has(rel)),
+                ...parsed.envelope.removePaths.filter((rel) => !allowedRemoves.has(rel)),
+              ];
+              if (outOfBatch.length > 0) {
+                const why = vscode.l10n.t("索引补全批次越界：{0}", outOfBatch.join(", "));
+                outcome = {
+                  kind: "failed",
+                  reason: why,
+                  message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, why),
+                };
+              } else {
+                const charge = estimateIndexTokens(
+                  [...parsed.envelope.cards.values()].join("\n"),
+                  tokenizer,
+                );
+                if (charge > outputBudget) {
+                  // Per-batch output overrun degrades ONLY this batch.
+                  const why = vscode.l10n.t("单批输出超出 token 预算：{0} > {1}，该批保留静态卡片", charge, outputBudget);
+                  budgetExceeded.push({
+                    kind: "llmWrite",
+                    batch: index + 1,
+                    estimate: charge,
+                    limit: outputBudget,
+                    action: "batch-rejected",
+                  });
+                  outcome = { kind: "failed", reason: why, message: why };
+                } else if (batchOutputTokens + charge > budgetCeiling) {
+                  budgetStopped = true;
+                  const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
+                  budgetExceeded.push({
+                    kind: "enrichmentTotal",
+                    estimate: batchOutputTokens + charge,
+                    limit: budgetCeiling,
+                    action: "stopped",
+                  });
+                  outcome = { kind: "budget", reason: why, message: why };
+                } else {
+                  batchOutputTokens += charge;
+                  const partial = result.reason !== "complete";
+                  outcome = {
+                    kind: "accepted",
+                    envelope: parsed.envelope,
+                    partial,
+                    message: vscode.l10n.t("索引补全第 {0}/{1} 批完成：{2} 个文件", index + 1, batchesPlan.length, batch.files.length),
+                  };
+                  if (parsed.envelope.emptyCards.length > 0) {
+                    degrade(vscode.l10n.t("模型返回空卡片，已回退静态骨架：{0}", parsed.envelope.emptyCards.join(", ")));
+                    for (const rel of parsed.envelope.emptyCards) {
+                      const source = cardToSource.get(rel);
+                      if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
+                    }
+                  }
+                  if (parsed.envelope.overBudgetCards.length > 0) {
+                    for (const card of parsed.envelope.overBudgetCards) {
+                      const source = cardToSource.get(card.path);
+                      const path = source ?? card.path;
+                      if (!staticRetainedFiles.includes(path)) staticRetainedFiles.push(path);
+                      budgetExceeded.push({
+                        kind: "cardOutput",
+                        path,
+                        estimate: card.estimate,
+                        limit: cardBudget,
+                        action: "static-fallback",
+                      });
+                    }
+                    degrade(vscode.l10n.t(
+                      "单卡超出 token 预算，已回退静态骨架：{0}",
+                      parsed.envelope.overBudgetCards.map((card) => card.path).join(", "),
+                    ));
+                  }
+                  if (partial) {
+                    degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
+                  }
+                  if (parsed.envelope.overrides.has("root")) {
+                    const expected = new Set([
+                      INDEX_ROOT_CARD,
+                      `${INDEX_DIR}/symbols.md`,
+                      `${INDEX_DIR}/deps.md`,
+                      ...batch.files.map((rel) => cardIndexPath(makeModuleId(rel))),
+                    ]);
+                    const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
+                    if (!check.ok) degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
+                  }
+                }
+              }
+            }
+          }
+        } catch (error) {
+          calls += 1;
+          const detail = errorMessage(error);
+          outcome = {
+            kind: "retryable",
+            reason: vscode.l10n.t("索引补全失败：{0}", detail),
+            message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, detail),
+          };
+        }
+        // Retries accumulate under the ORIGINAL batch index so progress and
+        // the per-batch duration report stay 1:1 with the deterministic plan.
+        batchDurationsMs[index] = (batchDurationsMs[index] ?? 0) + (Date.now() - t0);
+        return outcome;
+      };
+
+      const recordFailure = (outcome: { reason: string }): void => {
+        errors.push(outcome.reason);
+        degrade(outcome.reason);
+      };
+
+      /**
+       * Bounded adaptive binary split-retry for slow gateways:
+       *  - only `retryable` outcomes are retried (timeout/stalled/failed or a
+       *    thrown error); parse/contract/budget/cancel failures are final so
+       *    we never burn calls on a deterministic error.
+       *  - a retry splits the batch into two deterministic halves (the files
+       *    are code-point sorted) and retries EACH half once per level, capped
+       *    at INDEX_RETRY_MAX_DEPTH (16 → 8 → 4 → stop; ≤ 7 attempts/batch).
+       *  - a half that still fails keeps its static card and is listed in
+       *    `incomplete` via `retained`; no exception escapes this function.
+       */
+      const dispatchBatch = async (
+        batch: EnrichmentBatch,
+        index: number,
+        depth: number,
+      ): Promise<{ status: EnrichmentBatchProgress["status"]; message: string }> => {
+        const outcome = await attemptBatch(batch, index);
+        if (outcome.kind === "accepted") {
+          accepted[index]!.push({ envelope: outcome.envelope, partial: outcome.partial });
+          return { status: outcome.partial ? "partial" : "ok", message: outcome.message };
+        }
+        if (outcome.kind === "budget") {
+          recordFailure(outcome);
+          return { status: "budget", message: outcome.message };
+        }
+        if (outcome.kind === "failed" || depth >= INDEX_RETRY_MAX_DEPTH || batch.files.length < 2) {
+          recordFailure(outcome);
+          retained[index]!.push(...batch.files);
+          return { status: "failed", message: outcome.message };
+        }
+        const mid = Math.ceil(batch.files.length / 2);
+        const halves = [batch.files.slice(0, mid), batch.files.slice(mid)];
+        batchRetries += 1;
+        const halfStatuses: EnrichmentBatchProgress["status"][] = [];
+        for (const files of halves) {
+          if (files.length === 0) continue;
+          splitBatches += 1;
+          const half = makeSubBatch(files, index);
+          halfStatuses.push((await dispatchBatch(half, index, depth + 1)).status);
+        }
+        const recovered =
+          halfStatuses.length > 0 &&
+          halfStatuses.every((status) => status === "ok" || status === "partial");
+        const message = recovered
+          ? vscode.l10n.t("索引补全第 {0}/{1} 批拆分重试后完成：{2} 个文件", index + 1, batchesPlan.length, batch.files.length)
+          : vscode.l10n.t("索引补全第 {0}/{1} 批拆分重试后仍有失败，保留静态卡片", index + 1, batchesPlan.length);
+        return {
+          status: recovered ? (halfStatuses.includes("partial") ? "partial" : "ok") : "failed",
+          message,
+        };
+      };
+
       const worker = async (): Promise<void> => {
         while (true) {
           if (budgetStopped || batchOutputTokens >= budgetCeiling) break;
           const i = nextBatch++;
           const batch = batchesPlan[i];
           if (!batch) break;
-          const t0 = Date.now();
-          let status: EnrichmentBatchProgress["status"] = "ok";
-          let message = "";
-          try {
-            const result = await complete(
-              renderBatchPrompt(render, { manifest: manifestText, batch, tree }),
-              {
-                // Pitfall #26: same direct-gateway channel as enhance / AI
-                // titles; use the shared 180s/90s defaults instead of local
-                // 90s/30s literals that cut off slow-but-progressing gateways.
-                timeoutMs: options.timeoutMs ?? INTERNAL_PROMPT_TIMEOUT_MS,
-                idleMs: options.idleMs ?? INTERNAL_PROMPT_IDLE_MS,
-              },
-            );
-            calls += 1;
-            if (!result.text.trim() || result.reason === "failed" || result.reason === "cancelled") {
-              status = "failed";
-              const why = vscode.l10n.t("模型未返回可用结果：{0}", result.reason);
-              errors.push(why);
-              degrade(why);
-              message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, result.reason);
-            } else {
-              const parsed = parseIndexEnvelope(result.text, "incremental", {
-                cardTokenLimit: cardBudget,
-                tokenizer,
-              });
-              if (!parsed.ok) {
-                status = "failed";
-                const why = vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason);
-                errors.push(why);
-                degrade(why);
-                message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, parsed.reason);
-              } else {
-                const allowedCards = new Set(batch.files.map((rel) => cardIndexPath(makeModuleId(rel))));
-                const allowedRemoves = new Set(staleCards);
-                const outOfBatch = [
-                  ...[...parsed.envelope.cards.keys()].filter((rel) => !allowedCards.has(rel)),
-                  ...parsed.envelope.removePaths.filter((rel) => !allowedRemoves.has(rel)),
-                ];
-                if (outOfBatch.length > 0) {
-                  status = "failed";
-                  const why = vscode.l10n.t("索引补全批次越界：{0}", outOfBatch.join(", "));
-                  errors.push(why);
-                  degrade(why);
-                  message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, why);
-                } else {
-                  const charge = estimateIndexTokens(
-                    [...parsed.envelope.cards.values()].join("\n"),
-                    tokenizer,
-                  );
-                  if (charge > outputBudget) {
-                    // Per-batch output overrun degrades ONLY this batch.
-                    status = "failed";
-                    const why = vscode.l10n.t("单批输出超出 token 预算：{0} > {1}，该批保留静态卡片", charge, outputBudget);
-                    errors.push(why);
-                    degrade(why);
-                    budgetExceeded.push({
-                      kind: "llmWrite",
-                      batch: i + 1,
-                      estimate: charge,
-                      limit: outputBudget,
-                      action: "batch-rejected",
-                    });
-                    message = why;
-                  } else if (batchOutputTokens + charge > budgetCeiling) {
-                    status = "budget";
-                    budgetStopped = true;
-                    const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
-                    errors.push(why);
-                    degrade(why);
-                    budgetExceeded.push({
-                      kind: "enrichmentTotal",
-                      estimate: batchOutputTokens + charge,
-                      limit: budgetCeiling,
-                      action: "stopped",
-                    });
-                    message = why;
-                  } else {
-                    batchOutputTokens += charge;
-                    accepted[i] = { envelope: parsed.envelope, partial: result.reason !== "complete" };
-                    status = result.reason === "complete" ? "ok" : "partial";
-                    message = vscode.l10n.t("索引补全第 {0}/{1} 批完成：{2} 个文件", i + 1, batchesPlan.length, batch.files.length);
-                    if (parsed.envelope.emptyCards.length > 0) {
-                      degrade(vscode.l10n.t("模型返回空卡片，已回退静态骨架：{0}", parsed.envelope.emptyCards.join(", ")));
-                      for (const rel of parsed.envelope.emptyCards) {
-                        const source = cardToSource.get(rel);
-                        if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
-                      }
-                    }
-                    if (parsed.envelope.overBudgetCards.length > 0) {
-                      for (const card of parsed.envelope.overBudgetCards) {
-                        const source = cardToSource.get(card.path);
-                        const path = source ?? card.path;
-                        if (!staticRetainedFiles.includes(path)) staticRetainedFiles.push(path);
-                        budgetExceeded.push({
-                          kind: "cardOutput",
-                          path,
-                          estimate: card.estimate,
-                          limit: cardBudget,
-                          action: "static-fallback",
-                        });
-                      }
-                      degrade(vscode.l10n.t(
-                        "单卡超出 token 预算，已回退静态骨架：{0}",
-                        parsed.envelope.overBudgetCards.map((card) => card.path).join(", "),
-                      ));
-                    }
-                    if (result.reason !== "complete") {
-                      degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
-                    }
-                    if (parsed.envelope.overrides.has("root")) {
-                      const expected = new Set([
-                        INDEX_ROOT_CARD,
-                        `${INDEX_DIR}/symbols.md`,
-                        `${INDEX_DIR}/deps.md`,
-                        ...batch.files.map((rel) => cardIndexPath(makeModuleId(rel))),
-                      ]);
-                      const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
-                      if (!check.ok) degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
-                    }
-                  }
-                }
-              }
-            }
-          } catch (error) {
-            calls += 1;
-            status = "failed";
-            const detail = errorMessage(error);
-            const why = vscode.l10n.t("索引补全失败：{0}", detail);
-            errors.push(why);
-            degrade(why);
-            message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, detail);
-          }
-          batchDurationsMs[i] = Date.now() - t0;
-          statuses[i] = status;
-          report(i, status, message);
+          const result = await dispatchBatch(batch, i, 0);
+          statuses[i] = result.status;
+          report(i, result.status, result.message);
         }
       };
       await Promise.all(
@@ -1666,7 +1841,11 @@ export async function runIndexGeneration(input: {
       if (batchDurationsMs[i] === undefined) batchDurationsMs[i] = 0;
       const status = statuses[i];
       if (status === "failed" || status === "budget" || status === "skipped") {
-        for (const rel of batchesPlan[i]!.files) {
+        // A retried batch records only the halves that definitively failed;
+        // whole-batch skips (no credentials / never dispatched) fall back to
+        // every file in the batch.
+        const failed = retained[i]?.length ? retained[i]! : batchesPlan[i]!.files;
+        for (const rel of failed) {
           if (!staticRetainedFiles.includes(rel)) staticRetainedFiles.push(rel);
         }
       }
@@ -1677,23 +1856,23 @@ export async function runIndexGeneration(input: {
     // Merge in deterministic BATCH order, never completion order, so bounded
     // concurrency cannot change the bytes that land on disk.
     for (let i = 0; i < batchesPlan.length; i++) {
-      const acc = accepted[i];
-      if (!acc) continue;
-      const env = acc.envelope;
-      for (const [rel, content] of env.cards) merged.cards.set(rel, content);
-      merged.removePaths.push(...env.removePaths);
-      for (const key of ["root", "symbols", "deps"] as const) {
-        if (env.overrides.has(key)) {
-          merged[key] = env[key] ?? "";
-          merged.overrides.add(key);
+      for (const acc of accepted[i] ?? []) {
+        const env = acc.envelope;
+        for (const [rel, content] of env.cards) merged.cards.set(rel, content);
+        merged.removePaths.push(...env.removePaths);
+        for (const key of ["root", "symbols", "deps"] as const) {
+          if (env.overrides.has(key)) {
+            merged[key] = env[key] ?? "";
+            merged.overrides.add(key);
+          }
         }
+        if (env.overrides.has("incomplete")) {
+          merged.incomplete = env.incomplete;
+          merged.overrides.add("incomplete");
+        }
+        merged.emptyCards.push(...env.emptyCards);
+        merged.overBudgetCards.push(...env.overBudgetCards);
       }
-      if (env.overrides.has("incomplete")) {
-        merged.incomplete = env.incomplete;
-        merged.overrides.add("incomplete");
-      }
-      merged.emptyCards.push(...env.emptyCards);
-      merged.overBudgetCards.push(...env.overBudgetCards);
     }
     merged.removePaths = [...new Set(merged.removePaths)].sort(cmp);
     envelope = merged.cards.size > 0 || merged.overrides.size > 0 ? merged : null;
@@ -1901,8 +2080,9 @@ export async function runIndexGeneration(input: {
   }
 
   // 8. Managed pointer in every exists && editable project memory file.
-  const memoryFiles = await resolveMemoryFiles(workspaceRoot, options, deps);
-  const fallbackName = resolveContextFileNames(options.contextFileName)[0] ?? "AGENTS.md";
+  // Reuses the list resolved in step 1 (same paths the self-reference guard
+  // excluded from enumeration), so injection and enumeration stay in sync.
+  const fallbackName = contextNames[0] ?? "AGENTS.md";
   const injected = await applyIndexPointers(workspaceRoot, memoryFiles, fs, true, fallbackName);
   written.push(...injected);
 
@@ -1939,5 +2119,7 @@ export async function runIndexGeneration(input: {
     batchDurationsMs,
     enrichmentDurationMs,
     staticRetainedFiles: [...staticRetainedFiles].sort(cmp),
+    batchRetries,
+    splitBatches,
   };
 }
