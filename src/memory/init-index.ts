@@ -27,6 +27,7 @@ import {
   diffIndexEntries,
   estimateIndexTokens,
   hashContent,
+  hasIndexChanges,
   makeModuleId,
   makeSymbolId,
   normalizeRepoPath,
@@ -126,7 +127,12 @@ export interface IndexGenerationOptions {
   maxFiles?: number;
   maxExcerptChars?: number;
   maxTotalExcerptChars?: number;
-  /** Override the `indexOutput` token ceiling. */
+  /**
+   * Override the `indexOutput` token ceiling. This is a SOFT limit (design §7
+   * calls it a suggested upper bound): exceeding it degrades the whole index
+   * to the static skeleton plus an `incomplete` marker — it never silently
+   * truncates LLM content.
+   */
   indexOutputBudget?: number;
   /** Treat an incremental run as a full rebuild. */
   forceFull?: boolean;
@@ -155,10 +161,15 @@ export interface IndexGenerationResult {
   files: string[];
   degraded: boolean;
   degradationReason: string | null;
-  /** Estimated token count of the final index text. */
+  /** Estimated token count of the index text actually written to disk (the
+   * final assembled index, including the static fallback when over budget). */
   tokens: number;
   budget: BudgetCheck;
   calls: number;
+  /** Fraction of files reused from the previous manifest (0 for a full run).
+   * Exposed here so a zero-diff incremental run can keep the old manifest
+   * bytes while still reporting its statistics to the caller. */
+  cacheHitRate: number;
   /** Memory files whose managed block changed. */
   injectedMemoryFiles: string[];
   errors: string[];
@@ -591,6 +602,10 @@ function summarizeChanges(added: readonly string[], changed: readonly string[], 
 export interface ParsedIndexEnvelope {
   root: string | null;
   cards: Map<string, string>;
+  /** Card paths whose model content was empty/whitespace-only and was dropped.
+   * The caller falls those files back to the static skeleton and marks the
+   * generation incomplete (design §6: empty content must never be written). */
+  emptyCards: string[];
   removePaths: string[];
   symbols: string | null;
   deps: string | null;
@@ -639,15 +654,28 @@ export function resolveIndexPath(workspaceRoot: string, rel: string): string {
   return abs;
 }
 
+/**
+ * The prompts ask the model for bare JSON, but the parser deliberately
+ * tolerates a fenced code block (models often wrap JSON in ```json…```).
+ * This leniency is intentional — do not tighten it or change the prompt.
+ */
 function stripJsonFence(raw: string): string {
   const text = raw.trim();
   const fenced = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/i.exec(text);
   return (fenced?.[1] ?? text).trim();
 }
 
-function readCardArray(value: unknown, mode: IndexMode): Map<string, string> | null {
+/** Read a card array into a path→content map. Empty/whitespace-only card
+ * content is dropped and its path recorded in `emptyCards` so the caller can
+ * fall back to the static skeleton for that file instead of writing a blank
+ * card (F2). A malformed array/row still rejects the whole envelope. */
+function readCardArray(
+  value: unknown,
+  mode: IndexMode,
+): { cards: Map<string, string>; empty: string[] } | null {
   if (!Array.isArray(value)) return null;
   const cards = new Map<string, string>();
+  const empty: string[] = [];
   let total = 0;
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
@@ -655,12 +683,16 @@ function readCardArray(value: unknown, mode: IndexMode): Map<string, string> | n
     const rel = validateIndexCardPath(row.path);
     if (!rel || typeof row.content !== "string") return null;
     if (row.content.length > MAX_CARD_CHARS) return null;
+    if (!row.content.trim()) {
+      empty.push(rel);
+      continue;
+    }
     total += row.content.length;
     if (total > MAX_TOTAL_CARD_CHARS) return null;
     if (mode === "full" && cards.has(rel)) return null;
     cards.set(rel, row.content);
   }
-  return cards;
+  return { cards, empty };
 }
 
 function readOptionalText(value: unknown): string | null | undefined {
@@ -691,6 +723,7 @@ export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseR
   const envelope: ParsedIndexEnvelope = {
     root: null,
     cards: new Map(),
+    emptyCards: [],
     removePaths: [],
     symbols: null,
     deps: null,
@@ -702,12 +735,13 @@ export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseR
     if (typeof obj.root !== "string" || typeof obj.symbols !== "string" || typeof obj.deps !== "string") {
       return { ok: false, reason: "missing-required-fields" };
     }
-    const cards = readCardArray(obj.moduleCards, mode);
-    if (!cards) return { ok: false, reason: "invalid-moduleCards" };
+    const parsedCards = readCardArray(obj.moduleCards, mode);
+    if (!parsedCards) return { ok: false, reason: "invalid-moduleCards" };
     envelope.root = obj.root;
     envelope.symbols = obj.symbols;
     envelope.deps = obj.deps;
-    envelope.cards = cards;
+    envelope.cards = parsedCards.cards;
+    envelope.emptyCards = parsedCards.empty;
     envelope.overrides = new Set(["root", "symbols", "deps"]);
     const incomplete = readOptionalText(obj.incomplete);
     if (incomplete === undefined && obj.incomplete !== undefined) {
@@ -718,8 +752,8 @@ export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseR
     return { ok: true, envelope };
   }
 
-  const cards = readCardArray(obj.upsertCards, mode);
-  if (!cards) return { ok: false, reason: "invalid-upsertCards" };
+  const parsedCards = readCardArray(obj.upsertCards, mode);
+  if (!parsedCards) return { ok: false, reason: "invalid-upsertCards" };
   if (!Array.isArray(obj.removePaths)) return { ok: false, reason: "invalid-removePaths" };
   const removes: string[] = [];
   for (const item of obj.removePaths) {
@@ -727,7 +761,8 @@ export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseR
     if (!rel) return { ok: false, reason: "invalid-removePaths" };
     removes.push(rel);
   }
-  envelope.cards = cards;
+  envelope.cards = parsedCards.cards;
+  envelope.emptyCards = parsedCards.empty;
   envelope.removePaths = [...new Set(removes)].sort(cmp);
   for (const key of ["root", "symbols", "deps", "incomplete"] as const) {
     const value = readOptionalText(obj[key]);
@@ -1118,7 +1153,17 @@ export async function runIndexGeneration(input: {
               degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
             }
           }
+          // F4: A parseable envelope is structurally complete — the strict
+          // parser requires root/symbols/deps and validates every card path,
+          // and missing cards already fall back to the static skeleton per
+          // file in assembleIndex(), so partial output is never treated as an
+          // empty-but-complete index. Keeping it while marking `incomplete`
+          // preserves useful work; only a timeout *with* unusable text degrades
+          // to the full static skeleton above.
           if (!degraded) envelope = parsed.envelope;
+          if (parsed.envelope.emptyCards.length > 0) {
+            degrade(vscode.l10n.t("模型返回空卡片，已回退静态骨架：{0}", parsed.envelope.emptyCards.join(", ")));
+          }
           if (result.reason !== "complete") {
             degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
           }
@@ -1132,16 +1177,17 @@ export async function runIndexGeneration(input: {
     }
   }
 
-  // 5. Manifest (reconciled so an unchanged run keeps the old bytes).
+  // 5. Manifest draft — `stats.tokens` is filled in step 6 from the final text.
   const fingerprintParts = currentEntries.map((entry) => `${entry.path}\n${entry.hash}`);
   const inputFingerprint = hashContent(fingerprintParts.sort(cmp).join("\n"));
   const aliases = previous.ok ? { ...previous.manifest.aliases } : {};
   for (const entry of currentEntries) aliases[entry.path] = entry.id;
   const unchanged = diff?.unchanged.length ?? 0;
+  const cacheHitRate = currentEntries.length > 0 ? unchanged / currentEntries.length : 0;
   const stats = {
     tokens: 0,
     calls,
-    cacheHitRate: currentEntries.length > 0 ? unchanged / currentEntries.length : 0,
+    cacheHitRate,
     incomplete: degraded,
   };
   const nextManifest: InitIndexManifest = {
@@ -1153,53 +1199,92 @@ export async function runIndexGeneration(input: {
     aliases,
     stats,
   };
-  let manifestJson = reconcileManifest(previousRaw, nextManifest);
 
-  // 6. Assemble + enforce the index-output budget (over budget ⇒ static).
-  let assembled = assembleIndex({
-    mode: effectiveMode,
-    modules,
-    symbols,
-    edges,
-    manifest: manifestJson,
-    envelope,
-    useLlm: envelope !== null,
-    degraded,
-    reason,
-    upsertIds,
-    staleCards,
-  });
-  const indexText = [...assembled.files.values()].join("\n");
+  // 6. Assemble + enforce the index-output budget. The budget is a SOFT limit
+  // (design §7): over budget degrades to the static skeleton + incomplete —
+  // never a silent truncation of the model's text.
   const budgetLimit = options.indexOutputBudget ?? INDEX_TOKEN_BUDGETS.indexOutput;
-  const tokens = estimateIndexTokens(indexText, tokenizer);
-  if (tokens > budgetLimit) {
-    degrade(vscode.l10n.t("索引超出 token 预算：{0} > {1}", tokens, budgetLimit));
-    envelope = null;
-    nextManifest.stats.incomplete = true;
-    manifestJson = reconcileManifest(previousRaw, nextManifest);
-    assembled = assembleIndex({
+  const assemble = (
+    llm: ParsedIndexEnvelope | null,
+    useLlm: boolean,
+    isDegraded: boolean,
+  ): AssembledIndex =>
+    assembleIndex({
       mode: effectiveMode,
       modules,
       symbols,
       edges,
-      manifest: manifestJson,
-      envelope: null,
-      useLlm: false,
-      degraded: true,
+      manifest: "", // replaced by the reconciled manifest below
+      envelope: llm,
+      useLlm,
+      degraded: isDegraded,
       reason,
       upsertIds,
       staleCards,
     });
+  /** Join assembled file contents; the manifest draft may be excluded while
+   * a preliminary estimate drives the budget decision. */
+  const assembledText = (built: AssembledIndex, includeManifest: boolean): string =>
+    [...built.files.entries()]
+      .filter(([rel]) => includeManifest || rel !== INDEX_MANIFEST)
+      .map(([, content]) => content)
+      .join("\n");
+
+  let assembled = assemble(envelope, envelope !== null, degraded);
+  let estimate = estimateIndexTokens(assembledText(assembled, false), tokenizer);
+  if (estimate > budgetLimit) {
+    degrade(vscode.l10n.t("索引超出 token 预算：{0} > {1}", estimate, budgetLimit));
+    envelope = null;
+    nextManifest.stats.incomplete = true;
+    assembled = assemble(null, false, true);
+    estimate = estimateIndexTokens(assembledText(assembled, false), tokenizer);
   }
+
+  // F1: a no-op incremental run must be byte-for-byte silent. The manifest's
+  // stats (cacheHitRate/calls/tokens) are a historical record, not a reason to
+  // rewrite it — report them through the result instead. Zero-diff requires:
+  // no added/changed/removed entries, no non-manifest file diverging from disk,
+  // no pending deletes, and an unchanged degradation state.
+  const noEntryChanges = diff !== null && !hasIndexChanges(diff);
+  let diskUnchanged = true;
+  if (noEntryChanges) {
+    for (const [rel, content] of assembled.files) {
+      if (rel === INDEX_MANIFEST) continue;
+      try {
+        if ((await fs.readFile(resolveIndexPath(workspaceRoot, rel))) !== content) {
+          diskUnchanged = false;
+          break;
+        }
+      } catch {
+        diskUnchanged = false;
+        break;
+      }
+    }
+  }
+  const incompleteUnchanged =
+    previous.ok && previous.manifest.stats.incomplete === nextManifest.stats.incomplete;
+  const zeroDiff =
+    effectiveMode === "incremental" &&
+    noEntryChanges &&
+    diskUnchanged &&
+    assembled.removes.length === 0 &&
+    incompleteUnchanged;
+
+  nextManifest.stats.tokens = estimate;
+  const manifestJson =
+    zeroDiff && previousRaw ? previousRaw : reconcileManifest(previousRaw, nextManifest);
+  assembled.files.set(INDEX_MANIFEST, manifestJson);
+
+  // F3: `tokens` must describe the index text that actually lands on disk —
+  // recompute after the budget fallback and after the final manifest bytes
+  // are chosen, so a discarded LLM assembly can never skew the number.
+  const tokens = estimateIndexTokens(assembledText(assembled, true), tokenizer);
   const budget: BudgetCheck = {
     kind: "indexOutput",
     limit: budgetLimit,
     estimate: tokens,
     withinBudget: tokens <= budgetLimit,
   };
-  nextManifest.stats.tokens = tokens;
-  manifestJson = reconcileManifest(previousRaw, nextManifest);
-  assembled.files.set(INDEX_MANIFEST, manifestJson);
 
   // 7. Write only what changed; delete stale cards / stale incomplete file.
   for (const [rel, content] of assembled.files) {
@@ -1264,6 +1349,7 @@ export async function runIndexGeneration(input: {
     tokens,
     budget,
     calls,
+    cacheHitRate,
     injectedMemoryFiles: injected,
     errors,
   };

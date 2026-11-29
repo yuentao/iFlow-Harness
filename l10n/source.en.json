@@ -1724,6 +1724,7 @@
   "无可用模型凭据，生成静态索引": "No model credentials available; generating a static index",
   "模型未返回可用结果：{0}": "Model returned no usable result: {0}",
   "模型结果不符合索引契约：{0}": "Model result does not match the index contract: {0}",
+  "模型返回空卡片，已回退静态骨架：{0}": "Model returned an empty card; falling back to the static skeleton: {0}",
   "索引指针不可达：{0}": "Unreachable index pointers: {0}",
   "模型响应超时或部分返回：{0}": "Model response timed out or was partial: {0}",
   "索引补全失败：{0}": "Index completion failed: {0}",
