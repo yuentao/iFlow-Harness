@@ -15,6 +15,18 @@ export interface CompletionResult {
    * ended with SSE data but zero `content` (thinking-only model output —
    * never promote reasoning text to the answer). */
   reason: "complete" | "timeout" | "stalled" | "failed" | "cancelled" | "empty-content";
+  /** HTTP status code, set ONLY for a non-2xx gateway response. Lets the
+   * index adapter tell an unsupported-parameter 4xx apart from a transport
+   * failure. Absent on 2xx/transport paths so existing callers' exact result
+   * assertions stay valid. */
+  httpStatus?: number;
+  /** Diagnostic marker from the index adapter: whether this completion was
+   * sent with a "disable thinking" extra body. */
+  reasoningDisabled?: boolean;
+  /** Diagnostic marker from the index adapter: a disable-thinking attempt was
+   * rejected (4xx) or produced only reasoning, so the call was transparently
+   * retried once without the extra field. */
+  reasoningDisableFallback?: boolean;
 }
 
 export interface CompletionOptions {
@@ -31,6 +43,41 @@ export interface CompletionOptions {
    * tick — re-clicking enhance right after a cancel is not busy-rejected);
    * signals without the hook fall back to a 500ms poll. */
   signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void };
+  /**
+   * Extra top-level JSON fields merged into the request body. Nested plain
+   * objects are deep-merged; the caller's values win over the defaults
+   * (`model`/`messages`/`stream`). Used by the index adapter to ask the
+   * gateway to disable reasoning. Omitted by every existing caller → the
+   * emitted body is byte-for-byte the historical `{model,messages,stream}`.
+   */
+  extraBody?: Record<string, unknown>;
+}
+
+/** Plain-object guard for the extraBody deep merge (arrays are replaced). */
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Deep-merge `extra` onto `base` without mutating either. Caller (`extra`)
+ * wins on collisions; nested plain objects merge recursively so an adapter
+ * can set e.g. `chat_template_kwargs.enable_thinking` while preserving any
+ * sibling the base already carried. With `extra` undefined the base object
+ * is returned as-is (identity preserved) — the legacy call path.
+ */
+export function deepMergeExtraBody(
+  base: Record<string, unknown>,
+  extra: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  if (!extra) return base;
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(extra)) {
+    const existing = out[key];
+    out[key] = isPlainRecord(existing) && isPlainRecord(value)
+      ? deepMergeExtraBody(existing, value)
+      : value;
+  }
+  return out;
 }
 
 /** `https://host/v1` → `https://host/v1/chat/completions` (idempotent, trims
@@ -99,14 +146,20 @@ export async function streamChatCompletion(
   } catch {
     return { text: "", reason: "failed" };
   }
-  const body = JSON.stringify({
-    model,
-    messages: [{ role: "user", content: prompt }],
-    stream: true,
-  });
+  const body = JSON.stringify(
+    deepMergeExtraBody(
+      {
+        model,
+        messages: [{ role: "user", content: prompt }],
+        stream: true,
+      },
+      opts.extraBody,
+    ),
+  );
   const transport = url.protocol === "http:" ? http : https;
   return new Promise<CompletionResult>((resolve) => {
     let text = "";
+    let httpStatus: number | undefined;
     // Any `data:` line counts as liveness — including reasoning-only deltas
     // (which parseSseLine maps to ""). Distinguishing "the stream produced
     // data" from "nothing ever arrived" is what separates a thinking-only
@@ -131,7 +184,7 @@ export async function streamChatCompletion(
       } catch {
         // already dead
       }
-      resolve({ text, reason });
+      resolve({ text, reason, ...(httpStatus !== undefined ? { httpStatus } : {}) });
     };
     const req = transport.request(
       url,
@@ -144,7 +197,11 @@ export async function streamChatCompletion(
         },
       },
       (res) => {
-        if ((res.statusCode ?? 0) < 200 || (res.statusCode ?? 0) >= 300) {
+        const status = res.statusCode ?? 0;
+        if (status < 200 || status >= 300) {
+          // Remember the status so a caller can tell an unsupported-parameter
+          // 4xx from a transport failure (both surface as reason "failed").
+          httpStatus = status;
           res.resume();
           finish("failed");
           return;

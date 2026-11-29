@@ -412,9 +412,67 @@ export function createVscodeIndexFs(workspaceRoot: string): IndexFs {
   };
 }
 
-/** Production completion adapter: one-shot direct gateway call. */
-export function createDirectCompletion(endpoint: ActiveEndpoint, model: string): IndexCompletion {
-  return (prompt, opts) => streamChatCompletion(endpoint, model, prompt, opts);
+/**
+ * Ask OpenAI-compatible gateways to skip the reasoning phase for internal
+ * pure-text tasks. Gateway-probed 2026-11-29 against the active endpoint
+ * (masked key sk-43b3…bf903 from ~/.iflow/settings.json, model
+ * auto/deepseek-v4.1-flash): all five candidate shapes below were accepted
+ * (HTTP 200) and streamed a `content` body for "Reply with the single word
+ * OK". We pick `chat_template_kwargs.enable_thinking=false` as the single
+ * default — it is the shape Qwen/vLLM-style gateways recognise and it was
+ * confirmed to return content, not reasoning-only output. The other four
+ * probed-and-accepted candidates remain documented here as fallbacks we do
+ * NOT send by default (one field per request keeps the body minimal):
+ *   enable_thinking=false · thinking.type=disabled · reasoning_effort=none
+ *   · reasoning.enabled=false
+ * If a gateway rejects even this shape (4xx) or still emits reasoning only
+ * (empty-content), the adapter drops the field, retries once, and remembers
+ * "this endpoint cannot disable thinking" for the rest of the run.
+ */
+export const DISABLE_THINKING_EXTRA_BODY: Record<string, unknown> = {
+  chat_template_kwargs: { enable_thinking: false },
+};
+
+/**
+ * Production completion adapter: one-shot direct gateway call.
+ *
+ * `disableThinking` defaults to true (index enrichment is a pure-text task —
+ * reasoning only delays/blocks the answer). A single per-adapter latch makes
+ * the "unsupported" verdict sticky across all batches of one run: after the
+ * first 4xx/empty-content we never re-send the extra field, so a slow gateway
+ * is not probed dozens of times during a large index build.
+ */
+export function createDirectCompletion(
+  endpoint: ActiveEndpoint,
+  model: string,
+  disableThinking = true,
+): IndexCompletion {
+  let thinkingDisableUnsupported = false;
+  return (prompt, opts) => {
+    if (!disableThinking || thinkingDisableUnsupported) {
+      return streamChatCompletion(endpoint, model, prompt, opts).then((result) => ({
+        ...result,
+        reasoningDisabled: false,
+      }));
+    }
+    return (async () => {
+      const first = await streamChatCompletion(endpoint, model, prompt, {
+        ...opts,
+        extraBody: DISABLE_THINKING_EXTRA_BODY,
+      });
+      const status = first.httpStatus;
+      const rejected = status !== undefined && status >= 400 && status < 500;
+      const unusable = first.reason === "empty-content";
+      if (!rejected && !unusable) {
+        return { ...first, reasoningDisabled: true };
+      }
+      // The endpoint either rejected the field or reasoning swallowed the
+      // answer: latch the verdict and retry once with no extra field at all.
+      thinkingDisableUnsupported = true;
+      const retry = await streamChatCompletion(endpoint, model, prompt, opts);
+      return { ...retry, reasoningDisabled: false, reasoningDisableFallback: true };
+    })();
+  };
 }
 
 // ---------------------------------------------------------------------------
