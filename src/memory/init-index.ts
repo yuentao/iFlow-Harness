@@ -25,17 +25,22 @@ import {
   type InitIndexManifest,
   type Tokenizer,
   checkManagedPointers,
+  computeIndexDrift,
   diffIndexEntries,
+  emptyIndexDrift,
   estimateIndexTokens,
   groupEntriesByTopDir,
-  hashContent,
   hasIndexChanges,
+  hasIndexDrift,
+  hashContent,
   makeModuleId,
   makeSymbolId,
   normalizeRepoPath,
+  parseIndexScopeConfig,
   parseManifest,
   serializeManifest,
   sortAndDedupEntries,
+  type IndexDrift,
 } from "../../shared/init-index.js";
 import { buildWorkspaceTreeSummary } from "./knowledge.js";
 import { isWithin, resolveContextFileNames } from "./files.js";
@@ -53,6 +58,9 @@ import type { ActiveEndpoint } from "../acp/models-query.js";
 export const INDEX_DIR = ".iflow/index";
 export const INDEX_ROOT_CARD = `${INDEX_DIR}/root.md`;
 export const INDEX_MANIFEST = `${INDEX_DIR}/manifest.json`;
+export const INDEX_DRIFT_REPORT = `${INDEX_DIR}/drift.md`;
+/** Optional repo-level scope config (gitignore-style globs). */
+export const INDEX_SCOPE_CONFIG = ".iflow/index-scope.json";
 export const INDEX_MANAGED_START = "<!-- iflow-harness:init-index:start -->";
 export const INDEX_MANAGED_END = "<!-- iflow-harness:init-index:end -->";
 /** The one pointer injected into project memory. */
@@ -277,6 +285,8 @@ export interface IndexGenerationResult {
   cacheHitRate: number;
   /** Memory files whose managed block changed. */
   injectedMemoryFiles: string[];
+  /** Drift detected at the START of this run (four repo-relative path lists). */
+  drift: IndexDrift;
   errors: string[];
   /** Number of enrichment batches actually dispatched (0 for zero-diff). */
   batches: number;
@@ -1412,6 +1422,58 @@ function reconcileManifest(previousRaw: string | null, next: InitIndexManifest):
   return serializeManifest(next);
 }
 
+/** Read the raw `version` from a serialized manifest WITHOUT migrating it.
+ * `parseManifest` silently upgrades older versions, so schema isolation needs
+ * this independent peek to decide whether a full rebuild is required. */
+function readManifestVersion(raw: string | null): number | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const version = (value as Record<string, unknown>).version;
+      if (typeof version === "number") return version;
+    }
+  } catch {
+    // invalid JSON is handled by parseManifest below
+  }
+  return null;
+}
+
+/** Extract module ids from repo-relative card paths under `.iflow/index/modules/`. */
+function cardIdsFromIndexFiles(rels: readonly string[]): string[] {
+  const prefix = `${INDEX_DIR}/modules/`;
+  const ids: string[] = [];
+  for (const raw of rels) {
+    const rel = normalizeRepoPath(raw).replace(/\\/g, "/");
+    if (!rel.startsWith(prefix) || !rel.endsWith(".md")) continue;
+    const id = rel.slice(prefix.length, -3);
+    if (id && !id.includes("/")) ids.push(id);
+  }
+  return [...new Set(ids)].sort(cmp);
+}
+
+/** Deterministic, locale-independent drift report body (same conventions as
+ * the other generated markdown files: hardcoded Chinese, code-point order). */
+function renderDriftReport(drift: IndexDrift): string {
+  const section = (title: string, paths: readonly string[]): string[] => [
+    title,
+    ...(paths.length > 0 ? paths.map((rel) => `- ${rel}`) : ["- (none)"]),
+    "",
+  ];
+  return [
+    "# 索引漂移报告",
+    "",
+    "> 本文件由上一次运行开始时检测到的漂移生成；漂移消失后自动删除。",
+    "",
+    ...section("## 缺失源文件 (missing)", drift.missing),
+    ...section("## 孤儿卡片 (orphan)", drift.orphan),
+    ...section("## 哈希不一致 (stale)", drift.stale),
+    ...section("## 未纳入基线 (unbaselined)", drift.unbaselined),
+  ]
+    .join("\n")
+    .trimEnd() + "\n";
+}
+
 // ---------------------------------------------------------------------------
 // Orchestration
 // ---------------------------------------------------------------------------
@@ -1519,10 +1581,22 @@ export async function runIndexGeneration(input: {
     }
   };
 
-  // 1. Controlled file list. Resolve memory files BEFORE enumeration so the
+  // 1. Optional repo-level scope config (design §13). Absent → today's exact
+  // behaviour (every enumerated file is indexed). Invalid → ignored + warning.
+  const scopeResult = parseIndexScopeConfig(
+    await fs.readFile(path.join(workspaceRoot, INDEX_SCOPE_CONFIG)),
+  );
+  for (const issue of scopeResult.issues) {
+    errors.push(vscode.l10n.t("索引范围配置无效（{0}），已忽略该文件", issue));
+  }
+  const observeRules = compileIgnoreRules(scopeResult.config.observe);
+  const excludeRules = compileIgnoreRules(scopeResult.config.exclude);
+
+  // Controlled file list. Resolve memory files BEFORE enumeration so the
   // self-reference guard can exclude every file this service writes into
   // (including the fallback AGENTS.md created later in step 8). See
-  // `selfReferenceIgnoreRules` for the rationale.
+  // `selfReferenceIgnoreRules` for the rationale. Exclude globs join the SAME
+  // ignore predicate, so they are never enumerated, hashed or carded.
   const memoryFiles = await resolveMemoryFiles(workspaceRoot, options, deps);
   const contextNames = resolveContextFileNames(options.contextFileName);
   const potentialMemoryAbs = uniqueMemoryFiles([
@@ -1532,25 +1606,54 @@ export async function runIndexGeneration(input: {
   const rules = [
     ...await loadIgnoreRules(workspaceRoot, fs),
     ...selfReferenceIgnoreRules(workspaceRoot, potentialMemoryAbs),
+    ...excludeRules,
   ];
   const listed = filterIndexFiles(await fs.listFiles(), rules).slice(0, options.maxFiles ?? 2_000);
+  // `observe` files are enumerated + hashed but never get a card or an LLM
+  // call; their changes surface only in the drift report.
   const docs: SourceDoc[] = [];
+  const observeDocs: SourceDoc[] = [];
+  const sourceHashByPath = new Map<string, string>();
   for (const file of listed) {
     const text = await fs.readFile(file.path);
     if (text === null || text.includes("\0")) continue;
-    docs.push({ rel: file.rel, text });
+    const doc: SourceDoc = { rel: file.rel, text };
+    sourceHashByPath.set(file.rel, hashContent(text));
+    if (isIgnoredByRules(file.rel, observeRules)) observeDocs.push(doc);
+    else docs.push(doc);
   }
 
-  // 2. Static skeleton — the degradation fallback and the fact base.
+  // 2. Static skeleton — the degradation fallback and the fact base. Only
+  // `index` docs produce cards/symbols/deps; observe docs are metadata only.
   const modules = buildModules(docs);
   const symbols = modules.flatMap((module) => module.symbols);
   const edges = docs.flatMap((doc) => extractDependencies(doc));
-  const currentEntries = entriesFor(modules);
+  const currentEntries = sortAndDedupEntries([
+    ...entriesFor(modules),
+    ...observeDocs.map((doc): InitIndexEntry => ({
+      id: makeModuleId(doc.rel),
+      path: doc.rel,
+      hash: hashContent(doc.text),
+      scope: "observe",
+    })),
+  ]);
 
-  // 3. Previous manifest / incremental diff.
+  // 3. Previous manifest / incremental diff + schema isolation. A version
+  // mismatch forces a full rebuild; step-7 reconciliation then drops every
+  // stale index file through the existing migration capability.
   const previousRaw = await fs.readFile(path.join(workspaceRoot, INDEX_MANIFEST));
   const previous = parseManifest(previousRaw);
-  const hasPrevious = previous.ok && mode === "incremental";
+  const manifestVersion = readManifestVersion(previousRaw);
+  const schemaMismatch =
+    manifestVersion !== null && manifestVersion !== INIT_INDEX_SCHEMA_VERSION;
+  if (schemaMismatch) {
+    errors.push(vscode.l10n.t(
+      "索引 schema 版本不匹配（{0} → {1}），强制全量重建",
+      String(manifestVersion),
+      String(INIT_INDEX_SCHEMA_VERSION),
+    ));
+  }
+  const hasPrevious = previous.ok && mode === "incremental" && !schemaMismatch;
   const effectiveMode: IndexMode = hasPrevious ? "incremental" : "full";
   const diff = hasPrevious
     ? diffIndexEntries(previous.manifest.modules, currentEntries)
@@ -1559,6 +1662,19 @@ export async function runIndexGeneration(input: {
   const staleCards = diff
     ? diff.removed.map((id) => cardIndexPath(id))
     : [];
+
+  // 3b. Four-class drift diagnostic, computed against the PREVIOUS manifest
+  // before anything is written. With no usable baseline there is nothing to
+  // drift from, so an empty report is returned (no first-run noise).
+  const drift: IndexDrift = previous.ok
+    ? computeIndexDrift({
+        entries: previous.manifest.modules,
+        aliases: previous.manifest.aliases,
+        sourcePaths: [...docs.map((doc) => doc.rel), ...observeDocs.map((doc) => doc.rel)],
+        sourceHashByPath,
+        cardIds: cardIdsFromIndexFiles(fs.listIndexFiles ? await fs.listIndexFiles() : []),
+      })
+    : emptyIndexDrift();
 
   // Budget ceilings (design §7). `indexOutputBudget` from the panel overrides
   // ONLY the root-injection budget — never the summed on-disk card tokens.
@@ -2263,6 +2379,9 @@ export async function runIndexGeneration(input: {
     expected.add(`${INDEX_DIR}/deps.md`);
   }
   for (const rel of assembled.removes) expected.delete(rel);
+  // A live drift report is an expected index file; when drift is empty it is
+  // deliberately absent from `expected` so reconciliation removes a stale one.
+  if (hasIndexDrift(drift)) expected.add(INDEX_DRIFT_REPORT);
 
   const removeStale = async (raw: string): Promise<void> => {
     if (expected.has(raw) || finalFiles.has(raw)) return;
@@ -2292,6 +2411,18 @@ export async function runIndexGeneration(input: {
     for (const entry of previous.manifest.modules) {
       await removeStale(cardIndexPath(entry.id));
     }
+  }
+
+  // 7b. Drift report lifecycle, deliberately OUTSIDE the zero-diff manifest
+  // check: with no drift and no existing report nothing is written or deleted;
+  // with drift the report is deterministic; when drift clears an existing
+  // report is removed (reconciliation above also covers that case).
+  const driftAbs = resolveIndexPath(workspaceRoot, INDEX_DRIFT_REPORT);
+  if (hasIndexDrift(drift)) {
+    await writeIfChanged(fs, driftAbs, renderDriftReport(drift), written, relOf);
+  } else if ((await fs.readFile(driftAbs)) !== null) {
+    await fs.remove(driftAbs);
+    removed.push(INDEX_DRIFT_REPORT);
   }
 
   // 8. Managed pointer in every exists && editable project memory file.
@@ -2327,6 +2458,7 @@ export async function runIndexGeneration(input: {
     calls,
     cacheHitRate,
     injectedMemoryFiles: injected,
+    drift,
     errors,
     batches,
     successfulBatches,

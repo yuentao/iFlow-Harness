@@ -1731,6 +1731,8 @@ const en: Record<string, string> = {
   "索引路径不能是绝对路径": "Index path cannot be absolute",
   "索引路径不能包含越界段": "Index path cannot contain out-of-range segments",
   "索引路径越出工作区": "Index path escapes the workspace",
+  "索引范围配置无效（{0}），已忽略该文件": "Invalid index scope config ({0}); the file was ignored",
+  "索引 schema 版本不匹配（{0} → {1}），强制全量重建": "Index schema version mismatch ({0} → {1}); forcing a full rebuild",
   "## 项目索引": "## Project Index",
   "无可用模型凭据，生成静态索引": "No model credentials available; generating a static index",
   "模型未返回可用结果：{0}": "Model returned no usable result: {0}",
