@@ -1715,5 +1715,17 @@
   "已丢弃 {0} 条重复入站事件": "Dropped {0} duplicate inbound events",
   "项目索引生成完成：写入 {0} 个文件，token {1}{2}": "Project index generated: {0} files written, {1} tokens{2}",
   "（已降级）": " (degraded)",
-  "项目索引生成失败（不影响 /init）：{0}": "Project index generation failed (/init unaffected): {0}"
+  "项目索引生成失败（不影响 /init）：{0}": "Project index generation failed (/init unaffected): {0}",
+  "索引路径必须位于 .iflow/index/ 下": "Index path must be under .iflow/index/",
+  "索引路径不能是绝对路径": "Index path cannot be absolute",
+  "索引路径不能包含越界段": "Index path cannot contain out-of-range segments",
+  "索引路径越出工作区": "Index path escapes the workspace",
+  "## 项目索引": "## Project Index",
+  "无可用模型凭据，生成静态索引": "No model credentials available; generating a static index",
+  "模型未返回可用结果：{0}": "Model returned no usable result: {0}",
+  "模型结果不符合索引契约：{0}": "Model result does not match the index contract: {0}",
+  "索引指针不可达：{0}": "Unreachable index pointers: {0}",
+  "模型响应超时或部分返回：{0}": "Model response timed out or was partial: {0}",
+  "索引补全失败：{0}": "Index completion failed: {0}",
+  "索引超出 token 预算：{0} > {1}": "Index exceeds the token budget: {0} > {1}"
 }
