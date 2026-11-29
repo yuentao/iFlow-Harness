@@ -117,8 +117,8 @@ export const ROOT_CENTRALITY_HUB_LIMIT = 16;
  * thrown error) is retried: split into two deterministic halves, retry each
  * half once, and repeat at most this many levels (8 → 4 → 2 → stop). This
  * keeps the worst case at 1 + 2 + 4 + 8 = 15 attempts per batch instead of an
- * unbounded retry loop. Parse / contract / budget / cancel failures are
- * never retried (see `dispatchBatch`).
+ * unbounded retry loop. Parse / contract / budget / cancel / empty-content
+ * failures are never retried (see `dispatchBatch`).
  */
 export const INDEX_RETRY_MAX_DEPTH = 3;
 
@@ -2048,7 +2048,8 @@ export async function runIndexGeneration(input: {
        * One completion call + strict validation of a single (possibly split)
        * batch. `retryable` means "the gateway did not finish" (timeout /
        * stalled / failed / thrown) — NOT a contract problem. Parse errors,
-       * out-of-batch cards, budget stops and cancellations are final.
+       * out-of-batch cards, budget stops, cancellations and thinking-only
+       * (`empty-content`) responses are final.
        */
       const attemptBatch = async (
         batch: EnrichmentBatch,
@@ -2078,8 +2079,19 @@ export async function runIndexGeneration(input: {
           const unusable = !result.text.trim();
           const reasonFailed = result.reason === "failed" || result.reason === "cancelled";
           if (unusable || reasonFailed) {
-            const why = vscode.l10n.t("模型未返回可用结果：{0}", result.reason);
-            const message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, result.reason);
+            // A thinking-only stream (SSE data but zero `content`) is a
+            // model/config problem, not a slow gateway: splitting the batch
+            // cannot produce a body. Report it in plain words and keep it out
+            // of the retry whitelist below.
+            const emptyContent = result.reason === "empty-content";
+            const why = emptyContent
+              ? vscode.l10n.t("模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式")
+              : vscode.l10n.t("模型未返回可用结果：{0}", result.reason);
+            const message = emptyContent
+              ? why
+              : vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, result.reason);
+            // Only gateway-side transport reasons are worth a split retry.
+            // empty-content / cancelled / parse errors are final.
             const retryable =
               result.reason === "timeout" ||
               result.reason === "stalled" ||
@@ -2238,8 +2250,8 @@ export async function runIndexGeneration(input: {
       /**
        * Bounded adaptive binary split-retry for slow gateways:
        *  - only `retryable` outcomes are retried (timeout/stalled/failed or a
-       *    thrown error); parse/contract/budget/cancel failures are final so
-       *    we never burn calls on a deterministic error.
+       *    thrown error); parse/contract/budget/cancel/empty-content failures
+       *    are final so we never burn calls on a deterministic error.
        *  - a retry splits the batch into two deterministic halves (the files
        *    are code-point sorted) and retries EACH half once per level, capped
        *    at INDEX_RETRY_MAX_DEPTH (8 → 4 → 2 → stop; ≤ 15 attempts/batch).
