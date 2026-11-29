@@ -4614,32 +4614,58 @@ export class ChatPanel implements vscode.Disposable {
   /**
    * `/init` 宿主侧并行索引生成。命令本身交主会话，由主会话规划并委派具体工作；
    * 这里只由 `handleBusyGate` 在识别到可提交的 `/init` 时 fire-and-forget 触发，
-   * 刷新 `.iflow/index/` 这一宿主内部服务：成功只写索引目录，失败只记日志、
-   * 不弹错误卡、不回滚/阻塞主会话回合，也不代替主会话做规划。
+   * 刷新 `.iflow/index/` 这一宿主内部服务。失败记日志并弹携带真实原因的 toast，
+   * 但不回滚/阻塞主会话回合，也不代替主会话做规划。
+   *
+   * 根目录必须与 ensureClient 的 cwd 同源：真实宿主 `new ChatPanel(context)`
+   * 不带 services，`services.workspaceRoot` 只是测试钩子，永远为空；这里按
+   * sessionCwd → 测试钩子 → 工作区首个根（多根时与 CLI cwd 一致）解析。
    *
    * 端点/模型解析与 `completeInternalPrompt` 同源（陷阱 #26）——面板凭据优先、
-   * CLI settings.json profile 兜底；无凭据时 `complete` 传 `null`，服务降级为静态
-   * 骨架。token 预算来自 `iflow.initIndex.tokenBudget` 设置，按调用时读取（陷阱 #8）。
+   * CLI settings.json profile 兜底；凭据解析的任何异常都降级为「无模型」继续
+   * 跑静态索引（服务层在任何模型调用之前先落盘），模型增强失败只降级为
+   * incomplete。token 预算来自 `iflow.initIndex.tokenBudget` 设置，按调用时
+   * 读取（陷阱 #8）。
    */
   private generateInitIndex(): void {
     const enabled = this.readUserSetting<boolean>("initIndex.enabled", true);
-    if (!enabled || this.disposed) return;
-    const workspaceRoot = this.services.workspaceRoot;
-    if (!workspaceRoot) return;
+    if (!enabled) {
+      this.store.sendToast("info", vscode.l10n.t("项目索引生成已跳过：设置 iflow.initIndex.enabled 为 false"));
+      return;
+    }
+    if (this.disposed) return;
+    const workspaceRoot =
+      this.sessionCwd ??
+      this.services.workspaceRoot ??
+      this.workspaceRootInfos()[0]?.path ??
+      vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ??
+      null;
+    if (!workspaceRoot) {
+      this.store.sendToast("warning", vscode.l10n.t("项目索引生成失败：没有可用的工作区根目录，请先打开文件夹"));
+      return;
+    }
 
     const task = (async (): Promise<void> => {
-      const endpoint =
-        (await this.resolveWorkspaceHandshakeCreds().catch(() => null)) ??
-        (await loadCredentials(this.context.secrets).catch(() => null)) ??
-        readActiveEndpoint();
+      let model = this.store.getState().currentModelId ?? "";
+      let complete: ReturnType<typeof createInternalCompletion> | null = null;
+      try {
+        const endpoint =
+          (await this.resolveWorkspaceHandshakeCreds()) ??
+          (await loadCredentials(this.context.secrets)) ??
+          readActiveEndpoint();
+        if (!model) model = endpoint?.modelName ?? "";
+        // Index enrichment expects a structured envelope, so it is the one
+        // internal task that opts into reasoning salvage. Zero-diff/static-first
+        // semantics stay in runIndexGeneration — only the transport changes.
+        if (endpoint && model) {
+          complete = createInternalCompletion(endpoint, model, { salvageFromReasoning: true });
+        }
+      } catch {
+        // 凭据/端点解析失败不得吞掉整次生成：静态索引必须先落盘，模型增强
+        // 最多降级为 incomplete。保留 complete=null 继续调用服务。
+        complete = null;
+      }
       if (this.disposed) return;
-      const model = this.store.getState().currentModelId || endpoint?.modelName || "";
-      // Index enrichment expects a structured envelope, so it is the one
-      // internal task that opts into reasoning salvage. Zero-diff/static-first
-      // semantics stay in runIndexGeneration — only the transport changes.
-      const complete = endpoint && model
-        ? createInternalCompletion(endpoint, model, { salvageFromReasoning: true })
-        : null;
       const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
       const result = await runIndexGeneration({
         workspaceRoot,
@@ -4667,8 +4693,10 @@ export class ChatPanel implements vscode.Disposable {
 
     this.initIndexTask = task;
     void task.catch((error: unknown) => {
-      // 失败不得阻塞或回滚 /init 委派：只记日志，绝不弹错误卡/toast。
-      this.log.warn(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", error instanceof Error ? error.message : String(error)));
+      const detail = error instanceof Error ? error.message : String(error);
+      // 不阻塞/回滚 /init 委派，但必须把真实错误暴露给用户——静默吞掉是缺陷。
+      this.log.warn(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", detail));
+      this.store.sendToast("error", vscode.l10n.t("项目索引生成失败：{0}", detail));
     }).finally(() => {
       if (this.initIndexTask === task) this.initIndexTask = null;
     });
