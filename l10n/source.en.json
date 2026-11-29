@@ -1736,6 +1736,7 @@
   "索引补全第 {0}/{1} 批拆分重试后完成：{2} 个文件": "Enrichment batch {0}/{1} recovered after split retry: {2} files",
   "索引补全第 {0}/{1} 批拆分重试后仍有失败，保留静态卡片": "Enrichment batch {0}/{1} still failed after split retry; keeping static cards",
   "索引补全预算耗尽，剩余 {0} 个文件保留静态卡片": "Enrichment token budget exhausted; {0} remaining files kept as static cards",
+  "索引补全时间预算耗尽，剩余 {0} 个文件保留静态卡片": "Enrichment time budget exhausted; {0} remaining files kept as static cards",
   "单批输出超出 token 预算：{0} > {1}，该批保留静态卡片": "Batch output exceeds the token budget: {0} > {1}; keeping this batch's static cards",
   "单卡超出 token 预算，已回退静态骨架：{0}": "Card exceeds the token budget; fell back to the static skeleton: {0}",
   "单卡超出 token 预算：{0}（{1} > {2}），已回退静态骨架": "Card exceeds the token budget: {0} ({1} > {2}); fell back to the static skeleton"
