@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type * as vscodeTypes from "vscode";
 import { ChatPanel } from "../src/panel/panel.js";
 import type { PanelServices } from "../src/panel/panel.js";
-import { setConfigOverrides } from "./vscode-stub.js";
+import { resetWorkspaceFoldersStub, setConfigOverrides, setWorkspaceFolders } from "./vscode-stub.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -76,6 +76,7 @@ type PanelInternals = {
   client: unknown;
   panelVisible: boolean;
   historySyncBusy: boolean;
+  services: { workspaceRoot?: string };
   ensureClient: () => Promise<unknown>;
   ensureSuperAgentForDispatch: () => Promise<unknown>;
   promptWithRetry: (client: unknown, sessionId: string, prompt: PromptBlock[]) => Promise<{ stopReason: string }>;
@@ -153,6 +154,7 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    resetWorkspaceFoldersStub();
     await panel.dispose();
     fs.rmSync(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
@@ -242,7 +244,7 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("⑧ initIndex.enabled=false 时不生成索引，但 /init 仍交主会话", async () => {
+  it("⑧ initIndex.enabled=false 时不生成索引，但 /init 仍交主会话且明确提示", async () => {
     setConfigOverrides({
       "initIndex.enabled": false,
       "initIndex.tokenBudget": 20000,
@@ -255,9 +257,10 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     expect(spawn).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
     expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+    expect(toasts.some((t) => t.message.includes("initIndex.enabled"))).toBe(true);
   });
 
-  it("⑨ 索引服务抛错不影响主会话回合，也不弹错误卡", async () => {
+  it("⑨ 索引服务抛错不影响主会话回合，但必须 toast 携带真实错误", async () => {
     initIndexMock.runIndexGeneration.mockRejectedValueOnce(new Error("index boom"));
 
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
@@ -266,7 +269,7 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
     expect(calls).toHaveLength(1);
     expect(spawn).not.toHaveBeenCalled();
-    expect(toasts.filter((t) => t.level === "error" || t.level === "warning")).toEqual([]);
+    expect(toasts.some((t) => t.level === "error" && t.message.includes("index boom"))).toBe(true);
   });
 
   it("⑩ 索引服务挂起不阻塞主会话回合（fire-and-forget）", async () => {
@@ -310,5 +313,49 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     expect(systemPrompt).toContain("Analyze this repository and create or update `AGENTS.md`");
     // 旧的「宿主拦截 /init 直接派发子会话」说法必须消失。
     expect(systemPrompt).not.toContain("the **host intercepts it before the CLI and delegates it directly to a child session**");
+  });
+
+  it("⑬ 真实宿主构造（services.workspaceRoot 为空）仍按 VSCode 工作区根触发索引", async () => {
+    // 复现真实缺陷：extension.ts 用 new ChatPanel(context)，不带 services 钩子，
+    // 旧实现在 `if (!workspaceRoot) return` 处静默跳过，导致一个文件都不生成。
+    p.services.workspaceRoot = undefined;
+    setWorkspaceFolders([{ uri: { fsPath: here } }]);
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    const input = initIndexMock.runIndexGeneration.mock.calls[0]![0] as { workspaceRoot?: string };
+    expect(input.workspaceRoot).toBeTruthy();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+  });
+
+  it("⑭ 凭据解析抛错不得吞掉索引生成（静态索引先落盘）", async () => {
+    vi.spyOn(
+      p as unknown as { resolveWorkspaceHandshakeCreds: () => Promise<unknown> },
+      "resolveWorkspaceHandshakeCreds",
+    ).mockRejectedValueOnce(new Error("creds boom"));
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
+    // 凭据异常降级为「无模型」，不应作为索引失败 toast 暴露给用户。
+    expect(toasts.some((t) => t.level === "error" && t.message.includes("creds boom"))).toBe(false);
+  });
+
+  it("⑮ 没有任何工作区根目录时 toast 明确提示，不静默跳过", async () => {
+    p.services.workspaceRoot = undefined;
+    (p as unknown as { sessionCwd: string | null }).sessionCwd = null;
+    setWorkspaceFolders(undefined);
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
+    expect(toasts.some((t) => t.message.includes("工作区根目录"))).toBe(true);
+    expect(calls).toHaveLength(1);
   });
 });

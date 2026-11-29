@@ -1757,6 +1757,9 @@ const en: Record<string, string> = {
   "单批输出超出 token 预算：{0} > {1}，该批保留静态卡片": "Batch output exceeds the token budget: {0} > {1}; keeping this batch's static cards",
   "单卡超出 token 预算，已回退静态骨架：{0}": "Card exceeds the token budget; fell back to the static skeleton: {0}",
   "单卡超出 token 预算：{0}（{1} > {2}），已回退静态骨架": "Card exceeds the token budget: {0} ({1} > {2}); fell back to the static skeleton",
+  "项目索引生成已跳过：设置 iflow.initIndex.enabled 为 false": "Project index generation skipped: setting iflow.initIndex.enabled is false",
+  "项目索引生成失败：没有可用的工作区根目录，请先打开文件夹": "Project index generation failed: no workspace root available; open a folder first",
+  "项目索引生成失败：{0}": "Project index generation failed: {0}",
 };
 
 export function t(message: string, ...args: Array<string | number>): string {
