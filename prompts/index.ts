@@ -36,6 +36,8 @@ import followupKeys from "./followup-keys.md";
 import followupMemory from "./followup-memory.md";
 import followupNextSteps from "./followup-next-steps.md";
 import followupTitle from "./followup-title.md";
+import initIndex from "./init-index.md";
+import initIndexIncremental from "./init-index-incremental.md";
 import knowledge from "./knowledge.md";
 import knowledgeIncremental from "./knowledge-incremental.md";
 import memoryCurate from "./memory-curate.md";
@@ -62,6 +64,8 @@ const templates: Record<string, string> = {
   "followup-memory": normalize(followupMemory),
   "followup-next-steps": normalize(followupNextSteps),
   "followup-title": normalize(followupTitle),
+  "init-index": normalize(initIndex),
+  "init-index-incremental": normalize(initIndexIncremental),
   knowledge: normalize(knowledge),
   "knowledge-incremental": normalize(knowledgeIncremental),
   "memory-curate": normalize(memoryCurate),
