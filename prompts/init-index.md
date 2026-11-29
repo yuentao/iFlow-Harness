@@ -12,8 +12,10 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 - `.iflow/index/deps.md` — dependency edges: one line per edge containing source, target, kind and evidence location. De-duplicate and stable-sort.
 - `.iflow/index/incomplete.md` — emitted ONLY when coverage is degraded: uncovered modules and the reason for each. Otherwise null.
 
-## Stable ID rules
-- Module id: derived from the repo-relative path — lower-cased, uniform separators, ambiguous suffixes removed. The path IS the id. Line numbers never take part in ids.
+## Granularity and stable ID rules — one card per source file
+- Every module card corresponds to exactly ONE source file. Its module id is derived from that single file's repo-relative path — lower-cased, uniform separators, ambiguous suffixes removed. The path IS the id. Line numbers never take part in ids.
+- A card describes only its own file: responsibility, key exports, notable dependencies and usage notes. Do not include facts about any other file.
+- NEVER merge multiple files from the same directory into one card. NEVER emit a directory-level, folder-summary or aggregate card covering more than one source file. One card per file, no exceptions.
 - Symbol id: module id + symbol name + kind, disambiguated. Line numbers never take part in ids.
 - A module card's file path is `modules/<id>.md`. Never rename an id when the inputs are unchanged.
 
@@ -34,6 +36,7 @@ Exactly one JSON object, no code fence, with these keys:
 }
 
 Rules:
+- Each `moduleCards[]` item covers exactly one source file; its `path` is `modules/<id>.md` where `<id>` comes from that file's repo-relative path. Do not emit directory-level or aggregate cards.
 - Every `path` must follow the naming rules above and stay inside `.iflow/index/`.
 - Deterministic order: stable-sort `moduleCards` by path, `symbols` lines by symbol name, and `deps` lines by source then target.
 - One fact per short sentence. No pronouns, no long causal chains, no rhetoric.
