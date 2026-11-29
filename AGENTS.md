@@ -1,7 +1,6 @@
 # AGENTS.md — iFlow Harness 项目指令上下文
 
 > 本文件是仓库级 AI 协作上下文。每条结论均来自实际读过的文件；证据不足处显式标注「未找到证据」。
-> 用户偏好与纪律条目见文末「用户偏好与协作纪律」章节。
 
 ## 1. 项目概述与用途
 
@@ -131,21 +130,8 @@ CI（`.github/workflows/ci.yml`，仅 `release` 分支 push/PR，ubuntu/windows/
 
 ## 6. 证据缺口
 
-- **本文件最初由子会话在隔离 worktree 中生成**；合并时主工作区存在一个未跟踪的同名 AGENTS.md 空文件（0 字节、无内容），已删除后由合并提交 `f58fbbd` 引入本文件（其第一父提交 `a2dba7b` 的树中确无此文件），当前 `git ls-files` 已能列出它。任务背景提到的「已有用户偏好记忆条目」实际来自会话上下文中注入的全局记忆清单（`~/.iflow/AGENTS.md`）。已逐条核对：其中项目特定的设置持久化纪律与代码完全吻合（见 §5.4），予以保留并强化；其余为跨项目用户偏好/环境事实，原样保留于 §7。
+- **本文件最初由子会话在隔离 worktree 中生成**；合并时主工作区存在一个未跟踪的同名 AGENTS.md 空文件（0 字节、无内容），已删除后由合并提交 `f58fbbd` 引入本文件（其第一父提交 `a2dba7b` 的树中确无此文件），当前 `git ls-files` 已能列出它。
 - `vendor/iflow-fork` 快照**已进 git**（`git ls-files vendor` 可见其文件，`.gitignore:11-12` 用 `!vendor/iflow-fork/` 显式反忽略），未逐项读取其内容；`vendor/iflow-cli`/`vendor/os-notify`/`vendor/iflow-defaults` 被 `.gitignore:10` 的 `vendor/*` 忽略、为生成产物。vendor 相关结论来自 `scripts/vendor-cli.mjs`、`esbuild.mjs`、README 与 `.gitignore` 行为。
 - `webview/tsconfig.json`、`webview/vite.config.ts` 未逐行读取；webview 用 `Bundler` resolution、noEmit 的结论来自 `tsconfig.test.json`、`knip.json`、README 与 `npm run typecheck:webview` 脚本名。
 - `.iflow/knowledge/index.md` 的「常用命令」节对 `typecheck`/`build` 的描述与 `package.json` 有漂移（漏 `typecheck:test`、漏 `l10n:check`），本文件一律以 `package.json` 为准，未采用索引里的旧描述。
 - 本次未执行 `npm test` / `npm run typecheck` / `npm run build` 全套（纯文档任务，自查方式为逐条核对 `package.json` scripts 与文件路径）；命令真实性通过 `package.json` 全文与 `npm run` 脚本列表核验，不声称「全部跑通」。测试数量未写死，以实际输出为准。
-
-## 7. 用户偏好与协作纪律（跨项目记忆条目，保留）
-
-- 用户倾向使用**中文**交流。
-- 讨论 UI/UX 问题时偏好**先给结论和诊断，再给统一规范原则与可落地清单**；重视交互一致性，尤其反对同一功能存在多个返回通道和图标语义错位。
-- 纯文本修改**不用脚本**，逐行逐项手动编辑；可用 `replace` 工具逐条改文本。
-- 用户机器（RTX 5070 Ti 16GB + 32GB RAM, Windows）跑大模型两个关键坑：显存工作集一旦超过约 15GB，WDDM 会静默换页到 RAM，前向从 1.4s 暴跌到 200s+，必须把 torch 峰值压在 ~14GB 以下。
-- 当前 PowerShell 中 `curl` 被 `Invoke-WebRequest` 别名覆盖，真正 curl 需 `curl.exe`；PowerShell **不支持 `||` 与 `&&`**，多命令用 `if/else` 或分号。
-- Android/iOS 系统字体缩放（fontScale）会按比例放大 px 单位文字，`text-size-adjust:100%` 只能阻止 font boosting，无法阻止 fontScale，且发生在渲染层，CSS 无法直接覆盖。
-- 用户习惯用「继续」「继续下一步」等极简指令推进连续批量任务，期望助手自主分批实施、每批汇报改动与验证结论。
-- 当前环境没有 gh CLI，也没有 GH_TOKEN/GITHUB_TOKEN，但 git 凭据助手 store 中存在有效 OAuth token（`gho_`），可通过 GitHub REST API 执行写操作（如创建 PR）。
-- 用户在 PR/发布场景中期望助手主动监控 PR/CI 进度；CI 失败应拉取日志继续定位修复、推送更新并持续监控直到 CI 通过，中途不需要用户介入。
-- **iflow-harness 设置持久化纪律**：见 §5.4——历史上曾因「读全量 JSON → 改 → 整文件写回」导致 `settings.json` 被完全覆写；VSCode 配置只走单键 `update(..., ConfigurationTarget.Global)`；`~/.iflow/settings.json` 只走 `updateCliSettings`（tmp + 覆盖式 rename 单键合并），禁止另写一套、禁止裸 `fs.writeFile`；任何设置落盘改动验证时必须确认原有键不丢；「设置写入失败」toast 必须携带真实错误信息。

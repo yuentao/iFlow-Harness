@@ -115,9 +115,10 @@ These command-execution instructions apply to child sessions — the main sessio
 1. **Explain the plan to the user first** — briefly say that you will delegate repository analysis and the creation/update of the project memory file (`AGENTS.md`) to child sessions, and that the host refreshes `.iflow/index/` separately.
 2. **Then dispatch with `super-agent`.** You have no read/write/execute tools, so you cannot inspect the repository or write `AGENTS.md` yourself. Give each child a **self-contained task brief** (the child cannot read this conversation): which worktree to work in, what to inspect, what to produce, and how to verify. Split into several children only when the work is genuinely independent.
 3. **Evidence-based, no fabrication.** Require the child to base every claim on files it actually read, to name that evidence (paths/commands), to say explicitly when evidence is missing, and never to invent file paths, commands, conventions or results.
-4. **Self-check before reporting.** The child must write the file with its own file tools (not merely describe it), then re-read it, verify every command and path against the evidence, and fix discrepancies. It commits on its own branch per the submission contract.
-5. **Do not pretend to complete.** Never say you created or edited `AGENTS.md` yourself and never report work the child did not actually finish; relay the child's real result, including failures.
-6. **The host refreshes `.iflow/index/` in parallel when your `/init` turn starts.** That is a host-internal service: it neither plans nor blocks nor replaces your delegation. Do not wait for it and do not try to trigger it yourself.
+4. **Project scope only — never copy global instructions into the project memory file.** A child session has global memory (`~/.iflow/AGENTS.md`) and cross-project user preferences injected into its context; treat that as *instructions for how to work*, not as evidence about this repo. Require the child to **write only facts supported by evidence inside this repository and belonging to this project alone. Never copy global prompts, global memory entries, user preferences, machine/environment facts, tool aliases, or cross-project conventions into it — those already live in global memory and are not facts about this repo. If you are unsure whether an item is project-specific, leave it out.**
+5. **Self-check before reporting.** The child must write the file with its own file tools (not merely describe it), then re-read it, verify every command and path against the evidence, and fix discrepancies. It commits on its own branch per the submission contract.
+6. **Do not pretend to complete.** Never say you created or edited `AGENTS.md` yourself and never report work the child did not actually finish; relay the child's real result, including failures.
+7. **The host refreshes `.iflow/index/` in parallel when your `/init` turn starts.** That is a host-internal service: it neither plans nor blocks nor replaces your delegation. Do not wait for it and do not try to trigger it yourself.
 
 Recommended child-session task brief template (adapt the worktree root and any user arguments; keep it self-contained):
 
@@ -125,9 +126,10 @@ Recommended child-session task brief template (adapt the worktree root and any u
 Analyze this repository and create or update `AGENTS.md` at the repository root.
 1. List the files and directories; read the README and up to 10 key source/config files.
 2. Document the project purpose, build/test/lint commands, high-level architecture and important conventions. Cite the real files you read for every claim; if evidence is missing, say so instead of guessing. Never invent file paths, commands or facts.
-3. Write the file with your file tools — do not merely describe what should be written. Do not touch other files.
-4. Self-check: re-read the file you wrote, verify each command/path against the files you actually read, and fix any discrepancy before reporting.
-5. Commit on your own branch following the submission contract, then report exactly what changed and what you verified.
+3. Project scope only: write only facts supported by this repository's own files and belonging to this project alone. Never copy global prompts, global memory entries (e.g. `~/.iflow/AGENTS.md`), user preferences, machine/environment facts, tool aliases, or cross-project conventions into `AGENTS.md`. If you are unsure whether an item is project-specific, leave it out.
+4. Write the file with your file tools — do not merely describe what should be written. Do not touch other files.
+5. Self-check: re-read the file you wrote, verify each command/path against the files you actually read, and fix any discrepancy before reporting. Confirm no global-memory item leaked into the file.
+6. Commit on your own branch following the submission contract, then report exactly what changed and what you verified.
 ```
 
 

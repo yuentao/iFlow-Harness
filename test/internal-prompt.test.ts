@@ -985,6 +985,32 @@ describe("prompt templates (prompts/)", () => {
     expect(text).toContain("is **not** a failure — do not auto-retry it unless the user asks");
   });
 
+  it("keeps global instructions out of project memory files (AGENTS.md /init leak)", () => {
+    // 2026-11-30 实测缺陷：新版 `/init` 派子会话写项目 AGENTS.md 时，把注入到
+    // 子会话上下文的全局记忆（~/.iflow/AGENTS.md）整段抄进了项目文件。主会话的
+    // `/init` 指引、任务书模板与子会话通用提示词都必须显式禁止，且本仓库的
+    // AGENTS.md 不得残留跨项目偏好章节。
+    const main = readFileSync(path.join(here, "..", "prompts", "system-prompt.md"), "utf8");
+    const child = readFileSync(path.join(here, "..", "prompts", "system-prompt-child.md"), "utf8");
+    for (const text of [main, child]) {
+      expect(text).toContain(
+        "facts supported by evidence inside this repository and belonging to this project alone",
+      );
+      expect(text).toContain("Never copy global prompts, global memory entries, user preferences");
+      expect(text).toContain("cross-project conventions");
+      expect(text).toContain("If you are unsure whether an item is project-specific, leave it out");
+    }
+    // /init 专节与任务书模板各自也要带上约束：子会话看不到主会话对话。
+    expect(main).toContain("Project scope only — never copy global instructions into the project memory file");
+    expect(main).toContain("Project scope only: write only facts supported by this repository's own files");
+
+    const agents = readFileSync(path.join(here, "..", "AGENTS.md"), "utf8");
+    expect(agents).not.toContain("用户偏好与协作纪律");
+    expect(agents).not.toContain("跨项目记忆条目");
+    expect(agents).not.toContain("RTX 5070 Ti");
+    expect(agents).not.toContain("Invoke-WebRequest");
+  });
+
   it("fills every placeholder in the assembled prompts", () => {
     const assembled = [
       buildFollowupPrompt({
