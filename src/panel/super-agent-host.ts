@@ -254,6 +254,13 @@ export interface SuperAgentHostCallbacks {
   /** Self-calls tests spy on through the panel delegate (one-way re-delegation). */
   getSuperAgent(): SuperAgentManager | null;
   refreshSuperWaitHeartbeat(): void;
+  /**
+   * Fired exactly once when the heartbeat observes that all super work has
+   * settled (no live children, no pending reports/action receipts/merges).
+   * Optional — the panel uses it to retry a `/init` managed-pointer injection
+   * that was deferred while a child session owned the target memory file.
+   */
+  onSuperWorkSettled?: () => void;
   deliverQqMainIntermediateText(...args: Parameters<QqHost["deliverQqMainIntermediateText"]>): ReturnType<QqHost["deliverQqMainIntermediateText"]>;
   forwardQqMainTaskChildQuestion(...args: Parameters<QqHost["forwardQqMainTaskChildQuestion"]>): ReturnType<QqHost["forwardQqMainTaskChildQuestion"]>;
   forwardQqTaskQuestion(...args: Parameters<QqHost["forwardQqTaskQuestion"]>): ReturnType<QqHost["forwardQqTaskQuestion"]>;
@@ -4205,7 +4212,13 @@ export class SuperAgentHost {
     } catch (error) {
       this.log.warn(`super agent heartbeat tick failed: ${errorMessage(error)}`);
     }
-    if (!this.hasSuperWork()) this.stopSuperHeartbeat();
+    if (!this.hasSuperWork()) {
+      this.stopSuperHeartbeat();
+      // All children / reports / merges are settled — the workspace is quiet,
+      // so any `/init` injection deferred by the single-writer gate can now be
+      // retried. Fired once per settle episode (the heartbeat stops here).
+      this.deps.onSuperWorkSettled?.();
+    }
   }
 
   /** Outstanding Super Agent work (queued turns, or children still running). */

@@ -1058,6 +1058,83 @@ describe("init-index service: managed pointer block", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// Single-writer gate: /init must not inject the managed pointer into a memory
+// file that is dirty or owned by a running super task (the child writes the
+// same path in its worktree; the merge would be skipped on overlap).
+// ---------------------------------------------------------------------------
+
+describe("init-index service: single-writer injection gate", () => {
+  const SRC = { "src/a.ts": "export function run(): void {}\n" };
+
+  it("writes the index but leaves AGENTS.md untouched while a task runs, then injects once and is idempotent", async () => {
+    const original = "# 项目记忆\n\n## 约定\n\n- keep me\n";
+    const s = scene({ files: SRC, memory: { "AGENTS.md": original }, complete: null });
+
+    // Simulate a running super task: the gate refuses every memory file.
+    let running = true;
+    s.deps.canInjectPointer = () => !running;
+    const first = await runIndexGeneration({
+      workspaceRoot: root, mode: "full", options: {}, deps: s.deps,
+    });
+    // Static-first: the index itself is written normally.
+    expect(first.written).toContain(`${INDEX_DIR}/root.md`);
+    expect(first.injectedMemoryFiles).toEqual([]);
+    expect(first.skippedInjectionFiles).toEqual(["AGENTS.md"]);
+    expect(s.fs.get(abs("AGENTS.md"))).toBe(original);
+
+    // Task settles: the deferred injection sees an open gate.
+    running = false;
+    const second = await runIndexGeneration({
+      workspaceRoot: root, mode: "full", options: {}, deps: s.deps,
+    });
+    expect(second.injectedMemoryFiles).toEqual(["AGENTS.md"]);
+    const injected = s.fs.get(abs("AGENTS.md")) ?? "";
+    expect(injected).toContain(`@${INDEX_POINTER}`);
+    expect(injected).toContain("- keep me");
+    expect(injected.match(new RegExp(INDEX_MANAGED_START, "g"))).toHaveLength(1);
+
+    // Another run must be byte-identical (no duplicate insertion).
+    const third = await runIndexGeneration({
+      workspaceRoot: root, mode: "full", options: {}, deps: s.deps,
+    });
+    expect(third.injectedMemoryFiles).toEqual([]);
+    expect(s.fs.get(abs("AGENTS.md"))).toBe(injected);
+  });
+
+  it("skips a dirty memory file but still injects a clean one, preserving all original sections", async () => {
+    const original = "# 项目记忆\n\n## Key A\n\n- a: 1\n\n## Key B\n\n- b: 2\n";
+    const s = scene({
+      files: SRC,
+      memory: { "AGENTS.md": original, "CLAUDE.md": "# clean\n" },
+      complete: null,
+    });
+    s.deps.canInjectPointer = (absPath) => !absPath.endsWith("AGENTS.md");
+    const result = await runIndexGeneration({
+      workspaceRoot: root, mode: "full", options: { memoryFiles: s.memoryFiles }, deps: s.deps,
+    });
+    expect(result.injectedMemoryFiles).toEqual(["CLAUDE.md"]);
+    expect(result.skippedInjectionFiles).toEqual(["AGENTS.md"]);
+    // The dirty file is byte-for-byte untouched — no key/section lost.
+    expect(s.fs.get(abs("AGENTS.md"))).toBe(original);
+    expect(s.fs.get(abs("AGENTS.md"))).toContain("## Key A");
+    expect(s.fs.get(abs("AGENTS.md"))).toContain("## Key B");
+    expect(s.fs.get(abs("CLAUDE.md"))).toContain(`@${INDEX_POINTER}`);
+  });
+
+  it("defers instead of creating a fallback memory file when every candidate is gated", async () => {
+    const s = scene({ files: SRC, memory: {}, complete: null });
+    s.deps.canInjectPointer = () => false;
+    const result = await runIndexGeneration({
+      workspaceRoot: root, mode: "full", options: {}, deps: s.deps,
+    });
+    expect(result.injectedMemoryFiles).toEqual([]);
+    expect(result.skippedInjectionFiles).toEqual(["AGENTS.md"]);
+    expect(s.fs.get(abs("AGENTS.md"))).toBeNull();
+    expect(result.written).toContain(`${INDEX_DIR}/root.md`);
+  });
+});
+
 describe("init-index service: file filtering and token budget", () => {
   it("filters default-excluded and binary files", () => {
     const rules = compileIgnoreRules([
