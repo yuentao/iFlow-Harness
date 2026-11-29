@@ -194,6 +194,7 @@ import { transcriptToMarkdown, transcriptToJson } from "../../shared/export.js";
 import {
   buildFollowupPrompt,
   parseFollowupResponse,
+  resolveFollowupTitle,
   type FollowupInput,
   type FollowupNextStepsInput,
   type FollowupTaskKind,
@@ -5232,7 +5233,29 @@ export class ChatPanel implements vscode.Disposable {
       );
       if (!raw || this.disposed) return;
       const result = parseFollowupResponse(raw, tasks, NEXT_STEP_MAX_SUGGESTIONS);
-      if (titleTask) await this.applyFollowupTitle(sessionId, titleTask, result.title);
+      if (titleTask && result.title) {
+        // Language safety net: the prompt alone cannot guarantee the model
+        // obeys it (two user reports of English titles on Chinese requests).
+        // Verify the generated script BEFORE writing, allow ONE retry with a
+        // front-loaded instruction, and on a second miss fall back to the
+        // mechanical first-message label — never a third model call.
+        const resolved = await resolveFollowupTitle(
+          titleTask.request,
+          result.title,
+          titleTask.mechanicalLabel,
+          async (retryPrompt) => {
+            const retryRaw = await this.completeInternalPrompt(
+              retryPrompt,
+              ceiling.timeoutMs,
+              ceiling.idleMs,
+            );
+            if (!retryRaw || this.disposed) return null;
+            return parseFollowupResponse(retryRaw, ["title"]).title;
+          },
+          (message) => this.log.info(message),
+        );
+        await this.applyFollowupTitle(sessionId, titleTask, resolved.title);
+      }
       if (prediction) this.applyFollowupSuggestions(sessionId, prediction, result.nextSteps);
       if (memory) this.memory.applyExtractionResult(raw, sessionId, memory.existingFacts);
     } finally {
