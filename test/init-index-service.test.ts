@@ -10,14 +10,20 @@ import {
   INDEX_POINTER,
   INDEX_ROOT_CARD,
   applyIndexPointers,
+  buildEnrichmentOutline,
   createVscodeIndexFs,
+  ENRICH_BATCH_MAX_CHARS,
+  ENRICH_BATCH_MAX_FILES,
+  ENRICH_FILE_OUTLINE_CHARS,
   filterIndexFiles,
   parseIndexEnvelope,
+  partitionEnrichmentBatches,
   readManagedIndexPointers,
   resolveIndexPath,
   runIndexGeneration,
   setManagedIndexBlock,
   validateIndexCardPath,
+  type EnrichmentBatchProgress,
   type IndexCompletion,
   type IndexFs,
   type IndexGenerationDeps,
@@ -140,7 +146,8 @@ function scene(options: SceneOptions): {
   return { fs, deps, memoryFiles, prompts };
 }
 
-/** A deterministic full envelope whose root points at every generated card. */
+/** A deterministic envelope in the incremental contract used by every batch.
+ * Its root points at every generated card. */
 function fullEnvelope(moduleIds: readonly string[], fence = false): string {
   const body = JSON.stringify({
     root: [
@@ -154,10 +161,11 @@ function fullEnvelope(moduleIds: readonly string[], fence = false): string {
         "",
       ]),
     ].join("\n"),
-    moduleCards: moduleIds.map((id) => ({
+    upsertCards: moduleIds.map((id) => ({
       path: `modules/${id}.md`,
       content: `# 模块 ${id}\n\nLLM summary for ${id}\n`,
     })),
+    removePaths: [],
     symbols: "# 符号索引\n- run | function | llm-generated\n",
     deps: "# 依赖边\n- src/a.ts | src/b.ts | import | src/a.ts:1\n",
     incomplete: null,
@@ -572,7 +580,8 @@ describe("init-index service: incremental generation", () => {
 
     expect(incremental.mode).toBe("incremental");
     expect(incremental.degraded).toBe(false);
-    expect(incremental.calls).toBe(1);
+    // Zero diff sends no request at all (new batching semantics).
+    expect(incremental.calls).toBe(0);
     expect(incremental.cacheHitRate).toBe(1); // reported, not written
     expect(incremental.written).toEqual([]);
     expect(incremental.removed).toEqual([]);
@@ -657,9 +666,9 @@ describe("init-index service: degradation and envelope parsing", () => {
       memory: { "AGENTS.md": "# 项目记忆\n" },
       complete: async () => {
         const body = JSON.parse(fullEnvelope(FILE_IDS)) as {
-          moduleCards: Array<{ path: string; content: string }>;
+          upsertCards: Array<{ path: string; content: string }>;
         };
-        const target = body.moduleCards.find((card) => card.path === "modules/src/a.ts.md");
+        const target = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
         if (target) target.content = "  \n\t ";
         return { text: JSON.stringify(body), reason: "complete" };
       },
@@ -936,5 +945,276 @@ describe("init-index service: static extraction", () => {
     expect(symbols.find((s) => s.name === "run")?.kind).toBe("function");
     const edges = extractDependencies(doc);
     expect(edges.map((edge) => edge.target)).toEqual(["./b.js"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Arbitrary-scale batching (task: 任意规模分批生成)
+// ---------------------------------------------------------------------------
+
+/** Recover the batch's file list from the incremental template's change set. */
+function batchIdsFromPrompt(prompt: string): string[] {
+  const added = prompt.split("\n").find((line) => line.startsWith("added: ")) ?? "";
+  return added
+    .slice("added: ".length)
+    .split(", ")
+    .map((rel) => rel.trim())
+    .filter(Boolean)
+    .map((rel) => makeModuleId(rel));
+}
+
+/** Batch-aware completion: emits cards only for the files named in its prompt. */
+function batchEnvelope(prompt: string): string {
+  const ids = batchIdsFromPrompt(prompt);
+  return JSON.stringify({
+    upsertCards: ids.map((id) => ({
+      path: `modules/${id}.md`,
+      content: `# 模块 ${id}\n\nLLM summary for ${id}\n`,
+    })),
+    removePaths: [],
+  });
+}
+
+function manyFiles(count: number): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (let i = 0; i < count; i++) {
+    files[`src/f${String(i).padStart(3, "0")}.ts`] =
+      `export function f${i}(): number { return ${i}; }\n`;
+  }
+  return files;
+}
+
+function runBatched(
+  s: ReturnType<typeof scene>,
+  extra: Partial<Parameters<typeof runIndexGeneration>[0]["options"]> = {},
+  onBatch?: (p: EnrichmentBatchProgress) => void,
+) {
+  return runIndexGeneration({
+    workspaceRoot: root,
+    mode: "full",
+    options: {
+      memoryFiles: s.memoryFiles,
+      indexOutputBudget: 1_000_000,
+      ...extra,
+    },
+    deps: { ...s.deps, onBatch },
+  });
+}
+
+describe("init-index service: arbitrary-size batching", () => {
+  it("partitions 120 files into bounded batches, merges all cards and writes the manifest once", async () => {
+    const files = manyFiles(120);
+    const progress: EnrichmentBatchProgress[] = [];
+    let active = 0;
+    let peak = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise((resolve) => setTimeout(resolve, 3));
+        const text = batchEnvelope(prompt);
+        active -= 1;
+        return { text, reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 2 }, (p) => progress.push(p));
+
+    expect(result.batches).toBe(Math.ceil(120 / ENRICH_BATCH_MAX_FILES));
+    expect(result.calls).toBe(result.batches);
+    expect(progress).toHaveLength(result.batches);
+    for (const p of progress) {
+      expect(p.files.length).toBeLessThanOrEqual(ENRICH_BATCH_MAX_FILES);
+      expect(p.durationMs).toBeGreaterThanOrEqual(0);
+    }
+    expect(peak).toBeLessThanOrEqual(2);
+    expect(result.successfulBatches).toBe(result.batches);
+    expect(result.failedBatches).toBe(0);
+    expect(result.degraded).toBe(false);
+
+    const docs = Object.entries(files).map(([rel, text]) => ({ rel, text }));
+    for (const batch of partitionEnrichmentBatches(docs)) {
+      expect(batch.files.length).toBeLessThanOrEqual(ENRICH_BATCH_MAX_FILES);
+      expect(batch.excerpts.length).toBeLessThanOrEqual(ENRICH_BATCH_MAX_CHARS);
+      expect(batch.chars).toBe(batch.excerpts.length);
+    }
+    for (const rel of Object.keys(files)) {
+      const id = makeModuleId(rel);
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${id}.md`))).toContain(`LLM summary for ${id}`);
+    }
+    const manifestWrites = s.fs.writes.filter(
+      (write) => path.relative(root, write).replace(/\\/g, "/") === INDEX_MANIFEST,
+    );
+    expect(manifestWrites).toHaveLength(1);
+  });
+
+  it("isolates a failed batch: other batches succeed, failed files stay static and no throw", async () => {
+    const files = manyFiles(16);
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        const ids = batchIdsFromPrompt(prompt);
+        if (ids[0] === "src/f000.ts") throw new Error("batch boom");
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.batches).toBe(2);
+    expect(result.failedBatches).toBe(1);
+    expect(result.successfulBatches).toBe(1);
+    expect(result.degraded).toBe(true);
+    expect(result.degradationReason).toContain("batch boom");
+    expect(result.staticRetainedFiles).toContain("src/f000.ts");
+    const failedCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`)) ?? "";
+    expect(failedCard).toContain("路径: src/f000.ts");
+    expect(failedCard).not.toContain("LLM summary");
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f015.ts.md`))).toContain(
+      "LLM summary for src/f015.ts",
+    );
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+  });
+
+  it("rejects a batch that emits a card outside its own file set", async () => {
+    const files = manyFiles(16);
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        const ids = batchIdsFromPrompt(prompt);
+        if (ids[0] === "src/f000.ts") {
+          return {
+            text: JSON.stringify({
+              upsertCards: [
+                { path: "modules/src/f015.ts.md", content: "out of batch" },
+              ],
+              removePaths: [],
+            }),
+            reason: "complete",
+          };
+        }
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.failedBatches).toBe(1);
+    expect(result.successfulBatches).toBe(1);
+    expect(result.staticRetainedFiles).toContain("src/f000.ts");
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f015.ts.md`))).toContain("LLM summary");
+  });
+
+  it("sends exactly one request when all files fit in a single batch", async () => {
+    const s = scene({
+      files: manyFiles(5),
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(s);
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(1);
+    expect(result.degraded).toBe(false);
+  });
+
+  it("sends no request and writes nothing on a zero-diff incremental run", async () => {
+    const files = manyFiles(3);
+    const first = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+    });
+    await runFull(first);
+
+    const second = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        throw new Error("no request expected on zero diff");
+      },
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    second.fs.list = Object.entries(files).map(([rel, text]) => ({
+      path: abs(rel),
+      rel,
+      size: text.length,
+      mtimeMs: 2,
+    }));
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: second.memoryFiles },
+      deps: second.deps,
+    });
+
+    expect(result.calls).toBe(0);
+    expect(result.batches).toBe(0);
+    expect(result.written).toEqual([]);
+    expect(second.fs.writes).toEqual([]);
+  });
+
+  it("stops dispatching batches once the accumulated token budget is exhausted", async () => {
+    const files = manyFiles(24);
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(s, {
+      enrichConcurrency: 1,
+      enrichmentTokenBudget: 1,
+    });
+
+    expect(result.batches).toBe(3);
+    expect(result.calls).toBe(1);
+    expect(result.failedBatches).toBe(3);
+    expect(result.degraded).toBe(true);
+    expect(result.errors.join("\n")).toContain("预算耗尽");
+    expect(result.staticRetainedFiles.length).toBe(24);
+    for (const rel of Object.keys(files)) {
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("路径: ");
+    }
+  });
+
+  it("partitions deterministically regardless of input order", () => {
+    const docs = [
+      { rel: "src/b.ts", text: "export const b = 2;\n".repeat(50) },
+      { rel: "src/a.ts", text: "export const a = 1;\n" },
+      { rel: "src/c.ts", text: `// ${"x".repeat(4_000)}\nexport function c() {}\n` },
+    ];
+    const first = partitionEnrichmentBatches(docs);
+    expect(partitionEnrichmentBatches(docs)).toEqual(first);
+    expect(partitionEnrichmentBatches([...docs].reverse())).toEqual(first);
+    for (const batch of first) {
+      expect(batch.files.length).toBeLessThanOrEqual(ENRICH_BATCH_MAX_FILES);
+      expect(batch.excerpts.length).toBeLessThanOrEqual(ENRICH_BATCH_MAX_CHARS);
+    }
+  });
+
+  it("slims outlines to the per-file cap and excludes binary / ignored files", async () => {
+    const huge =
+      Array.from({ length: 500 }, (_, i) => `const v${i} = "${"y".repeat(40)}"; // line ${i}`).join(
+        "\n",
+      ) + "\nDEEP_MARKER = 1;\n";
+    const outline = buildEnrichmentOutline({ rel: "src/huge.ts", text: huge });
+    expect(outline.length).toBeLessThanOrEqual(ENRICH_FILE_OUTLINE_CHARS);
+    expect(outline).toContain("### src/huge.ts");
+    expect(outline).not.toContain("DEEP_MARKER");
+
+    const files: Record<string, string> = {
+      "src/ok.ts": "export const ok = 1;\n",
+      "assets/logo.png": "not-source",
+      "node_modules/pkg/index.ts": "export const ignored = 2;\n",
+      "debug.log": "log line\n",
+    };
+    const s = scene({ files, memory: { "AGENTS.md": "# 记忆\n" }, complete: null });
+    const result = await runFull(s);
+    expect(result.files).toContain(`${INDEX_DIR}/modules/src/ok.ts.md`);
+    expect(result.files).not.toContain(`${INDEX_DIR}/modules/assets/logo.png.md`);
+    expect(result.files).not.toContain(`${INDEX_DIR}/modules/node_modules/pkg/index.ts.md`);
+    expect(result.files).not.toContain(`${INDEX_DIR}/modules/debug.log.md`);
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
+    if (manifest.ok) expect(manifest.manifest.modules.map((m) => m.id)).toEqual(["src/ok.ts"]);
   });
 });
