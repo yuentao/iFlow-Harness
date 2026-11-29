@@ -1,0 +1,256 @@
+import { describe, it, expect } from "vitest";
+import {
+  INIT_INDEX_SCHEMA_VERSION,
+  INDEX_TOKEN_BUDGETS,
+  makeModuleId,
+  makeSymbolId,
+  createAliasMap,
+  registerAlias,
+  registerRename,
+  resolveAlias,
+  serializeAliases,
+  parseAliases,
+  hashContent,
+  fnv1a32,
+  defaultContentHasher,
+  computeInputFingerprint,
+  diffIndexEntries,
+  hasIndexChanges,
+  sortAndDedupEntries,
+  extractPointers,
+  checkPointerReachability,
+  checkManagedPointers,
+  heuristicIndexTokens,
+  estimateIndexTokens,
+  estimateEntryTokens,
+  estimateManifestTokens,
+  checkTokenBudget,
+  evaluateIndexOutputBudget,
+  parseManifest,
+  migrateManifest,
+  serializeManifest,
+  type InitIndexManifest,
+  type InitIndexEntry,
+} from "../shared/init-index.js";
+
+function sampleManifest(): InitIndexManifest {
+  return {
+    version: INIT_INDEX_SCHEMA_VERSION,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    model: "test-model",
+    inputFingerprint: "abc123",
+    modules: [
+      { id: "src/a.ts", path: "src/a.ts", hash: "h1" },
+      { id: "src/b.ts", path: "src/b.ts", hash: "h2" },
+    ],
+    aliases: { "src/old.ts": "src/a.ts" },
+    stats: { tokens: 42, calls: 1, cacheHitRate: 0.5, incomplete: false },
+  };
+}
+
+describe("init-index manifest serialization & schema", () => {
+  it("round-trips a manifest through serialize → parse", () => {
+    const manifest = sampleManifest();
+    const result = parseManifest(serializeManifest(manifest));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.manifest).toEqual(manifest);
+  });
+
+  it("serialization is deterministic regardless of module order", () => {
+    const manifest = sampleManifest();
+    const reversed: InitIndexManifest = {
+      ...manifest,
+      modules: [...manifest.modules].reverse(),
+    };
+    expect(serializeManifest(reversed)).toBe(serializeManifest(manifest));
+  });
+
+  it("rejects an unknown newer schema version explicitly", () => {
+    const future = JSON.stringify({ ...sampleManifest(), version: INIT_INDEX_SCHEMA_VERSION + 1 });
+    const result = parseManifest(future);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.reason).toBe("unknown-version");
+      expect(result.version).toBe(INIT_INDEX_SCHEMA_VERSION + 1);
+    }
+  });
+
+  it("reports empty / invalid-json / invalid-shape degradation paths", () => {
+    expect(parseManifest(null)).toMatchObject({ ok: false, reason: "empty" });
+    expect(parseManifest("{not json")).toMatchObject({ ok: false, reason: "invalid-json" });
+    expect(migrateManifest([1, 2, 3])).toMatchObject({ ok: false, reason: "invalid-shape" });
+    expect(migrateManifest({ version: "one" })).toMatchObject({ ok: false, reason: "invalid-shape" });
+  });
+
+  it("migrates an older version: fills defaults and recomputes IDs by path", () => {
+    const result = migrateManifest({
+      version: 0,
+      modules: [{ id: "bogus-id", path: "Src/Foo.ts", hash: "h" }],
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.manifest.version).toBe(INIT_INDEX_SCHEMA_VERSION);
+      expect(result.manifest.modules[0]).toEqual({ id: "src/foo.ts", path: "Src/Foo.ts", hash: "h" });
+      expect(result.manifest.stats).toEqual({ tokens: 0, calls: 0, cacheHitRate: 0, incomplete: false });
+    }
+  });
+});
+
+describe("init-index stable IDs & aliases", () => {
+  it("derives a normalized, lowercase path-based module ID and symbol ID", () => {
+    expect(makeModuleId("Src\\Foo.ts")).toBe("src/foo.ts");
+    expect(makeModuleId("./src//Foo.ts")).toBe("src/foo.ts");
+    expect(makeSymbolId("src/foo.ts", "run", "function")).toBe("src/foo.ts#run:function");
+  });
+
+  it("keeps the ID stable across a rename via the alias map", () => {
+    const entries: InitIndexEntry[] = [{ id: "src/foo.ts", path: "src/foo.ts", hash: "h" }];
+    const aliases = registerRename(createAliasMap(entries), "src/foo.ts", "src/bar.ts");
+    expect(resolveAlias(aliases, "src/foo.ts")).toBe("src/foo.ts");
+    expect(resolveAlias(aliases, "src/bar.ts")).toBe("src/foo.ts");
+    expect(resolveAlias(aliases, "src/missing.ts")).toBeUndefined();
+  });
+
+  it("registerAlias is pure (does not mutate the input)", () => {
+    const original: Record<string, string> = { "src/a.ts": "id-a" };
+    const next = registerAlias(original, "src/b.ts", "id-b");
+    expect(original).toEqual({ "src/a.ts": "id-a" });
+    expect(next).toEqual({ "src/a.ts": "id-a", "src/b.ts": "id-b" });
+  });
+
+  it("alias table round-trips through serialization", () => {
+    const aliases = { "src/z.ts": "id-z", "src/a.ts": "id-a" };
+    const restored = parseAliases(serializeAliases(aliases));
+    expect(restored).toEqual(aliases);
+    expect(serializeAliases(restored)).toBe(serializeAliases(aliases));
+    expect(parseAliases("bad json")).toEqual({});
+  });
+});
+
+describe("init-index content hashing", () => {
+  it("FNV-1a is deterministic, 8-hex, and changes with content", () => {
+    const hash = hashContent("hello");
+    expect(hash).toMatch(/^[0-9a-f]{8}$/);
+    expect(hash).toBe(hashContent("hello"));
+    expect(hash).toBe(defaultContentHasher("hello"));
+    expect(hashContent("hello world")).not.toBe(hash);
+    expect(fnv1a32("hello")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("accepts an injected hasher and fingerprint is order-independent", () => {
+    expect(hashContent("x", () => "custom")).toBe("custom");
+    expect(computeInputFingerprint(["b", "a"])).toBe(computeInputFingerprint(["a", "b"]));
+    expect(computeInputFingerprint(["a"])).toBe(hashContent("a"));
+  });
+});
+
+describe("init-index incremental diff", () => {
+  const previous: InitIndexEntry[] = [
+    { id: "a", path: "a", hash: "1" },
+    { id: "b", path: "b", hash: "1" },
+    { id: "c", path: "c", hash: "1" },
+  ];
+  const current: InitIndexEntry[] = [
+    { id: "b", path: "b", hash: "2" },
+    { id: "c", path: "c", hash: "1" },
+    { id: "d", path: "d", hash: "1" },
+  ];
+
+  it("classifies added / changed / removed / unchanged", () => {
+    const diff = diffIndexEntries(previous, current);
+    expect(diff.added).toEqual(["d"]);
+    expect(diff.changed).toEqual(["b"]);
+    expect(diff.removed).toEqual(["a"]);
+    expect(diff.unchanged).toEqual(["c"]);
+    expect(hasIndexChanges(diff)).toBe(true);
+  });
+
+  it("treats a rename (same id, new path) as changed", () => {
+    const diff = diffIndexEntries(
+      [{ id: "a", path: "src/old.ts", hash: "h" }],
+      [{ id: "a", path: "src/new.ts", hash: "h" }],
+    );
+    expect(diff.changed).toEqual(["a"]);
+    expect(diff.removed).toEqual([]);
+    expect(diff.added).toEqual([]);
+  });
+
+  it("second diff against the same snapshot is all-unchanged (idempotent)", () => {
+    const second = diffIndexEntries(current, current);
+    expect(second.added).toEqual([]);
+    expect(second.changed).toEqual([]);
+    expect(second.removed).toEqual([]);
+    expect(second.unchanged).toEqual(["b", "c", "d"]);
+    expect(hasIndexChanges(second)).toBe(false);
+  });
+});
+
+describe("init-index deterministic ordering & dedup", () => {
+  it("sorts and dedups by id independent of input order", () => {
+    const entries: InitIndexEntry[] = [
+      { id: "b", path: "b", hash: "2" },
+      { id: "a", path: "a", hash: "1" },
+      { id: "a", path: "a", hash: "1" },
+      { id: "a", path: "a-dup", hash: "9" },
+    ];
+    const expected: InitIndexEntry[] = [
+      { id: "a", path: "a", hash: "1" },
+      { id: "b", path: "b", hash: "2" },
+    ];
+    expect(sortAndDedupEntries(entries)).toEqual(expected);
+    expect(sortAndDedupEntries([...entries].reverse())).toEqual(expected);
+  });
+});
+
+describe("init-index pointer reachability", () => {
+  it("extracts @-pointers from a managed block body", () => {
+    expect(extractPointers("@root.md\n@modules/a.md\n@./modules//a.md\nplain text")).toEqual([
+      "modules/a.md",
+      "root.md",
+    ]);
+  });
+
+  it("detects missing pointers and confirms reachable ones", () => {
+    const block = "@root.md\n@modules/a.md\n@missing.md";
+    const check = checkManagedPointers(block, ["root.md", "modules/a.md"]);
+    expect(check.ok).toBe(false);
+    expect(check.reachable).toEqual(["modules/a.md", "root.md"]);
+    expect(check.missing).toEqual(["missing.md"]);
+  });
+
+  it("passes when every pointer is reachable", () => {
+    const check = checkPointerReachability(["root.md", "modules/a.md"], ["root.md", "modules/a.md"]);
+    expect(check.ok).toBe(true);
+    expect(check.missing).toEqual([]);
+    expect(check.reachable).toEqual(["modules/a.md", "root.md"]);
+  });
+});
+
+describe("init-index token budget", () => {
+  it("uses the CJK-aware heuristic formula", () => {
+    expect(heuristicIndexTokens("a".repeat(100))).toBe(25);
+    expect(heuristicIndexTokens("你好")).toBe(3);
+    expect(estimateIndexTokens("")).toBe(0);
+  });
+
+  it("accepts an injected tokenizer and falls back when it throws", () => {
+    expect(estimateIndexTokens("abc", () => 7)).toBe(7);
+    expect(estimateIndexTokens("a".repeat(100), () => {
+      throw new Error("boom");
+    })).toBe(25);
+  });
+
+  it("enforces boundary values inclusively (estimate <= limit)", () => {
+    const limit = INDEX_TOKEN_BUDGETS.indexOutput;
+    expect(checkTokenBudget("indexOutput", limit).withinBudget).toBe(true);
+    expect(checkTokenBudget("indexOutput", limit + 1).withinBudget).toBe(false);
+    expect(checkTokenBudget("scanRead", "hello").limit).toBe(20_000);
+  });
+
+  it("computes entry/index token estimates and checks the index cap", () => {
+    expect(estimateEntryTokens({ id: "a", path: "a", hash: "h" })).toBeGreaterThan(0);
+    expect(estimateManifestTokens(sampleManifest())).toBeGreaterThan(0);
+    expect(evaluateIndexOutputBudget(sampleManifest()).kind).toBe("indexOutput");
+    expect(evaluateIndexOutputBudget(sampleManifest()).withinBudget).toBe(true);
+  });
+});
