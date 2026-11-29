@@ -38,6 +38,10 @@ import {
 import { buildWorkspaceTreeSummary } from "./knowledge.js";
 import { isWithin, resolveContextFileNames } from "./files.js";
 import { streamChatCompletion, type CompletionResult } from "../acp/complete.js";
+import {
+  INTERNAL_PROMPT_IDLE_MS,
+  INTERNAL_PROMPT_TIMEOUT_MS,
+} from "../../shared/panel-constants.js";
 import type { ActiveEndpoint } from "../acp/models-query.js";
 
 // ---------------------------------------------------------------------------
@@ -1130,8 +1134,12 @@ export async function runIndexGeneration(input: {
     });
     try {
       const result = await complete(prompt, {
-        timeoutMs: options.timeoutMs ?? 90_000,
-        idleMs: options.idleMs ?? 30_000,
+        // Pitfall #26: this is the same direct-gateway channel as enhance /
+        // AI titles, and a workspace-wide index is at least as slow as those
+        // rewrites. Use the shared 180s/90s defaults instead of the old local
+        // 90s/30s literals, which cut off slow-but-progressing gateways.
+        timeoutMs: options.timeoutMs ?? INTERNAL_PROMPT_TIMEOUT_MS,
+        idleMs: options.idleMs ?? INTERNAL_PROMPT_IDLE_MS,
       });
       calls += 1;
       if (!result.text.trim() || result.reason === "failed" || result.reason === "cancelled") {
@@ -1275,17 +1283,6 @@ export async function runIndexGeneration(input: {
     zeroDiff && previousRaw ? previousRaw : reconcileManifest(previousRaw, nextManifest);
   assembled.files.set(INDEX_MANIFEST, manifestJson);
 
-  // F3: `tokens` must describe the index text that actually lands on disk —
-  // recompute after the budget fallback and after the final manifest bytes
-  // are chosen, so a discarded LLM assembly can never skew the number.
-  const tokens = estimateIndexTokens(assembledText(assembled, true), tokenizer);
-  const budget: BudgetCheck = {
-    kind: "indexOutput",
-    limit: budgetLimit,
-    estimate: tokens,
-    withinBudget: tokens <= budgetLimit,
-  };
-
   // 7. Write only what changed; delete stale cards / stale incomplete file.
   for (const [rel, content] of assembled.files) {
     await writeIfChanged(fs, resolveIndexPath(workspaceRoot, rel), content, written, relOf);
@@ -1338,6 +1335,27 @@ export async function runIndexGeneration(input: {
   const fallbackName = resolveContextFileNames(options.contextFileName)[0] ?? "AGENTS.md";
   const injected = await applyIndexPointers(workspaceRoot, memoryFiles, fs, true, fallbackName);
   written.push(...injected);
+
+  // F3: `tokens` always describes the FULL final .iflow/index/ text on disk —
+  // in both full and incremental modes. Incremental only re-emits the delta,
+  // so counting just this run's assembled files would report a tiny,
+  // cross-round incomparable number (e.g. 690 vs 4469). Read the settled set.
+  const persisted = fs.listIndexFiles ? await fs.listIndexFiles() : [];
+  const tokenRels = (persisted.length > 0 ? persisted : [...expected])
+    .filter((rel) => rel.startsWith(`${INDEX_DIR}/`))
+    .sort(cmp);
+  const persistedText = (
+    await Promise.all(
+      tokenRels.map(async (rel) => (await fs.readFile(resolveIndexPath(workspaceRoot, rel))) ?? ""),
+    )
+  ).join("\n");
+  const tokens = estimateIndexTokens(persistedText, tokenizer);
+  const budget: BudgetCheck = {
+    kind: "indexOutput",
+    limit: budgetLimit,
+    estimate: tokens,
+    withinBudget: tokens <= budgetLimit,
+  };
 
   return {
     mode: effectiveMode,
