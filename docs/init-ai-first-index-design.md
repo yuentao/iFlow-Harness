@@ -155,3 +155,47 @@ manifest 关键字段及用途：
 4. incomplete 标注如何呈现，是否进入主提示？
 5. 索引是否纳入 `contextFileName` 多入口场景，还是固定单一注入点？
 6. 历史 `AGENTS.md` 的人工内容如何保留与合并？
+
+## 十三、索引范围三态、漂移诊断与 schema 版本隔离
+
+本章记录三项低风险增强，均不改变卡片路径口径、四类预算、静态优先、零差异与自引用排除语义。
+
+### 13.1 索引范围三态
+
+仓库根可选配置 `.iflow/index-scope.json`，形状为 `{ "observe": [glob...], "exclude": [glob...] }`，glob 采用 gitignore 风格。文件不存在时行为与既有实现完全一致（全部纳入索引）。三态定义：
+
+| 状态 | 枚举 | 哈希入 manifest | 建卡 | 送 LLM 补全 | 变更体现 |
+| --- | --- | --- | --- | --- | --- |
+| `index`（默认） | 是 | 是 | 是 | 是 | 正常增量更新卡片 |
+| `observe` | 是 | 是 | 否 | 否 | 只进入漂移报告 |
+| `exclude` | 否 | 否 | 否 | 否 | 完全不可见 |
+
+- `exclude` glob 并入既有 ignore 判定（与 `.gitignore`、`.iflowignore`、自引用排除共用同一谓词），因此被排除文件不枚举、不读内容、不建卡、也不出现在漂移报告里。
+- `observe` 文件仍被枚举与哈希，manifest 条目带 `scope: "observe"`；它们不参与 `root.md` / `symbols.md` / `deps.md` 的构建，也不进入补全批次，只把哈希变化暴露给漂移报告。
+- **安全**：配置里的 glob 拒绝绝对路径（含盘符）与 `..` 越界段；JSON 非法、结构错误或含不安全 glob 时**整个文件被忽略**，退化为默认全纳入，并向结果对象记录非抛错警告（文案走 `vscode.l10n.t`）。
+- **向后兼容**：`index` 是隐式默认值，串行化时刻意不写 `scope` 字段；旧 manifest（无该字段）与新纯 index manifest 字节一致，零差异不受影响。只有 `observe` 条目显式落盘 `scope: "observe"`。`index → observe` 的状态迁移按内容变更计入增量 diff，从而触发 manifest 重写与旧卡回收。
+
+### 13.2 漂移四类
+
+每次运行开始时，在写入任何文件之前，用**上一版 manifest** 与当前文件系统对账，产出四类漂移（数组元素为仓库相对路径，码点序、去重）：
+
+| 类别 | 定义 |
+| --- | --- |
+| `missing` | manifest 有条目但源文件已不在磁盘（有卡/有条目而源消失） |
+| `orphan` | 磁盘存在 `modules/*.md` 卡片但 manifest 无对应条目 |
+| `stale` | 源文件存在且 manifest 有条目，但当前哈希与 manifest 哈希不一致 |
+| `unbaselined` | 源文件存在但 manifest 还没有条目（含首次新增，`observe` 文件同样适用） |
+
+- 没有可用基线（首次运行、manifest 不可解析）时漂移为空，避免首次初始化即产生噪声。
+- 结果对象新增 `drift: { missing, orphan, stale, unbaselined }` 字段，四类路径确定性排序。
+- 仅当任一漂移非空时写 `.iflow/index/drift.md`（固定章节顺序、固定中文表头、码点序路径，确定性内容）；漂移消失时删除该文件。无漂移且文件不存在时不写不删，因此零差异运行保持静默。`drift.md` 在重建时加入预期集合以免被索引目录对账误删。
+
+### 13.3 schema 版本隔离
+
+读取 manifest 时独立窥探原始 `version`（不经过会静默升级旧版本的 `parseManifest` 迁移）。当 `version !== INIT_INDEX_SCHEMA_VERSION` 时：
+
+- 强制按全量重建运行（即使调用方请求增量），并记录一条人类可读警告；
+- 复用既有索引目录对账能力（步骤 7 的 `expected` 集合 + `listIndexFiles` 枚举 + `removeStale`）清理不属于新预期集合的旧卡与孤立文件，不另写一套清理逻辑；
+- 新 manifest 以当前版本号写回。
+
+旧版本（`<` 当前）与新版本（`>` 当前）都会触发重建；前者 `parseManifest` 仍可迁移别名等字段，后者解析失败但版本窥探仍生效，两者都保证旧卡被清、新集合完整。

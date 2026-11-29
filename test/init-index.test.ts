@@ -31,6 +31,10 @@ import {
   parseManifest,
   migrateManifest,
   serializeManifest,
+  parseIndexScopeConfig,
+  computeIndexDrift,
+  hasIndexDrift,
+  emptyIndexScopeConfig,
   type InitIndexManifest,
   type InitIndexEntry,
 } from "../shared/init-index.js";
@@ -282,5 +286,93 @@ describe("init-index root grouping (deterministic degradation)", () => {
     ]);
     // Input order and duplicates cannot change the result.
     expect(groupEntriesByTopDir([...entries].reverse())).toEqual(groups);
+  });
+});
+
+describe("init-index scope config (pure)", () => {
+  it("treats an absent config as all-index", () => {
+    expect(parseIndexScopeConfig(null)).toEqual({ config: { observe: [], exclude: [] }, issues: [] });
+    expect(emptyIndexScopeConfig()).toEqual({ observe: [], exclude: [] });
+  });
+
+  it("parses valid observe/exclude globs", () => {
+    const result = parseIndexScopeConfig('{"observe":["src/generated/**"],"exclude":["dist/"]}');
+    expect(result.issues).toEqual([]);
+    expect(result.config).toEqual({ observe: ["src/generated/**"], exclude: ["dist/"] });
+  });
+
+  it("rejects invalid JSON, bad shape, absolute paths and traversal", () => {
+    expect(parseIndexScopeConfig("{nope").issues).toEqual(["invalid-json"]);
+    expect(parseIndexScopeConfig('{"observe":"src"}').issues).toEqual(["invalid-shape"]);
+    expect(parseIndexScopeConfig('{"exclude":["/etc/passwd"]}').issues).toEqual(["absolute-path"]);
+    expect(parseIndexScopeConfig('{"observe":["src/../secret"]}').issues).toEqual(["traversal"]);
+    expect(parseIndexScopeConfig('{"observe":["C:\\\\secret"]}').issues).toEqual(["absolute-path"]);
+  });
+});
+
+describe("init-index drift diagnostics (pure)", () => {
+  it("computes the four drift classes deterministically", () => {
+    const entries: InitIndexEntry[] = [
+      { id: "src/ok.ts", path: "src/ok.ts", hash: "h1" },
+      { id: "src/stale.ts", path: "src/stale.ts", hash: "OLD" },
+      { id: "src/gone.ts", path: "src/gone.ts", hash: "h3" },
+    ];
+    const drift = computeIndexDrift({
+      entries,
+      aliases: {},
+      sourcePaths: ["src/stale.ts", "src/new.ts", "src/ok.ts"],
+      sourceHashByPath: new Map([
+        ["src/stale.ts", "NEW"],
+        ["src/new.ts", "x"],
+        ["src/ok.ts", "h1"],
+      ]),
+      cardIds: ["orphan.ts", "src/ok.ts"],
+    });
+    expect(drift).toEqual({
+      missing: ["src/gone.ts"],
+      orphan: ["orphan.ts"],
+      stale: ["src/stale.ts"],
+      unbaselined: ["src/new.ts"],
+    });
+    expect(hasIndexDrift(drift)).toBe(true);
+    expect(hasIndexDrift({ missing: [], orphan: [], stale: [], unbaselined: [] })).toBe(false);
+  });
+
+  it("reports orphan cards through their remembered alias path", () => {
+    const drift = computeIndexDrift({
+      entries: [],
+      aliases: { "src/old.ts": "src/old.ts" },
+      sourcePaths: [],
+      sourceHashByPath: new Map(),
+      cardIds: ["src/old.ts"],
+    });
+    expect(drift.orphan).toEqual(["src/old.ts"]);
+  });
+});
+
+describe("init-index observe scope serialization", () => {
+  it("omits the implicit index scope but round-trips observe", () => {
+    const manifest: InitIndexManifest = {
+      ...sampleManifest(),
+      modules: [
+        { id: "src/a.ts", path: "src/a.ts", hash: "h1" },
+        { id: "src/b.ts", path: "src/b.ts", hash: "h2", scope: "observe" },
+      ],
+    };
+    const raw = serializeManifest(manifest);
+    expect(raw).not.toContain('"scope": "index"');
+    expect(raw).toContain('"scope": "observe"');
+    const parsed = parseManifest(raw);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.manifest.modules[0]?.scope).toBeUndefined();
+      expect(parsed.manifest.modules[1]?.scope).toBe("observe");
+    }
+  });
+
+  it("counts a scope transition as a change in the incremental diff", () => {
+    const before: InitIndexEntry[] = [{ id: "a", path: "a", hash: "h" }];
+    const after: InitIndexEntry[] = [{ id: "a", path: "a", hash: "h", scope: "observe" }];
+    expect(diffIndexEntries(before, after)).toMatchObject({ changed: ["a"], unchanged: [] });
   });
 });

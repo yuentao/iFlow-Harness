@@ -80,6 +80,96 @@ export interface IndexBudgetExceeded {
   action: "grouped" | "static-fallback" | "batch-rejected" | "stopped";
 }
 
+// ---------- Index scope tri-state (design §13) ----------
+
+/**
+ * Per-source-file scope. `index` is the implicit default (the field is omitted
+ * on disk so older manifests stay byte-identical); `observe` files are hashed
+ * and recorded in the manifest but never get a card and never reach the LLM —
+ * their changes surface only in the drift report. `exclude` files are dropped
+ * before enumeration and never appear in the manifest at all.
+ */
+export type IndexScope = "index" | "observe";
+
+/** Optional repo-level config `.iflow/index-scope.json` (gitignore-style globs). */
+export interface IndexScopeConfig {
+  observe: string[];
+  exclude: string[];
+}
+
+/** Why a scope config file was rejected (host turns codes into l10n warnings). */
+export type IndexScopeConfigIssue =
+  | "invalid-json"
+  | "invalid-shape"
+  | "absolute-path"
+  | "traversal";
+
+export interface IndexScopeConfigResult {
+  /** Normalized config; both arrays empty when the file was absent or invalid. */
+  config: IndexScopeConfig;
+  /** Non-empty exactly when the file existed but was invalid (it was ignored). */
+  issues: IndexScopeConfigIssue[];
+}
+
+const EMPTY_SCOPE_CONFIG: IndexScopeConfig = { observe: [], exclude: [] };
+
+/** Validate one glob: no absolute paths, no `..` traversal. Empty is skipped. */
+function checkScopePattern(pattern: string): IndexScopeConfigIssue | null {
+  if (!pattern.trim()) return null;
+  const normalized = normalizeRepoPath(pattern);
+  if (
+    normalized.startsWith("/") ||
+    normalized.startsWith("\\") ||
+    /^[A-Za-z]:/.test(normalized)
+  ) {
+    return "absolute-path";
+  }
+  if (normalized.split("/").some((segment) => segment === "..")) return "traversal";
+  return null;
+}
+
+function readScopeList(value: unknown): string[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) return null;
+  return (value as string[]).map((item) => item.trim()).filter(Boolean);
+}
+
+/**
+ * Parse `.iflow/index-scope.json`. Any structural problem or unsafe glob makes
+ * the WHOLE file invalid: it is ignored (default all-index behaviour) and the
+ * issue codes are returned so the host can log a non-throwing warning.
+ */
+export function parseIndexScopeConfig(raw: string | null): IndexScopeConfigResult {
+  if (!raw || !raw.trim()) return { config: { observe: [], exclude: [] }, issues: [] };
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return { config: { observe: [], exclude: [] }, issues: ["invalid-json"] };
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { config: { observe: [], exclude: [] }, issues: ["invalid-shape"] };
+  }
+  const obj = value as Record<string, unknown>;
+  const observe = readScopeList(obj.observe);
+  const exclude = readScopeList(obj.exclude);
+  if (!observe || !exclude) {
+    return { config: { observe: [], exclude: [] }, issues: ["invalid-shape"] };
+  }
+  const issues: IndexScopeConfigIssue[] = [];
+  for (const pattern of [...observe, ...exclude]) {
+    const issue = checkScopePattern(pattern);
+    if (issue && !issues.includes(issue)) issues.push(issue);
+  }
+  if (issues.length > 0) return { config: { observe: [], exclude: [] }, issues };
+  return { config: { observe, exclude }, issues: [] };
+}
+
+/** A null-object config used when no scope file is present. */
+export function emptyIndexScopeConfig(): IndexScopeConfig {
+  return { observe: [...EMPTY_SCOPE_CONFIG.observe], exclude: [...EMPTY_SCOPE_CONFIG.exclude] };
+}
+
 // ---------- Manifest types (design §5) ----------
 
 /** One module row in `manifest.json`: stable id, repo-relative path, content hash. */
@@ -87,6 +177,8 @@ export interface InitIndexEntry {
   id: string;
   path: string;
   hash: string;
+  /** `observe` only; `index` is the implicit default and is never serialized. */
+  scope?: IndexScope;
 }
 
 /** `stats` block: token count, call count, cache hit rate, degradation flag. */
@@ -301,7 +393,11 @@ export function diffIndexEntries(
   for (const [id, entry] of after) {
     const old = before.get(id);
     if (!old) added.push(id);
-    else if (old.hash !== entry.hash || old.path !== entry.path) changed.push(id);
+    else if (
+      old.hash !== entry.hash ||
+      old.path !== entry.path ||
+      old.scope !== entry.scope
+    ) changed.push(id);
     else unchanged.push(id);
   }
   for (const id of before.keys()) if (!after.has(id)) removed.push(id);
@@ -314,6 +410,96 @@ export function diffIndexEntries(
 
 export function hasIndexChanges(diff: InitIndexDiff): boolean {
   return diff.added.length > 0 || diff.changed.length > 0 || diff.removed.length > 0;
+}
+
+// ---------- Drift diagnostics (design §13) ----------
+
+/** Four deterministic drift classes computed at the START of a run from the
+ * previous manifest and the current filesystem. All arrays hold repo-relative
+ * source paths, sorted by code point (not card paths). */
+export interface IndexDrift {
+  /** Manifest entry (or card) exists but the source file is gone. */
+  missing: string[];
+  /** Card on disk has no corresponding manifest entry. */
+  orphan: string[];
+  /** Source hash no longer matches the manifest hash. */
+  stale: string[];
+  /** Source file has no manifest entry yet. */
+  unbaselined: string[];
+}
+
+export function emptyIndexDrift(): IndexDrift {
+  return { missing: [], orphan: [], stale: [], unbaselined: [] };
+}
+
+export function hasIndexDrift(drift: IndexDrift): boolean {
+  return (
+    drift.missing.length > 0 ||
+    drift.orphan.length > 0 ||
+    drift.stale.length > 0 ||
+    drift.unbaselined.length > 0
+  );
+}
+
+/**
+ * Pure, deterministic drift computation. `entries` are the previous manifest's
+ * modules; `sourceHashByPath` holds current hashes for every enumerated source
+ * (index + observe); `cardIds` are the ids parsed from on-disk `modules/*.md`
+ * card paths. Paths are normalized and de-duplicated on both sides.
+ */
+export function computeIndexDrift(args: {
+  entries: readonly InitIndexEntry[];
+  aliases: AliasMap;
+  sourcePaths: readonly string[];
+  sourceHashByPath: ReadonlyMap<string, string>;
+  cardIds: readonly string[];
+}): IndexDrift {
+  const { entries, aliases, sourcePaths, sourceHashByPath, cardIds } = args;
+  const entryByPath = new Map<string, InitIndexEntry>();
+  const entryIds = new Set<string>();
+  for (const entry of entries) {
+    const normalized = normalizeRepoPath(entry.path);
+    if (!normalized) continue;
+    entryByPath.set(normalized, entry);
+    entryIds.add(normalizeRepoPath(entry.id));
+  }
+  // Alias map is path → id; invert it so an orphan card id can be reported as a
+  // friendly source path when the alias still remembers it.
+  const pathById = new Map<string, string>();
+  for (const [path, id] of Object.entries(aliases)) {
+    const normalized = normalizeRepoPath(path);
+    if (normalized && !pathById.has(id)) pathById.set(id, normalized);
+  }
+
+  const sources = new Set(sourcePaths.map(normalizeRepoPath).filter(Boolean));
+  const entryPaths = new Set(entryByPath.keys());
+
+  const missing: string[] = [];
+  for (const path of entryPaths) if (!sources.has(path)) missing.push(path);
+
+  const unbaselined: string[] = [];
+  for (const path of sources) if (!entryPaths.has(path)) unbaselined.push(path);
+
+  const stale: string[] = [];
+  for (const [path, hash] of sourceHashByPath) {
+    const normalized = normalizeRepoPath(path);
+    const entry = entryByPath.get(normalized);
+    if (entry && hash !== entry.hash) stale.push(normalized);
+  }
+
+  const orphan: string[] = [];
+  for (const rawId of cardIds) {
+    const id = normalizeRepoPath(rawId);
+    if (!id || entryIds.has(id)) continue;
+    orphan.push(pathById.get(id) ?? id);
+  }
+
+  return {
+    missing: [...new Set(missing)].sort(cmp),
+    orphan: [...new Set(orphan)].sort(cmp),
+    stale: [...new Set(stale)].sort(cmp),
+    unbaselined: [...new Set(unbaselined)].sort(cmp),
+  };
 }
 
 // ---------- Deterministic ordering & dedup ----------
@@ -497,7 +683,10 @@ export function migrateManifest(value: unknown): ManifestParseResult {
     const entryPath = normalizeRepoPath(row.path);
     if (!entryPath) continue;
     const id = !migrating && typeof row.id === "string" && row.id ? row.id : makeModuleId(entryPath);
-    modules.push({ id, path: entryPath, hash: typeof row.hash === "string" ? row.hash : "" });
+    const hash = typeof row.hash === "string" ? row.hash : "";
+    modules.push(
+      row.scope === "observe" ? { id, path: entryPath, hash, scope: "observe" } : { id, path: entryPath, hash },
+    );
   }
   return {
     ok: true,
@@ -533,12 +722,20 @@ export function serializeManifest(manifest: InitIndexManifest): string {
   for (const key of Object.keys(manifest.aliases).sort(cmp)) {
     sortedAliases[key] = manifest.aliases[key]!;
   }
+  // `index` is the implicit default and is intentionally NOT serialized: an
+  // old manifest (no scope field) and a current index-only manifest produce
+  // identical bytes, preserving zero-diff across the schema addition.
+  const modules = sortAndDedupEntries(manifest.modules).map((entry) =>
+    entry.scope === "observe"
+      ? { id: entry.id, path: entry.path, hash: entry.hash, scope: "observe" as const }
+      : { id: entry.id, path: entry.path, hash: entry.hash },
+  );
   const normalized: InitIndexManifest = {
     version: manifest.version,
     generatedAt: manifest.generatedAt,
     model: manifest.model,
     inputFingerprint: manifest.inputFingerprint,
-    modules: sortAndDedupEntries(manifest.modules),
+    modules,
     aliases: sortedAliases,
     stats: manifest.stats,
   };
