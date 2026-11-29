@@ -28,7 +28,7 @@ import {
   extractDependencies,
   extractSymbols,
 } from "../src/memory/init-index.js";
-import { hashContent, makeModuleId, parseManifest, type Tokenizer } from "../shared/init-index.js";
+import { estimateIndexTokens, hashContent, makeModuleId, parseManifest, type Tokenizer } from "../shared/init-index.js";
 
 const tempDirs: string[] = [];
 let root: string;
@@ -528,6 +528,58 @@ describe("init-index service: incremental generation", () => {
     expect(second.fs.writes.length).toBe(writesAfterFirst);
     expect(second.fs.get(abs(INDEX_MANIFEST))).toBe(manifestAfterFirst);
   });
+
+  it("keeps the first incremental run byte-identical when nothing changed", async () => {
+    // Reproduces the smoke defect: the full run records cacheHitRate 0 in the
+    // manifest, the first no-op incremental run computes 1, and the stats drift
+    // used to rewrite the manifest despite "zero diff is mandatory".
+    const files: Record<string, string> = {
+      "src/a.ts": "export function run(): void {}\n",
+      "src/b.ts": "export class Engine {}\n",
+    };
+    const first = scene({
+      files,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({ text: fullEnvelope(["src/a.ts", "src/b.ts"]), reason: "complete" }),
+    });
+    const full = await runFull(first);
+    expect(full.calls).toBe(1);
+    const manifestAfterFull = first.fs.get(abs(INDEX_MANIFEST));
+    const cardAfterFull = first.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`));
+
+    const second = scene({
+      files,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({
+        text: JSON.stringify({ upsertCards: [], removePaths: [] }),
+        reason: "complete",
+      }),
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    second.fs.list = Object.entries(files).map(([rel, content]) => ({
+      path: abs(rel),
+      rel,
+      size: content.length,
+      mtimeMs: 2,
+    }));
+
+    const incremental = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: second.memoryFiles },
+      deps: second.deps,
+    });
+
+    expect(incremental.mode).toBe("incremental");
+    expect(incremental.degraded).toBe(false);
+    expect(incremental.calls).toBe(1);
+    expect(incremental.cacheHitRate).toBe(1); // reported, not written
+    expect(incremental.written).toEqual([]);
+    expect(incremental.removed).toEqual([]);
+    expect(second.fs.writes).toEqual([]);
+    expect(second.fs.get(abs(INDEX_MANIFEST))).toBe(manifestAfterFull);
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toBe(cardAfterFull);
+  });
 });
 
 describe("init-index service: degradation and envelope parsing", () => {
@@ -597,6 +649,54 @@ describe("init-index service: degradation and envelope parsing", () => {
         "incremental",
       ),
     ).toMatchObject({ ok: true });
+  });
+
+  it("falls back a blank model card to the static skeleton and marks incomplete", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(FILE_IDS)) as {
+          moduleCards: Array<{ path: string; content: string }>;
+        };
+        const target = body.moduleCards.find((card) => card.path === "modules/src/a.ts.md");
+        if (target) target.content = "  \n\t ";
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+    const result = await runFull(s);
+
+    expect(result.degraded).toBe(true);
+    expect(result.degradationReason).toContain("空卡片");
+    const blanked = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
+    expect(blanked).toContain("路径: src/a.ts");
+    expect(blanked).toContain("## 关键导出");
+    expect(blanked).not.toContain("LLM summary");
+    // Other cards keep their model-written content.
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
+    if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
+  });
+
+  it("keeps a parseable envelope on timeout but marks the result incomplete", async () => {
+    // F4 decision: a structurally valid envelope is complete enough to keep;
+    // missing cards already fall back to static per file, so we preserve the
+    // model work and flag it rather than throwing it all away.
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "timeout" }),
+    });
+    const result = await runFull(s);
+
+    expect(result.calls).toBe(1);
+    expect(result.degraded).toBe(true);
+    expect(result.degradationReason).toContain("超时");
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("LLM summary for src/a.ts");
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
+    if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
   });
 });
 
@@ -765,6 +865,50 @@ describe("init-index service: file filtering and token budget", () => {
     expect(result.files).toContain(`${INDEX_DIR}/incomplete.md`);
     const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
     if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
+  });
+
+  it("reports tokens for the index text actually written to disk", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
+    });
+    const result = await runFull(s);
+    const onDisk = result.files
+      .filter((rel) => rel.startsWith(`${INDEX_DIR}/`))
+      .map((rel) => s.fs.get(abs(rel)) ?? "")
+      .join("\n");
+    expect(result.tokens).toBe(estimateIndexTokens(onDisk));
+    expect(result.budget.estimate).toBe(result.tokens);
+  });
+
+  it("recomputes tokens after a budget overflow discards the LLM assembly", async () => {
+    // A length-based tokenizer makes the static skeleton (longer than the
+    // short LLM cards) the over-budget outcome; tokens must follow the text
+    // that actually landed on disk, not the discarded LLM assembly.
+    const tokenizer = (text: string): number => text.length;
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
+      tokenizer,
+    });
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 1 },
+      deps: s.deps,
+    });
+
+    expect(result.degraded).toBe(true);
+    expect(result.budget.withinBudget).toBe(false);
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("## 关键导出");
+    const onDisk = result.files
+      .filter((rel) => rel.startsWith(`${INDEX_DIR}/`))
+      .map((rel) => s.fs.get(abs(rel)) ?? "")
+      .join("\n");
+    expect(result.tokens).toBe(estimateIndexTokens(onDisk, tokenizer));
+    expect(result.budget.estimate).toBe(result.tokens);
   });
 
   it("exposes a VSCode adapter without touching the filesystem at import time", () => {
