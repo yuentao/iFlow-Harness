@@ -23,8 +23,28 @@
 
 // ---------- Schema version & budget constants ----------
 
-/** Current manifest schema version. Readers branch/migrate on this value. */
-export const INIT_INDEX_SCHEMA_VERSION = 1 as const;
+/** Current manifest schema version. Readers branch/migrate on this value.
+ * Bumped to 2 for the FRAS four-field card shape: static fallback cards and
+ * model cards now share the same four `##` headings, so an older index must
+ * be rebuilt cleanly instead of being incrementally mixed. */
+export const INIT_INDEX_SCHEMA_VERSION = 2 as const;
+
+/**
+ * The one canonical set of second-level headings every module card carries
+ * (FRAS). Prompts and the validator MUST use these exact strings — never a
+ * translated or paraphrased variant — so a model card and a static fallback
+ * card have byte-identical structure.
+ */
+export const CARD_SECTION_TITLES = [
+  "Responsibility",
+  "Coupled files",
+  "Contract",
+  "Invariants",
+] as const;
+export type CardSectionTitle = (typeof CARD_SECTION_TITLES)[number];
+
+/** Suggested per-section character ceiling (design: ≤120 chars per section). */
+export const CARD_SECTION_MAX_CHARS = 120;
 
 /**
  * Token budgets for the AI-first index (design §7). These are SOFT ceilings
@@ -258,6 +278,170 @@ export function groupEntriesByTopDir(entries: readonly InitIndexEntry[]): IndexR
   return [...groups.entries()]
     .sort(([a], [b]) => cmp(a, b))
     .map(([dir, paths]) => ({ dir, paths: [...new Set(paths)].sort(cmp) }));
+}
+
+// ---------- Centrality ranking (Aider-style repo map, pure) ----------
+
+/** One directed dependency edge. `target` must already be a repo-relative
+ * source path (the host resolves raw import specifiers before calling). */
+export interface CentralityEdge {
+  source: string;
+  target: string;
+}
+
+/**
+ * In-degree per target: how many DISTINCT source files depend on it. Higher
+ * in-degree means a more "central" (hub) module. Self-edges are excluded
+ * (self-reference exclusion), paths are normalized, and duplicate edges from
+ * one source to one target collapse. Pure and deterministic.
+ */
+export function computeInDegreeMap(edges: readonly CentralityEdge[]): Map<string, number> {
+  const sourcesByTarget = new Map<string, Set<string>>();
+  for (const edge of edges) {
+    const source = normalizeRepoPath(edge.source);
+    const target = normalizeRepoPath(edge.target);
+    if (!source || !target || source === target) continue;
+    const sources = sourcesByTarget.get(target) ?? new Set<string>();
+    sources.add(source);
+    sourcesByTarget.set(target, sources);
+  }
+  const out = new Map<string, number>();
+  for (const [target, sources] of sourcesByTarget) out.set(target, sources.size);
+  return out;
+}
+
+/**
+ * Deterministic centrality order: higher in-degree first, ties by repo path
+ * in code-point order (never `localeCompare`). Paths absent from `edges` have
+ * in-degree 0. Input order and duplicate paths cannot change the result.
+ */
+export function rankPathsByCentrality(
+  paths: readonly string[],
+  edges: readonly CentralityEdge[],
+): string[] {
+  const degree = computeInDegreeMap(edges);
+  const normalized = [...new Set(paths.map(normalizeRepoPath).filter(Boolean))];
+  return normalized.sort((a, b) => (degree.get(b) ?? 0) - (degree.get(a) ?? 0) || cmp(a, b));
+}
+
+/** First `n` entries of `rankPathsByCentrality` (n clamped to [0, length]). */
+export function topCentralityPaths(
+  paths: readonly string[],
+  edges: readonly CentralityEdge[],
+  n: number,
+): string[] {
+  if (n <= 0 || !Number.isFinite(n)) return [];
+  return rankPathsByCentrality(paths, edges).slice(0, Math.floor(n));
+}
+
+/**
+ * True when at least one ranked path actually has a non-zero in-degree. When
+ * false (no `deps`, or none resolve to a known source) callers fall back to
+ * the original path-code-point ordering — behaviour is unchanged.
+ */
+export function hasCentrality(
+  paths: readonly string[],
+  edges: readonly CentralityEdge[],
+): boolean {
+  const known = new Set(paths.map(normalizeRepoPath));
+  for (const target of computeInDegreeMap(edges).keys()) if (known.has(target)) return true;
+  return false;
+}
+
+// ---------- FRAS card contract (pure) ----------
+
+/** Exact `## Title` headings found in a card body (H1 and other levels ignored). */
+export function cardSectionTitles(content: string): Set<string> {
+  const found = new Set<string>();
+  for (const line of content.split(/\r?\n/)) {
+    const match = /^##[ \t]+([^\r\n]+?)[ \t]*$/.exec(line);
+    if (match?.[1]) found.add(match[1]);
+  }
+  return found;
+}
+
+/** FRAS titles missing from `content`. A non-empty result means the card is
+ * invalid and must fall back to its static skeleton (single-card tolerance). */
+export function missingCardSections(content: string): string[] {
+  const found = cardSectionTitles(content);
+  return CARD_SECTION_TITLES.filter((title) => !found.has(title));
+}
+
+/** Extract path-looking references from one line (backticked or bare). */
+function cardPathRefs(line: string): string[] {
+  const refs: string[] = [];
+  const re = /`([^`\r\n]+)`|([./]*[A-Za-z0-9_][A-Za-z0-9_./\\-]*\.[A-Za-z0-9]+)/g;
+  for (const match of line.matchAll(re)) {
+    const raw = (match[1] ?? match[2] ?? "").trim().replace(/^@/, "");
+    if (!raw || /[\s<>|]/.test(raw) || !/\.[A-Za-z0-9]+$/.test(raw)) continue;
+    refs.push(raw);
+  }
+  return refs;
+}
+
+export interface CardSanitizeResult {
+  content: string;
+  /** Dropped path references / bullet lines, for the host's warning log. */
+  dropped: string[];
+}
+
+/**
+ * Anti-hallucination guard for the two path-bearing FRAS sections
+ * (`Coupled files`, `Invariants`). Every repo-relative path reference must
+ * resolve via `isKnownPath`; a bad reference is removed from its bullet only
+ * (never the whole card). A bullet left with no valid path, or with no path at
+ * all in these sections, is dropped entirely — in particular every
+ * `Invariants` bullet must cite at least one real path. Other sections and
+ * non-bullet lines are copied verbatim. Pure and deterministic.
+ */
+export function sanitizeCardPathRefs(
+  content: string,
+  isKnownPath: (repoPath: string) => boolean,
+): CardSanitizeResult {
+  const dropped: string[] = [];
+  const out: string[] = [];
+  let section: string | null = null;
+  const pathBearing = new Set<string>(["Coupled files", "Invariants"]);
+  for (const line of content.split(/\r?\n/)) {
+    const heading = /^##[ \t]+([^\r\n]+?)[ \t]*$/.exec(line);
+    if (heading) {
+      section = heading[1] ?? null;
+      out.push(line);
+      continue;
+    }
+    const bullet = section && pathBearing.has(section) ? /^(\s*[-*+]\s+)(.*)$/.exec(line) : null;
+    if (!bullet) {
+      out.push(line);
+      continue;
+    }
+    const refs = cardPathRefs(line);
+    if (refs.length === 0) {
+      dropped.push(line.trim());
+      continue;
+    }
+    let kept = line;
+    const valid: string[] = [];
+    for (const ref of refs) {
+      if (isKnownPath(ref)) valid.push(ref);
+      else {
+        dropped.push(ref);
+        kept = kept.split(ref).join("");
+      }
+    }
+    kept = kept
+      .replace(/,\s*,/g, ",")
+      .replace(/,\s*$/, "")
+      .replace(/\(\s*\)/g, "")
+      .replace(/[ \t]{2,}/g, " ")
+      .trimEnd();
+    const body = /^(\s*[-*+]\s+)(.*)$/.exec(kept)?.[2] ?? "";
+    if (valid.length === 0 || !body) {
+      dropped.push(line.trim());
+      continue;
+    }
+    out.push(kept);
+  }
+  return { content: out.join("\n"), dropped };
 }
 
 // ---------- Stable IDs & aliases ----------

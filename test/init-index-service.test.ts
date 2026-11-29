@@ -38,7 +38,9 @@ import {
   extractSymbols,
 } from "../src/memory/init-index.js";
 import {
+  INIT_INDEX_SCHEMA_VERSION,
   INDEX_TOKEN_BUDGETS,
+  checkPointerReachability,
   estimateIndexTokens,
   extractPointers,
   hashContent,
@@ -164,6 +166,27 @@ function scene(options: SceneOptions): {
   return { fs, deps, memoryFiles, prompts, completionOpts };
 }
 
+/** A FRAS-valid model card used by fake completions. `marker` is embedded in
+ * Responsibility so existing assertions can still recognise accepted cards. */
+function frasCard(id: string, marker = `LLM summary for ${id}`): string {
+  return [
+    `# 模块 ${id}`,
+    "",
+    "## Responsibility",
+    `- ${marker}.`,
+    "",
+    "## Coupled files",
+    `- ${id}`,
+    "",
+    "## Contract",
+    `- ${id} exposes its public API.`,
+    "",
+    "## Invariants",
+    `- ${id} keeps a stable module id.`,
+    "",
+  ].join("\n");
+}
+
 /** A deterministic envelope in the incremental contract used by every batch.
  * Its root points at every generated card. */
 function fullEnvelope(moduleIds: readonly string[], fence = false): string {
@@ -181,7 +204,7 @@ function fullEnvelope(moduleIds: readonly string[], fence = false): string {
     ].join("\n"),
     upsertCards: moduleIds.map((id) => ({
       path: `modules/${id}.md`,
-      content: `# 模块 ${id}\n\nLLM summary for ${id}\n`,
+      content: frasCard(id),
     })),
     removePaths: [],
     symbols: "# 符号索引\n- run | function | llm-generated\n",
@@ -239,7 +262,7 @@ describe("init-index service: full generation", () => {
     const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
     expect(manifest.ok).toBe(true);
     if (manifest.ok) {
-      expect(manifest.manifest.version).toBe(1);
+      expect(manifest.manifest.version).toBe(INIT_INDEX_SCHEMA_VERSION);
       expect(manifest.manifest.modules.map((m) => m.id)).toEqual([...FILE_IDS]);
       expect(manifest.manifest.modules.map((m) => m.path)).toEqual([
         "README.md",
@@ -356,9 +379,9 @@ describe("init-index service: incremental generation", () => {
       complete: async () => ({
         text: JSON.stringify({
           upsertCards: [
-            { path: "modules/src/a.ts.md", content: "# 模块 src/a.ts\n\nUPDATED\n" },
-            { path: "modules/src/c.ts.md", content: "# 模块 src/c.ts\n\nNEW\n" },
-            { path: "modules/tests/x.ts.md", content: "# 模块 tests/x.ts\n\nNEW\n" },
+            { path: "modules/src/a.ts.md", content: frasCard("src/a.ts", "UPDATED") },
+            { path: "modules/src/c.ts.md", content: frasCard("src/c.ts", "NEW") },
+            { path: "modules/tests/x.ts.md", content: frasCard("tests/x.ts", "NEW") },
           ],
           removePaths: ["modules/docs/readme.md.md"],
         }),
@@ -940,7 +963,7 @@ describe("init-index service: per-card path tolerance", () => {
         text: JSON.stringify({
           upsertCards: [
             { path: "../evil.md", content: "pwned" },
-            { path: "modules/src/b.ts.md", content: "LLM summary for b" },
+            { path: "modules/src/b.ts.md", content: frasCard("src/b.ts", "LLM summary for b") },
           ],
           removePaths: [],
         }),
@@ -1202,10 +1225,26 @@ function batchEnvelope(prompt: string): string {
   return JSON.stringify({
     upsertCards: ids.map((id) => ({
       path: `modules/${id}.md`,
-      content: `# 模块 ${id}\n\nLLM summary for ${id}\n`,
+      content: frasCard(id),
     })),
     removePaths: [],
   });
+}
+
+/** Minimal FRAS card for the 500-file cumulative-budget test: still four
+ * headings, but no prose so 500 cards stay compact. */
+function compactFrasCard(id: string): string {
+  return [
+    "## Responsibility",
+    "- x",
+    "## Coupled files",
+    `- ${id}`,
+    "## Contract",
+    "- x",
+    "## Invariants",
+    `- ${id}`,
+    "",
+  ].join("\n");
 }
 
 /** Compact fake cards so a 500-file scene stays under the separate 12K
@@ -1213,7 +1252,7 @@ function batchEnvelope(prompt: string): string {
 function compactBatchEnvelope(prompt: string): string {
   const ids = batchIdsFromPrompt(prompt);
   return JSON.stringify({
-    upsertCards: ids.map((id) => ({ path: `modules/${id}.md`, content: `# ${id}\n` })),
+    upsertCards: ids.map((id) => ({ path: `modules/${id}.md`, content: compactFrasCard(id) })),
     removePaths: [],
   });
 }
@@ -1518,8 +1557,13 @@ describe("init-index service: arbitrary-size batching", () => {
                 complete: async (prompt) => ({ text: compactBatchEnvelope(prompt), reason: "complete" }),
               });
               // Explicitly use the DEFAULT root budget (runBatched otherwise overrides it).
-          
-        const result = await runBatched(s, { indexOutputBudget: INDEX_TOKEN_BUDGETS.rootIndex });
+        // FRAS cards are larger than the old one-liners; this case targets the
+        // removed "sum of all cards" rule, not the separate cumulative-output
+        // cap, so raise that cap explicitly to keep the intent unchanged.
+        const result = await runBatched(s, {
+          indexOutputBudget: INDEX_TOKEN_BUDGETS.rootIndex,
+          enrichmentTokenBudget: 1_000_000,
+        });
     
             // No longer marked incomplete merely because the on-disk cards are huge.
     
@@ -1974,5 +2018,264 @@ describe("init-index service: enrichment defaults and time budget", () => {
     );
     expect(result.degraded).toBe(true);
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+  });
+});
+
+describe("init-index service: centrality hub selection", () => {
+  const hubFiles: Record<string, string> = {
+    "src/hub.ts": "export function hub(): void {}\n",
+    "src/a.ts": "import { hub } from './hub.js';\nexport function a(): void { hub(); }\n",
+    "src/b.ts": "import { hub } from './hub.js';\nexport function b(): void { hub(); }\n",
+    "src/c.ts": "import { hub } from './hub.js';\nexport function c(): void { hub(); }\n",
+    "src/d.ts": "import { hub } from './hub.js';\nexport function d(): void { hub(); }\n",
+    "src/e.ts": "import { hub } from './hub.js';\nexport function e(): void { hub(); }\n",
+    "src/f.ts": "import { hub } from './hub.js';\nexport function f(): void { hub(); }\n",
+    "src/g.ts": "import { hub } from './hub.js';\nexport function g(): void { hub(); }\n",
+    "src/h.ts": "import { hub } from './hub.js';\nexport function h(): void { hub(); }\n",
+    "src/z.ts": "export function z(): void {}\n",
+  };
+
+  function hubScene() {
+    return scene({
+      files: hubFiles,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: null,
+    });
+  }
+
+  it("keeps the high-centrality hub in the root and makes every pointer reachable", async () => {
+    const s = hubScene();
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 150 },
+      deps: s.deps,
+    });
+
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toContain("@.iflow/index/modules/src/hub.ts.md");
+    expect(rootText).toContain("@.iflow/index/groups/src.md");
+    expect(rootText).toContain("中心性枢纽");
+
+    const pointers = extractPointers(rootText);
+    // Expand group pointers to the card pointers they carry.
+    const files = new Set(result.files);
+    const reachable = new Set(pointers);
+    for (const pointer of pointers) {
+      if (!pointer.startsWith(".iflow/index/groups/")) continue;
+      for (const inner of extractPointers(s.fs.get(abs(pointer)) ?? "")) reachable.add(inner);
+    }
+    const check = checkPointerReachability([...reachable], [...files]);
+    expect(check.ok).toBe(true);
+    expect(check.missing).toEqual([]);
+    for (const rel of Object.keys(hubFiles)) {
+      expect(reachable.has(`.iflow/index/modules/${makeModuleId(rel)}.md`)).toBe(true);
+    }
+  });
+
+  it("is deterministic: identical inputs yield byte-identical grouped root and group files", async () => {
+    const first = hubScene();
+    await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: first.memoryFiles, indexOutputBudget: 150 },
+      deps: first.deps,
+    });
+    const rootText = first.fs.get(abs(INDEX_ROOT_CARD));
+    const groupText = first.fs.get(abs(".iflow/index/groups/src.md"));
+
+    const second = hubScene();
+    await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: second.memoryFiles, indexOutputBudget: 150 },
+      deps: second.deps,
+    });
+    expect(second.fs.get(abs(INDEX_ROOT_CARD))).toBe(rootText);
+    expect(second.fs.get(abs(".iflow/index/groups/src.md"))).toBe(groupText);
+  });
+
+  it("falls back to path-order grouping with no deps", async () => {
+    const s = scene({
+      files: Object.fromEntries(
+        Object.keys(hubFiles).map((rel) => [rel, `export function x(): void {}\n`]),
+      ),
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: null,
+    });
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 150 },
+      deps: s.deps,
+    });
+    expect(result.files).toContain(".iflow/index/groups/src.md");
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).not.toContain("中心性枢纽");
+  });
+});
+
+describe("init-index service: FRAS card validation", () => {
+  /** Parse the fake envelope and mutate one card before returning it. */
+  function withMutatedCard(
+    ids: readonly string[],
+    targetId: string,
+    mutate: (card: { content: string }) => void,
+  ) {
+    return scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(ids)) as {
+          upsertCards: Array<{ path: string; content: string }>;
+        };
+        const target = body.upsertCards.find((card) => card.path === `modules/${targetId}.md`);
+        if (target) mutate(target);
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+  }
+
+  it("falls back only the missing-heading card to static without failing the batch", async () => {
+    const s = withMutatedCard(FILE_IDS, "src/a.ts", (card) => {
+      card.content = card.content.replace("## Contract\n", "");
+    });
+    const result = await runFull(s);
+
+    expect(result.failedBatches).toBe(0);
+    expect(result.calls).toBe(1);
+    expect(result.degraded).toBe(true);
+    expect(result.degradationReason).toContain("FRAS");
+    expect(result.staticRetainedFiles).toContain("src/a.ts");
+
+    const bad = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
+    expect(bad).toContain("路径: src/a.ts");
+    expect(bad).not.toContain("LLM summary");
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+  });
+
+  it("drops unresolvable Coupled/Invariants paths but keeps the card", async () => {
+    const s = withMutatedCard(FILE_IDS, "src/a.ts", (card) => {
+      card.content = card.content.replace(
+        "- src/a.ts",
+        "- src/a.ts and ../ghost.ts and src/b.ts",
+      );
+    });
+    const result = await runFull(s);
+
+    const card = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
+    expect(card).toContain("LLM summary for src/a.ts");
+    expect(card).not.toContain("../ghost.ts");
+    expect(card).toContain("src/b.ts");
+    expect(result.errors.join("\n")).toContain("无法解析");
+    // A single bad reference is logged, not a reason to degrade the card.
+    expect(result.failedBatches).toBe(0);
+  });
+
+  it("drops an invariant that cites no real path while keeping the card", async () => {
+    const s = withMutatedCard(FILE_IDS, "src/a.ts", (card) => {
+      card.content = card.content.replace("- src/a.ts keeps a stable module id.", "- Always retry on failure.");
+    });
+    await runFull(s);
+
+    const card = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
+    expect(card).toContain("LLM summary for src/a.ts");
+    expect(card).not.toContain("Always retry on failure");
+  });
+
+  it("renders static and model cards with the same four FRAS headings", async () => {
+    const staticScene = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: null,
+    });
+    await runFull(staticScene);
+    const modelScene = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
+    });
+    await runFull(modelScene);
+
+    for (const [title] of [
+      ["Responsibility"],
+      ["Coupled files"],
+      ["Contract"],
+      ["Invariants"],
+    ] as const) {
+      for (const s of [staticScene, modelScene]) {
+        const card = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
+        expect(card).toContain(`## ${title}`);
+        expect((card.match(/^## /gm) ?? []).length).toBe(4);
+      }
+    }
+  });
+
+  it("bumps the schema version so an older manifest forces a full rebuild", async () => {
+    expect(INIT_INDEX_SCHEMA_VERSION).toBeGreaterThan(1);
+    const first = scene({
+      files: { "src/a.ts": "export const a = 1;\n" },
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: fullEnvelope(["src/a.ts"]), reason: "complete" }),
+    });
+    await runFull(first);
+
+    const legacyRaw = (first.fs.get(abs(INDEX_MANIFEST)) ?? "").replace(
+      `"version": ${INIT_INDEX_SCHEMA_VERSION}`,
+      `"version": ${INIT_INDEX_SCHEMA_VERSION - 1}`,
+    );
+    const second = scene({
+      files: { "src/a.ts": "export const a = 1;\n" },
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: fullEnvelope(["src/a.ts"]), reason: "complete" }),
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    second.fs.set(abs(INDEX_MANIFEST), legacyRaw);
+    second.fs.list = [{ path: abs("src/a.ts"), rel: "src/a.ts", size: 22, mtimeMs: 2 }];
+
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: second.memoryFiles },
+      deps: second.deps,
+    });
+    expect(result.mode).toBe("full");
+    expect(result.errors.join("\n")).toContain("schema");
+    const manifest = parseManifest(second.fs.get(abs(INDEX_MANIFEST)));
+    if (manifest.ok) expect(manifest.manifest.version).toBe(INIT_INDEX_SCHEMA_VERSION);
+  });
+
+  it("keeps zero-diff incremental runs byte-silent with FRAS cards", async () => {
+    const files = { "src/a.ts": "export const a = 1;\n" };
+    const first = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: fullEnvelope(["src/a.ts"]), reason: "complete" }),
+    });
+    await runFull(first);
+    const manifestAfter = first.fs.get(abs(INDEX_MANIFEST));
+    const cardAfter = first.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`));
+
+    const second = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: JSON.stringify({ upsertCards: [], removePaths: [] }), reason: "complete" }),
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    second.fs.list = [{ path: abs("src/a.ts"), rel: "src/a.ts", size: 22, mtimeMs: 2 }];
+    const opts = {
+      workspaceRoot: root,
+      mode: "incremental" as const,
+      options: { memoryFiles: second.memoryFiles },
+      deps: second.deps,
+    };
+    await runIndexGeneration(opts);
+    const writesAfter = second.fs.writes.length;
+    const again = await runIndexGeneration(opts);
+    expect(again.written).toEqual([]);
+    expect(second.fs.writes.length).toBe(writesAfter);
+    expect(second.fs.get(abs(INDEX_MANIFEST))).toBe(manifestAfter);
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toBe(cardAfter);
   });
 });
