@@ -937,6 +937,62 @@ describe("init-index service: file filtering and token budget", () => {
     expect(result.cardTokensTotal).toBeGreaterThan(0);
   });
 
+  it("reports comparable tokens across a no-op incremental run", async () => {
+    // `tokens` reports the root index actually injected. A no-op incremental
+    // run does not rewrite root.md, so the service must read it back from disk
+    // instead of reporting 0; two consecutive no-op runs stay identical.
+    const tokenizer = (text: string): number => text.length;
+    const files: Record<string, string> = {
+      "src/a.ts": "export function run(): void {}\n",
+      "src/b.ts": "export class Engine {}\n",
+    };
+    const first = scene({
+      files,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({ text: fullEnvelope(["src/a.ts", "src/b.ts"]), reason: "complete" }),
+      tokenizer,
+    });
+    const full = await runFull(first);
+    expect(full.degraded).toBe(false);
+
+    const second = scene({
+      files,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({
+        text: JSON.stringify({ upsertCards: [], removePaths: [] }),
+        reason: "complete",
+      }),
+      tokenizer,
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    second.fs.list = Object.entries(files).map(([rel, content]) => ({
+      path: abs(rel),
+      rel,
+      size: content.length,
+      mtimeMs: 2,
+    }));
+
+    const incrementalOpts = {
+      workspaceRoot: root,
+      mode: "incremental" as const,
+      options: { memoryFiles: second.memoryFiles },
+      deps: second.deps,
+    };
+    const incremental = await runIndexGeneration(incrementalOpts);
+    expect(incremental.written).toEqual([]);
+    expect(incremental.tokens).toBe(full.tokens);
+    expect(incremental.rootTokens).toBe(incremental.tokens);
+    const diskRoot = second.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(incremental.tokens).toBe(estimateIndexTokens(diskRoot, tokenizer));
+
+    const again = await runIndexGeneration(incrementalOpts);
+    expect(again.written).toEqual([]);
+    expect(again.tokens).toBe(full.tokens);
+    expect(again.tokens).toBe(
+      estimateIndexTokens(second.fs.get(abs(INDEX_ROOT_CARD)) ?? "", tokenizer),
+    );
+  });
+
   it("recomputes root tokens after a root-budget overflow", async () => {
     // A length-based tokenizer makes the root exceed a tiny budget; grouping
     // is the deterministic fallback and `tokens` must follow the final root.

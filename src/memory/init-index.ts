@@ -1750,7 +1750,16 @@ export async function runIndexGeneration(input: {
 
   // (a) Root injection budget: keep the model's root only while it fits;
   // otherwise fall back to the deterministic grouped/flat static root.
-  let rootTokens = estimateIndexTokens(assembled.files.get(INDEX_ROOT_CARD) ?? "", tokenizer);
+  // `tokens` must report the root index that is ACTUALLY injected into model
+  // context. A run that rewrites the root uses the freshly assembled bytes;
+  // a no-op incremental run does NOT re-emit the root (see `assembleIndex`),
+  // so estimate the real on-disk root.md through the injected filesystem seam
+  // instead. Only when that file is missing/unreadable do we fall back to 0 —
+  // in that case there is no index to inject at all.
+  const assembledRoot = assembled.files.get(INDEX_ROOT_CARD);
+  const injectedRoot =
+    assembledRoot ?? (await fs.readFile(resolveIndexPath(workspaceRoot, INDEX_ROOT_CARD))) ?? "";
+  let rootTokens = estimateIndexTokens(injectedRoot, tokenizer);
   if (rootTokens > rootBudget) {
     budgetExceeded.push({
       kind: "rootIndex",
@@ -1758,7 +1767,7 @@ export async function runIndexGeneration(input: {
       limit: rootBudget,
       action: "grouped",
     });
-    if ((assembled.files.get(INDEX_ROOT_CARD) ?? "") !== rootRender.root) {
+    if (injectedRoot !== rootRender.root) {
       assembled.files.set(INDEX_ROOT_CARD, rootRender.root);
       rootTokens = estimateIndexTokens(rootRender.root, tokenizer);
     }
