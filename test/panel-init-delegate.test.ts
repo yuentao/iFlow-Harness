@@ -71,7 +71,6 @@ function makeWatchers(): NonNullable<PanelServices["watchers"]> {
 }
 
 type PromptBlock = { type: string; text?: string };
-type SpawnCall = { title: string; task: string };
 
 type PanelInternals = {
   client: unknown;
@@ -98,10 +97,11 @@ type PanelInternals = {
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 /**
- * `/init` 直接委派的产品例外：宿主拦截并 spawn 子会话，主会话 CLI 不收到原文；
- * 同时守住 /compress 与通用 slash（含路径式文本）的既有归属。
+ * 路由原则：slash 命令先交主会话，由主会话规划并委派具体操作到子会话。
+ * 宿主不得把 `/init` 劫持成预置任务的子会话；宿主侧索引生成只是并行的内部服务，
+ * 不得阻塞或代替主会话规划。这里同时守住 /compress 与通用 slash 的既有归属。
  */
-describe("/init 直接委派超流体", () => {
+describe("/init 交主会话 · 宿主只并行刷新索引", () => {
   let panel: ChatPanel;
   let p: PanelInternals;
   let storageDir: string;
@@ -123,7 +123,7 @@ describe("/init 直接委派超流体", () => {
     initIndexMock.runIndexGeneration.mockResolvedValue({ ...INDEX_RESULT });
     initIndexMock.createVscodeIndexFs.mockClear();
     initIndexMock.createDirectCompletion.mockClear();
-    storageDir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-delegate-"));
+    storageDir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-route-"));
     panel = new ChatPanel(makeContext(storageDir), { workspaceRoot: here, watchers: makeWatchers() });
     p = panel as unknown as PanelInternals;
     calls = [];
@@ -157,55 +157,54 @@ describe("/init 直接委派超流体", () => {
     fs.rmSync(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
 
-  const spawnCalls = (): SpawnCall[] =>
-    spawn.mock.calls.map((c: unknown[]) => c[0] as SpawnCall);
-
-  it("① idle 发 /init：spawn 被调、task 含展开意图，主会话 CLI 不被误发", async () => {
+  it("① idle 发 /init：原文交主会话 prompt[0]，不 spawn，宿主并行刷新索引", async () => {
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
 
-    expect(ensureDispatch).toHaveBeenCalledTimes(1);
-    expect(spawn).toHaveBeenCalledTimes(1);
-    const spec = spawnCalls()[0]!;
-    expect(spec.task).toContain("Run the /init workflow");
-    expect(spec.task).toContain("AGENTS.md");
-    expect(spec.task).toContain("Original user input: /init");
-    // 主会话 CLI 完全不参与：既没有 prompt，也没有补投回灌。
-    expect(calls).toHaveLength(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+    // 宿主不得劫持成预置任务的子会话。
+    expect(ensureDispatch).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
     expect(p.pendingDelegatedUserTurns).toHaveLength(0);
+    // 宿主内部索引服务照常触发（fire-and-forget）。
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
   });
 
-  it("② /init 带参数仍委派，原始输入原样写入 task", async () => {
+  it("② /init 带参数：原文（含参数）交主会话，索引照常刷新", async () => {
     await p.handleWebviewMessage({ type: "sendPrompt", text: "  /init project overview  " });
+    await flush();
 
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(spawnCalls()[0]!.task).toContain("Original user input: /init project overview");
-    expect(calls).toHaveLength(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init project overview" });
+    expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
   });
 
-  it("③ streaming 发 /init：仍可委派，不被通用 slash 早退吞掉", async () => {
+  it("③ streaming 发 /init：按通用 slash 策略拒绝，不 spawn、不刷新索引", async () => {
     p.store.getState().status = "streaming";
 
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
 
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(spawnCalls()[0]!.task).toContain("Run the /init workflow");
     expect(calls).toHaveLength(0);
-    // 忙时给的是「已派发」提示，不是「命令请本轮结束后重发」。
+    expect(ensureDispatch).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
     expect(toasts.map((t) => t.message)).toEqual([
-      "主会话正在生成，已把这条消息派发为超流体「/init」",
+      "主会话正在生成，命令请本轮结束后重发",
     ]);
-    expect(p.pendingDelegatedUserTurns).toHaveLength(0);
   });
 
-  it("④ 回放/历史同步中拒绝 /init，不 spawn", async () => {
+  it("④ 回放/历史同步中的 /init 不触发索引刷新，也不 spawn", async () => {
     p.store.getState().replaying = true;
+    p.historySyncBusy = true;
 
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
 
     expect(ensureDispatch).not.toHaveBeenCalled();
     expect(spawn).not.toHaveBeenCalled();
-    expect(calls).toHaveLength(0);
-    expect(toasts.map((t) => t.message)).toEqual(["主会话正在生成，命令请本轮结束后重发"]);
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
   });
 
   it("⑤ 回归：/compress 在 idle 仍进主会话 prompt[0]，streaming 仍不 spawn", async () => {
@@ -223,25 +222,27 @@ describe("/init 直接委派超流体", () => {
     expect(toasts.map((t) => t.message)).toEqual(["主会话正在生成，等本轮结束后再压缩"]);
   });
 
-  it("⑥ 回归：/usr/bin/node 等路径式 slash 不被误判为 /init，仍走通用拦截", async () => {
+  it("⑥ 回归：/usr/bin/node 等路径式 slash 不被误判为 /init", async () => {
     p.store.getState().status = "streaming";
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/usr/bin/node" });
 
     expect(ensureDispatch).not.toHaveBeenCalled();
     expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
     expect(calls).toHaveLength(0);
     expect(toasts.map((t) => t.message)).toEqual(["主会话正在生成，命令请本轮结束后重发"]);
   });
 
-  it("⑦ /initialize 等非 /init 命令不触发委派", async () => {
+  it("⑦ /initialize 等非 /init 命令不触发索引刷新，也不 spawn", async () => {
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/initialize" });
     await flush();
 
     expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
   });
 
-  it("⑧ initIndex.enabled=false 时不生成索引，但委派照常", async () => {
+  it("⑧ initIndex.enabled=false 时不生成索引，但 /init 仍交主会话", async () => {
     setConfigOverrides({
       "initIndex.enabled": false,
       "initIndex.tokenBudget": 20000,
@@ -251,24 +252,35 @@ describe("/init 直接委派超流体", () => {
     await flush();
 
     expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(calls).toHaveLength(0);
+    expect(spawn).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
   });
 
-  it("⑨ 索引服务抛错不影响 /init 委派，也不弹错误卡", async () => {
+  it("⑨ 索引服务抛错不影响主会话回合，也不弹错误卡", async () => {
     initIndexMock.runIndexGeneration.mockRejectedValueOnce(new Error("index boom"));
 
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
     await flush();
 
     expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(calls).toHaveLength(0);
-    // 失败只记日志，绝不弹错误/警告 toast。
+    expect(calls).toHaveLength(1);
+    expect(spawn).not.toHaveBeenCalled();
     expect(toasts.filter((t) => t.level === "error" || t.level === "warning")).toEqual([]);
   });
 
-  it("⑩ tokenBudget 从设置传入索引服务的 indexOutputBudget", async () => {
+  it("⑩ 索引服务挂起不阻塞主会话回合（fire-and-forget）", async () => {
+    initIndexMock.runIndexGeneration.mockImplementationOnce(() => new Promise(() => {}));
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+  });
+
+  it("⑪ tokenBudget 从设置传入索引服务的 indexOutputBudget", async () => {
     setConfigOverrides({
       "initIndex.enabled": true,
       "initIndex.tokenBudget": 45678,
@@ -282,5 +294,21 @@ describe("/init 直接委派超流体", () => {
       options?: { indexOutputBudget?: number };
     };
     expect(input.options?.indexOutputBudget).toBe(45678);
+  });
+
+  it("⑫ 系统提示写明 /init 先规划再委派、任务书基于证据且禁止编造、宿主另行刷新索引", () => {
+    const systemPrompt = fs.readFileSync(
+      path.join(here, "..", "prompts", "system-prompt.md"),
+      "utf8",
+    );
+    expect(systemPrompt).toContain("### `/init` — plan first, then delegate the concrete work");
+    expect(systemPrompt).toContain("Explain the plan to the user first");
+    expect(systemPrompt).toContain("self-contained task brief");
+    expect(systemPrompt).toContain("Never invent file paths, commands or facts");
+    expect(systemPrompt).toContain("Do not pretend to complete");
+    expect(systemPrompt).toContain("The host refreshes `.iflow/index/` in parallel");
+    expect(systemPrompt).toContain("Analyze this repository and create or update `AGENTS.md`");
+    // 旧的「宿主拦截 /init 直接派发子会话」说法必须消失。
+    expect(systemPrompt).not.toContain("the **host intercepts it before the CLI and delegates it directly to a child session**");
   });
 });

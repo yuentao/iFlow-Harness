@@ -499,29 +499,9 @@ export const MAIN_SESSION_DISALLOWED_TOOLS = [
 ] as const;
 
 /**
- * 宿主侧 `/init` 委派的展开意图。
- *
- * `/init` 是 CLI 内建命令：其 action 用 Node fs 直接创建/清空 AGENTS.md，再回交
- * 一段明确要求「列目录、读 README、迭代深入最多 10 个文件」的分析 prompt
- * （vendor/iflow-fork/bundle/iflow.js:5353、:5959）。主会话只保留编排工具
- * （上方白名单），跑到分析阶段必然 tool-not-found，等于功能丢失。
- *
- * 子会话的 `buildTaskPrompt` 会把 task 包成散文模板（prompts/super-agent-task.md：
- * 首行 `You are a child session: ...`），裸 `/init` 落在那里不会被 CLI 当成 slash
- * 命令。因此委派的是**展开后的意图**，让有完整工具面的子会话真正执行初始化，
- * 而不是把命令 token 原样转交。子会话在隔离 worktree（同一仓库）里生成
- * AGENTS.md，变更按既有合并流程回到工作区。
- */
-const INIT_DELEGATE_TASK =
-  "Run the /init workflow in this repository: list the files and directories, " +
-  "read the README and up to 10 key source/config files, then create an " +
-  "AGENTS.md at the repository root that documents the project purpose, " +
-  "build/test/lint commands, high-level architecture and important " +
-  "conventions. Use your file tools to write the file; do not merely describe it.";
-
-/**
  * 命中 `/init`（可带任意参数），不命中 `/initialize`、`/init-project` 等。
- * token 大小写不敏感：宿主比 CLI 的严格小写判断更宽容，展开意图一致。
+ * token 大小写不敏感。宿主只用它识别「需要并行刷新 .iflow/index/」的时机，
+ * 不再据此预置子会话任务：命令本身照常交主会话，由主会话规划并委派。
  */
 function parseInitCommand(text: string): { raw: string } | null {
   const match = /^\/init(?:\s+[\s\S]*)?$/i.exec(text.trim());
@@ -4632,9 +4612,10 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
-   * `/init` 宿主侧并行索引生成（设计「三阶段灰度」的阶段一：并行产出，不破坏
-   * 既有 AGENTS.md 委派流程）。由 `handleBusyGate` 的 `/init` 分支 fire-and-forget
-   * 调用：成功只写 `.iflow/index/`，失败只记日志、不弹错误卡、不回滚/阻塞委派。
+   * `/init` 宿主侧并行索引生成。命令本身交主会话，由主会话规划并委派具体工作；
+   * 这里只由 `handleBusyGate` 在识别到可提交的 `/init` 时 fire-and-forget 触发，
+   * 刷新 `.iflow/index/` 这一宿主内部服务：成功只写索引目录，失败只记日志、
+   * 不弹错误卡、不回滚/阻塞主会话回合，也不代替主会话做规划。
    *
    * 端点/模型解析与 `completeInternalPrompt` 同源（陷阱 #26）——面板凭据优先、
    * CLI settings.json profile 兜底；无凭据时 `complete` 传 `null`，服务降级为静态
@@ -10459,7 +10440,7 @@ export class ChatPanel implements vscode.Disposable {
     // restore would race the transcript the restore is rebuilding.
     // Host-driven reports (`internal`) never delegate — a report arriving
     // while the main session is busy is dropped, not turned into a child.
-    // ── 忙闸门 / 委派：/init 直达子会话、streaming 时按策略委派或拒绝 ──
+    // ── 忙闸门：/init 回主会话（宿主仅并行刷新索引）、streaming 时按策略委派或拒绝 ──
     if (!(await this.handleBusyGate({
       trimmed, hasContexts, contexts, images, files, imageCaptions,
       internal, hidden, options, laneBusy, claimLane,
@@ -10517,9 +10498,11 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
-   * Phase: busy gate. The `/init` product exception dispatches straight to a child;
-   * a streaming/lane-busy turn is delegated, refused, or dropped per policy.
-   * Returns false when sendPrompt must return false without running a turn.
+   * Phase: busy gate. `/init` follows the same route as every other slash command —
+   * it reaches the main session, which plans and delegates the concrete work; the
+   * host only triggers its internal index refresh in parallel. A streaming/lane-busy
+   * turn is delegated, refused, or dropped per policy. Returns false when sendPrompt
+   * must return false without running a turn.
    */
   private async handleBusyGate(input: {
     trimmed: string; hasContexts: boolean; contexts?: ContextRefUi[];
@@ -10530,50 +10513,24 @@ export class ChatPanel implements vscode.Disposable {
   }): Promise<boolean> {
     const { trimmed, hasContexts, contexts, images, files, imageCaptions, internal, hidden, options, laneBusy, claimLane } = input;
     const gateState = this.store.getState();
-    // ── `/init` 产品例外：宿主直接委派 ──────────────────────────────
-    // 其它 slash 命令（含 /compress 与自定义命令）继续走下面的通用规则：
-    // 主会话内展开、忙时拒绝。唯独 `/init` 的 CLI 实现会用 fs 写工作区并回交
-    // 一段依赖工具的分析 prompt，而主会话没有读写/执行工具 —— 留在主会话
-    // 只会写出空文件再 tool-not-found。故宿主在这里先识别、直接委派给有完整
-    // 工具面的子会话：
-    //  - 不把 `/init` 原文发给主 CLI（避免它先写空文件再在主会话失败）；
-    //  - 不压 pendingDelegatedUserTurns（原文回灌会再次触发主会话同款失败）；
-    //  - task 用展开意图（子会话的 buildTaskPrompt 会包散文，裸 token 不会被
-    //    当成 slash 命令，见 INIT_DELEGATE_TASK 注释）。
-    // idle 与 streaming 都委派：忙时不能被通用 slash 早退静默吞掉。
+    // ── `/init`：命令归主会话，宿主只并行刷新索引 ───────────────────
+    // 路由原则：所有 slash 命令（含 `/init`）先交给主会话，由主会话规划并把
+    // 具体操作委派给子会话。宿主不得把 `/init` 劫持成预置任务的子会话：
+    // prompts/system-prompt.md 已写明 `/init` 的委派指引与推荐任务书，主会话
+    // 据此自行规划、派发「分析仓库 + 产出/更新项目记忆文件」的子会话。
+    // 这里只做宿主内部服务的触发：识别到可提交的 `/init` 时 fire-and-forget
+    // 刷新 .iflow/index/ —— 不阻塞、不代替主会话的规划；命令本身继续走下面
+    // 的通用规则回到主会话（idle 直接进 prompt，忙时按既有策略拒绝）。
+    // 回放 / 历史同步 / streaming 时该轮命令不会提交，故也不刷新索引。
     const initInvocation = !internal && !hidden ? parseInitCommand(trimmed) : null;
-    if (initInvocation) {
-      if (gateState.replaying || this.historySyncBusy) {
-        this.store.sendToast(
-          "warning",
-          vscode.l10n.t("主会话正在生成，命令请本轮结束后重发"),
-        );
-        return false;
-      }
-      const initContextBlock = hasContexts
-        ? assembleContextSections(contexts!, (c) => this.contextSectionTitleEn(c))
-        : "";
-      const task = [
-        initContextBlock,
-        INIT_DELEGATE_TASK,
-        `Original user input: ${initInvocation.raw}`,
-      ]
-        .filter(Boolean)
-        .join("\n\n");
-      const title = normalizeSuperTitle(trimmed.split("\n")[0] ?? "") || "/init";
-      const manager = await this.ensureSuperAgentForDispatch();
-      if (!manager) return false;
-      manager.spawn({ title, task });
-      // 阶段一并行产出：委派子会话照旧，宿主侧同时生成 .iflow/index/。
-      // fire-and-forget —— 服务失败只记日志，绝不阻塞/回滚已派发的委派。
+    if (
+      initInvocation &&
+      !gateState.replaying &&
+      !this.historySyncBusy &&
+      gateState.status !== "streaming" &&
+      !laneBusy
+    ) {
       this.generateInitIndex();
-      if (gateState.status === "streaming" || laneBusy) {
-        this.store.sendToast(
-          "info",
-          vscode.l10n.t("主会话正在生成，已把这条消息派发为超流体「{0}」", title),
-        );
-      }
-      return false;
     }
     if (gateState.status === "streaming" || laneBusy) {
       if (gateState.replaying || this.historySyncBusy) {
