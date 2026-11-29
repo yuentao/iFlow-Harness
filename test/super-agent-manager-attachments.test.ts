@@ -4,9 +4,10 @@ import { describe, it, expect, afterAll, beforeAll, vi } from "vitest";
 // 单个用例可能跑十几秒。按文件放宽超时，不动全局 testTimeout。
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { removeTempDir } from "./helpers/temp-dir";
 import {
   SuperAgentManager,
   capTail,
@@ -386,16 +387,12 @@ async function until(predicate: () => boolean, timeoutMs = 15_000): Promise<void
   throw new Error("condition not met in time");
 }
 
-afterAll(() => {
+afterAll(async () => {
   setSuperWorktreeRootForTests(null);
-  for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-  // worktree 临时根里的目录可能刚被 git / 子进程退出、句柄尚未释放，Windows 上
-  // 会 EPERM；逐个尽力删，删不净的留给系统临时目录回收，不让 afterAll 变红。
-  try {
-    rmSync(testWorktreeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  } catch {
-    // 残留不影响断言。
-  }
+  // 临时树里的 git 子进程可能刚退出、句柄尚未释放（Windows 上 EPERM），
+  // 统一走有界重试 + 只读位兜底；重试耗尽仍失败会如实抛错，不静默吞。
+  for (const root of roots) await removeTempDir(root);
+  await removeTempDir(testWorktreeRoot);
 });
 
 describe("super agent · 附件", () => {

@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { removeTempDir } from "./helpers/temp-dir";
 import {
   branchHasUnmergedCommits,
   commitWorktree,
@@ -147,17 +148,13 @@ function readText(file: string): string {
   return readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 }
 
-afterAll(() => {
+afterAll(async () => {
   setSuperWorktreeRootForTests(null);
   for (const parent of linkParents) removeLinkedRoot(parent);
-  for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-  // worktree 临时根里的目录可能句柄尚未释放，Windows 上删不净是已知的瞬时现象；
-  // 尽力删，失败留给系统临时目录回收，不让 afterAll 变红。
-  try {
-    rmSync(testWorktreeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  } catch {
-    // 残留不影响断言。
-  }
+  // 临时树里的 git 子进程可能刚退出、句柄尚未释放（Windows 上 EPERM），
+  // 统一走有界重试 + 只读位兜底；重试耗尽仍失败会如实抛错，不静默吞。
+  for (const root of roots) await removeTempDir(root);
+  await removeTempDir(testWorktreeRoot);
 });
 
 describe("worktree · 测试根隔离（守卫）", () => {
