@@ -36,9 +36,8 @@ import {
   type OpenAiCompatCredentials,
 } from "../acp/auth.js";
 import { readCliSettings, type CliSettingsShape } from "../acp/models-query.js";
-import { streamChatCompletion } from "../acp/complete.js";
+import { createInternalCompletion } from "../acp/internal-completion.js";
 import {
-  createDirectCompletion,
   createVscodeIndexFs,
   runIndexGeneration,
 } from "../memory/init-index.js";
@@ -4597,7 +4596,12 @@ export class ChatPanel implements vscode.Disposable {
       return null;
     }
     const panel = this;
-    const result = await streamChatCompletion(endpoint, model, text, {
+    // Every internal pure-text task shares this factory: shape #1 asks the
+    // gateway to skip reasoning, with a process-wide per endpoint+model latch
+    // so later call sites pay exactly one request. Default salvage stays off
+    // (prose tasks must not promote JSON fragments from the thinking channel).
+    const complete = createInternalCompletion(endpoint, model);
+    const result = await complete(text, {
       timeoutMs,
       idleMs,
       signal: {
@@ -4649,7 +4653,12 @@ export class ChatPanel implements vscode.Disposable {
         readActiveEndpoint();
       if (this.disposed) return;
       const model = this.store.getState().currentModelId || endpoint?.modelName || "";
-      const complete = endpoint && model ? createDirectCompletion(endpoint, model) : null;
+      // Index enrichment expects a structured envelope, so it is the one
+      // internal task that opts into reasoning salvage. Zero-diff/static-first
+      // semantics stay in runIndexGeneration — only the transport changes.
+      const complete = endpoint && model
+        ? createInternalCompletion(endpoint, model, { salvageFromReasoning: true })
+        : null;
       const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
       const result = await runIndexGeneration({
         workspaceRoot,

@@ -51,6 +51,7 @@ const completionMock = vi.hoisted(() => {
       timeoutMs: number;
       idleMs: number;
       signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void };
+      extraBody?: Record<string, unknown>;
     }>;
     next: () => Promise<CompletionResult>;
   } = { calls: [], next: () => Promise.resolve({ text: "", reason: "failed" }) };
@@ -64,9 +65,10 @@ const completionMock = vi.hoisted(() => {
         timeoutMs: number;
         idleMs: number;
         signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void };
+        extraBody?: Record<string, unknown>;
       },
     ) => {
-      state.calls.push({ model, prompt, timeoutMs: opts.timeoutMs, idleMs: opts.idleMs, signal: opts.signal });
+      state.calls.push({ model, prompt, timeoutMs: opts.timeoutMs, idleMs: opts.idleMs, signal: opts.signal, extraBody: opts.extraBody });
       const pending = state.next();
       // Mirror the real module: an onAbort hook receives a synchronous
       // settle-canceller, so a user cancel releases the panel lane at once.
@@ -1260,5 +1262,70 @@ describe("ChatPanel L2 语义合并 (suggestMemoryMerges)", () => {
     const warns = internals(panel).log.lines.filter((line) => line.level === "warn");
     expect(warns.some((line) => line.message.includes("第 1/3 批"))).toBe(true);
     expect(warns.some((line) => line.message.includes("1/3 批调用失败"))).toBe(true);
+  });
+});
+
+// --- shared disable-thinking capability at every internal call site -----------
+
+describe("internal call sites share the disable-thinking capability", () => {
+  type CallSiteInternals = {
+    runInternalPrompt: (text: string) => Promise<string | null>;
+    enhancePrompt: (requestId: number, text: string) => Promise<void>;
+    suggestMemoryMerges: (facts: string[]) => Promise<unknown>;
+    runKnowledgePrompt: (text: string) => Promise<string | null>;
+    generateAsset: (
+      requestId: number,
+      kind: "command" | "agent" | "skill",
+      name: string,
+      requirement: string,
+    ) => Promise<void>;
+  };
+  const sites = (panel: ChatPanel) => panel as unknown as CallSiteInternals;
+
+  let panel: ChatPanel;
+  let storageDir: string;
+
+  beforeEach(async () => {
+    completionMock.state.calls = [];
+    queueCompletion({ text: "", reason: "failed" });
+    storageDir = await mkdtemp(path.join(os.tmpdir(), "iflow-disable-thinking-sites-"));
+    panel = makePanel(storageDir).panel;
+  });
+
+  afterEach(async () => {
+    await panel.dispose();
+    await rm(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+
+  const expectThinkingDisabled = () => {
+    expect(completionMock.state.calls.length).toBeGreaterThan(0);
+    for (const call of completionMock.state.calls) {
+      expect(call.extraBody).toEqual({ thinking: { type: "disabled" } });
+    }
+  };
+
+  it("runInternalPrompt (enhance / title / followup / memory extract / metadata leaf)", async () => {
+    await sites(panel).runInternalPrompt("rewrite this");
+    expectThinkingDisabled();
+  });
+
+  it("enhancePrompt", async () => {
+    await sites(panel).enhancePrompt(1, "帮我写一个周报模板");
+    expectThinkingDisabled();
+  });
+
+  it("suggestMemoryMerges (L2 curation)", async () => {
+    await sites(panel).suggestMemoryMerges(["回答使用中文", "回复统一中文"]);
+    expectThinkingDisabled();
+  });
+
+  it("runKnowledgePrompt (knowledge index refresh)", async () => {
+    await sites(panel).runKnowledgePrompt("summarise the project");
+    expectThinkingDisabled();
+  });
+
+  it("generateAsset (draft)", async () => {
+    await sites(panel).generateAsset(7, "command", "deploy", "发布到生产环境");
+    expectThinkingDisabled();
   });
 });
