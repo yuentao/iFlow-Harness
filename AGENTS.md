@@ -132,7 +132,7 @@ CI（`.github/workflows/ci.yml`，仅 `release` 分支 push/PR，ubuntu/windows/
 ## 6. 证据缺口
 
 - **根目录原有的 AGENTS.md 在工作区中不存在**（`git ls-files` 与目录列表均无记录），因此本次为**新建**而非覆盖；任务背景提到的「已有用户偏好记忆条目」实际来自会话上下文中注入的全局记忆清单（`~/.iflow/AGENTS.md`）。已逐条核对：其中项目特定的设置持久化纪律与代码完全吻合（见 §5.4），予以保留并强化；其余为跨项目用户偏好/环境事实，原样保留于 §7。
-- `vendor/iflow-fork` 快照与 `vendor/iflow-cli` 产物均被 gitignore，未逐项读取其内容；vendor 相关结论来自 `scripts/vendor-cli.mjs`、`esbuild.mjs`、README 与 `.gitignore` 行为。
+- `vendor/iflow-fork` 快照**已进 git**（`git ls-files vendor` 可见其文件，`.gitignore:11-12` 用 `!vendor/iflow-fork/` 显式反忽略），未逐项读取其内容；`vendor/iflow-cli`/`vendor/os-notify`/`vendor/iflow-defaults` 被 `.gitignore:10` 的 `vendor/*` 忽略、为生成产物。vendor 相关结论来自 `scripts/vendor-cli.mjs`、`esbuild.mjs`、README 与 `.gitignore` 行为。
 - `webview/tsconfig.json`、`webview/vite.config.ts` 未逐行读取；webview 用 `Bundler` resolution、noEmit 的结论来自 `tsconfig.test.json`、`knip.json`、README 与 `npm run typecheck:webview` 脚本名。
 - `.iflow/knowledge/index.md` 的「常用命令」节对 `typecheck`/`build` 的描述与 `package.json` 有漂移（漏 `typecheck:test`、漏 `l10n:check`），本文件一律以 `package.json` 为准，未采用索引里的旧描述。
 - 本次未执行 `npm test` / `npm run typecheck` / `npm run build` 全套（纯文档任务，自查方式为逐条核对 `package.json` scripts 与文件路径）；命令真实性通过 `package.json` 全文与 `npm run` 脚本列表核验，不声称「全部跑通」。测试数量未写死，以实际输出为准。
