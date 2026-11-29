@@ -25,7 +25,9 @@ import {
   estimateEntryTokens,
   estimateManifestTokens,
   checkTokenBudget,
-  evaluateIndexOutputBudget,
+  evaluateRootIndexBudget,
+  evaluateCardOutputBudget,
+  groupEntriesByTopDir,
   parseManifest,
   migrateManifest,
   serializeManifest,
@@ -241,16 +243,44 @@ describe("init-index token budget", () => {
   });
 
   it("enforces boundary values inclusively (estimate <= limit)", () => {
-    const limit = INDEX_TOKEN_BUDGETS.indexOutput;
-    expect(checkTokenBudget("indexOutput", limit).withinBudget).toBe(true);
-    expect(checkTokenBudget("indexOutput", limit + 1).withinBudget).toBe(false);
+    const limit = INDEX_TOKEN_BUDGETS.rootIndex;
+    expect(checkTokenBudget("rootIndex", limit).withinBudget).toBe(true);
+    expect(checkTokenBudget("rootIndex", limit + 1).withinBudget).toBe(false);
     expect(checkTokenBudget("scanRead", "hello").limit).toBe(20_000);
+    // Design §7: four semantic budgets, no "sum of all cards" budget.
+    expect(INDEX_TOKEN_BUDGETS.llmWrite).toBe(8_000);
+    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeGreaterThanOrEqual(800);
+    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeLessThanOrEqual(1_200);
+    expect(limit).toBeGreaterThanOrEqual(8_000);
+    expect(limit).toBeLessThanOrEqual(12_000);
+    expect(INDEX_TOKEN_BUDGETS.enrichmentTotal).toBe(12_000);
   });
 
-  it("computes entry/index token estimates and checks the index cap", () => {
+  it("computes entry/index token estimates and checks the root/card caps", () => {
     expect(estimateEntryTokens({ id: "a", path: "a", hash: "h" })).toBeGreaterThan(0);
     expect(estimateManifestTokens(sampleManifest())).toBeGreaterThan(0);
-    expect(evaluateIndexOutputBudget(sampleManifest()).kind).toBe("indexOutput");
-    expect(evaluateIndexOutputBudget(sampleManifest()).withinBudget).toBe(true);
+    expect(evaluateRootIndexBudget(sampleManifest()).kind).toBe("rootIndex");
+    expect(evaluateRootIndexBudget(sampleManifest()).withinBudget).toBe(true);
+    expect(evaluateCardOutputBudget("# 卡片\n正文", () => 5).estimate).toBe(5);
+  });
+});
+
+describe("init-index root grouping (deterministic degradation)", () => {
+  it("groups entries by top-level directory, sorted and deduplicated", () => {
+    const entries: InitIndexEntry[] = [
+      { id: "src/b.ts", path: "src/b.ts", hash: "h2" },
+      { id: "docs/a.md", path: "docs/a.md", hash: "h1" },
+      { id: "src/a.ts", path: "src/a.ts", hash: "h3" },
+      { id: "src/a.ts", path: "src/a.ts", hash: "h3" },
+      { id: "readme.md", path: "readme.md", hash: "h0" },
+    ];
+    const groups = groupEntriesByTopDir(entries);
+    expect(groups).toEqual([
+      { dir: "(root)", paths: ["readme.md"] },
+      { dir: "docs", paths: ["docs/a.md"] },
+      { dir: "src", paths: ["src/a.ts", "src/b.ts"] },
+    ]);
+    // Input order and duplicates cannot change the result.
+    expect(groupEntriesByTopDir([...entries].reverse())).toEqual(groups);
   });
 });

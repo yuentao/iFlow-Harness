@@ -20,12 +20,14 @@ import {
   INDEX_TOKEN_BUDGETS,
   INIT_INDEX_SCHEMA_VERSION,
   type BudgetCheck,
+  type IndexBudgetExceeded,
   type InitIndexEntry,
   type InitIndexManifest,
   type Tokenizer,
   checkManagedPointers,
   diffIndexEntries,
   estimateIndexTokens,
+  groupEntriesByTopDir,
   hashContent,
   hasIndexChanges,
   makeModuleId,
@@ -72,19 +74,23 @@ export const VSCODE_INDEX_EXCLUDE = "**/{node_modules,.git,.iflow,dist,vendor,co
 
 const BINARY_EXT = /\.(?:png|jpe?g|gif|bmp|ico|webp|avif|pdf|zip|gz|tgz|tar|7z|rar|exe|dll|so|dylib|wasm|mp3|mp4|mov|avi|woff2?|ttf|otf|eot|class|pyc|db|sqlite3?)$/i;
 const MAX_UNKNOWN_KEYS = 2;
+/** Per-card hard character cap (DoS guard only — NOT a token budget). */
 const MAX_CARD_CHARS = 50_000;
-const MAX_TOTAL_CARD_CHARS = 300_000;
 
-/** Enrichment batching (arbitrary project sizes). A batch is cut as soon as
- * EITHER ceiling is reached; both are inclusive. The outline cap keeps a
- * single huge source file from monopolising a request. */
-export const ENRICH_BATCH_MAX_CHARS = 12_000;
-export const ENRICH_BATCH_MAX_FILES = 8;
+/**
+ * Enrichment batching (arbitrary project sizes). A batch is cut when ANY of
+ * three ceilings is reached: model-output estimate (8K, design §7), input
+ * `excerpts` characters (24K) or file count (16). All are inclusive. The
+ * outline cap keeps a single huge source file from monopolising a request.
+ */
+export const ENRICH_BATCH_MAX_CHARS = 24_000;
+export const ENRICH_BATCH_MAX_FILES = 16;
+export const ENRICH_BATCH_MAX_OUTPUT_TOKENS = INDEX_TOKEN_BUDGETS.llmWrite;
 export const ENRICH_FILE_OUTLINE_CHARS = 1_500;
 export const ENRICH_OUTLINE_HEAD_LINES = 60;
-/** Default two requests in flight; three is a hard ceiling. */
-export const ENRICH_DEFAULT_CONCURRENCY = 2;
-export const ENRICH_MAX_CONCURRENCY = 3;
+/** Default three requests in flight; four is a hard ceiling. */
+export const ENRICH_DEFAULT_CONCURRENCY = 3;
+export const ENRICH_MAX_CONCURRENCY = 4;
 
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -143,23 +149,31 @@ export interface IndexGenerationOptions {
   maxExcerptChars?: number;
   maxTotalExcerptChars?: number;
   /**
-   * Override the `indexOutput` token ceiling. This is a SOFT limit (design §7
-   * calls it a suggested upper bound): exceeding it degrades the whole index
-   * to the static skeleton plus an `incomplete` marker — it never silently
-   * truncates LLM content.
+   * Override the ROOT INDEX injection budget (design §7: 8K–12K). Exceeding
+   * it degrades the root to deterministic top-level grouping — it never
+   * silently truncates model text and never flags the whole repo incomplete.
+   * The panel passes `initIndex.tokenBudget` here.
    */
   indexOutputBudget?: number;
+  /**
+   * Override the single-card budget (default `INDEX_TOKEN_BUDGETS.cardOutput`).
+   * A card over this ceiling is replaced by its static skeleton and only that
+   * file is marked incomplete.
+   */
+  cardOutputBudget?: number;
   /** Treat an incremental run as a full rebuild. */
   forceFull?: boolean;
-  /** Max files in one enrichment batch (default 8, any positive integer). */
+  /** Max files in one enrichment batch (default 16, any positive integer). */
   enrichBatchFiles?: number;
-  /** Max `{{excerpts}}` characters in one batch (default 12000). */
+  /** Max `{{excerpts}}` characters in one batch (default 24000). */
   enrichBatchChars?: number;
+  /** Max estimated output tokens in one batch (default 8000, design §7). */
+  enrichBatchOutputTokens?: number;
   /** Max characters of a single file outline (default 1500). */
   enrichOutlineChars?: number;
   /** Number of leading source lines kept in a file outline (default 60). */
   enrichHeadLines?: number;
-  /** Requests in flight (default 2, hard ceiling 3). */
+  /** Requests in flight (default 3, hard ceiling 4). */
   enrichConcurrency?: number;
   /** Global output-token budget accumulated across ALL batches. Once the
    * accepted card text crosses this ceiling, no further batch is dispatched
@@ -204,9 +218,23 @@ export interface IndexGenerationResult {
   files: string[];
   degraded: boolean;
   degradationReason: string | null;
-  /** Estimated token count of the index text actually written to disk (the
-   * final assembled index, including the static fallback when over budget). */
+  /**
+   * Estimated tokens of the ROOT index actually written to disk — the amount
+   * injected into model context. Cards are loaded on demand and excluded, so
+   * this number is small and cross-round comparable. Alias of `rootTokens`.
+   */
   tokens: number;
+  /** Root index injection tokens (same value as `tokens`). */
+  rootTokens: number;
+  /** Sum of ALL on-disk card tokens. INFORMATIONAL ONLY — never a budget
+   * criterion: cards are lazy-loaded and a large repo legitimately has a very
+   * large total without being incomplete. */
+  cardTokensTotal: number;
+  /** Accepted model output tokens accumulated across all batches. */
+  batchOutputTokens: number;
+  /** Per-item budget overruns and the deterministic action taken for each. */
+  budgetExceeded: IndexBudgetExceeded[];
+  /** Budget check for the root index against `rootIndex` (or its override). */
   budget: BudgetCheck;
   calls: number;
   /** Fraction of files reused from the previous manifest (0 for a full run).
@@ -227,7 +255,8 @@ export interface IndexGenerationResult {
   /** Total wall-clock milliseconds of the enrichment phase. */
   enrichmentDurationMs: number;
   /** Source files left with a static card because their batch failed, timed
-   * out, was budget-skipped, or returned an empty card. */
+   * out, was budget-skipped, returned an empty card, or whose card exceeded
+   * the per-card token budget. */
   staticRetainedFiles: string[];
 }
 
@@ -242,6 +271,8 @@ export interface EnrichmentBatch {
   excerpts: string;
   /** `excerpts.length` — the exact character charge against the batch cap. */
   chars: number;
+  /** Heuristic estimate of this batch's output tokens (the 8K third cap). */
+  estimatedOutputTokens: number;
 }
 
 /** Production filesystem adapter. Every workspace write goes through
@@ -559,7 +590,13 @@ function renderStaticCard(module: ModuleView): string {
   return `${lines.join("\n")}\n`;
 }
 
-function renderStaticRoot(modules: readonly ModuleView[]): string {
+/** Workspace-relative path of a top-level directory's group pointer file. */
+export function rootGroupIndexPath(dir: string): string {
+  return `${INDEX_DIR}/groups/${makeModuleId(dir)}.md`;
+}
+
+/** Flat (one pointer per module) root index. */
+function renderFlatStaticRoot(modules: readonly ModuleView[]): string {
   const lines = [
     "# 项目索引",
     "",
@@ -574,6 +611,74 @@ function renderStaticRoot(modules: readonly ModuleView[]): string {
     lines.push("");
   }
   return `${lines.join("\n").trimEnd()}\n`;
+}
+
+interface StaticRootRender {
+  /** `root.md` bytes — within budget whenever grouping is possible. */
+  root: string;
+  /** Extra group pointer files, non-empty only in grouped mode. */
+  groupFiles: Map<string, string>;
+  /** True when the flat root exceeded the budget and was grouped. */
+  grouped: boolean;
+}
+
+/**
+ * Render the root index within `budget`. A flat list is preferred while it
+ * fits; once it would exceed the root budget, switch to deterministic
+ * top-level grouping: the root lists only directories + counts + one pointer
+ * per group file, and each group file lists its module-card pointers. Every
+ * card stays reachable through exactly one group, and identical inputs yield
+ * byte-identical files (sorted groups + sorted paths, code-point order).
+ */
+function renderStaticRoot(
+  modules: readonly ModuleView[],
+  tokenizer: Tokenizer | undefined,
+  budget: number,
+): StaticRootRender {
+  const flat = renderFlatStaticRoot(modules);
+  if (estimateIndexTokens(flat, tokenizer) <= budget) {
+    return { root: flat, groupFiles: new Map(), grouped: false };
+  }
+  const entries: InitIndexEntry[] = modules.map((module) => ({
+    id: module.id,
+    path: module.path,
+    hash: module.hash,
+  }));
+  const groups = groupEntriesByTopDir(entries);
+  const groupFiles = new Map<string, string>();
+  const lines = [
+    "# 项目索引",
+    "",
+    `- 模块数: ${modules.length}`,
+    `- 分组数: ${groups.length}`,
+    "",
+    "> 根索引超出 token 预算，已按顶层目录分组；所有模块指针经分组文件可达。",
+    "",
+    "## 分组",
+    "",
+  ];
+  for (const group of groups) {
+    const rel = rootGroupIndexPath(group.dir);
+    lines.push(`- ${group.dir} — ${group.paths.length} 个模块`);
+    lines.push(`@${rel}`);
+    lines.push("");
+    const body = [
+      `# 分组 ${group.dir}`,
+      "",
+      `- 模块数: ${group.paths.length}`,
+      "",
+      "## 模块",
+      "",
+    ];
+    for (const path of group.paths) {
+      const id = makeModuleId(path);
+      body.push(`- ${path}`);
+      body.push(`@${cardIndexPath(id)}`);
+      body.push("");
+    }
+    groupFiles.set(rel, `${body.join("\n").trimEnd()}\n`);
+  }
+  return { root: `${lines.join("\n").trimEnd()}\n`, groupFiles, grouped: true };
 }
 
 function renderStaticSymbols(symbols: readonly ExtractedSymbol[]): string {
@@ -637,21 +742,24 @@ export function buildEnrichmentOutline(
 
 /**
  * Partition files into enrichment batches. Ordering is code-point sorted by
- * repo-relative path and a batch closes as soon as EITHER the excerpt
- * character cap OR the file-count cap is reached. Same input → same batches,
- * independent of completion timing or map insertion order.
+ * repo-relative path and a batch closes as soon as ANY of the three ceilings
+ * is reached: estimated output tokens (8K), excerpt characters (24K) or file
+ * count (16). Same input → same batches, independent of completion timing or
+ * map insertion order.
  */
 export function partitionEnrichmentBatches(
   docs: readonly { rel: string; text: string }[],
   opts: {
     maxChars?: number;
     maxFiles?: number;
+    maxOutputTokens?: number;
     outlineChars?: number;
     headLines?: number;
   } = {},
 ): EnrichmentBatch[] {
   const maxChars = Math.max(1, opts.maxChars ?? ENRICH_BATCH_MAX_CHARS);
   const maxFiles = Math.max(1, opts.maxFiles ?? ENRICH_BATCH_MAX_FILES);
+  const maxOutputTokens = Math.max(1, opts.maxOutputTokens ?? ENRICH_BATCH_MAX_OUTPUT_TOKENS);
   const outlineChars = Math.max(1, opts.outlineChars ?? ENRICH_FILE_OUTLINE_CHARS);
   const headLines = Math.max(1, opts.headLines ?? ENRICH_OUTLINE_HEAD_LINES);
   const sorted = [...docs].sort((a, b) => cmp(a.rel, b.rel));
@@ -659,21 +767,39 @@ export function partitionEnrichmentBatches(
   let files: string[] = [];
   let chunks: string[] = [];
   let chars = 0;
+  let outputTokens = 0;
   const flush = (): void => {
     if (files.length === 0) return;
     const excerpts = chunks.join("\n\n");
-    batches.push({ index: batches.length + 1, files, excerpts, chars: excerpts.length });
+    batches.push({
+      index: batches.length + 1,
+      files,
+      excerpts,
+      chars: excerpts.length,
+      estimatedOutputTokens: outputTokens,
+    });
     files = [];
     chunks = [];
     chars = 0;
+    outputTokens = 0;
   };
   for (const doc of sorted) {
     const outline = buildEnrichmentOutline(doc, outlineChars, headLines);
     const extra = chunks.length === 0 ? outline.length : outline.length + 2;
-    if (files.length >= maxFiles || chars + extra > maxChars) flush();
+    // A model card is expected to restate the outline facts; its heuristic
+    // token count is a deterministic proxy for the per-batch output ceiling.
+    const outlineTokens = estimateIndexTokens(outline);
+    if (
+      files.length >= maxFiles ||
+      chars + extra > maxChars ||
+      outputTokens + outlineTokens > maxOutputTokens
+    ) {
+      flush();
+    }
     files.push(doc.rel);
     chunks.push(outline);
     chars += chunks.length === 1 ? outline.length : outline.length + 2;
+    outputTokens += estimateIndexTokens(outline);
   }
   flush();
   return batches;
@@ -703,6 +829,14 @@ function summarizeChanges(added: readonly string[], changed: readonly string[], 
 // Envelope parsing (strict)
 // ---------------------------------------------------------------------------
 
+/** A card whose model output exceeded the per-card token budget. */
+export interface OverBudgetCard {
+  /** Workspace-relative card path under `.iflow/index/`. */
+  path: string;
+  /** Estimated tokens of the rejected card. */
+  estimate: number;
+}
+
 export interface ParsedIndexEnvelope {
   root: string | null;
   cards: Map<string, string>;
@@ -710,6 +844,8 @@ export interface ParsedIndexEnvelope {
    * The caller falls those files back to the static skeleton and marks the
    * generation incomplete (design §6: empty content must never be written). */
   emptyCards: string[];
+  /** Cards dropped solely for exceeding the per-card token budget. */
+  overBudgetCards: OverBudgetCard[];
   removePaths: string[];
   symbols: string | null;
   deps: string | null;
@@ -769,18 +905,24 @@ function stripJsonFence(raw: string): string {
   return (fenced?.[1] ?? text).trim();
 }
 
-/** Read a card array into a path→content map. Empty/whitespace-only card
- * content is dropped and its path recorded in `emptyCards` so the caller can
- * fall back to the static skeleton for that file instead of writing a blank
- * card (F2). A malformed array/row still rejects the whole envelope. */
+/**
+ * Read a card array into path→content maps. Empty/whitespace-only content is
+ * dropped into `empty`, and content over the per-card token budget into
+ * `overBudget` — in BOTH cases only that file falls back to its static card.
+ * A malformed array/row still rejects the whole envelope (contract violation).
+ * There is intentionally NO "sum of all cards" rejection: cards are lazy
+ * loaded and a large repo has a legitimately large on-disk total.
+ */
 function readCardArray(
   value: unknown,
   mode: IndexMode,
-): { cards: Map<string, string>; empty: string[] } | null {
+  cardTokenLimit: number,
+  tokenizer?: Tokenizer,
+): { cards: Map<string, string>; empty: string[]; overBudget: OverBudgetCard[] } | null {
   if (!Array.isArray(value)) return null;
   const cards = new Map<string, string>();
   const empty: string[] = [];
-  let total = 0;
+  const overBudget: OverBudgetCard[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const row = item as Record<string, unknown>;
@@ -791,12 +933,15 @@ function readCardArray(
       empty.push(rel);
       continue;
     }
-    total += row.content.length;
-    if (total > MAX_TOTAL_CARD_CHARS) return null;
+    const cardTokens = estimateIndexTokens(row.content, tokenizer);
+    if (cardTokens > cardTokenLimit) {
+      overBudget.push({ path: rel, estimate: cardTokens });
+      continue;
+    }
     if (mode === "full" && cards.has(rel)) return null;
     cards.set(rel, row.content);
   }
-  return { cards, empty };
+  return { cards, empty, overBudget };
 }
 
 function readOptionalText(value: unknown): string | null | undefined {
@@ -806,7 +951,13 @@ function readOptionalText(value: unknown): string | null | undefined {
   return value;
 }
 
-export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseResult {
+export function parseIndexEnvelope(
+  raw: string,
+  mode: IndexMode,
+  budget: { cardTokenLimit?: number; tokenizer?: Tokenizer } = {},
+): EnvelopeParseResult {
+  const cardTokenLimit = Math.max(0, budget.cardTokenLimit ?? INDEX_TOKEN_BUDGETS.cardOutput);
+  const tokenizer = budget.tokenizer;
   let parsed: unknown;
   try {
     parsed = JSON.parse(stripJsonFence(raw));
@@ -828,6 +979,7 @@ export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseR
     root: null,
     cards: new Map(),
     emptyCards: [],
+    overBudgetCards: [],
     removePaths: [],
     symbols: null,
     deps: null,
@@ -839,13 +991,14 @@ export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseR
     if (typeof obj.root !== "string" || typeof obj.symbols !== "string" || typeof obj.deps !== "string") {
       return { ok: false, reason: "missing-required-fields" };
     }
-    const parsedCards = readCardArray(obj.moduleCards, mode);
+    const parsedCards = readCardArray(obj.moduleCards, mode, cardTokenLimit, tokenizer);
     if (!parsedCards) return { ok: false, reason: "invalid-moduleCards" };
     envelope.root = obj.root;
     envelope.symbols = obj.symbols;
     envelope.deps = obj.deps;
     envelope.cards = parsedCards.cards;
     envelope.emptyCards = parsedCards.empty;
+    envelope.overBudgetCards = parsedCards.overBudget;
     envelope.overrides = new Set(["root", "symbols", "deps"]);
     const incomplete = readOptionalText(obj.incomplete);
     if (incomplete === undefined && obj.incomplete !== undefined) {
@@ -856,7 +1009,7 @@ export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseR
     return { ok: true, envelope };
   }
 
-  const parsedCards = readCardArray(obj.upsertCards, mode);
+  const parsedCards = readCardArray(obj.upsertCards, mode, cardTokenLimit, tokenizer);
   if (!parsedCards) return { ok: false, reason: "invalid-upsertCards" };
   if (!Array.isArray(obj.removePaths)) return { ok: false, reason: "invalid-removePaths" };
   const removes: string[] = [];
@@ -867,6 +1020,7 @@ export function parseIndexEnvelope(raw: string, mode: IndexMode): EnvelopeParseR
   }
   envelope.cards = parsedCards.cards;
   envelope.emptyCards = parsedCards.empty;
+  envelope.overBudgetCards = parsedCards.overBudget;
   envelope.removePaths = [...new Set(removes)].sort(cmp);
   for (const key of ["root", "symbols", "deps", "incomplete"] as const) {
     const value = readOptionalText(obj[key]);
@@ -1101,6 +1255,8 @@ function assembleIndex(args: {
   useLlm: boolean;
   degraded: boolean;
   reason: string | null;
+  /** Pre-rendered root (flat or deterministically grouped). */
+  rootRender: StaticRootRender;
   /** Incremental: ids whose cards may be re-emitted. */
   upsertIds?: ReadonlySet<string>;
   /** Incremental: card paths of modules that no longer exist. */
@@ -1111,7 +1267,10 @@ function assembleIndex(args: {
   const { mode, modules, envelope, useLlm, degraded, reason } = args;
 
   files.set(INDEX_MANIFEST, args.manifest);
-  const staticRoot = renderStaticRoot(modules);
+  // Group pointer files are deterministic facts derived from the module set,
+  // so they are emitted in both full and incremental modes.
+  for (const [rel, content] of args.rootRender.groupFiles) files.set(rel, content);
+  const staticRoot = args.rootRender.root;
   const staticSymbols = renderStaticSymbols(args.symbols);
   const staticDeps = renderStaticDeps(args.edges);
 
@@ -1213,13 +1372,22 @@ export async function runIndexGeneration(input: {
     ? diff.removed.map((id) => cardIndexPath(id))
     : [];
 
+  // Budget ceilings (design §7). `indexOutputBudget` from the panel overrides
+  // ONLY the root-injection budget — never the summed on-disk card tokens.
+  const rootBudget = Math.max(0, options.indexOutputBudget ?? INDEX_TOKEN_BUDGETS.rootIndex);
+  const cardBudget = Math.max(0, options.cardOutputBudget ?? INDEX_TOKEN_BUDGETS.cardOutput);
+  const outputBudget = Math.max(0, options.enrichBatchOutputTokens ?? ENRICH_BATCH_MAX_OUTPUT_TOKENS);
+  const budgetExceeded: IndexBudgetExceeded[] = [];
+  const rootRender = renderStaticRoot(modules, tokenizer, rootBudget);
+
   // 4. Static-first safety net. Before ANY model call, every markdown file
   // that belongs to a usable index exists on disk as a static card. Missing
   // files are filled atomically; existing bytes are never clobbered, so a
   // second full run and a zero-diff incremental run stay byte-silent. The
   // manifest is committed once at the very end (step 7) with the real stats.
   const staticFiles = new Map<string, string>();
-  staticFiles.set(INDEX_ROOT_CARD, renderStaticRoot(modules));
+  staticFiles.set(INDEX_ROOT_CARD, rootRender.root);
+  for (const [rel, content] of rootRender.groupFiles) staticFiles.set(rel, content);
   staticFiles.set(`${INDEX_DIR}/symbols.md`, renderStaticSymbols(symbols));
   staticFiles.set(`${INDEX_DIR}/deps.md`, renderStaticDeps(edges));
   for (const module of modules) staticFiles.set(cardIndexPath(module.id), renderStaticCard(module));
@@ -1252,6 +1420,7 @@ export async function runIndexGeneration(input: {
     root: null,
     cards: new Map(),
     emptyCards: [],
+    overBudgetCards: [],
     removePaths: [],
     symbols: null,
     deps: null,
@@ -1261,6 +1430,8 @@ export async function runIndexGeneration(input: {
   let batches = 0;
   let successfulBatches = 0;
   let failedBatches = 0;
+  let batchOutputTokens = 0;
+  const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? INDEX_TOKEN_BUDGETS.enrichmentTotal);
   let enrichmentDurationMs = 0;
   let envelope: ParsedIndexEnvelope | null = null;
 
@@ -1281,6 +1452,7 @@ export async function runIndexGeneration(input: {
     const batchesPlan = partitionEnrichmentBatches(targetDocs, {
       maxChars: options.enrichBatchChars ?? ENRICH_BATCH_MAX_CHARS,
       maxFiles: options.enrichBatchFiles ?? ENRICH_BATCH_MAX_FILES,
+      maxOutputTokens: options.enrichBatchOutputTokens ?? ENRICH_BATCH_MAX_OUTPUT_TOKENS,
       outlineChars: options.enrichOutlineChars ?? ENRICH_FILE_OUTLINE_CHARS,
       headLines: options.enrichHeadLines ?? ENRICH_OUTLINE_HEAD_LINES,
     });
@@ -1317,18 +1489,16 @@ export async function runIndexGeneration(input: {
         report(i, "skipped", vscode.l10n.t("索引补全第 {0}/{1} 批跳过（无凭据），保留静态卡片", i + 1, batchesPlan.length));
       }
     } else {
-      const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? INDEX_TOKEN_BUDGETS.indexOutput);
       const concurrency = Math.max(
         1,
         Math.min(ENRICH_MAX_CONCURRENCY, options.enrichConcurrency ?? ENRICH_DEFAULT_CONCURRENCY),
       );
-      let budgetUsed = 0;
       let budgetStopped = false;
       let nextBatch = 0;
       const started = Date.now();
       const worker = async (): Promise<void> => {
         while (true) {
-          if (budgetStopped || budgetUsed >= budgetCeiling) break;
+          if (budgetStopped || batchOutputTokens >= budgetCeiling) break;
           const i = nextBatch++;
           const batch = batchesPlan[i];
           if (!batch) break;
@@ -1354,7 +1524,10 @@ export async function runIndexGeneration(input: {
               degrade(why);
               message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, result.reason);
             } else {
-              const parsed = parseIndexEnvelope(result.text, "incremental");
+              const parsed = parseIndexEnvelope(result.text, "incremental", {
+                cardTokenLimit: cardBudget,
+                tokenizer,
+              });
               if (!parsed.ok) {
                 status = "failed";
                 const why = vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason);
@@ -1379,15 +1552,35 @@ export async function runIndexGeneration(input: {
                     [...parsed.envelope.cards.values()].join("\n"),
                     tokenizer,
                   );
-                  if (budgetUsed + charge > budgetCeiling) {
+                  if (charge > outputBudget) {
+                    // Per-batch output overrun degrades ONLY this batch.
+                    status = "failed";
+                    const why = vscode.l10n.t("单批输出超出 token 预算：{0} > {1}，该批保留静态卡片", charge, outputBudget);
+                    errors.push(why);
+                    degrade(why);
+                    budgetExceeded.push({
+                      kind: "llmWrite",
+                      batch: i + 1,
+                      estimate: charge,
+                      limit: outputBudget,
+                      action: "batch-rejected",
+                    });
+                    message = why;
+                  } else if (batchOutputTokens + charge > budgetCeiling) {
                     status = "budget";
                     budgetStopped = true;
                     const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
                     errors.push(why);
                     degrade(why);
+                    budgetExceeded.push({
+                      kind: "enrichmentTotal",
+                      estimate: batchOutputTokens + charge,
+                      limit: budgetCeiling,
+                      action: "stopped",
+                    });
                     message = why;
                   } else {
-                    budgetUsed += charge;
+                    batchOutputTokens += charge;
                     accepted[i] = { envelope: parsed.envelope, partial: result.reason !== "complete" };
                     status = result.reason === "complete" ? "ok" : "partial";
                     message = vscode.l10n.t("索引补全第 {0}/{1} 批完成：{2} 个文件", i + 1, batchesPlan.length, batch.files.length);
@@ -1397,6 +1590,24 @@ export async function runIndexGeneration(input: {
                         const source = cardToSource.get(rel);
                         if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
                       }
+                    }
+                    if (parsed.envelope.overBudgetCards.length > 0) {
+                      for (const card of parsed.envelope.overBudgetCards) {
+                        const source = cardToSource.get(card.path);
+                        const path = source ?? card.path;
+                        if (!staticRetainedFiles.includes(path)) staticRetainedFiles.push(path);
+                        budgetExceeded.push({
+                          kind: "cardOutput",
+                          path,
+                          estimate: card.estimate,
+                          limit: cardBudget,
+                          action: "static-fallback",
+                        });
+                      }
+                      degrade(vscode.l10n.t(
+                        "单卡超出 token 预算，已回退静态骨架：{0}",
+                        parsed.envelope.overBudgetCards.map((card) => card.path).join(", "),
+                      ));
                     }
                     if (result.reason !== "complete") {
                       degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
@@ -1444,6 +1655,12 @@ export async function runIndexGeneration(input: {
         const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batchesPlan[i]!.files.length);
         errors.push(why);
         degrade(why);
+        budgetExceeded.push({
+          kind: "enrichmentTotal",
+          estimate: batchOutputTokens,
+          limit: budgetCeiling,
+          action: "stopped",
+        });
         report(i, "budget", why);
       }
       if (batchDurationsMs[i] === undefined) batchDurationsMs[i] = 0;
@@ -1476,6 +1693,7 @@ export async function runIndexGeneration(input: {
         merged.overrides.add("incomplete");
       }
       merged.emptyCards.push(...env.emptyCards);
+      merged.overBudgetCards.push(...env.overBudgetCards);
     }
     merged.removePaths = [...new Set(merged.removePaths)].sort(cmp);
     envelope = merged.cards.size > 0 || merged.overrides.size > 0 ? merged : null;
@@ -1504,10 +1722,10 @@ export async function runIndexGeneration(input: {
     stats,
   };
 
-  // 6. Assemble + enforce the index-output budget. The budget is a SOFT limit
-  // (design §7): over budget degrades to the static skeleton + incomplete —
-  // never a silent truncation of the model's text.
-  const budgetLimit = options.indexOutputBudget ?? INDEX_TOKEN_BUDGETS.indexOutput;
+  // 6. Assemble with PER-ITEM budgets (design §7). There is deliberately NO
+  // "sum of all index text" check: cards are loaded on demand, so the only
+  // text injected by default is the root index. A big repo is not incomplete
+  // merely because its on-disk cards total hundreds of thousands of tokens.
   const assemble = (
     llm: ParsedIndexEnvelope | null,
     useLlm: boolean,
@@ -1523,26 +1741,62 @@ export async function runIndexGeneration(input: {
       useLlm,
       degraded: isDegraded,
       reason,
+      rootRender,
       upsertIds,
       staleCards,
     });
-  /** Join assembled file contents; the manifest draft may be excluded while
-   * a preliminary estimate drives the budget decision. */
-  const assembledText = (built: AssembledIndex, includeManifest: boolean): string =>
-    [...built.files.entries()]
-      .filter(([rel]) => includeManifest || rel !== INDEX_MANIFEST)
-      .map(([, content]) => content)
-      .join("\n");
 
-  let assembled = assemble(envelope, envelope !== null, degraded);
-  let estimate = estimateIndexTokens(assembledText(assembled, false), tokenizer);
-  if (estimate > budgetLimit) {
-    degrade(vscode.l10n.t("索引超出 token 预算：{0} > {1}", estimate, budgetLimit));
-    envelope = null;
-    nextManifest.stats.incomplete = true;
-    assembled = assemble(null, false, true);
-    estimate = estimateIndexTokens(assembledText(assembled, false), tokenizer);
+  const assembled = assemble(envelope, envelope !== null, degraded);
+
+  // (a) Root injection budget: keep the model's root only while it fits;
+  // otherwise fall back to the deterministic grouped/flat static root.
+  let rootTokens = estimateIndexTokens(assembled.files.get(INDEX_ROOT_CARD) ?? "", tokenizer);
+  if (rootTokens > rootBudget) {
+    budgetExceeded.push({
+      kind: "rootIndex",
+      estimate: rootTokens,
+      limit: rootBudget,
+      action: "grouped",
+    });
+    if ((assembled.files.get(INDEX_ROOT_CARD) ?? "") !== rootRender.root) {
+      assembled.files.set(INDEX_ROOT_CARD, rootRender.root);
+      rootTokens = estimateIndexTokens(rootRender.root, tokenizer);
+    }
+    if (rootTokens > rootBudget) {
+      // Even the grouped root cannot fit — flag it honestly (no truncation).
+      degrade(vscode.l10n.t("索引超出 token 预算：{0} > {1}", rootTokens, rootBudget));
+    }
   }
+
+  // (b) Per-card budget: a card over the ceiling is replaced by its static
+  // skeleton and ONLY that file is flagged. The summed card total stays
+  // informational — never a reason to mark the whole index incomplete.
+  const cardPrefix = `${INDEX_DIR}/modules/`;
+  for (const [rel, content] of assembled.files) {
+    if (!rel.startsWith(cardPrefix) || !rel.endsWith(".md")) continue;
+    const tokens = estimateIndexTokens(content, tokenizer);
+    if (tokens <= cardBudget) continue;
+    const id = rel.slice(cardPrefix.length, -3);
+    const module = moduleById.get(id);
+    if (module) {
+      const staticCard = renderStaticCard(module);
+      if (content !== staticCard) assembled.files.set(rel, staticCard);
+    }
+    const path = module?.path ?? id;
+    if (!staticRetainedFiles.includes(path)) staticRetainedFiles.push(path);
+    budgetExceeded.push({
+      kind: "cardOutput",
+      path,
+      estimate: tokens,
+      limit: cardBudget,
+      action: "static-fallback",
+    });
+    degrade(vscode.l10n.t("单卡超出 token 预算：{0}（{1} > {2}），已回退静态骨架", path, tokens, cardBudget));
+  }
+
+  // Refresh after step-6 per-item degradations (root still over, over-budget
+  // cards) so the manifest and the zero-diff check see the final state.
+  nextManifest.stats.incomplete = degraded;
 
   // F1: a no-op incremental run must be byte-for-byte silent. The manifest's
   // stats (cacheHitRate/calls/tokens) are a historical record, not a reason to
@@ -1574,10 +1828,21 @@ export async function runIndexGeneration(input: {
     assembled.removes.length === 0 &&
     incompleteUnchanged;
 
-  nextManifest.stats.tokens = estimate;
+  nextManifest.stats.tokens = rootTokens;
   const manifestJson =
     zeroDiff && previousRaw ? previousRaw : reconcileManifest(previousRaw, nextManifest);
   assembled.files.set(INDEX_MANIFEST, manifestJson);
+
+  // `tokens` reports the injected root index amount (alias of `rootTokens`).
+  // Cards are on demand and excluded, so the number is small and identical
+  // across runs with unchanged input — no volatile manifest bytes involved.
+  const tokens = rootTokens;
+  const budget: BudgetCheck = {
+    kind: "rootIndex",
+    limit: rootBudget,
+    estimate: rootTokens,
+    withinBudget: rootTokens <= rootBudget,
+  };
 
   // 7. Write only what changed; delete stale cards / stale incomplete file.
   for (const [rel, content] of assembled.files) {
@@ -1632,26 +1897,15 @@ export async function runIndexGeneration(input: {
   const injected = await applyIndexPointers(workspaceRoot, memoryFiles, fs, true, fallbackName);
   written.push(...injected);
 
-  // F3: `tokens` always describes the FULL final .iflow/index/ text on disk —
-  // in both full and incremental modes. Incremental only re-emits the delta,
-  // so counting just this run's assembled files would report a tiny,
-  // cross-round incomparable number (e.g. 690 vs 4469). Read the settled set.
-  const persisted = fs.listIndexFiles ? await fs.listIndexFiles() : [];
-  const tokenRels = (persisted.length > 0 ? persisted : [...expected])
-    .filter((rel) => rel.startsWith(`${INDEX_DIR}/`))
-    .sort(cmp);
-  const persistedText = (
-    await Promise.all(
-      tokenRels.map(async (rel) => (await fs.readFile(resolveIndexPath(workspaceRoot, rel))) ?? ""),
-    )
-  ).join("\n");
-  const tokens = estimateIndexTokens(persistedText, tokenizer);
-  const budget: BudgetCheck = {
-    kind: "indexOutput",
-    limit: budgetLimit,
-    estimate: tokens,
-    withinBudget: tokens <= budgetLimit,
-  };
+  // Informational only: summed tokens of ALL on-disk module cards. This is
+  // intentionally NOT compared to any budget — cards are loaded on demand.
+  let cardTokensTotal = 0;
+  for (const module of modules) {
+    const rel = cardIndexPath(module.id);
+    const content =
+      assembled.files.get(rel) ?? (await fs.readFile(resolveIndexPath(workspaceRoot, rel)));
+    if (content !== null) cardTokensTotal += estimateIndexTokens(content, tokenizer);
+  }
 
   return {
     mode: effectiveMode,
@@ -1661,6 +1915,10 @@ export async function runIndexGeneration(input: {
     degraded,
     degradationReason: reason,
     tokens,
+    rootTokens,
+    cardTokensTotal,
+    batchOutputTokens,
+    budgetExceeded,
     budget,
     calls,
     cacheHitRate,

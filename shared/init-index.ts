@@ -26,19 +26,59 @@
 /** Current manifest schema version. Readers branch/migrate on this value. */
 export const INIT_INDEX_SCHEMA_VERSION = 1 as const;
 
-/** Budget ceilings from design §7 ("建议上限，最终值待确认"). */
+/**
+ * Token budgets for the AI-first index (design §7). These are SOFT ceilings
+ * that drive *per-item* degradation — never silent truncation of model text.
+ *
+ * The old rule "sum of ALL on-disk index text over budget → whole index
+ * incomplete" was a semantic error: cards are loaded ON DEMAND through
+ * `@`-pointers, so the text actually injected into model context is the root
+ * index plus the single card being read. A real repo (546 files, ~340K tokens
+ * of skeletons) would therefore always be flagged incomplete. There is
+ * deliberately NO "sum of all cards" budget here; `cardTokensTotal` (reported
+ * by the service) is informational only.
+ *
+ * Degradation is decided per item:
+ *  - root index over `rootIndex` → deterministic grouping/truncation (see
+ *    `groupEntriesByTopDir` and the renderer in `src/memory/init-index.ts`);
+ *  - one card over `cardOutput` → that file falls back to its static card and
+ *    ONLY that file is counted as incomplete;
+ *  - one batch's output over `llmWrite` → that batch is rejected/re-cut and
+ *    its files stay static, without polluting other batches;
+ *  - accumulated accepted cards over `enrichmentTotal` → stop dispatching.
+ */
 export const INDEX_TOKEN_BUDGETS = {
-  /** Single-generation source read budget. */
+  /** Single-generation source read/scan budget (input side, unchanged). */
   scanRead: 20_000,
-  /** LLM output budget per batch. */
+  /** Model output budget for ONE enrichment batch (design §7: 8K). */
   llmWrite: 8_000,
-  /** Index text injected into the model; aligned with the knowledge index cap. */
-  indexOutput: 12_000,
+  /** Root index injected into model context (design §7: suggested 8K–12K). */
+  rootIndex: 10_000,
+  /** A single module card (design §7: suggested 800–1200 token). */
+  cardOutput: 1_000,
+  /** Accumulated accepted card output across ALL batches (design §7: 12K). */
+  enrichmentTotal: 12_000,
   /** Fixed system-prompt/tool-schema overhead when using direct completion. */
   fixedOverhead: 0,
 } as const;
 
 export type IndexBudgetKind = keyof typeof INDEX_TOKEN_BUDGETS;
+
+/**
+ * One entry in the service's `budgetExceeded` list. Structured (no l10n text
+ * in this pure module) so callers render the message; `action` says what the
+ * host did about it. Cross-round comparable: no volatile fields.
+ */
+export interface IndexBudgetExceeded {
+  kind: "rootIndex" | "cardOutput" | "llmWrite" | "enrichmentTotal";
+  /** Repo-relative source path for a card, else undefined. */
+  path?: string;
+  /** 1-based batch number for a batch, else undefined. */
+  batch?: number;
+  estimate: number;
+  limit: number;
+  action: "grouped" | "static-fallback" | "batch-rejected" | "stopped";
+}
 
 // ---------- Manifest types (design §5) ----------
 
@@ -51,6 +91,12 @@ export interface InitIndexEntry {
 
 /** `stats` block: token count, call count, cache hit rate, degradation flag. */
 export interface InitIndexStats {
+  /**
+   * Estimated tokens of the ROOT index injected into model context (the
+   * `rootTokens` value). Cards are loaded on demand via pointers and are NOT
+   * included — a large repo therefore keeps a small, cross-round comparable
+   * number. The on-disk card total is reported separately (informational).
+   */
   tokens: number;
   calls: number;
   cacheHitRate: number;
@@ -86,6 +132,40 @@ export function normalizeRepoPath(value: string): string {
     .replace(/\/{2,}/g, "/")
     .replace(/\/+$/, "")
     .trim();
+}
+
+// ---------- Root index grouping (deterministic degradation) ----------
+
+/** One group in the root index: a top-level directory and its module paths. */
+export interface IndexRootGroup {
+  /** First path segment, or `(root)` for files directly under the repo root. */
+  dir: string;
+  /** Repo-relative module paths in this group, code-point sorted. */
+  paths: string[];
+}
+
+/**
+ * Group entries by their top-level path segment. Pure and fully deterministic:
+ * groups are sorted by directory, paths inside each group by code point, so a
+ * repeated build yields byte-identical root/group files. This is the
+ * degradation used when the flat root index exceeds `rootIndex` budget — the
+ * root then lists only directories + counts + pointers to one group file per
+ * directory, and every module card remains reachable via its group file.
+ */
+export function groupEntriesByTopDir(entries: readonly InitIndexEntry[]): IndexRootGroup[] {
+  const groups = new Map<string, string[]>();
+  for (const entry of entries) {
+    const rel = normalizeRepoPath(entry.path);
+    if (!rel) continue;
+    const slash = rel.indexOf("/");
+    const dir = slash === -1 ? "(root)" : rel.slice(0, slash);
+    const paths = groups.get(dir) ?? [];
+    paths.push(rel);
+    groups.set(dir, paths);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => cmp(a, b))
+    .map(([dir, paths]) => ({ dir, paths: [...new Set(paths)].sort(cmp) }));
 }
 
 // ---------- Stable IDs & aliases ----------
@@ -359,12 +439,17 @@ export function checkTokenBudget(
   return { kind, limit, estimate, withinBudget: estimate <= limit };
 }
 
-/** Estimate a serialized manifest and check it against the index-output cap. */
-export function evaluateIndexOutputBudget(
+/** Estimate a serialized root index and check it against the root cap. */
+export function evaluateRootIndexBudget(
   manifest: InitIndexManifest,
   tokenizer?: Tokenizer,
 ): BudgetCheck {
-  return checkTokenBudget("indexOutput", estimateManifestTokens(manifest, tokenizer));
+  return checkTokenBudget("rootIndex", estimateManifestTokens(manifest, tokenizer));
+}
+
+/** Check a single card's text against the per-card ceiling. */
+export function evaluateCardOutputBudget(text: string, tokenizer?: Tokenizer): BudgetCheck {
+  return checkTokenBudget("cardOutput", text, tokenizer);
 }
 
 // ---------- Manifest parse / validate / migrate / serialize ----------
