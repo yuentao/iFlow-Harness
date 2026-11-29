@@ -606,6 +606,61 @@ describe("worktree · 自动合并的前置检查", () => {
     expect(state.trackedPaths).toEqual([]);
   }, 30000);
 
+  it("宿主生成的 .iflow/index/ 未跟踪文件不让工作区判脏", async () => {
+    const repo = makeRepo();
+    mkdirSync(path.join(repo, ".iflow", "index"), { recursive: true });
+    writeFileSync(path.join(repo, ".iflow", "index", "code.json"), "{}\n", "utf8");
+    writeFileSync(path.join(repo, ".iflow", "index", "symbols.json"), "[]\n", "utf8");
+
+    const state = await inspectWorkingTree(repo);
+    expect(state.available).toBe(true);
+    expect(state.clean).toBe(true);
+    expect(state.dirtyCount).toBe(0);
+    expect(state.untrackedCount).toBe(0);
+    expect(state.trackedPaths).toEqual([]);
+  }, 30000);
+
+  it(".iflow/index/ 之外还有未跟踪文件时工作区仍判脏", async () => {
+    const repo = makeRepo();
+    mkdirSync(path.join(repo, ".iflow", "index"), { recursive: true });
+    writeFileSync(path.join(repo, ".iflow", "index", "code.json"), "{}\n", "utf8");
+    mkdirSync(path.join(repo, "src"), { recursive: true });
+    writeFileSync(path.join(repo, "src", "foo.ts"), "export const x = 1;\n", "utf8");
+
+    const state = await inspectWorkingTree(repo);
+    expect(state.available).toBe(true);
+    expect(state.clean).toBe(false);
+    expect(state.dirtyCount).toBe(1);
+    expect(state.untrackedCount).toBe(1);
+    expect(state.trackedPaths).toEqual([]);
+  }, 30000);
+
+  it("排除只限 .iflow/index/ 前缀，.iflow/knowledge/ 等仍算未跟踪", async () => {
+    const repo = makeRepo();
+    mkdirSync(path.join(repo, ".iflow", "knowledge"), { recursive: true });
+    writeFileSync(path.join(repo, ".iflow", "knowledge", "note.md"), "# note\n", "utf8");
+
+    const state = await inspectWorkingTree(repo);
+    expect(state.available).toBe(true);
+    expect(state.clean).toBe(false);
+    expect(state.untrackedCount).toBe(1);
+    expect(state.dirtyCount).toBe(1);
+  }, 30000);
+
+  it("已跟踪文件改动仍判脏（不受索引产物影响）", async () => {
+    const repo = makeRepo();
+    mkdirSync(path.join(repo, ".iflow", "index"), { recursive: true });
+    writeFileSync(path.join(repo, ".iflow", "index", "code.json"), "{}\n", "utf8");
+    writeFileSync(path.join(repo, "a.txt"), "edited\n", "utf8");
+
+    const state = await inspectWorkingTree(repo);
+    expect(state.available).toBe(true);
+    expect(state.clean).toBe(false);
+    expect(state.dirtyCount).toBe(1);
+    expect(state.trackedPaths).toContain("a.txt");
+    expect(state.untrackedCount).toBe(0);
+  }, 30000);
+
   it("已跟踪改动按路径列出（供与合并路径求交）", async () => {
     const repo = makeRepo();
     writeFileSync(path.join(repo, "a.txt"), "edited\n", "utf8");

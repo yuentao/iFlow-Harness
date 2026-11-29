@@ -1845,6 +1845,15 @@ export async function detectInProgress(
   return null;
 }
 
+/**
+ * 宿主生成的代码索引前缀（相对仓库根；git 的路径输出恒为正斜杠）。
+ *
+ * `.iflow/index/` 是扩展宿主写出的索引产物，不代表用户的未提交工作，不该让
+ * 工作区被判脏、进而阻断子会话分支的自动合并。判定刻意只认这一个前缀：
+ * `.iflow/knowledge/` 等其它条目依然是未跟踪文件，行为不变。
+ */
+const GENERATED_INDEX_PATH_PREFIX = ".iflow/index/";
+
 export async function inspectWorkingTree(repoRoot: string): Promise<WorkingTreeState> {
   // `git diff HEAD` 覆盖已暂存 + 未暂存的已跟踪改动（不含未跟踪文件）；
   // `--no-renames` 让重命名拆成删除 + 新增两侧，两边路径都进集合（保守）。
@@ -1855,7 +1864,11 @@ export async function inspectWorkingTree(repoRoot: string): Promise<WorkingTreeS
     const tracked = await git(repoRoot, ["diff", "--no-renames", "--name-only", "-z", "HEAD"]);
     trackedPaths = splitNul(tracked.stdout);
     const untracked = await git(repoRoot, ["ls-files", "--others", "--exclude-standard", "-z"]);
-    untrackedCount = splitNul(untracked.stdout).length;
+    // 只把宿主生成的索引产物从「脏」计数里摘掉；前缀带尾斜杠，避免误伤
+    // `.iflow/index.ts` 之类同名的用户文件。
+    untrackedCount = splitNul(untracked.stdout).filter(
+      (file) => !file.startsWith(GENERATED_INDEX_PATH_PREFIX),
+    ).length;
   } catch {
     // 连状态都拿不到 —— 保守当作不可合并。
     return {
