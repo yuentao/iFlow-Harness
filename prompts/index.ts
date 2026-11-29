@@ -4,9 +4,9 @@
  * by name and fill its `{{placeholders}}`.
  *
  * Templates are English (the model-facing language of this product). The OUTPUT
- * language is declared inside each template instead: session titles and next-step
- * chips follow the language of the user's request / conversation, and the knowledge
- * index body stays Chinese because it is injected into project memory.
+ * language is declared inside each template instead: session titles, next-step
+ * chips, and the knowledge index body follow the language of the user's request
+ * / conversation.
  *
  * The `.md` files are imported as TEXT and inlined into `dist/extension.cjs` at
  * build time (esbuild `loader: { ".md": "text" }`), so an installed extension
@@ -36,6 +36,8 @@ import followupKeys from "./followup-keys.md";
 import followupMemory from "./followup-memory.md";
 import followupNextSteps from "./followup-next-steps.md";
 import followupTitle from "./followup-title.md";
+import initIndex from "./init-index.md";
+import initIndexIncremental from "./init-index-incremental.md";
 import knowledge from "./knowledge.md";
 import knowledgeIncremental from "./knowledge-incremental.md";
 import memoryCurate from "./memory-curate.md";
@@ -62,6 +64,8 @@ const templates: Record<string, string> = {
   "followup-memory": normalize(followupMemory),
   "followup-next-steps": normalize(followupNextSteps),
   "followup-title": normalize(followupTitle),
+  "init-index": normalize(initIndex),
+  "init-index-incremental": normalize(initIndexIncremental),
   knowledge: normalize(knowledge),
   "knowledge-incremental": normalize(knowledgeIncremental),
   "memory-curate": normalize(memoryCurate),
@@ -70,6 +74,48 @@ const templates: Record<string, string> = {
   "system-prompt": normalize(systemPrompt),
   "system-prompt-child": normalize(systemPromptChild),
 };
+
+/**
+ * Whitelist of prompts whose OUTPUT is read by a human. Every one of these
+ * must write in the language of the user's request / conversation, regardless
+ * of the English prompt shell around it. This is the single source of truth
+ * for that rule; `test/prompt-language-contract.test.ts` walks this list.
+ *
+ * When you register a NEW user-visible template in `templates` above, you MUST
+ * add its name here AND give its `.md` a language clause equivalent to
+ * `USER_VISIBLE_LANGUAGE_RULE` — otherwise the contract test fails. Do not
+ * "fix" the test by widening it until an unconstrained template passes.
+ *
+ * Deliberately NOT in this whitelist — machine / input-only templates whose
+ * output is parsed or fed back into the system, never shown as prose:
+ *   - `system-prompt`, `system-prompt-child`
+ *   - `super-agent-task`
+ *   - `init-index`, `init-index-incremental`
+ *   - `knowledge`, `knowledge-incremental`
+ *   - `ask-selection`
+ *   - `model-metadata`
+ * Injected fragments (`asset-gen-contracts`, `asset-gen-nouns`,
+ * `followup-keys`, `efficiency-steady`, `efficiency-turbo`) are likewise not
+ * standalone user-visible output.
+ */
+export const USER_VISIBLE_PROMPT_TEMPLATES: readonly string[] = [
+  "followup-title",
+  "followup-next-steps",
+  "followup-memory",
+  "enhance",
+  "memory-curate",
+  "asset-gen",
+];
+
+/**
+ * The authoritative phrasing of the language rule, in the same (English)
+ * language as the templates themselves. Templates keep their own wording;
+ * this sentence is the canonical reference for reviewers and is checked by
+ * the contract test. It is NOT injected at runtime: prompt bytes stay exactly
+ * as authored so generation cannot drift.
+ */
+export const USER_VISIBLE_LANGUAGE_RULE =
+  "Write all user-visible output in the same language as the user's request or conversation, never because the surrounding prompt is English.";
 
 /** Raw template text; throws when the name is not one of the registered templates. */
 export function loadPrompt(name: string): string {

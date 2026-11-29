@@ -11,19 +11,24 @@ import { countTokens as gptCountTokens } from "gpt-tokenizer";
  *    `## iFlow Added Memories` 托管区块内的 `- ` 事实条目；代码围栏（``` 与 ~~~）内的行、
  *    `@path` 导入行、其它 `## ` 区块一律原样保留。
  *
- * 与 `src/memory/*` 的关系（shared 不能 import src，规则在此镜像一份）：
- *  - `normalizeFactText` 与 `src/memory/extract.ts` 的 `normalizeFact` 逐字一致；
- *  - 托管区块边界、`- text` 条目格式、围栏跳过逻辑对齐 `src/memory/files.ts`
- *    的 `parseFacts` 与 `src/memory/service.ts` 的 `scanBullets`；
+ * 与 `src/memory/*` 的关系（事实归一化、围栏解析、归档追加语义的统一真源是
+ * `shared/memory-format.ts`，宿主与此处都引用同一份实现）：
+ *  - `normalizeFactText` 是 `normalizeFact` 的别名，与 `src/memory/extract.ts`
+ *    的 `normalizeFact` 同一个函数；
+ *  - 托管区块边界、`- text` 条目格式与围栏跳过对齐 `src/memory/files.ts`
+ *    的 `parseFacts` 和 `src/memory/service.ts` 的 `scanBullets`；
  *  - 归档区格式对齐 `src/memory/service.ts` 的 `## Archived Memories`。
  */
 
+import {
+  advanceFence,
+  appendArchivedSection,
+  createFenceState,
+  normalizeFact,
+} from "./memory-format.js";
+
 /** 托管区块标题（与 `src/memory/files.ts` 的 MEMORY_MARKER 同值）。 */
 const MANAGED_MARKER = "## iFlow Added Memories";
-/** 归档区块标题（与 `src/memory/service.ts` 的 ARCHIVED_MARKER 同值）。 */
-const ARCHIVED_MARKER = "## Archived Memories";
-/** 围栏起始行：三反引号或三波浪号。 */
-const FENCE_LINE = /^\s*(`{3,}|~{3,})/;
 /** 二级标题（托管区块与归档区块的结束边界）。 */
 const SECTION_HEADING = /^## /;
 const MANAGED_HEADING = new RegExp(`^${MANAGED_MARKER}[ \\t]*$`);
@@ -84,19 +89,11 @@ export interface ScheduleState {
 }
 
 /**
- * 事实归一化 —— **必须与 `src/memory/extract.ts` 的 `normalizeFact` 保持逐字一致**
- * （shared 不能依赖 src，所以规则在这里镜像一份；改一处就要改另一处）。
+ * 事实归一化 —— `normalizeFact` 的别名，与 `src/memory/extract.ts` 的
+ * `normalizeFact` 是同一个函数（真源在 shared/memory-format.ts）。
  * 只用于比较/指纹，永不写回文件。
  */
-export function normalizeFactText(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/^[-*]\s+/, "")
-    .replace(/\s+/g, " ")
-    .replace(/[，。；、,.!?！？;:："'“”‘’()（）【】\[\]]/g, "")
-    .trim();
-}
+export const normalizeFactText = normalizeFact;
 
 /**
  * 事实指纹：对归一化文本做 FNV-1a 64 位哈希，输出 16 位十六进制。
@@ -143,26 +140,12 @@ export function parseManagedFacts(markdown: string): ManagedFact[] {
   const end = findSectionEnd(lines, start + 1);
 
   const facts: ManagedFact[] = [];
-  let fenceChar = "";
-  let fenceLength = 0;
-  let inFence = false;
+  const fence = createFenceState();
 
   for (let i = start + 1; i < end; i++) {
     const line = lines[i] ?? "";
-    const fence = FENCE_LINE.exec(line);
-    if (fence) {
-      const marker = fence[1] ?? "";
-      const char = marker.charAt(0);
-      if (!inFence) {
-        inFence = true;
-        fenceChar = char;
-        fenceLength = marker.length;
-      } else if (char === fenceChar && marker.length >= fenceLength) {
-        inFence = false;
-      }
-      continue;
-    }
-    if (inFence) continue;
+    if (advanceFence(fence, line)) continue;
+    if (fence.active) continue;
     // @path 导入行不是事实（即使它被写成 `- @file`）。
     if (line.trimStart().startsWith("@")) continue;
     const match = /^\s*-\s+(.*\S)\s*$/.exec(line);
@@ -339,28 +322,6 @@ export function planCuration(
     mergedFacts: counts.mergedFacts,
     archivedFacts: counts.archivedFacts,
   };
-}
-
-/** 把归档条目追加到文件末尾的 `## Archived Memories` 区块，绝不改写已有内容。 */
-function appendArchivedSection(content: string, facts: readonly string[]): string {
-  if (facts.length === 0) return content;
-  const bullets = facts.map((fact) => `- ${fact}`).join("\n");
-  const heading = /^## Archived Memories[ \t]*$/m.exec(content);
-  if (!heading) {
-    // 只追加、不裁剪：原有内容逐字保留（含末尾换行）。
-    const separator =
-      content.length === 0 ? "" : content.endsWith("\n\n") ? "" : content.endsWith("\n") ? "\n" : "\n\n";
-    return `${content}${separator}${ARCHIVED_MARKER}\n${bullets}\n`;
-  }
-  const sectionStart = heading.index + heading[0].length;
-  let sectionEnd = content.indexOf("\n## ", sectionStart);
-  if (sectionEnd === -1) sectionEnd = content.length;
-  const before = content.slice(0, sectionEnd);
-  const after = content.slice(sectionEnd);
-  const prefix = before.endsWith("\n") ? "" : "\n";
-  if (!after) return `${before}${prefix}${bullets}\n`;
-  // after 以 "\n## " 开头：bullets 后直接接上换行即可。
-  return `${before}${prefix}${bullets}${after}`;
 }
 
 /**

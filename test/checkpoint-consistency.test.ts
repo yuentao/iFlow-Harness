@@ -20,6 +20,7 @@ import {
 import { CheckpointManager } from "../src/panel/checkpoints.js";
 import {
   SessionPersistenceService,
+  TranscriptWriteFailureTracker,
   type SessionPersistenceDeps,
 } from "../src/panel/session-persistence.js";
 import { parseCheckpointIndex } from "../shared/checkpoints.js";
@@ -90,6 +91,7 @@ describe("checkpoint / transcript 落盘一致性", () => {
       sessionsKey: "iflow.recentSessions",
       activeSessionKey: "iflow.activeSessionId",
       maxRecentSessions: 20,
+      transcriptWriteFailures: new TranscriptWriteFailureTracker(() => {}),
     };
     return new SessionPersistenceService(deps);
   }

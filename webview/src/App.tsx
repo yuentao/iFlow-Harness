@@ -17,9 +17,10 @@ import {
 } from "lucide-react";
 import logo from "./assets/iflow.svg";
 import { useChat } from "./store";
+import { useHostMessage } from "./use-host-message";
 import { t } from "./i18n";
 import { copyText } from "./components/Markdown";
-import { Button, Chip, ConfirmDialog, Dropdown, ICON_INLINE, ICON_TOOLBAR, IconButton, SearchInput, TextInput } from "./components/ui";
+import { Button, Chip, ConfirmDialog, Dropdown, ICON_INLINE, ICON_TOOLBAR, IconButton, MenuItem, SearchInput, TextInput } from "./components/ui";
 import { MessageList } from "./components/MessageList";
 import { SuperAgentBoard } from "./components/SuperAgentBoard";
 import { Composer } from "./components/Composer";
@@ -368,20 +369,11 @@ export function App() {
     if (settingsTab) send({ type: "refreshAuth" });
   }, [settingsTab, send]);
 
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        sessionId?: string | null;
-        candidates?: MemoryCandidateUi[];
-      };
-      if (msg?.type === "memoryCandidates" && Array.isArray(msg.candidates) && msg.candidates.length > 0) {
-        setMemoryReview({ sessionId: msg.sessionId ?? null, candidates: msg.candidates });
-      }
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
+  useHostMessage("memoryCandidates", (msg) => {
+    if (Array.isArray(msg.candidates) && msg.candidates.length > 0) {
+      setMemoryReview({ sessionId: msg.sessionId ?? null, candidates: msg.candidates });
+    }
+  });
 
   // Pending-action cards (approval / question) own their overlay
   // in PendingCards: it mirrors its visible height into --pending-card-h on
@@ -683,15 +675,15 @@ export function App() {
                     if (sessions.length <= 8 && !searchExpanded)
                       return (
                         <div className="shrink-0 px-2 pb-1.5 flex items-center">
-                          <button
-                            role="menuitem"
-                            aria-label={t("搜索会话")}
+                          <MenuItem
+                            bare
+                            ariaLabel={t("搜索会话")}
                             title={t("搜索会话")}
                             className="press rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
                             onClick={() => setSearchExpanded(true)}
                           >
                             <Search className="size-3.5" />
-                          </button>
+                          </MenuItem>
                         </div>
                       );
                     return (
@@ -708,13 +700,13 @@ export function App() {
                   })()}
                   {activeSessionId &&
                     !sessions.some((s) => s.id === activeSessionId) && (
-                      <button
-                        role="menuitem"
+                      <MenuItem
+                        bare
                         onClick={close}
                         className="flex w-full shrink-0 items-center px-3 py-1.5 text-left text-ui-label text-foreground hover:bg-accent/60"
                       >
                         {t("当前会话")}
-                      </button>
+                      </MenuItem>
                     )}
                   <div className="min-h-0 flex-1 overflow-y-auto">
                   {(() => {
@@ -754,29 +746,32 @@ export function App() {
                                 }
                               }}
                             />
-                            <IconButton
-                              role="menuitem"
-                              icon={<Check className={ICON_INLINE} />}
-                              label={t("保存")}
-                              size="sm"
-                              tone="primary"
+                            <MenuItem
+                              bare
+                              ariaLabel={t("保存")}
+                              title={t("保存")}
+                              className="inline-flex shrink-0 size-6 items-center justify-center rounded-md text-primary transition-all duration-200 active:scale-95 hover:bg-accent/60"
                               onClick={commit}
-                            />
-                            <IconButton
-                              role="menuitem"
-                              icon={<X className={ICON_INLINE} />}
-                              label={t("取消")}
-                              size="sm"
+                            >
+                              <Check className={ICON_INLINE} />
+                            </MenuItem>
+                            <MenuItem
+                              bare
+                              ariaLabel={t("取消")}
+                              title={t("取消")}
+                              className="inline-flex shrink-0 size-6 items-center justify-center rounded-md text-muted-foreground transition-all duration-200 active:scale-95 hover:bg-surface hover:text-foreground"
                               onClick={() => setRenamingId(null)}
-                            />
+                            >
+                              <X className={ICON_INLINE} />
+                            </MenuItem>
                           </div>
                         );
                       }
                       return (
                         <div key={s.id} className="group flex w-full shrink-0 flex-col rounded-md hover:bg-accent/60">
                           <div className="flex w-full items-center gap-1 px-3 py-1.5">
-                            <button
-                              role="menuitem"
+                            <MenuItem
+                              bare
                               className="flex min-w-0 flex-1 flex-col items-start text-left"
                               onClick={() => {
                                 send({ type: "loadSession", sessionId: s.id });
@@ -793,71 +788,71 @@ export function App() {
                               <span className="font-mono text-ui-caption text-muted-foreground">
                                 {formatSessionTime(s.updatedAt)}
                               </span>
-                            </button>
+                            </MenuItem>
                             {expandedRowId === s.id ? null : (
-                              <button
-                                role="menuitem"
-                                aria-label={t("会话操作")}
+                              <MenuItem
+                                bare
+                                ariaLabel={t("会话操作")}
                                 title={t("会话操作")}
                                 className="press shrink-0 rounded-md p-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                                 onClick={() => setExpandedRowId(s.id)}
                               >
                                 <Ellipsis className="size-3.5" />
-                              </button>
+                              </MenuItem>
                             )}
                           </div>
                           {expandedRowId === s.id && (
                             <div className="flex w-full items-center gap-1 px-3 py-1 flex-wrap">
-                              <button
-                                role="menuitem"
-                                className="press shrink-0 rounded-md px-2 py-1 text-ui-caption text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                              <MenuItem
+                                bare
                                 title={t("重命名")}
+                                className="press shrink-0 rounded-md px-2 py-1 text-ui-caption text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
                                 onClick={() => {
                                   setRenamingId(s.id);
                                   setRenameDraft(s.label);
                                 }}
                               >
                                 {t("重命名")}
-                              </button>
-                              <button
-                                role="menuitem"
-                                className="press shrink-0 rounded-md px-2 py-1 text-ui-caption text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                              </MenuItem>
+                              <MenuItem
+                                bare
                                 title={s.pinned ? t("取消置顶") : t("置顶")}
+                                className="press shrink-0 rounded-md px-2 py-1 text-ui-caption text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
                                 onClick={() => flag(!s.pinned, !!s.archived)}
                               >
                                 {s.pinned ? t("取消置顶") : t("置顶")}
-                              </button>
-                              <button
-                                role="menuitem"
-                                className="press shrink-0 rounded-md px-2 py-1 text-ui-caption text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                              </MenuItem>
+                              <MenuItem
+                                bare
                                 title={s.archived ? t("取消归档") : t("归档")}
+                                className="press shrink-0 rounded-md px-2 py-1 text-ui-caption text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
                                 onClick={() => flag(!!s.pinned, !s.archived)}
                               >
                                 {s.archived ? t("取消归档") : t("归档")}
-                              </button>
+                              </MenuItem>
                               {deletable && (
-                                <button
-                                  role="menuitem"
-                                  data-variant="danger"
-                                  className="press shrink-0 rounded-md px-2 py-1 text-ui-caption text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                <MenuItem
+                                  bare
+                                  danger
                                   title={t("删除会话 {0}", s.label)}
+                                  className="press shrink-0 rounded-md px-2 py-1 text-ui-caption text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                                   onClick={() => {
                                     close();
                                     setConfirmingDelete(s);
                                   }}
                                 >
                                   {t("删除会话")}
-                                </button>
+                                </MenuItem>
                               )}
-                              <button
-                                role="menuitem"
-                                aria-label={t("会话操作")}
+                              <MenuItem
+                                bare
+                                ariaLabel={t("会话操作")}
                                 title={t("会话操作")}
                                 className="press shrink-0 rounded-md p-1.5 opacity-60 transition-opacity text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                                 onClick={() => setExpandedRowId(null)}
                               >
                                 <Ellipsis className="size-3.5" />
-                              </button>
+                              </MenuItem>
                             </div>
                           )}
                         </div>

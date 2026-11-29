@@ -148,7 +148,7 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     panel = new ChatPanel(makeContext(storageDir), { workspaceRoot: here, watchers: makeWatchers() });
     p = panel as unknown as PanelInternals;
     calls = [];
-    p.superAgent = { list: () => [], reportPrompt: () => "" };
+    (p as any).superHost.superAgent = { list: () => [], reportPrompt: () => "" };
     p.ensureClient = async () => ({});
     p.promptWithRetry = vi.fn(
       (_c: unknown, _s: string, prompt: Array<{ type: string; text?: string }>) =>
@@ -213,7 +213,7 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
       reason: "already-terminal" as const,
       status: "completed",
     }));
-    p.superAgent = { list: () => [], reportPrompt: () => "", cancel };
+    (p as any).superHost.superAgent = { list: () => [], reportPrompt: () => "", cancel };
     const sendPrompt = vi.fn(async (_text: string, _images?: unknown, _files?: unknown, _contexts?: unknown, _options?: { hidden?: boolean }) => true);
     p.sendPrompt = sendPrompt as unknown as PanelInternals["sendPrompt"];
 
@@ -232,11 +232,11 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     await waitFor(
       () =>
         sendPrompt.mock.calls.some(
-          (call) => typeof call[0] === "string" && call[0].includes("[子会话动作回执]"),
+          (call) => typeof call[0] === "string" && call[0].includes("[child session action receipt]"),
         ),
     );
     const receipt = sendPrompt.mock.calls.find(
-      (call) => typeof call[0] === "string" && call[0].includes("[子会话动作回执]"),
+      (call) => typeof call[0] === "string" && call[0].includes("[child session action receipt]"),
     );
     expect(receipt).toBeTruthy();
     expect((receipt?.[4] as { hidden?: boolean } | undefined)?.hidden).toBe(true);
@@ -273,7 +273,7 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
       ]);
       return { ok: true, reason: "cancelled" as const, status: "cancelled" as const };
     });
-    p.superAgent = { list: () => [cancelled], reportPrompt: () => "REPORT-TEXT", cancel };
+    (p as any).superHost.superAgent = { list: () => [cancelled], reportPrompt: () => "REPORT-TEXT", cancel };
     const sendPrompt = vi.fn(async (_text: string, _images?: unknown, _files?: unknown, _contexts?: unknown, _options?: { hidden?: boolean }) => true);
     p.sendPrompt = sendPrompt as unknown as PanelInternals["sendPrompt"];
 
@@ -294,9 +294,9 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     // 核心回归：一次 cancel 只有一条 assistant/hidden 回合，没有第二条汇报轮。
     expect(sendPrompt).toHaveBeenCalledTimes(1);
     const promptText = String(sendPrompt.mock.calls[0]?.[0]);
-    expect(promptText).toContain("[子会话动作回执]");
+    expect(promptText).toContain("[child session action receipt]");
     expect(promptText).toContain("停在登录跳转");
-    expect(promptText).not.toContain("[子会话状态上报]");
+    expect(promptText).not.toContain("[child session status report]");
     expect(p.pendingSuperReportPrompts).toHaveLength(0);
     expect(p.pendingSuperActionReceipts).toHaveLength(0);
     // 上报已确认出缓冲：不会被心跳再投一次。
@@ -325,11 +325,11 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
       ]);
       return { ok: true, reason: "cancelled" as const, status: "cancelled" as const };
     });
-    p.superAgent = { list: () => [cancelled], reportPrompt: () => "REPORT-TEXT", cancel };
+    (p as any).superHost.superAgent = { list: () => [cancelled], reportPrompt: () => "REPORT-TEXT", cancel };
     const sendPrompt = vi.fn(async (_text: string, _images?: unknown, _files?: unknown, _contexts?: unknown, _options?: { hidden?: boolean }) => true);
     p.sendPrompt = sendPrompt as unknown as PanelInternals["sendPrompt"];
     // Stop 压住：回执照投，但这轮不算真正 settle。
-    p.autoTurnsStoppedFor = "actions-session";
+    (p as any).superHost.autoTurnsStoppedFor = "actions-session";
 
     p.scanSuperActions({
       type: "text",
@@ -350,12 +350,12 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     expect(p.pendingSuperReportPrompts).toHaveLength(0);
 
     // 用户下一轮解除 Stop：心跳重投必须回到**回执**队列，而不是拆成独立汇报轮。
-    p.autoTurnsStoppedFor = null;
+    (p as any).superHost.autoTurnsStoppedFor = null;
     p.superHost.reportRedeliveryMs = 0;
     p.superHost.reconcileReportDelivery();
     expect(p.superHost.reportDeliveryUnacked.size).toBe(0);
     expect(p.pendingSuperActionReceipts).toHaveLength(1);
-    expect(String(p.pendingSuperActionReceipts[0]?.text)).toContain("[子会话动作回执]");
+    expect(String(p.pendingSuperActionReceipts[0]?.text)).toContain("[child session action receipt]");
     expect(p.pendingSuperReportPrompts).toHaveLength(0);
   });
 
@@ -364,7 +364,7 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     outcome: SuperCancelOutcome,
   ): Promise<{ cancel: ReturnType<typeof vi.fn>; toasts: { level: string; message: string }[] }> {
     const cancel = vi.fn(async (_id: string) => outcome);
-    p.superAgent = { list: () => [], reportPrompt: () => "", cancel };
+    (p as any).superHost.superAgent = { list: () => [], reportPrompt: () => "", cancel };
     const toasts: { level: string; message: string }[] = [];
     vi.spyOn(p.store, "sendToast").mockImplementation(((
       level: string,
@@ -414,12 +414,12 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
       reason: "already-terminal" as const,
       status: "completed",
     }));
-    p.superAgent = { list: () => [], reportPrompt: () => "", cancel };
+    (p as any).superHost.superAgent = { list: () => [], reportPrompt: () => "", cancel };
     const sendPrompt = vi.fn(async (_text: string, _images?: unknown, _files?: unknown, _contexts?: unknown, _options?: { hidden?: boolean }) => true);
     p.sendPrompt = sendPrompt as unknown as PanelInternals["sendPrompt"];
     const receiptCalls = () =>
       sendPrompt.mock.calls.filter(
-        (call) => typeof call[0] === "string" && call[0].includes("[子会话动作回执]"),
+        (call) => typeof call[0] === "string" && call[0].includes("[child session action receipt]"),
       ).length;
 
     const block = [
@@ -447,7 +447,7 @@ describe("Super Agent · 管理动作的宿主侧行为", () => {
     // cancel 报 not-found —— 旧实现只把回执 hidden 投给主会话，用户完全看不到，
     // 表现为「点了中断没反应」。这里要求额外一条用户可见的明确提示。
     const cancel = vi.fn(async (_id: string) => ({ ok: false, reason: "not-found" as const }));
-    p.superAgent = { list: () => [], reportPrompt: () => "", cancel };
+    (p as any).superHost.superAgent = { list: () => [], reportPrompt: () => "", cancel };
     const toasts: { level: string; message: string }[] = [];
     vi.spyOn(p.store, "sendToast").mockImplementation(((level: string, message: string) => {
       toasts.push({ level, message });

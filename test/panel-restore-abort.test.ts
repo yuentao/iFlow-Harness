@@ -26,6 +26,7 @@ import { ChatPanel } from "../src/panel/panel.js";
 import type { PanelServices } from "../src/panel/panel.js";
 import { setConfigOverrides } from "./vscode-stub.js";
 import type { Block, SessionState } from "../shared/messages.js";
+import { RESTORE_SETTLE_TIMEOUT_MS } from "../shared/panel-constants.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -94,6 +95,8 @@ type FakeClient = {
 type PanelInternals = {
   client: FakeClient | null;
   restoring: boolean;
+  disposed: boolean;
+  restoreSettle: { promise: Promise<"aborted" | "completed" | "failed">; resolve: (o: "aborted" | "completed" | "failed") => void } | null;
   restoreSession: (sessionId: string) => Promise<boolean>;
   startNewSession: (options?: { bypassSuperWait?: boolean }) => Promise<void>;
   confirmAndPurgeSuperResidue: () => Promise<void>;
@@ -288,6 +291,91 @@ describe("恢复进行中点「新会话」", () => {
     expect(recordSession).toHaveBeenCalledWith("restored-session", "旧会话的第一句", null);
     expect(restoreSuperSessions).toHaveBeenCalledWith("restored-session");
     expect(infos.some((m) => m.includes("已恢复会话"))).toBe(true);
+    expect(p.restoring).toBe(false);
+  });
+
+  it("恢复 settle 永不兑现时：新建会话在超时后结束等待并如实提示", async () => {
+    p.confirmAndPurgeSuperResidue = async () => {};
+    // 注入一个永不兑现的 settle —— 旧实现会在这里永久悬挂。
+    p.restoreSettle = {
+      promise: new Promise<"aborted" | "completed" | "failed">(() => {}),
+      resolve: () => {},
+    };
+
+    vi.useFakeTimers();
+    try {
+      const run = p.startNewSession({ bypassSuperWait: true });
+      const settled = vi.fn();
+      void run.then(settled, settled);
+      expect(settled).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(RESTORE_SETTLE_TIMEOUT_MS + 1);
+
+      expect(settled).toHaveBeenCalledTimes(1);
+      await expect(run).resolves.toBeUndefined();
+      expect(notices.some((n) => n.includes("恢复未在"))).toBe(true);
+      expect(notices.some((n) => n.includes("后台可能仍在进行"))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  const disposeCheckpointCases = [
+    { name: "CP1 (probe 后)", stage: "probe" },
+    { name: "CP2 (load 后)", stage: "load" },
+    { name: "CP3 (transcript 后)", stage: "transcript" },
+    { name: "CP4 (index 后)", stage: "index" },
+  ] as const;
+
+  it.each(disposeCheckpointCases)("$name：面板已销毁时在检查点提前收尾，不再写 store", async ({ stage }) => {
+    const replaceTranscript = vi.spyOn(p.store, "replaceTranscript");
+    const replaceState = vi.spyOn(p.store, "replaceState");
+    const sessionStarted = vi.spyOn(p.store, "sessionStarted");
+    const recordSession = vi.spyOn(p, "recordSession");
+    const restoreSuperSessions = vi.spyOn(p, "restoreSuperSessions");
+
+    let replaceStateAtDispose = 0;
+    const disposePanel = (): void => {
+      // CP1 之前有一次合法的 replaceState(fresh) 初始化；以销毁时刻为基线。
+      replaceStateAtDispose = replaceState.mock.calls.length;
+      p.disposed = true;
+    };
+    if (stage === "probe") {
+      client.newSession.mockImplementationOnce(async () => {
+        disposePanel();
+        return {
+          sessionId: "probe-1",
+          modes: { currentModeId: "default", availableModes: [{ id: "default" }] },
+          _meta: { models: { currentModelId: "m1" }, availableCommands: [], availableSkills: [] },
+        };
+      });
+    } else if (stage === "load") {
+      client.loadSession.mockImplementationOnce(async () => {
+        disposePanel();
+        return { sessionId: "restored-session" };
+      });
+    } else if (stage === "transcript") {
+      p.loadPersistedTranscript = async () => {
+        disposePanel();
+        return { blocks: RESTORED_BLOCKS.map((b) => ({ ...b })), firstUserText: "旧会话的第一句" };
+      };
+    } else {
+      p.loadCheckpointIndex = async () => {
+        disposePanel();
+      };
+    }
+
+    const restored = await p.restoreSession("restored-session");
+    await flush();
+
+    expect(restored).toBe(false);
+    // abort 会 replaceState 回滚 replay 标记；dispose 之后不能碰已销毁的 store。
+    expect(replaceState).toHaveBeenCalledTimes(replaceStateAtDispose);
+    expect(replaceTranscript).not.toHaveBeenCalled();
+    expect(sessionStarted).not.toHaveBeenCalled();
+    expect(recordSession).not.toHaveBeenCalled();
+    expect(restoreSuperSessions).not.toHaveBeenCalled();
+    expect(infos.some((m) => m.includes("已恢复会话"))).toBe(false);
     expect(p.restoring).toBe(false);
   });
 

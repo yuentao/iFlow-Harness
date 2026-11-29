@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import path from "node:path";
 import { ChatPanel } from "./panel/panel.js";
-import { getTerminalRecorder } from "./panel/terminal.js";
+import { disposeTerminalRecording, getTerminalRecorder } from "./panel/terminal.js";
 import { errorMessage } from "./acp/jsonrpc.js";
 
 /** R6: module-level reference so `deactivate` can await the CLI teardown. */
@@ -16,7 +16,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // Terminal command capture for @terminal must not depend on the chat panel
   // being opened — attach the recorder at activation (no-op on VS Code < 1.93
   // or with shell integration disabled; @terminal then explains itself).
-  context.subscriptions.push({ dispose: () => getTerminalRecorder().dispose() });
+  context.subscriptions.push({ dispose: () => disposeTerminalRecording() });
   getTerminalRecorder();
 
   // Warm start: spawn + initialize the CLI in the background right after
@@ -24,6 +24,10 @@ export function activate(context: vscode.ExtensionContext): void {
   // client instead of waiting through the ~6s handshake. Gated by
   // iflow.warmStart; teardown rides the subscription dispose above.
   chatPanel.warmStart();
+
+  // 无打开工作区时提前静默解析并建好默认工作区目录，让首次点击派发同步命中、
+  // 不再 deferred。fire-and-forget：不阻塞激活、失败只记日志；有工作区时零 I/O。
+  chatPanel.prefetchSuperWorkspace();
 
   // A7: same one-shot background maintenance slot — sweep staged-attachment
   // temp dirs idle for over a week (no setting; temp files are ephemeral).

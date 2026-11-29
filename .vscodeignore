@@ -5,6 +5,9 @@
 src/**
 test/**
 docs/**
+# Local test/log artifacts must never be packaged.
+coverage/**
+*.log
 # Committed in-repo fork snapshot is source only. The generated vendor/iflow-cli
 # copy (and its node_modules exception below) is what ships in the VSIX.
 vendor/iflow-fork/
@@ -42,8 +45,9 @@ node_modules/**
 # ...but the vendored CLI's runtime deps MUST ship (scripts/vendor-cli.mjs).
 !vendor/iflow-cli/node_modules/**
 *.vsix
-m4-initial.jpg
-iflow.js.original
+# Root-level throwaway artifacts: exclude the families, not one exact file name.
+m4-*.jpg
+*.original
 session-*.md
 # Local UI-verification screenshots (verify-*.png) are debug artifacts, not assets.
 verify-*.png
@@ -51,19 +55,16 @@ verify-*.png
 # credential-handling notes. Never ship it to the public Marketplace package.
 AGENTS.md
 # --- Internal planning docs, research notes & throwaway debug scripts --------
-# Workspace-only artifacts. The five product/market planning reports are listed
-# by exact name on purpose: a blanket *.md would also drop README.md /
-# CHANGELOG.md / LICENSE, which the Marketplace page and the extension need.
+# Workspace-only artifacts. Chinese-named Markdown files are internal reports:
+# one CJK-initial wildcard covers the five existing planning reports AND any
+# new one. A blanket *.md is deliberately NOT used — it would also drop
+# README.md / CHANGELOG.md, which the Marketplace page and the extension need.
 #
 # NOTE: vsce matches .vscodeignore with minimatch, NOT gitignore semantics —
 # a leading "/" is a literal separator there, not a root anchor, so "/foo.md"
 # never matches the relative path "foo.md". Patterns containing a "/" are
 # anchored at the extension root; patterns without one match the file name.
-本地产品与代码库分析报告.md
-产品升级路线规划报告.md
-市场现状与趋势提炼报告.md
-未来市场预测报告.md
-用户需求与技术趋势分析报告.md
+[一-龥]*.md
 research/**
 # Throwaway root-level probe/verify scripts. They import dist/src/** (excluded
 # above), so they can never run from a packaged install anyway.

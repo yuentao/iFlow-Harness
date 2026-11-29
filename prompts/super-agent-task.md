@@ -36,23 +36,23 @@ Dependencies and checks:
 - If you need dependencies, install them **inside your own worktree** (`npm ci` and the like — the host allows that).
 - The host does **not** intercept your tool calls: child sessions run without approval prompts, so nothing stops you from running a command that damages the main workspace's dependencies (linking `node_modules`, or running an install/delete in the main workspace or through such a link). The host only has a keyword-based guard for the most obvious spellings of those commands, and it can be bypassed (for example by hiding the command inside `node -e "..."`). **You** are the guard here: read your own command text before running it, and keep to the rules above. If the host does refuse a command anyway, change your approach and report it faithfully — do not work around the refusal.
 
-## 单层拆解与只读探查（single-level decomposition）
+## Single-level decomposition and read-only probing
 
-你的任务书由主会话拆分生成。主会话被要求把用户任务拆得更细、更独立：每个子会话职责单一，任务描述自包含——因为你的 worktree 只含已提交内容，看不到主工作区的未提交改动，也看不到其它子会话的工作。不要假设主会话或其它子会话的改动会出现在你的工作目录里；任务书里没写的前置条件按「不存在」处理，并在汇报里说明。
+Your task brief is produced by the main session's decomposition. The main session is required to split the user's task into finer, more independent units: each child session owns a single responsibility and its task description is self-contained — a child's worktree contains only committed content, so it cannot see the main workspace's uncommitted changes or other child sessions' work. Do not assume changes from the main session or other child sessions will appear in your working directory; treat any precondition not stated in the task brief as nonexistent and say so in your report.
 
-优先用 CLI 进程内的 `task` 子代理做只读探查（读大文件、搜代码、定位实现），而不是自己反复读整份大文件；探查只为缩小实现范围，实现与验证仍由你自己在自己的 worktree 里完成。
+Prefer the in-process `task` subagent for read-only probing (reading large files, searching code, locating implementations) over repeatedly reading whole large files yourself. Probing is only to narrow the implementation scope; implementation and verification are still carried out by yourself in your own worktree.
 
-**禁止嵌套派发**：不要调用 `super-agent`，也不要在正文里写 `super-agent` 围栏块去派发新的子会话——本设计刻意只保留「主会话 → 子会话」一层。递归合并的拓扑序可能丢失孙会话的改动；worktree 只含已提交内容，嵌套带来的额外收益有限；免确认 + 真实 shell 会把攻击面按层放大。需要更细的拆分时，把结果汇报给主会话，由主会话另派同级子会话，而不是你自己再派一层。
+**No nested dispatch**: do not call `super-agent`, and do not write a `super-agent` fenced block in your reply to dispatch further child sessions — the design deliberately keeps only the "main session → child session" layer. Recursive merge topological order can lose grandchild sessions' changes; a worktree contains only committed content, so nesting offers limited additional benefit; approval-free execution plus a real shell enlarges the attack surface with each extra layer. If you need a finer split, report back to the main session and let it dispatch additional sibling child sessions, rather than adding another layer yourself.
 
-## 可用的 MCP 工具（网页搜索）
+## Available MCP tools (web search)
 
-子会话通过宿主侧的 MCP 代理（McpBroker）可使用若干 MCP 搜索工具，它们以 HTTP 远程 MCP 服务器形式注册到子会话的 CLI 进程，工具名与宿主配置的 MCP 服务器名一致（例如 `bing-search`、`ddg-search` 等，以 `mcpStatus` 面板显示的实际名称为准）。
+Child sessions can use several MCP search tools through the host-side MCP proxy (McpBroker). They are registered with the child session's CLI process as remote HTTP MCP servers; tool names match the MCP server names configured on the host (for example `bing-search`, `ddg-search` — use the actual names shown in the `mcpStatus` panel as the source of truth).
 
-**原则：优先使用 MCP 搜索工具，而非 `curl`。**
+**Rule: prefer MCP search tools over `curl`.**
 
-- 当任务需要网页信息（查价格、查文档、查上下文长度、查模型能力等）时，应优先调用 MCP 搜索工具，它们返回结构化的 `[N] title/date/link/snippet` 结果，可直接引用。
-- 只有在 MCP 工具不可用或返回空结果时，才回退到 `curl` 直接抓取页面。
-- 不要假设没有 MCP 工具：子会话的工具列表中已包含 broker 代理的 MCP 搜索工具，模型应主动发现并调用。
+- When the task needs web information (prices, documentation, context length, model capabilities, etc.), call the MCP search tools first; they return structured `[N] title/date/link/snippet` results that can be cited directly.
+- Fall back to fetching pages with `curl` directly only when MCP tools are unavailable or return empty results.
+- Do not assume no MCP tools are available: the child session's tool list already includes broker-proxied MCP search tools, so the model should discover and call them proactively.
 
 The `Submitting your work` section below is the authoritative submission contract, generated for your actual isolation mode — follow it exactly.
 {{submission}}

@@ -71,6 +71,7 @@ import {
 } from "../../shared/super-agent-guard.js";
 import { EFFICIENCY_TURBO_PROMPT, renderPrompt } from "../../prompts/index.js";
 import { estimateCost } from "../../shared/context-window.js";
+import { normalizePathKey } from "../../shared/path-key.js";
 import {
   EVICT_KEEP_BLOCKS,
   evictBlockPayloads,
@@ -125,12 +126,15 @@ import {
   deleteSuperBranch,
   discardFailedWorktree,
   ensureSuperIsolationIgnored,
+  findManagedBlockOnlyPaths,
   ghAvailable,
   inspectWorkingTree,
   isBranchMerged,
   listSuperBranches,
+  listUntrackedPaths,
   listWorktrees,
-  mergeBranch,
+  mergeBranchWithDirtyBackups,
+  mergeBranchWithManagedBlock,
   previewMerge,
   probeGitRepo,
   pruneWorktrees,
@@ -676,6 +680,15 @@ export type SuperCancelOutcome =
   | { ok: true; reason: "already-terminal"; status: SuperStatus }
   | { ok: false; reason: "not-found" };
 
+/** `cancelAll` 的过滤选项。 */
+export interface SuperCancelAllOptions {
+  /**
+   * 只中断属于该主会话的子会话（没有归属的旧记录按「跟随当前会话」处理）。
+   * 不传 = 中断全部活着的子会话（看板「全部中断」的既有语义）。
+   */
+  mainSessionId?: string | null;
+}
+
 /** 扩展名 → MIME：复制来的图片除了落盘，也作为图片块直接给模型看。 */
 const IMAGE_MIME_BY_EXT = new Map<string, string>([
   [".png", "image/png"],
@@ -711,6 +724,10 @@ export type SuperClientFactory = (params: {
   includeDirectories: string[];
   label: string;
   callbacks: AcpClientCallbacks;
+  /** 任务级 API Profile 覆盖（`SuperTaskSpec.profileId`），端点解析链第①级。 */
+  profileId?: string;
+  /** 任务级模型覆盖（`SuperTaskSpec.modelId`），模型解析链第①级。 */
+  modelId?: string;
 }) => Promise<AcpClient>;
 
 export interface SuperAgentDeps {
@@ -796,6 +813,30 @@ export interface SuperAgentDeps {
   }) => void;
   /** 子会话使用的模型；跟随主会话当前模型，null = 用 CLI 的默认值。 */
   currentModel: () => string | null;
+  /**
+   * 子会话该用的模型（**超流体独立模型链**的解析结果）：
+   *   ① 任务级 `modelId` → ② `iflow.superAgentModel` → ③ 目标 Profile 的
+   *   modelName → ④ 主 store 的 `currentModelId`（= {@link currentModel}）。
+   *
+   * 宿主提供了它就用它推 `session/set_model`；未提供（单测 / 旧 fixture）时
+   * 管理器回落到 {@link currentModel}，行为与接入前逐字节一致。
+   */
+  spawnModel?: (spec: SuperTaskSpec) => Promise<string | null>;
+  /**
+   * 本子会话**实际命中的 API Profile 名**（超流体端点链的解析结果）：
+   *   ① 任务级 `profileId` → ② `iflow.superAgentProfile` → ③ 本工作区握手指针
+   *   → ④ 握手凭据 / SecretStorage → ⑤ 内核 `currentApiProfile` / 顶层默认。
+   *
+   * 宿主提供了它就回填到 `SuperSessionUi.profileId`（看板展示「这个子会话跑在
+   * 哪个 API 配置上」，与 {@link spawnModel} 成对）。返回 `null` = 未配置
+   * 超流体（零配置老用户）/ 解析不出具名 Profile —— 此时 `profileId` 保持
+   * `undefined`，看板与既有行为逐字节一致。可选：未接线（单测 / 旧 fixture）
+   * 时同样不填。
+   *
+   * 管理器**先**调它、**后**调 {@link spawnModel}：宿主实现按 spawn 计划键
+   * peek（不消费），随后 spawnModel 消费该计划，同一次派发仍只解析一次。
+   */
+  spawnProfile?: (spec: SuperTaskSpec) => Promise<string | null>;
   /**
    * 方案D：子会话 `session/set_model` 成功后，把用户显式覆盖的上下文窗口同步
    * 进子 CLI 缓存的 tokensLimit（set_model 只改名、不重算）。宿主按 modelId
@@ -1263,6 +1304,9 @@ export class SuperAgentManager {
       wave,
       ...(spec.dependsOn && spec.dependsOn.length > 0 ? { dependsOn: [...spec.dependsOn] } : {}),
       ...(spec.batch !== undefined ? { batch: spec.batch } : {}),
+      // slash 回合来源定格在派发时：集成是排队异步的，回合早已收尾，不能靠
+      // panel 的实时标记判断。非 slash 任务不带这个字段。
+      ...(spec.originSlashCommand ? { originSlashCommand: true } : {}),
       // 尝试上限在**派发时**定格：设置改完对下一个启动的子会话生效（与设置项
       // 文案一致）。取值走夹取，脏值（NaN / 越界）落到统一的缺省常量，绝不
       // 出现「声明 2、运行时 0」这种分裂。
@@ -1417,11 +1461,30 @@ export class SuperAgentManager {
   }
 
   /** 中断全部子会话，返回被中断的数量。 */
-  async cancelAll(source: SuperInterruptSource = "system"): Promise<number> {
+  async cancelAll(source: SuperInterruptSource = "system", options: SuperCancelAllOptions = {}): Promise<number> {
+    // 归属过滤与 superBelongsToCurrentMain 同口径：没有归属的旧记录跟随当前
+    // 会话。用户按「停止」只能停掉当前这段对话派出的子会话，不能误伤同面板
+    // 里另一个主会话仍在跑的超流体。
+    const owner = options.mainSessionId;
     const ids = [...this.sessions.values()]
       .filter((s) => !isTerminalSuperStatus(s.status))
+      .filter((s) => {
+        if (owner === undefined) return true;
+        const sessionOwner = s.mainSessionId;
+        return !sessionOwner || sessionOwner === owner;
+      })
       .map((s) => s.id);
-    for (const id of ids) await this.cancel(id, source);
+    // **并行**取消：每个 cancel 都要等自己的进程树 teardown（Windows 上是
+    // taskkill /T，单次可达数秒）。旧实现逐个 `await`，十几个子会话就是
+    // 十几倍的回收时间，一次「停止」看起来像卡死。并行只受最慢的那一个
+    // 约束；且 cancel 内部先落 cancelled 状态再杀进程，超时只影响回收等待，
+    // 不影响状态与汇报。allSettled：单个失败不得中断其余目标。
+    const results = await Promise.allSettled(ids.map((id) => this.cancel(id, source)));
+    for (const result of results) {
+      if (result.status === "rejected") {
+        this.deps.log.warn(`超流体批量中断：单个目标失败：${errorMessage(result.reason)}`);
+      }
+    }
     return ids.length;
   }
 
@@ -2827,6 +2890,10 @@ export class SuperAgentManager {
         includeDirectories,
         label: id,
         callbacks: this.callbacksFor(id),
+        // 任务级覆盖（单次任务临时指定网关/模型）：白名单拷贝已放行它们，
+        // 这里继续透传给宿主做端点/模型解析。
+        ...(spec.profileId ? { profileId: spec.profileId } : {}),
+        ...(spec.modelId ? { modelId: spec.modelId } : {}),
       });
       if (this.disposed) {
         await client.dispose();
@@ -2910,7 +2977,24 @@ export class SuperAgentManager {
         }
       }
 
-      model = this.deps.currentModel();
+      // Profile 名 = 超流体端点链实际命中的那个具名 Profile（宿主提供）。
+      // **先于** spawnModel 取：宿主按 spawn 计划键 peek（不消费），紧随其后的
+      // spawnModel 再消费同一份计划 —— 同一次派发仍只解析一次端点/模型/live。
+      // 解析失败 / 未接线 / 零配置（解析不出具名 Profile）→ null，
+      // `profileId` 保持 undefined（看板不显示，零配置零行为变化）。
+      const profileName = this.deps.spawnProfile
+        ? await this.deps.spawnProfile(spec).catch((error: unknown) => {
+            this.deps.log.warn(
+              `超流体解析 Profile 名失败（看板不显示 Profile，派发不受影响）：${errorMessage(error)}`,
+            );
+            return null;
+          })
+        : null;
+      // 模型 = 超流体独立链的解析结果（宿主提供）；宿主没接线（单测/旧
+      // fixture）时回落到主会话当前模型 —— 接线前后行为一致。
+      model = this.deps.spawnModel
+        ? ((await this.deps.spawnModel(spec)) ?? this.deps.currentModel())
+        : this.deps.currentModel();
       if (model) {
         try {
           await client.setModel(sessionId, model);
@@ -2925,6 +3009,7 @@ export class SuperAgentManager {
         }
         this.patchModel(id, model);
       }
+      if (profileName) this.patchProfileId(id, profileName);
 
       const taskPrompt = buildTaskPrompt(
         current.title,
@@ -3721,9 +3806,20 @@ export class SuperAgentManager {
         );
         return;
       }
+      // 宿主在 /init 开头 fire-and-forget 写入的 init-index 托管块会让 AGENTS.md
+      // 立刻变脏，但它不是用户改动。只有剥离托管块后与 HEAD 逐字节相等的路径才算
+      // 宿主产物并排除；判定失败一律按用户改动处理，行为不变。
+      const managedOnly = tree.clean
+        ? []
+        : await findManagedBlockOnlyPaths(this.deps.repoRoot, tree.trackedPaths).catch(
+            () => [] as string[],
+          );
       // 脏工作区不再一律挡路：git 能带着未提交改动合并其它文件（用户的改动原样
       // 保留在工作区）。只有合并会改动「你正在改的已跟踪文件」时才必须让路 ——
       // 未跟踪文件只在同名时才被 git 拒绝，而那次拒绝发生在动手之前。
+      // slash 回合任务会把这些冲突路径备份后放行；非 slash 保持原判据。
+      let backupTracked: string[] = [];
+      let backupUntracked: string[] = [];
       if (!tree.clean) {
         if (!preview.available) {
           record(
@@ -3736,17 +3832,31 @@ export class SuperAgentManager {
           );
           return;
         }
-        const overlap = tree.trackedPaths.filter((file) => preview.paths.includes(file));
+        const userDirty = tree.trackedPaths.filter((file) => !managedOnly.includes(file));
+        const overlap = userDirty.filter((file) => preview.paths.includes(file));
         if (overlap.length > 0) {
-          record(
-            {
-              state: "skipped",
-              needsAction: true,
-              detail: `主工作区有未提交改动，其中 ${overlap.length} 个文件与超流体的改动重叠（${describePaths(overlap)}），分支已保留待你手动合并`,
-            },
-            `the main workspace has uncommitted changes in ${overlap.length} file(s) that overlap the child session's changes (${describePathsEn(overlap)})`,
+          if (!session.originSlashCommand) {
+            record(
+              {
+                state: "skipped",
+                needsAction: true,
+                detail: `主工作区有未提交改动，其中 ${overlap.length} 个文件与超流体的改动重叠（${describePaths(overlap)}），分支已保留待你手动合并`,
+              },
+              `the main workspace has uncommitted changes in ${overlap.length} file(s) that overlap the child session's changes (${describePathsEn(overlap)})`,
+            );
+            return;
+          }
+          // slash 命令回合派发的任务：用户明确要求直接放行。先把冲突文件
+          // 备份到仓库外，再让 git 合并（见 mergeBranchWithDirtyBackups）。
+          backupTracked = overlap;
+        }
+        if (session.originSlashCommand) {
+          // 同名未跟踪文件也会让 git 在动手前拒绝合并，一并纳入备份清单。
+          // 仅 slash 回合付这次额外扫描开销；非 slash 行为逐字节不变。
+          const untracked = await listUntrackedPaths(this.deps.repoRoot).catch(() => [] as string[]);
+          backupUntracked = untracked.filter(
+            (file) => preview.paths.includes(file) && !managedOnly.includes(file),
           );
-          return;
         }
       }
       // 最后一道闸：真正动手合并前再确认一次这一轮仍然算数。
@@ -3757,7 +3867,39 @@ export class SuperAgentManager {
         this.recordInterrupted(id, stillBlocked);
         return;
       }
-      const result = await mergeBranch({ repoRoot: this.deps.repoRoot, branch: isolation.branch });
+      const managedOnlyInPreview = managedOnly.filter((file) => preview.paths.includes(file));
+      const needsBackup = backupTracked.length > 0 || backupUntracked.length > 0;
+      const result:
+        | { ok: true; backupDir?: string; backedUp?: string[]; reinjectFailed?: string[] }
+        | { ok: false; error: string; backupDir?: string; restoreFailures?: string[] } =
+        needsBackup
+          ? await mergeBranchWithDirtyBackups({
+              repoRoot: this.deps.repoRoot,
+              branch: isolation.branch,
+              trackedPaths: backupTracked,
+              untrackedPaths: backupUntracked,
+              managedOnlyPaths: managedOnlyInPreview,
+            })
+          : await mergeBranchWithManagedBlock({
+              repoRoot: this.deps.repoRoot,
+              branch: isolation.branch,
+              managedOnlyPaths: managedOnlyInPreview,
+            });
+      const backupPath = result.backupDir;
+      const reinjectNote =
+        result.ok && result.reinjectFailed?.length
+          ? `（托管块重新注入失败：${result.reinjectFailed.join(", ")}）`
+          : "";
+      const backupNote =
+        result.ok && backupPath
+          ? `（用户原有改动已备份到仓库外：${backupPath}，可从中找回）`
+          : "";
+      const restoreNote =
+        !result.ok && needsBackup
+          ? result.restoreFailures?.length
+            ? `（${result.restoreFailures.length} 个文件恢复失败：${result.restoreFailures.join(", ")}）`
+            : "（原内容已逐字节恢复）"
+          : "";
       if (result.ok) {
         const target = (await currentBranch(this.deps.repoRoot)) ?? "当前分支";
         // 文案以**合并之后**的实时工作区为准：合并前的 `tree` 只是一次快照，
@@ -3767,12 +3909,13 @@ export class SuperAgentManager {
         // 未提交改动」。探测失败（null）时什么都不声称，只报已合入。
         const live = await this.readWorkingTree().catch(() => null);
         const kept = describeKeptLocalChanges(live);
+        const detail = kept ? `已合入 ${target}（${kept.zh}）` : `已合入 ${target}`;
         record(
           {
             state: "merged",
-            detail: kept ? `已合入 ${target}（${kept.zh}）` : `已合入 ${target}`,
+            detail: `${detail}${reinjectNote}${backupNote}`,
           },
-          kept ? `merged into ${target} (${kept.en})` : `merged into ${target}`,
+          `${kept ? `merged into ${target} (${kept.en})` : `merged into ${target}`}${backupPath ? `; local changes backed up outside the repo at ${backupPath}` : ""}`,
         );
       } else {
         // 合并没成：确认它到底有没有启动（预演之后 HEAD 可能被别处改过）。
@@ -3782,7 +3925,7 @@ export class SuperAgentManager {
             {
               state: "conflict",
               needsAction: true,
-              detail: `合并冲突且自动撤销失败，仓库可能停在合并中间态（可用 git merge --abort 恢复）；分支 ${isolation.branch} 仍在：${result.error}`,
+              detail: `合并冲突且自动撤销失败，仓库可能停在合并中间态（可用 git merge --abort 恢复）；分支 ${isolation.branch} 仍在：${result.error}${restoreNote}`,
             },
             "the merge conflicted and the automatic rollback failed; the repository may be stuck in a merge state (recover it with `git merge --abort`)",
           );
@@ -3791,7 +3934,7 @@ export class SuperAgentManager {
             {
               state: "skipped",
               needsAction: true,
-              detail: `git 拒绝合并，工作区未被改动（常见原因：未跟踪文件与超流体新增的文件同名，请先移走或提交它）；分支 ${isolation.branch} 已保留：${result.error}`,
+              detail: `git 拒绝合并，工作区未被改动（常见原因：未跟踪文件与超流体新增的文件同名，请先移走或提交它）；分支 ${isolation.branch} 已保留：${result.error}${restoreNote}`,
             },
             "git refused the merge and the working tree was not modified (a common cause is an untracked file with the same name as a file the child session added)",
           );
@@ -4650,6 +4793,19 @@ export class SuperAgentManager {
   }
 
   /**
+   * 记录子会话实际命中的 API Profile 名（看板展示超流体跑在哪个 API 配置上，
+   * 与 {@link patchModel} 成对）。只由派发路径在解析出**具名** Profile 时调用；
+   * 零配置 / 解析不出具名 Profile 时根本不会走到这里，`profileId` 保持
+   * `undefined` —— 与既有看板逐字节一致。
+   */
+  private patchProfileId(id: string, profileId: string): void {
+    const session = this.sessions.get(id);
+    if (!session || session.profileId === profileId) return;
+    this.sessions.set(id, { ...session, profileId, updatedAt: Date.now() });
+    this.emit();
+  }
+
+  /**
    * 全量替换子会话自己的 todolist（plan update 每次都是完整快照，不追加 /
    * 不合并）。只走既有的 `emit()`：宿主在 onSessionsChanged 里既刷新看板投影，
    * 又调用 persistSuperSessions 落盘 —— 不新建第二条广播 / 落盘通道。
@@ -5050,17 +5206,6 @@ export function capTail(text: string, max: number): string {
   if (text.length <= max) return text;
   const tail = text.slice(text.length - max);
   return tail.startsWith("…") ? tail : `…${tail}`;
-}
-
-/**
- * 路径比较键：统一分隔符，Windows 上忽略大小写。
- *
- * git 的 worktree 列表用正斜杠输出，主仓给的路径是反斜杠 —— 不归一化就比不出
- * 同一个目录（残留清扫会因此把在用的 worktree 误判成孤儿）。
- */
-function normalizePathKey(target: string): string {
-  const resolved = path.resolve(target).replace(/\\/g, "/");
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
 /**

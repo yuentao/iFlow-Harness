@@ -1,0 +1,394 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type * as vscodeTypes from "vscode";
+import { ChatPanel } from "../src/panel/panel.js";
+import type { PanelServices } from "../src/panel/panel.js";
+import { resetWorkspaceFoldersStub, setConfigOverrides, setWorkspaceFolders } from "./vscode-stub.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+/** /init 宿主侧并行索引生成的注入式替身：阻止真实写盘，记录调用参数。 */
+const initIndexMock = vi.hoisted(() => ({
+  runIndexGeneration: vi.fn(),
+  createVscodeIndexFs: vi.fn(() => ({})),
+  createDirectCompletion: vi.fn(() => async () => ({ text: "", reason: "complete" })),
+}));
+
+vi.mock("../src/memory/init-index.js", () => ({
+  runIndexGeneration: initIndexMock.runIndexGeneration,
+  createVscodeIndexFs: initIndexMock.createVscodeIndexFs,
+  createDirectCompletion: initIndexMock.createDirectCompletion,
+}));
+
+const INDEX_RESULT = {
+  mode: "full",
+  written: [] as string[],
+  removed: [] as string[],
+  files: [] as string[],
+  degraded: false,
+  degradationReason: null,
+  tokens: 0,
+  budget: { kind: "indexOutput", limit: 20_000, estimate: 0, withinBudget: true },
+  calls: 0,
+  injectedMemoryFiles: [] as string[],
+  errors: [] as string[],
+};
+
+function makeContext(storageDir: string): vscodeTypes.ExtensionContext {
+  const store = new Map<string, unknown>();
+  const state = {
+    get: <T>(key: string, defaultValue?: T): T => (store.has(key) ? (store.get(key) as T) : (defaultValue as T)),
+    update: () => Promise.resolve(),
+    keys: () => [...store.keys()],
+    delete: () => Promise.resolve(),
+  };
+  return {
+    subscriptions: [],
+    secrets: { get: () => Promise.resolve(undefined), store: () => Promise.resolve(), delete: () => Promise.resolve() },
+    workspaceState: state,
+    globalState: state,
+    extensionUri: { fsPath: here },
+    extensionPath: here,
+    extensionMode: 3,
+    logPath: here,
+    storageUri: { fsPath: storageDir },
+    globalStorageUri: { fsPath: storageDir },
+    storagePath: storageDir,
+    globalStoragePath: storageDir,
+    asAbsolutePath: (p: string) => path.join(here, p),
+  } as unknown as vscodeTypes.ExtensionContext;
+}
+
+function makeWatchers(): NonNullable<PanelServices["watchers"]> {
+  const noop = () => ({ dispose: () => {} });
+  return [
+    { dispose: () => {}, onDidCreate: noop, onDidChange: noop, onDidDelete: noop },
+    { dispose: () => {}, onDidCreate: noop, onDidChange: noop, onDidDelete: noop },
+  ];
+}
+
+type PromptBlock = { type: string; text?: string };
+
+type PanelInternals = {
+  client: unknown;
+  panelVisible: boolean;
+  historySyncBusy: boolean;
+  services: { workspaceRoot?: string };
+  ensureClient: () => Promise<unknown>;
+  ensureSuperAgentForDispatch: () => Promise<unknown>;
+  promptWithRetry: (client: unknown, sessionId: string, prompt: PromptBlock[]) => Promise<{ stopReason: string }>;
+  persistActiveTranscript: () => Promise<void>;
+  touchActiveSession: () => Promise<void>;
+  runTurnFollowup: (sessionId: string, opts: unknown) => Promise<void>;
+  maybeAutoCompressOnIdle: (sessionId: string) => Promise<boolean>;
+  handleWebviewMessage: (msg: { type: string; [k: string]: unknown }) => Promise<void>;
+  pendingDelegatedUserTurns: unknown[];
+  pendingIndexInjectionRoot: string | null;
+  log: { lines: { level: string; message: string }[] };
+  store: {
+    getState: () => { status: string; sessionId: string | null; compressing: boolean; replaying?: boolean };
+    sessionStarted: (meta: { sessionId: string }) => void;
+    userPrompt: (text: string) => number;
+    promptCompleted: (stopReason: string, usage?: unknown) => void;
+    sendToast: (...args: unknown[]) => number;
+  };
+};
+
+const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+/**
+ * 路由原则：slash 命令先交主会话，由主会话规划并委派具体操作到子会话。
+ * 宿主不得把 `/init` 劫持成预置任务的子会话；宿主侧索引生成只是并行的内部服务，
+ * 不得阻塞或代替主会话规划。这里同时守住 /compress 与通用 slash 的既有归属。
+ */
+describe("/init 交主会话 · 宿主只并行刷新索引", () => {
+  let panel: ChatPanel;
+  let p: PanelInternals;
+  let storageDir: string;
+  let calls: PromptBlock[][];
+  let toasts: { level: string; message: string }[];
+  let spawn: ReturnType<typeof vi.fn>;
+  let ensureDispatch: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    setConfigOverrides({
+      checkpoints: false,
+      autoTitle: false,
+      autoMemoryCapture: false,
+      nextStepSuggestions: false,
+      "initIndex.enabled": true,
+      "initIndex.tokenBudget": 20000,
+    });
+    initIndexMock.runIndexGeneration.mockReset();
+    initIndexMock.runIndexGeneration.mockResolvedValue({ ...INDEX_RESULT });
+    initIndexMock.createVscodeIndexFs.mockClear();
+    initIndexMock.createDirectCompletion.mockClear();
+    storageDir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-route-"));
+    panel = new ChatPanel(makeContext(storageDir), { workspaceRoot: here, watchers: makeWatchers() });
+    p = panel as unknown as PanelInternals;
+    calls = [];
+    toasts = [];
+    const fakeClient = { dispose: () => {} };
+    p.client = fakeClient;
+    p.ensureClient = async () => fakeClient;
+    p.persistActiveTranscript = async () => {};
+    p.touchActiveSession = async () => {};
+    p.runTurnFollowup = async () => {};
+    p.maybeAutoCompressOnIdle = async () => false;
+    p.promptWithRetry = vi.fn(async (_c: unknown, _s: string, prompt: PromptBlock[]) => {
+      calls.push(prompt);
+      return { stopReason: "end_turn" };
+    }) as unknown as PanelInternals["promptWithRetry"];
+    spawn = vi.fn();
+    ensureDispatch = vi.fn(async () => ({ spawn }));
+    p.ensureSuperAgentForDispatch = ensureDispatch as unknown as PanelInternals["ensureSuperAgentForDispatch"];
+    vi.spyOn(p.store, "sendToast").mockImplementation(((level: string, message: string) => {
+      toasts.push({ level, message });
+      return 0;
+    }) as unknown as PanelInternals["store"]["sendToast"]);
+    p.store.sessionStarted({ sessionId: "init-session" });
+    p.store.getState().status = "idle";
+    p.panelVisible = true;
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    resetWorkspaceFoldersStub();
+    await panel.dispose();
+    fs.rmSync(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+
+  it("① idle 发 /init：原文交主会话 prompt[0]，不 spawn，宿主并行刷新索引", async () => {
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+    // 宿主不得劫持成预置任务的子会话。
+    expect(ensureDispatch).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
+    expect(p.pendingDelegatedUserTurns).toHaveLength(0);
+    // 宿主内部索引服务照常触发（fire-and-forget）。
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+  });
+
+  it("② /init 带参数：原文（含参数）交主会话，索引照常刷新", async () => {
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "  /init project overview  " });
+    await flush();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init project overview" });
+    expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+  });
+
+  it("③ streaming 发 /init：按通用 slash 策略拒绝，不 spawn、不刷新索引", async () => {
+    p.store.getState().status = "streaming";
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+
+    expect(calls).toHaveLength(0);
+    expect(ensureDispatch).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
+    expect(toasts.map((t) => t.message)).toEqual([
+      "主会话正在生成，命令请本轮结束后重发",
+    ]);
+  });
+
+  it("④ 回放/历史同步中的 /init 不触发索引刷新，也不 spawn", async () => {
+    p.store.getState().replaying = true;
+    p.historySyncBusy = true;
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(ensureDispatch).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
+  });
+
+  it("⑤ 回归：/compress 在 idle 仍进主会话 prompt[0]，streaming 仍不 spawn", async () => {
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/compress" });
+    await flush();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/compress" });
+    expect(spawn).not.toHaveBeenCalled();
+
+    calls.length = 0;
+    p.store.getState().status = "streaming";
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/compress" });
+    expect(spawn).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+    expect(toasts.map((t) => t.message)).toEqual(["主会话正在生成，等本轮结束后再压缩"]);
+  });
+
+  it("⑥ 回归：/usr/bin/node 等路径式 slash 不被误判为 /init", async () => {
+    p.store.getState().status = "streaming";
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/usr/bin/node" });
+
+    expect(ensureDispatch).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+    expect(toasts.map((t) => t.message)).toEqual(["主会话正在生成，命令请本轮结束后重发"]);
+  });
+
+  it("⑦ /initialize 等非 /init 命令不触发索引刷新，也不 spawn", async () => {
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/initialize" });
+    await flush();
+
+    expect(spawn).not.toHaveBeenCalled();
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("⑧ initIndex.enabled=false 时不生成索引，但 /init 仍交主会话且明确提示", async () => {
+    setConfigOverrides({
+      "initIndex.enabled": false,
+      "initIndex.tokenBudget": 20000,
+    });
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+    expect(toasts.some((t) => t.message.includes("initIndex.enabled"))).toBe(true);
+  });
+
+  it("⑨ 索引服务抛错不影响主会话回合，但必须 toast 携带真实错误", async () => {
+    initIndexMock.runIndexGeneration.mockRejectedValueOnce(new Error("index boom"));
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
+    expect(spawn).not.toHaveBeenCalled();
+    expect(toasts.some((t) => t.level === "error" && t.message.includes("index boom"))).toBe(true);
+  });
+
+  it("⑩ 索引服务挂起不阻塞主会话回合（fire-and-forget）", async () => {
+    initIndexMock.runIndexGeneration.mockImplementationOnce(() => new Promise(() => {}));
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+  });
+
+  it("⑪ tokenBudget 从设置传入索引服务的 indexOutputBudget", async () => {
+    setConfigOverrides({
+      "initIndex.enabled": true,
+      "initIndex.tokenBudget": 45678,
+    });
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    const input = initIndexMock.runIndexGeneration.mock.calls[0]![0] as {
+      options?: { indexOutputBudget?: number };
+    };
+    expect(input.options?.indexOutputBudget).toBe(45678);
+  });
+
+  it("⑫ 系统提示写明 /init 先规划再委派、任务书基于证据且禁止编造、宿主另行刷新索引", () => {
+    const systemPrompt = fs.readFileSync(
+      path.join(here, "..", "prompts", "system-prompt.md"),
+      "utf8",
+    );
+    expect(systemPrompt).toContain("### `/init` — plan first, then delegate the concrete work");
+    expect(systemPrompt).toContain("Explain the plan to the user first");
+    expect(systemPrompt).toContain("self-contained task brief");
+    expect(systemPrompt).toContain("Never invent file paths, commands or facts");
+    expect(systemPrompt).toContain("Do not pretend to complete");
+    expect(systemPrompt).toContain("The host refreshes `.iflow/index/` in parallel");
+    expect(systemPrompt).toContain("Analyze this repository and create or update `AGENTS.md`");
+    // 旧的「宿主拦截 /init 直接派发子会话」说法必须消失。
+    expect(systemPrompt).not.toContain("the **host intercepts it before the CLI and delegates it directly to a child session**");
+  });
+
+  it("⑬ 真实宿主构造（services.workspaceRoot 为空）仍按 VSCode 工作区根触发索引", async () => {
+    // 复现真实缺陷：extension.ts 用 new ChatPanel(context)，不带 services 钩子，
+    // 旧实现在 `if (!workspaceRoot) return` 处静默跳过，导致一个文件都不生成。
+    p.services.workspaceRoot = undefined;
+    setWorkspaceFolders([{ uri: { fsPath: here } }]);
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    const input = initIndexMock.runIndexGeneration.mock.calls[0]![0] as { workspaceRoot?: string };
+    expect(input.workspaceRoot).toBeTruthy();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+  });
+
+  it("⑭ 凭据解析抛错不得吞掉索引生成（静态索引先落盘）", async () => {
+    vi.spyOn(
+      p as unknown as { resolveWorkspaceHandshakeCreds: () => Promise<unknown> },
+      "resolveWorkspaceHandshakeCreds",
+    ).mockRejectedValueOnce(new Error("creds boom"));
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
+    // 凭据异常降级为「无模型」，不应作为索引失败 toast 暴露给用户。
+    expect(toasts.some((t) => t.level === "error" && t.message.includes("creds boom"))).toBe(false);
+  });
+
+  it("⑮ 没有任何工作区根目录时 toast 明确提示，不静默跳过", async () => {
+    p.services.workspaceRoot = undefined;
+    (p as unknown as { sessionCwd: string | null }).sessionCwd = null;
+    setWorkspaceFolders(undefined);
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).not.toHaveBeenCalled();
+    expect(toasts.some((t) => t.message.includes("工作区根目录"))).toBe(true);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("⑯ 无记忆文件时：不打「跳过待补注入」误报日志，也不登记待补注入", async () => {
+    initIndexMock.runIndexGeneration.mockResolvedValueOnce({
+      ...INDEX_RESULT,
+      injectedMemoryFiles: [],
+      skippedInjectionFiles: [],
+    });
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    expect(p.log.lines.map((l) => l.message).some((m) => m.includes("单写入方门控跳过"))).toBe(false);
+    expect(p.pendingIndexInjectionRoot).toBeNull();
+  });
+
+  it("⑰ 有真实文件被门控挡住时：日志准确且登记待补注入", async () => {
+    initIndexMock.runIndexGeneration.mockResolvedValueOnce({
+      ...INDEX_RESULT,
+      injectedMemoryFiles: [],
+      skippedInjectionFiles: ["AGENTS.md"],
+    });
+
+    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    await flush();
+
+    expect(p.log.lines.map((l) => l.message)).toContain(
+      "项目索引：1 个记忆文件因单写入方门控跳过，待工作区安静后补注入",
+    );
+    expect(p.pendingIndexInjectionRoot).toBe(here);
+  });
+});

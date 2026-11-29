@@ -5,6 +5,7 @@ import path from "node:path";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
 import { errorMessage } from "./jsonrpc.js";
+import { ensureHttpScheme, normalizeBaseUrl, withPathSuffix } from "../../shared/url.js";
 import type { McpScope } from "../../shared/messages.js";
 
 /** settings.json location — mirrors the CLI loaders' IFLOW_HOME support. */
@@ -464,9 +465,7 @@ export function readActiveEndpoint(settingsPath?: string): ActiveEndpoint | null
  * https in that case — fetch would otherwise throw "Invalid URL protocol".
  */
 export function normalizeModelsUrl(baseUrl: string): string {
-  let trimmed = baseUrl.trim().replace(/\/+$/, "");
-  if (!/^https?:\/\//i.test(trimmed)) trimmed = `https://${trimmed}`;
-  return /\/models$/.test(trimmed) ? trimmed : `${trimmed}/models`;
+  return withPathSuffix(ensureHttpScheme(normalizeBaseUrl(baseUrl)), "/models");
 }
 
 /** Accepts OpenAI `{data:[{id}]}` and alt `{models:[{id|name}]}` shapes. */

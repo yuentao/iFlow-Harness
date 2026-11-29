@@ -301,16 +301,16 @@ describe("ChatPanel · 超流体归档的恢复接线", () => {
       archivableMainSessionIds: () => [],
       archivableSessions: () => [],
     };
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     await writeSuperSessionArchive(storageDir, "main-1", [record()]);
     // 欠着这个会话的待投递内容（汇报 / 回执 / 改道消息 / 参数纠错 / 合并）。
-    p.pendingSuperReportPrompts = [{ mainSessionId: "main-1", text: "旧汇报" }];
-    p.pendingSuperActionReceipts = [{ mainSessionId: "main-1", text: "旧回执" }];
-    p.pendingDelegatedUserTurns = [
+    (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "main-1", text: "旧汇报" }];
+    (p as any).superHost.pendingSuperActionReceipts = [{ mainSessionId: "main-1", text: "旧回执" }];
+    (p as any).superHost.pendingDelegatedUserTurns = [
       { mainSessionId: "main-1", text: "旧消息", images: [], files: [], droppedByChild: 0 },
     ];
-    p.pendingSuperToolCallCorrections = [{ mainSessionId: "main-1", text: "旧纠错" }];
-    p.pendingSuperMerges = [{ id: "super-x", reason: "旧的合并请求" }];
+    (p as any).superHost.pendingSuperToolCallCorrections = [{ mainSessionId: "main-1", text: "旧纠错" }];
+    (p as any).superHost.pendingSuperMerges = [{ id: "super-x", reason: "旧的合并请求" }];
     p.ensureSuperHeartbeat();
     expect(p.superHeartbeatTimer).not.toBeNull();
 
@@ -444,7 +444,7 @@ describe("ChatPanel · 超流体归档的恢复接线", () => {
       archivableMainSessionIds: () => [],
       archivableSessions: () => [],
     };
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     await writeSuperTranscriptSnapshot(storageDir, "super-x", [transcriptBlock("要被删掉的转录")]);
 
     await p.deleteSession("main-1");

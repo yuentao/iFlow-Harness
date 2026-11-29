@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, ExternalLink, MoreHorizontal, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
 import { entriesToServers, sameMcpServers, serversToEntries, type McpEntry } from "./mcp-servers";
 import { MCP_CATALOG, buildCatalogConfig, catalogFieldLabel } from "../../../shared/mcp-catalog";
 import {
@@ -10,12 +11,11 @@ import {
   diagnoseMcpServer,
 } from "../../../shared/mcp-diagnosis";
 import { t } from "../i18n";
+import { fmtTokens, mcpStatusLabel as statusLabel } from "../format";
 import { ActionRow, Button, Chip, ConfirmDialog, Dropdown, Field, Hint, ICON_INLINE, IconButton, Segmented, SettingsGroup, SettingsRow, TextArea, TextInput, ToolbarRow } from "./ui";
-import type { SectionHeader } from "./SettingsModal";
-import type { McpScope, McpStatusUi, McpServerStatusView, McpToolView, McpPromptView } from "../../../shared/messages";
-
-/** Editor-state header override a section reports to the settings shell. */
-type SectionHeaderSetter = Dispatch<SetStateAction<SectionHeader | null>>;
+import type { SectionHeaderSetter } from "./settings-types";
+import { useSettingsHeader } from "./settings-header-context";
+import type { McpScope, McpStatusUi, McpToolView, McpPromptView } from "../../../shared/messages";
 
 /** One MCP server entry as edited in the card: name + JSON body. The editor
  * renders the common CLI schema fields (command/args/env, url/headers) as a
@@ -208,11 +208,6 @@ function transportOf(config: unknown): string {
   return "";
 }
 
-/** Compact token count (1234 → "1.2k") for the context-length chip. */
-function fmtTokens(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
-}
-
 /** Catalog grouping order — the most useful families first. Chinese source
  * labels are translated through the webview dictionary. */
 const MCP_CATEGORY_ORDER = ["core", "browser", "workflow"] as const;
@@ -228,28 +223,7 @@ function hasOmittedSchema(view: { tools?: McpToolView[] } | undefined): boolean 
   return Boolean(view?.tools?.some((tool) => tool.schemaOmitted === true));
 }
 
-/** Connection label per server, shared by the list dot and the detail view.
- * `childConnected` (host-computed from the shared MCP broker) is the authority:
- * the main session never loads MCP under Super Agent, so the CLI's `blocked`
- * flag is a design decision, not a broken server. */
-function statusLabel(view: McpServerStatusView & { contextTokens?: number; childConnected?: boolean } | undefined, discovering = false): string {
-  if (!view) return t("状态未知");
-  if (view.childConnected === true) return t("已在超流体连接");
-  if (view.childConnected === false) return t("超流体连接失败");
-  if (view.disabled) return t("已禁用");
-  // A broker handshake / tool discovery still in flight is a blue "connecting"
-  // state — never a red failure, and never the neutral "main session does not
-  // load MCP" verdict (that only applies once discovery is settled).
-  if (view.status === "connecting" || (discovering && (view.tools?.length ?? 0) === 0 && !view.error)) return t("连接中…");
-  if (view.blocked) return t("主会话未加载 MCP");
-  switch (view.status) {
-    case "connected": return t("已连接");
-    default: return t("未连接");
-  }
-}
-
-/**
- * MCP servers settings section (lives inside SettingsModal): reads/writes the
+/** MCP servers settings section (lives inside SettingsModal): reads/writes the
  * `mcpServers` dict in `~/.iflow/settings.json` through the host (the CLI owns
  * that file, so the section always opens on disk truth via `listMcpServers`).
  * Edits happen on a local copy; 「保存」 sends the whole dict back (replace
@@ -270,8 +244,9 @@ function statusLabel(view: McpServerStatusView & { contextTokens?: number; child
  * captured connection error. Status never gates editing — a status refresh
  * cannot disturb the local draft or the save guards.
  */
-export function McpSection({ busy, onHeader }: { busy: boolean; onHeader: SectionHeaderSetter }) {
+export function McpSection({ busy, onHeader }: { busy: boolean; onHeader?: SectionHeaderSetter }) {
   const send = useChat((s) => s.send);
+  const setHeader = useSettingsHeader(onHeader);
   const [entries, setEntries] = useState<Entry[] | null>(null); // null = loading
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null); // index into entries
@@ -325,73 +300,60 @@ export function McpSection({ busy, onHeader }: { busy: boolean; onHeader: Sectio
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Open → request the current disk state AND the live connection state. The
-  // replies arrive as window messages (same channel Composer uses for filesPicked
-  // — store.ts routes these kinds away from the snapshot pipeline). Late replies
-  // after unmount are dropped by React's setState-on-unmounted no-op.
+  // replies arrive on the single host-message ingress (useHostMessage below);
+  // late replies after unmount are dropped by React's setState-on-unmounted no-op.
   useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        global?: Record<string, unknown>;
-        project?: Record<string, unknown> | null;
-        error?: string;
-        status?: McpStatusUi | null;
-      };
-      if (msg?.type === "mcpStatus") {
-        setStatus(msg.status);
-        setRefreshing(false);
-        return;
-      }
-      if (msg?.type !== "mcpServers") return;
-      // Disk truth for both scopes: seeds a later switch and drives the
-      // override chips. It never overwrites `entries` (the user's draft).
-      disk.current = { global: msg.global ?? {}, project: msg.project ?? null };
-      setProjectAvailable(msg.project !== null && msg.project !== undefined);
-      if (pending.current) {
-        const savedScope = pendingScope.current ?? "global";
-        const echoed = savedScope === "project" ? msg.project ?? null : msg.global ?? null;
-        // Failure is terminal too. Never replace local drafts with either reply.
-        if (!msg.error && (!echoed || !sameMcpServers(pending.current, echoed))) return;
-        pending.current = null;
-        pendingScope.current = null;
-        setSaving(false);
-        if (msg.error) {
-          setEditError(msg.error);
-          return;
-        }
-        setSavedFlash(true);
-        flashTimer.current = setTimeout(() => setSavedFlash(false), 2500);
-        return;
-      }
-      if (loaded.current) return; // stale read/save replies must not overwrite edits
-      loaded.current = true;
-      if (msg.error) {
-        setLoadError(msg.error);
-        setEntries([]);
-        return;
-      }
-      // Seed the ACTIVE scope (a refresh can arrive while the project tab is
-      // open, so this must not assume the mount-time default).
-      const active = scopeRef.current;
-      const seeded = serversToEntries(active === "project" ? msg.project : msg.global);
-      drafts.current[active] = seeded;
-      setEntries(seeded);
-    };
-    const request = () => {
-      send({ type: "listMcpServers" });
-      send({ type: "mcpStatus" });
-    };
-    window.addEventListener("message", handler);
-    request();
+    send({ type: "listMcpServers" });
+    send({ type: "mcpStatus" });
     return () => {
-      window.removeEventListener("message", handler);
       clearTimeout(flashTimer.current);
     };
   }, [send]);
 
+  useHostMessage("mcpStatus", (msg) => {
+    setStatus(msg.status);
+    setRefreshing(false);
+  });
+
+  useHostMessage("mcpServers", (msg) => {
+    // Disk truth for both scopes: seeds a later switch and drives the
+    // override chips. It never overwrites `entries` (the user's draft).
+    disk.current = { global: msg.global ?? {}, project: msg.project ?? null };
+    setProjectAvailable(msg.project !== null && msg.project !== undefined);
+    if (pending.current) {
+      const savedScope = pendingScope.current ?? "global";
+      const echoed = savedScope === "project" ? msg.project ?? null : msg.global ?? null;
+      // Failure is terminal too. Never replace local drafts with either reply.
+      if (!msg.error && (!echoed || !sameMcpServers(pending.current, echoed))) return;
+      pending.current = null;
+      pendingScope.current = null;
+      setSaving(false);
+      if (msg.error) {
+        setEditError(msg.error);
+        return;
+      }
+      setSavedFlash(true);
+      flashTimer.current = setTimeout(() => setSavedFlash(false), 2500);
+      return;
+    }
+    if (loaded.current) return; // stale read/save replies must not overwrite edits
+    loaded.current = true;
+    if (msg.error) {
+      setLoadError(msg.error);
+      setEntries([]);
+      return;
+    }
+    // Seed the ACTIVE scope (a refresh can arrive while the project tab is
+    // open, so this must not assume the mount-time default).
+    const active = scopeRef.current;
+    const seeded = serversToEntries(active === "project" ? msg.project : msg.global);
+    drafts.current[active] = seeded;
+    setEntries(seeded);
+  });
+
   // Sub-editor / detail-view → shell header (back arrow + contextual title).
   useEffect(() => {
-    onHeader(
+    setHeader(
       editing !== null
         ? {
             back: () => {
@@ -417,7 +379,7 @@ export function McpSection({ busy, onHeader }: { busy: boolean; onHeader: Sectio
                 }
               : null,
     );
-  }, [editing, isNew, detail, catalogForm, catalogBrowse, onHeader]);
+  }, [editing, isNew, detail, catalogForm, catalogBrowse, setHeader]);
 
   function save(list: Entry[] | null = entries) {
     if (!list || pending.current || loadError || editing !== null) return;

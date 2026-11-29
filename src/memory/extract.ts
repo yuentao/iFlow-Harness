@@ -1,5 +1,8 @@
 import type { Block, MemoryCandidateUi, MemoryCategory, MemoryScope } from "../../shared/messages.js";
+import { normalizeFact } from "../../shared/memory-format.js";
 import { sha256 } from "./files.js";
+
+export { normalizeFact } from "../../shared/memory-format.js";
 
 export interface ExtractLimits {
   maxFacts?: number;
@@ -14,17 +17,6 @@ const CATEGORIES = new Set<MemoryCategory>([
   "gotcha",
   "other",
 ]);
-
-/** Normalize for duplicate detection only — never written to disk. */
-export function normalizeFact(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/^[-*]\s+/, "")
-    .replace(/\s+/g, " ")
-    .replace(/[，。；、,.!?！？;:："'“”‘’()（）【】\[\]]/g, "")
-    .trim();
-}
 
 /**
  * Transcript excerpt for the memory task: the newest blocks, clipped to the

@@ -1,9 +1,5 @@
 import { create } from "zustand";
 import {
-  applyBlockPatch,
-  EVICT_KEEP_BLOCKS,
-  evictBlockPayloads,
-  sanitizeTranscriptBlocks,
   type Block,
   type ContextWindowOverridesUi,
   type HostSettingsUi,
@@ -13,18 +9,38 @@ import {
   type MemoryFileUi,
   type MemoryScope,
   type MemoryStateUi,
-  type ModelMetadataStateUi,
   type QqSettingsUi,
   type SessionState,
   type SessionSummaryUi,
-  type UiDensity,
-  type UiFontSize,
   type WebviewToHost,
   pickQqSettingsUi,
 } from "../../shared/messages";
 import { normalizeModelId } from "../../shared/context-window";
 import { collectTurnChanges } from "../../shared/turn-changes";
 import type { SuperSessionUi } from "../../shared/super-agent";
+import { installHostMessageSink, isKnownHostMessageType } from "./host-message-bus";
+import { t } from "./i18n";
+import { hostMessageHandlers } from "./store/handlers";
+import type { HandlerCtx } from "./store/handlers/context";
+import {
+  applyUiScale,
+  DEFAULT_HOST_SETTINGS,
+  playCue,
+  RESYNC_THROTTLE_MS,
+  rt,
+  SEND_DEBOUNCE_MS,
+  unlockAudio,
+} from "./store/runtime";
+import { createQqSlice } from "./store/slices/qq";
+import { createSessionSlice } from "./store/slices/session";
+import { createSettingsSlice } from "./store/slices/settings";
+import { createSuperSlice } from "./store/slices/super";
+import { createToastSlice } from "./store/slices/toast";
+import { createUiSlice } from "./store/slices/ui";
+import type { ChatStore } from "./store/types";
+
+export type { PendingOpKind, ToastItem } from "./store/types";
+
 
 declare const acquireVsCodeApi: () => { postMessage: (msg: unknown) => void };
 
@@ -33,214 +49,97 @@ interface HostApi {
 }
 
 /**
- * `iflow.uiFontSize` / `iflow.uiDensity` → CSS multipliers.
- *
- * Text sizes come from the semantic ramp in styles.css (title 16 / body 14 /
- * label 13 / caption 12 / micro 11), each multiplied by `--ui-font-scale`.
- * Standard is the 1.0 baseline; compact and large preserve the previous
- * effective sizes without producing fractional author px. Density scales
- * Tailwind's `--spacing` token instead.
- */
-const UI_FONT_SCALES: Record<UiFontSize, number> = { compact: 0.92, standard: 1, large: 1.1 };
-const UI_DENSITY_SCALES: Record<UiDensity, number> = {
-  compact: 0.92,
-  standard: 1,
-  comfortable: 1.12,
-};
-
-/**
- * Keep only the transcripts of child sessions that still exist. The board and
- * `state.superSessions` share one source of truth, so a cleaned-up child's
- * transcript must not linger in the webview heap.
- */
-function pruneSuperTranscripts(
-  transcripts: Record<string, Block[]>,
-  sessions: SuperSessionUi[] | undefined,
-): Record<string, Block[]> {
-  if (!sessions || sessions.length === 0) {
-    return Object.keys(transcripts).length === 0 ? transcripts : {};
-  }
-  const keep = new Set(sessions.map((s) => s.id));
-  let changed = false;
-  const next: Record<string, Block[]> = {};
-  for (const [id, blocks] of Object.entries(transcripts)) {
-    if (keep.has(id)) next[id] = blocks;
-    else changed = true;
-  }
-  return changed ? next : transcripts;
-}
-
-function applyUiScale(fontSize: UiFontSize, density: UiDensity): void {
-  const style = document.documentElement.style;
-  style.setProperty("--ui-font-scale", String(UI_FONT_SCALES[fontSize] ?? UI_FONT_SCALES.standard));
-  style.setProperty("--ui-density", String(UI_DENSITY_SCALES[density] ?? UI_DENSITY_SCALES.standard));
-}
-
-/** Package-default mirror used before the first hostSettings message and by
- * the browser mock (the host pushes the effective values on ready). */
-const DEFAULT_HOST_SETTINGS: HostSettingsUi = {
-  nextStepSuggestions: true,
-  autoCompressOnIdle: false,
-  autoMemoryCapture: true,
-  autoTitle: true,
-  efficiencyMode: "steady",
-  memoryExtractTimeoutSeconds: 90,
-  memoryMaintenanceEnabled: false,
-  memoryMaintenanceIntervalDays: 7,
-  memoryMaintenanceIdleMinutes: 15,
-  memoryMaintenanceGlobalTokenBudget: 4000,
-  memoryMaintenanceProjectTokenBudget: 2500,
-  memoryMaintenanceTotalTokenBudget: 12000,
-  memoryMaintenanceStrategy: "report",
-  nextStepTimeoutSeconds: 25,
-  compressTimeoutSeconds: 0,
-  autoCompressThresholdPercent: 95,
-  restoreLastSession: false,
-  autoOpenPanel: false,
-  warmStart: true,
-  soundFeedback: true,
-  osNotifications: "approvals",
-  language: "",
-  theme: "auto",
-  auroraIntensity: 35,
-  uiFontSize: "standard",
-  uiDensity: "standard",
-  nodePath: "",
-  checkpoints: true,
-  checkpointMaxFiles: 50_000,
-  checkpointMaxFileMB: 300,
-  checkpointDir: "",
-  checkpointMaxTurns: 0,
-  checkpointMaxSizeMB: 0,
-  contextWindowOverrides: [],
-  costTable: [],
-  thinkingModelRules: [],
-  superAgentMaxConcurrent: 5,
-  superAgentMaxAttempts: 2,
-  superAgentDependencyPolicy: "block",
-  superAgentIntegration: "merge",
-  superAgentMaxWorktrees: 10,
-  superAgentKeepWorktree: false,
-  superAgentFullTrust: false,
-};
-
-// --- turn-finished / turn-failed sound cues (Web Audio, no asset files) ------
-
-let audioCtx: AudioContext | null = null;
-
-/** One envelope-shaped oscillator blip. */
-function blip(
-  ctx: AudioContext,
-  freq: number,
-  startAt: number,
-  duration: number,
-  type: OscillatorType,
-  peak: number,
-): void {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, startAt);
-  // Quick attack, exponential decay — reads as a UI cue, not an alarm.
-  gain.gain.setValueAtTime(0.0001, startAt);
-  gain.gain.exponentialRampToValueAtTime(peak, startAt + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start(startAt);
-  osc.stop(startAt + duration + 0.02);
-  // Release the graph nodes once the oscillator finishes. Without this every
-  // cue leaves an osc+gain pair connected to the destination for the lifetime
-  // of the AudioContext, which accumulates over a long webview session.
-  osc.onended = () => {
-    osc.disconnect();
-    gain.disconnect();
-  };
-}
-
-/**
- * Autoplay-policy unlock: create/resume the AudioContext inside a user
- * gesture. An AudioContext lazily created at cue time (turn end — focus is
- * typically in the editor, not this webview) starts "suspended" and its
- * resume() never settles without a gesture, so the cue stays silent. Creating
- * it during any click/keypress in the panel leaves it "running" for good;
- * the gesture listeners are attached once in setupHostListener.
- */
-function unlockAudio(): void {
-  try {
-    audioCtx ??= new AudioContext();
-    if (audioCtx.state === "suspended") void audioCtx.resume().catch(() => {});
-  } catch {
-    // Audio unavailable (headless/hostile env) — the cue is best-effort.
-  }
-}
-
-/**
- * Synthesized cues — three distinct subjects, three distinct sounds:
- * - "done": rising two-tone chime (E5 → G5), short and positive. A real turn
- *   finished (user turn, or the main session's Super Agent report turn).
- * - "error": falling double-buzz (A3 → F3, square), unmistakably wrong.
- * - "child": ONE child session settled — a single low, short, quiet note
- *   (D5 sine, 0.11s, peak 0.06). Deliberately lighter than "done": one child
- *   finishing is progress, not the whole task finishing, and users asked for
- *   the two to be tellable apart by ear alone.
- * Volume kept low (≤0.08 peak); ~0.35s total, never overlaps the next turn.
- */
-function playCue(kind: "done" | "error" | "child"): void {
-  try {
-    unlockAudio();
-    const ctx = audioCtx;
-    if (!ctx || ctx.state === "closed") return; // Audio unavailable / closed
-    // Scheduling while the context is "suspended" pins notes to a frozen
-    // currentTime and they never sound even after a later resume. Schedule
-    // only once the context is actually running; the gesture pre-unlock in
-    // setupHostListener normally makes this a no-op, but turn-end cues can
-    // still arrive before the first gesture inside the webview.
-    const schedule = () => {
-      try {
-        const t = ctx.currentTime + 0.01;
-        if (kind === "done") {
-          blip(ctx, 659.25, t, 0.14, "sine", 0.08);
-          blip(ctx, 783.99, t + 0.13, 0.2, "sine", 0.08);
-        } else if (kind === "child") {
-          blip(ctx, 587.33, t, 0.11, "sine", 0.06);
-        } else {
-          blip(ctx, 220, t, 0.13, "square", 0.05);
-          blip(ctx, 174.61, t + 0.15, 0.2, "square", 0.05);
-        }
-      } catch {
-        // Audio unavailable (headless/hostile env) — the cue is best-effort.
-      }
-    };
-    if (ctx.state === "suspended") {
-      void ctx.resume().then(schedule).catch(() => {});
-    } else {
-      schedule();
-    }
-  } catch {
-    // Audio unavailable (headless/hostile env) — the cue is best-effort.
-  }
-}
-
-/**
  * Dev/browser fallback when running the webview outside VSCode (e.g. a static
  * server for UI iteration): a tiny mock host that answers `ready` with a demo
  * snapshot and echoes prompts. Real VSCode webviews always provide the API.
  */
 function createMockHost(): HostApi {
+  /**
+   * Host-side wire counters (mirror `src/panel/store.ts#SessionStore`):
+   * `blockVersion` stamps every full snapshot and anchors `blockPatch`;
+   * `toastId` is the host-assigned monotonic pill id echoed by `dismissToast`.
+   * Stamping them centrally in `broadcast` closes the "tests green, prod
+   * different" gap — the mock now emits the same shapes the real host does.
+   */
+  let mockBlockVersion = 0;
+  let mockToastSeq = 0;
   const broadcast = (msg: HostToWebview) => {
     // postMessage structured-clones every payload; the mock dispatches a plain
     // object, so nested arrays would keep their identity and zustand's
     // reference equality would skip the re-render. Clone the projections we
     // mutate in place (the Super Agent board is the only one today).
-    const payload: HostToWebview =
-      msg.type === "snapshot" && msg.state
-        ? { ...msg, state: { ...msg.state, superSessions: msg.state.superSessions ? [...msg.state.superSessions] : undefined } }
-        : msg;
+    let payload: HostToWebview = msg;
+    if (msg.type === "snapshot") {
+      mockBlockVersion += 1;
+      payload = {
+        ...msg,
+        state: {
+          ...msg.state,
+          blockVersion: mockBlockVersion,
+          superSessions: msg.state.superSessions ? [...msg.state.superSessions] : undefined,
+        },
+      };
+    }
     window.setTimeout(
       () => window.dispatchEvent(new MessageEvent("message", { data: { ...payload, locale: "zh-cn" } })),
       60,
     );
   };
+  /** Host-assigned monotonic toast id (mirrors SessionStore#sendToast). */
+  function mockToast(
+    level: "info" | "warning" | "error",
+    message: string,
+    opts: { durationMs?: number; toastId?: number; sticky?: boolean; persistent?: boolean } = {},
+  ): void {
+    const toastId = opts.toastId ?? ++mockToastSeq;
+    broadcast({
+      type: "toast",
+      level,
+      message,
+      durationMs: opts.durationMs,
+      toastId,
+      sticky: opts.sticky,
+      persistent: opts.persistent,
+    });
+  }
+  /**
+   * Incremental snapshot — mirrors `src/panel/store.ts#pushSnapshot`'s patch
+   * path: `baseVersion` is the version the webview currently holds, `tail`
+   * carries ALL non-blocks metadata with the NEW `blockVersion`, and `blocks`
+   * is the transcript tail from `tailStart`. This is the exact wire shape
+   * `applyBlockPatch` (pitfall #16) consumes in production.
+   */
+  function broadcastBlockPatch(args: {
+    tailStart: number;
+    blocks: Block[];
+    status?: SessionState["status"];
+    stopReason?: SessionState["stopReason"];
+    pendingApproval?: SessionState["pendingApproval"];
+    pendingQuestions?: SessionState["pendingQuestions"];
+    usage?: SessionState["usage"];
+  }): void {
+    const baseVersion = mockBlockVersion;
+    mockBlockVersion += 1;
+    broadcast({
+      type: "blockPatch",
+      baseVersion,
+      tailStart: args.tailStart,
+      blocks: args.blocks,
+      tail: {
+        status: args.status ?? mockStatus,
+        errorMessage: null,
+        stopReason: args.stopReason ?? null,
+        ...demoMeta,
+        blockVersion: mockBlockVersion,
+        queue: [...mockQueue],
+        queuePaused: mockQueuePaused,
+        pendingApproval: args.pendingApproval !== undefined ? args.pendingApproval : activeApproval,
+        pendingQuestions: args.pendingQuestions !== undefined ? args.pendingQuestions : demoMeta.pendingQuestions,
+        auth: authState,
+        ...(args.usage !== undefined ? { usage: args.usage } : {}),
+      },
+    });
+  }
   /** requestId → pending mock-rewrite timer (cancelEnhance clears it). */
   const mockEnhanceTimers = new Map<number, number>();
   // Mock editor theme: read the OS preference so browser verification can
@@ -838,10 +737,54 @@ function createMockHost(): HostApi {
       ];
     }
     broadcastDemo("streaming", null);
-    // Mid-stream permission request (agent blocks waiting for the answer).
+    // P-1 parity: the real host never re-sends a full snapshot for each token
+    // — it pushes an incremental `blockPatch` (anchored on the snapshot above)
+    // carrying the mutated transcript tail plus the small metadata fields.
+    // Exercise that exact wire path here so dev-preview/tests cannot drift
+    // from production (pitfall #16). The tail block itself is re-sent so the
+    // reducer's `tailStart` slice stays anchored.
+    const toolBlock: Block = {
+      kind: "tool",
+      id: "demo-stream-tool",
+      toolCallId: "demo-stream-tool",
+      toolName: "read_file",
+      title: "read_file",
+      toolKind: "read",
+      status: "in_progress",
+      input: '{"path":"src/App.tsx"}',
+      output: "",
+      locations: [{ path: "j:\\git\\iflow-harness\\src\\App.tsx", line: 12 }],
+      diff: null,
+    };
+    demoBlocks.push(toolBlock);
+    const usageBase = demoMeta.usage;
+    const streamedUsage: SessionState["usage"] = usageBase
+      ? { ...usageBase, outputTokens: usageBase.outputTokens + 37, totalTokens: usageBase.totalTokens + 37, contextUsed: usageBase.contextUsed + 37 }
+      : usageBase;
+    broadcastBlockPatch({
+      tailStart: demoBlocks.length - 1,
+      blocks: [toolBlock],
+      status: "streaming",
+      usage: streamedUsage,
+    });
+    // Mid-stream permission request (agent blocks waiting for the answer) —
+    // the approval card rides the blockPatch tail, not a separate wire type.
     window.setTimeout(() => {
       activeApproval = demoApproval;
-      broadcastDemo("streaming", null);
+      const completedTool: Block = {
+        ...toolBlock,
+        status: "completed",
+        output: "1 个文件，12 行",
+      };
+      demoBlocks[demoBlocks.length - 1] = completedTool;
+      broadcastBlockPatch({
+        tailStart: demoBlocks.length - 1,
+        blocks: [completedTool],
+        status: "streaming",
+        pendingApproval: activeApproval,
+        pendingQuestions: demoQuestions,
+        usage: streamedUsage,
+      });
     }, 400);
     // Fallback settle (M2): if the demo approval card is never answered, the
     // turn still lands idle after 6s so the queue strip / steer flow stays
@@ -1470,6 +1413,12 @@ function createMockHost(): HostApi {
         }
         applyUiScale(mockHostSettings.uiFontSize, mockHostSettings.uiDensity);
         broadcast({ type: "hostSettings", ...mockHostSettings });
+        return;
+      }
+      if (m.type === "pickDefaultWorkspace") {
+        // Browser preview has no native folder picker: mirror a cancelled
+        // dialog so the click stays a no-op instead of throwing.
+        broadcast({ type: "defaultWorkspacePicked", path: "" });
         return;
       }
       if (m.type === "setContextWindowOverrides") {
@@ -2704,14 +2653,14 @@ function createMockHost(): HostApi {
         // Dev/browser preview only: the real host re-runs the last user turn
         // through the CLI. The mock has no agent backend, so acknowledge with
         // a toast instead of leaving the button dead (see the tripwire below).
-        broadcast({ type: "toast", level: "info", message: "预览模式：已模拟重新生成（mock host）", durationMs: 2000 });
+        mockToast("info", "预览模式：已模拟重新生成（mock host）", { durationMs: 2000 });
         return;
       }
       if (m.type === "editAndResend") {
         // Dev/browser preview only: the real host truncates the turn, restores
         // its checkpoint snapshot and re-sends `text` as a fresh prompt. The
         // mock cannot touch CLI history, so just echo a toast.
-        broadcast({ type: "toast", level: "info", message: "预览模式：已模拟编辑并重新发送（mock host）", durationMs: 2000 });
+        mockToast("info", "预览模式：已模拟编辑并重新发送（mock host）", { durationMs: 2000 });
         return;
       }
       if (m.type === "openLocation") {
@@ -2719,6 +2668,47 @@ function createMockHost(): HostApi {
         // static preview (the real host sends no wire ack either), so log the
         // request for debugging and consume it silently.
         console.info(`[iflow] mock host: openLocation ${m.path}${m.line != null ? `:${m.line}` : ""}`);
+        return;
+      }
+      if (m.type === "refreshSuperProfileModels") {
+        // Dev/browser preview only: mirror the host's dedicated per-profile
+        // model lane (`GET {baseUrl}/models`). The mock has no HTTP client, so
+        // it seeds the selected profile's own modelName plus one fake sibling;
+        // an unknown profile / empty profile name (follow main) with no active
+        // profile answers with the host's real error wording, so the preview
+        // exercises the inline error path too.
+        const wanted = (m.profileName ?? mockHostSettings.superAgentProfile ?? "").trim();
+        const target = wanted
+          ? authState.profiles.find((p) => p.name === wanted)
+          : authState.profiles.find((p) => p.active);
+        if (!target) {
+          broadcast({
+            type: "superProfileModels",
+            requestId: m.requestId,
+            profileName: wanted,
+            models: [],
+            currentModelId: (mockHostSettings.superAgentModel ?? "").trim(),
+            error: wanted
+              ? t("未找到 API 配置：{0}", wanted)
+              : t("还没有配置 API 端点，无法刷新模型列表。请先在设置里填写 API 端点并保存。"),
+          });
+          return;
+        }
+        const currentModelId = (mockHostSettings.superAgentModel ?? "").trim() || target.modelName;
+        const models = [
+          { id: target.modelName, name: target.modelName },
+          { id: `${target.modelName}-mini`, name: `${target.modelName}-mini` },
+        ].filter((model, index, all) => all.findIndex((other) => other.id === model.id) === index);
+        if (currentModelId && !models.some((model) => model.id === currentModelId)) {
+          models.unshift({ id: currentModelId, name: currentModelId });
+        }
+        broadcast({
+          type: "superProfileModels",
+          requestId: m.requestId,
+          profileName: target.name,
+          models,
+          currentModelId,
+        });
         return;
       }
       // Dev/browser preview only: the real host handles every wire message,
@@ -2730,93 +2720,10 @@ function createMockHost(): HostApi {
 }
 
 const vscode: HostApi = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : createMockHost();
-
-/**
- * An optimistic switch lock: set the moment the user clicks profile / model /
- * mode switch, cleared when the host's snapshot confirms the new value (or
- * after a failsafe timeout). While a lock is held every switch control is
- * disabled, so overlapping switches can't race the in-flight one.
- */
-export type PendingOpKind = "profile" | "model" | "mode" | "think";
-
-interface PendingOp {
-  kind: PendingOpKind;
-  target: string;
-}
-
-/** Debounce window for identical outgoing messages (double-click guard). */
-const SEND_DEBOUNCE_MS = 400;
-/** Failsafe: drop the switch lock even if the host never confirms. */
-const PENDING_TIMEOUT_MS = 10_000;
-/** Min interval between full re-sync requests (unanchorable blockPatch). */
-const RESYNC_THROTTLE_MS = 1_000;
-/**
- * Long-session memory bound (2026-10): the block-count cap of the webview's
- * fully-kept transcript tail. Must exceed MessageList's MAX_WINDOW (120
- * mounted blocks) so every mounted card of a NORMAL session has its payload.
- * The count cap alone is not a memory bound — a probed bloat session had 249
- * blocks but 23.4MB of payload (590KB tool diffs), so `evictBlockPayloads`
- * also enforces a char BUDGET over the tail (EVICT_BUDGET_CHARS, with
- * EVICT_MIN_KEEP newest blocks floored) and whichever cap binds first wins.
- * Older blocks' heavy content (tool output/diff, thought text, images,
- * compression summaries) is released and rendered with a "released" marker;
- * the host state stays complete regardless (revert / export / persistence
- * read the host, not this projection).
- *
- * `EVICT_KEEP_BLOCKS` lives in `shared/messages` so the host-side child
- * transcript (SuperAgentManager) trims with exactly the same window.
- */
-
-/**
- * Eviction memo: input blocks array → evicted blocks array.
- *
- * `evictBlockPayloads` is a PURE function of the blocks array (both caps are
- * constants here) and it is idempotent + identity-stable: nothing to release
- * → the SAME array comes back. So the result of one pass can be reused for
- * the same array — the store runs the eviction after every snapshot/patch,
- * and a metadata-only patch (`applyBlockPatch` hands back `current.blocks`
- * untouched) now hits this memo instead of re-walking the tail and
- * re-copying the array.
- *
- * WeakMap: the entry dies with the array it describes, so nothing outlives
- * the transcript it belongs to. Blocks are immutable in the webview (the
- * reducer always creates new objects), so an array's contents — and hence its
- * eviction result — never change under us.
- */
-const evictMemo = new WeakMap<readonly Block[], Block[]>();
-
-/** Apply the payload eviction to an incoming state; identity-stable pass. */
-function evict(state: SessionState): SessionState {
-  const memo = evictMemo.get(state.blocks);
-  if (memo !== undefined) {
-    return memo === state.blocks ? state : { ...state, blocks: memo };
-  }
-  const blocks = evictBlockPayloads(state.blocks, EVICT_KEEP_BLOCKS);
-  evictMemo.set(state.blocks, blocks);
-  return blocks === state.blocks ? state : { ...state, blocks };
-}
-
-let pendingTimer: ReturnType<typeof setTimeout> | null = null;
-let lastSentKey = "";
-let lastSentAt = 0;
-let lastResyncAt = 0;
-/** At most one trailing resync per throttle window: a patch burst inside the
- * window collapses onto this single timer instead of dropping the requests. */
-let resyncTimer: ReturnType<typeof setTimeout> | null = null;
-let toastSeq = 0;
-/**
- * 残留清单请求序号：`requestSuperResidueList` 每次自增，生成唯一的
- * `requestId`。宿主把同一个 id 原样回显在 `superResidueList` 里，webview
- * 只接受与最近一次请求配对的回包 —— 迟到的旧回包不能覆盖新清单。
- */
-let superResidueRequestSeq = 0;
-/** Lifetime of a WebView-local notice (UI-audit 4.9: transient, ~4s). */
-const LOCAL_TOAST_MS = 4000;
-
 /** Actually post `ready` and (re)arm the throttle window. */
 function fireResync(): void {
-  resyncTimer = null;
-  lastResyncAt = Date.now();
+  rt.resyncTimer = null;
+  rt.lastResyncAt = Date.now();
   vscode.postMessage({ type: "ready" });
 }
 
@@ -2825,587 +2732,78 @@ function fireResync(): void {
  *
  * Throttle with a TRAILING edge: the first request after a quiet window fires
  * immediately (startup behaviour unchanged). Requests that arrive inside the
- * window no longer get silently dropped — they schedule one deferred resync at
+ * window no longer get silently dropped - they schedule one deferred resync at
  * the window boundary. Without this, an unanchorable patch early in startup (or
  * after a missed patch) left the transcript stale with no recovery. The whole
  * burst collapses onto that single timer, so the host never sees a storm.
  */
 function requestResync(): void {
-  const remaining = RESYNC_THROTTLE_MS - (Date.now() - lastResyncAt);
+  const remaining = RESYNC_THROTTLE_MS - (Date.now() - rt.lastResyncAt);
   if (remaining <= 0) {
-    if (resyncTimer !== null) {
-      clearTimeout(resyncTimer);
-      resyncTimer = null;
+    if (rt.resyncTimer !== null) {
+      clearTimeout(rt.resyncTimer);
+      rt.resyncTimer = null;
     }
     fireResync();
     return;
   }
   // Inside the window: one trailing timer is enough. Further requests ride
-  // along with it — no new timer, no extra `ready`.
-  if (resyncTimer === null) {
-    resyncTimer = setTimeout(fireResync, remaining);
+  // along with it - no new timer, no extra `ready`.
+  if (rt.resyncTimer === null) {
+    rt.resyncTimer = setTimeout(fireResync, remaining);
   }
 }
 
-/** Transient host notice (rate-limit retry / context-overflow compress). */
-export interface ToastItem {
-  id: number;
-  level: "info" | "warning" | "error";
-  message: string;
-  /** When set, the WebView renders a live countdown to this absolute epoch-ms
-   * deadline (host clock), so the UI stays in sync with the host's actual wait. */
-  countdownDeadline?: number;
-  /** Host marks the pill display-only: rendered without click-to-dismiss. */
-  displayOnly?: boolean;
-  /** Host-assigned id (matches the wire `toastId`); used by `dismissToast`. */
-  toastId?: number;
-  /** Host owns this pill's lifetime (auto-compress notice): never auto-dismissed
-   * by the WebView — removed only when the host sends `dismissToast`. */
-  persistent?: boolean;
-  /** No auto-dismiss timer, but the user may close it locally (auto-memory
-   * candidate notice). Distinct from `persistent`, which renders non-clickable. */
-  sticky?: boolean;
-  /** M1 P0-6: inline action button (e.g. 立即压缩 on the context-warning
-   * pill). Clicking sends `toastAction` with the actionId + host toastId. */
-  action?: { actionId: string; label: string };
-  /** Decision-card notices (auto-memory candidates) list what would be written
-   * before the review dialog opens; absent = plain pill. */
-  preview?: { text: string; scope: "global" | "project" }[];
-}
-
-interface ChatStore {
-  state: SessionState | null;
-  /**
-   * Live transcripts of the main session's child sessions, keyed by child id.
-   *
-   * They ride their OWN `superTranscript` channel (never the main `blocks`),
-   * so the detail pane renders the exact same block components as the main
-   * transcript without breaking the blockPatch anchor. Pruned to the
-   * sessions that still exist on every snapshot / patch.
-   */
-  superTranscripts: Record<string, Block[]>;
-  /**
-   * 新建会话时 host 检测到跨历史会话 Super Agent 残留，请求 webview 弹出
-   * 二次确认框。整条消息（含组装好的 title/message/按钮文案）原样存下，
-   * webview 只渲染不改写。null = 当前没有待确认请求。
-   */
-  superResidueConfirm: Extract<HostToWebview, { type: "superResidueConfirm" }> | null;
-  /** 回答残留清空确认框：清空展示态并只回传一次 respondSuperResidueConfirm。 */
-  respondSuperResidueConfirm: (confirmed: boolean) => void;
-  /**
-   * 残留分支清单的新协议回包（`superResidueList`）。
-   *
-   * 只保存与最近一次 `requestSuperResidueList` 的 `requestId` 配对的回包：
-   * 清单 + 一次性 `confirmToken`。批量合并/丢弃必须原样回传该令牌，宿主
-   * 校验不过即拒绝（二次确认）；每次下发换发新令牌，旧令牌立即失效。
-   */
-  superResidueList: Extract<HostToWebview, { type: "superResidueList" }> | null;
-  /** 最近一次 `requestSuperResidueList` 的 requestId；null = 从未请求。 */
-  superResidueRequestId: string | null;
-  /** 清单请求在飞（刷新按钮 / 首屏加载态）。 */
-  superResidueLoading: boolean;
-  /** 请求宿主重新枚举残留分支清单（自增 requestId）。 */
-  requestSuperResidueList: () => void;
-  /**
-   * 批量处置选中的残留分支：`sessionIds` 引用清单条目（孤儿项回退到宿主键）。
-   * 令牌缺失/过期时如实提示并自动重新请求，不静默失败。
-   */
-  handleSuperResidueAction: (
-    action: "merge" | "discard",
-    sessionIds: string[],
-  ) => void;
-  /**
-   * QQ 远程任务设置快照（Wave3-C）。独立于 `state`：`snapshot` / `blockPatch`
-   * 只换转录与会话元数据，绝不覆盖它。默认值由 `pickQqSettingsUi` 归一，
-   * 因此首帧就能渲染完整表单（凭据只有「已配置」布尔）。
-   */
-  qqSettings: QqSettingsUi;
-  /** 最近一次连接检查 / 适配器状态回执；null = 尚未收到。 */
-  qqStatus: { connected: boolean; detail?: string } | null;
-  /**
-   * 远程接续开关的 webview 内存态（host 经 `qqTakeoverState` 回推）。true = 当前
-   * 会话被远程接管：Composer 所有干预入口与审批/提问卡决策按钮冻结，转录保持
-   * 只读可滚动。不进 snapshot / blockPatch，webview 重连即回到 false。
-   */
-  remoteTakeover: boolean;
-  /**
-   * QQ 授权模型：白名单外的人发来消息时留下的待审核记录（宿主每次全量重发，
-   * 这里直接替换）。顺序由宿主按 `lastSeenAt` 倒序保证。
-   */
-  qqPendingUsers: Extract<HostToWebview, { type: "qqPendingUsers" }>["users"];
-  /**
-   * 一键接入：QQ 官方机器人扫码授权二维码回执。独立于 `state`，
-   * `snapshot` / `blockPatch` 绝不覆盖；`dataUrl` 经 `isQrDataUrl` 护栏后才
-   * 能由 QqSettings 送进 `<img src>`。null = 当前没有二维码。
-   */
-  qqLoginQr: Extract<HostToWebview, { type: "qqLoginQr" }> | null;
-  /**
-   * 一键接入：QQ 官方机器人准备/配置/启动/授权各阶段的进度回执。
-   * 同样独立于 `state`，不被快照覆盖。null = 尚未开始接入。
-   */
-  qqManagedStatus: Extract<HostToWebview, { type: "qqManagedStatus" }> | null;
-  /** Latest editor theme from the host; null until the first `theme` message. */
-  editorTheme: "light" | "dark" | null;
-  /**
-   * Host-owned extension settings mirrored for the settings panel. VSCode
-   * configuration is the source of truth; the host pushes the effective
-   * values on ready and after every change. The optimistic local write in
-   * `updateHostSetting` keeps the switch responsive while the round trip runs.
-   */
-  hostSettings: HostSettingsUi;
-  updateHostSetting: (patch: Partial<HostSettingsUi>) => void;
-  /**
-   * 上下文窗口覆写的当前视图（设置页结构化编辑器的数据源）：原始覆写行 +
-   * 当前会话模型 + 该模型在内建表里的窗口（给「一键预填」用）。
-   *
-   * 宿主在 webview 就绪时推一次、每次写入成功后推一次；null = 还没收到
-   * （设置页此时显示空列表，等首次推送即可）。
-   */
-  contextWindowOverridesView: ContextWindowOverridesUi | null;
-  /** Lifecycle of the settings-panel 「联网补充模型数据」 web-search fetch
-   * (see `modelMetadataState`). WebView-local mirror of the host lane: the
-   * button shows the spinner while `searching` and the inline error on
-   * `error`; appended rows arrive via the following `hostSettings` refresh. */
-  modelMetadata: ModelMetadataStateUi;
-  /** Transient host notices (auto-dismissed); see applyHostMessage toast case. */
-  toasts: ToastItem[];
-  dismissToast: (id: number) => void;
-  /** WebView-local transient notice. UI-audit 4.6: the composer's inline note
-   * was a fourth notification surface next to host toasts / the error pill /
-   * the auth banner — local notices now ride the same toast stack, so there is
-   * one place to look. Auto-dismissed after LOCAL_TOAST_MS. */
-  notify: (message: string, level?: ToastItem["level"]) => void;
-  /** Optimistic switch lock, null when idle (see PendingOp). */
-  pending: PendingOp | null;
-  /**
-   * Bumped on every outgoing sendPrompt. MessageList subscribes to force
-   * scroll-to-bottom on send: the RO follow intentionally stays off while
-   * the user is scrolled up, but sending is an explicit "take me to the
-   * live turn" intent (mainstream chat behavior — ChatGPT/Copilot do the
-   * same), and the image-attach flow regularly happens from a scrolled-up
-   * position, which read as "image messages don't auto-scroll".
-   */
-  promptSeq: number;
-  /** True once the transcript is scrolled under the header (scrollTop above a
-   * threshold) — the header renders a bottom shadow only while it overlaps
-   * messages. Updated at the 0-crossing only, so scrolling doesn't re-render
-   * the header per pixel. */
-  headerScrolled: boolean;
-  setHeaderScrolled: (scrolled: boolean) => void;
-  /**
-   * M1 P1-3 Focus view: collapse tool / thought / system blocks and render
-   * only user + assistant text. Pure webview-local rendering state (the host
-   * transcript stays complete) — toggled from the header or Ctrl/Cmd+Alt+F.
-   */
-  focusMode: boolean;
-  toggleFocusMode: () => void;
-  /**
-   * P0-4: one-shot "fill the composer" request (empty-state example chips).
-   * The seq lets the Composer's effect fire on repeated requests with the
-   * SAME text; null = nothing pending. Composer clears it after consuming.
-   */
-  composerDraftRequest: { text: string; seq: number } | null;
-  requestDraft: (text: string) => void;
-  clearDraftRequest: (seq: number) => void;
-  /** F3 Phase 2: message action "记住这条" opens the quick-add dialog with
-   * this text. Null = dialog closed. */
-  memoryDraftRequest: { text: string; seq: number } | null;
-  requestMemoryDraft: (text: string) => void;
-  clearMemoryDraft: (seq: number) => void;
-  applyHostMessage: (msg: HostToWebview) => void;
-  beginPending: (kind: PendingOpKind, target: string) => void;
-  /** Drop the optimistic switch lock (cancelled switch, aborted dialog). */
-  clearPending: () => void;
-  send: (msg: WebviewToHost) => void;
-}
-
-import { setLocale, t } from "./i18n";
-
-export const useChat = create<ChatStore>((set, get) => ({
-  state: null,
-  qqSettings: pickQqSettingsUi({}, { hasAppSecret: false }),
-  qqStatus: null,
-  remoteTakeover: false,
-  qqPendingUsers: [],
-  qqLoginQr: null,
-  qqManagedStatus: null,
-  superTranscripts: {},
-  superResidueConfirm: null,
-  superResidueList: null,
-  superResidueRequestId: null,
-  superResidueLoading: false,
-  editorTheme: null,
-  hostSettings: { ...DEFAULT_HOST_SETTINGS },
-  contextWindowOverridesView: null,
-  modelMetadata: { state: "idle" },
-  pending: null,
-  promptSeq: 0,
-  headerScrolled: false,
-  setHeaderScrolled: (scrolled) => set({ headerScrolled: scrolled }),
-  focusMode: false,
-  toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
-  composerDraftRequest: null,
-  requestDraft: (text) =>
-    set((s) => ({
-      composerDraftRequest: { text, seq: (s.composerDraftRequest?.seq ?? 0) + 1 },
-    })),
-  clearDraftRequest: (seq) =>
-    set((s) => (s.composerDraftRequest?.seq === seq ? { composerDraftRequest: null } : s)),
-  memoryDraftRequest: null,
-  requestMemoryDraft: (text) =>
-    set((s) => ({
-      memoryDraftRequest: { text, seq: (s.memoryDraftRequest?.seq ?? 0) + 1 },
-    })),
-  clearMemoryDraft: (seq) =>
-    set((s) => (s.memoryDraftRequest?.seq === seq ? { memoryDraftRequest: null } : s)),
-  toasts: [],
+/**
+ * The public store. State and actions live in domain slices; `ChatStore` is
+ * their intersection (see ./store/types), so `useChat` keeps its exact public
+ * shape and every `useChat((s) => s.x)` subscription is unchanged.
+ */
+export const useChat = create<ChatStore>()((set, get, api) => ({
+  ...createSessionSlice(set, get, api),
+  ...createSuperSlice(set, get, api),
+  ...createQqSlice(set, get, api),
+  ...createSettingsSlice(set, get, api),
+  ...createUiSlice(set, get, api),
+  ...createToastSlice(set, get, api),
   applyHostMessage: (msg) => {
     // Snapshot & blockPatch update the store. Other message kinds (fileList,
     // stagedFiles, filesPicked) are consumed by their own window-level
-    // listeners — Composer registers those itself, so no re-dispatch happens here.
-    if (msg.type === "snapshot") {
-      setLocale(msg.locale);
-      // Same normalization as the superTranscript path: old-wire snapshots can
-      // carry blocks missing required fields (e.g. a text block with no
-      // `text`), which makes BlockView's `block.text.trim()` throw at render
-      // time and bubbles up to the page-level boundary. Valid arrays keep
-      // their identity, so memoized selectors are unaffected.
-      const state = evict({ ...msg.state, blocks: sanitizeTranscriptBlocks(msg.state.blocks) });
-      const superTranscripts = pruneSuperTranscripts(
-        get().superTranscripts,
-        state.superSessions,
-      );
-      // A pending switch is cleared as soon as the host confirms the value.
-      const pending = get().pending;
-      if (pending) {
-        const confirmed =
-          (pending.kind === "profile" &&
-            state.auth.profiles.find((p) => p.name === pending.target)?.active) ||
-          (pending.kind === "model" && state.currentModelId === pending.target) ||
-          (pending.kind === "mode" && state.modes?.currentModeId === pending.target) ||
-          (pending.kind === "think" && state.thinkLevel === pending.target);
-        if (confirmed) {
-          if (pendingTimer) {
-            clearTimeout(pendingTimer);
-            pendingTimer = null;
-          }
-          set({ pending: null, state, superTranscripts });
-          return;
+    // listeners - Composer registers those itself, so no re-dispatch happens here.
+    const ctx: HandlerCtx = {
+      get,
+      set,
+      clearPendingTimer: () => {
+        if (rt.pendingTimer) {
+          clearTimeout(rt.pendingTimer);
+          rt.pendingTimer = null;
         }
-      }
-      set({ state, superTranscripts });
-      return;
-    }
-    if (msg.type === "blockPatch") {
-      // P-1 incremental snapshot: merge the tail onto the anchored state, then
-      // apply the piggybacked non-block metadata. An unanchorable patch (webview
-      // booted without a snapshot, missed patch, out-of-bounds tail) triggers a
-      // throttled full re-sync.
-      const current = get().state;
-      const patched = applyBlockPatch(current, msg);
-      if (!patched) {
-        requestResync();
-        return;
-      }
-      const blocks = sanitizeTranscriptBlocks(patched);
-      const state: SessionState = evict({ ...msg.tail, blocks });
-      const superTranscripts = pruneSuperTranscripts(
-        get().superTranscripts,
-        state.superSessions,
-      );
-      const pending = get().pending;
-      if (pending) {
-        const confirmed =
-          (pending.kind === "profile" &&
-            state.auth.profiles.find((p) => p.name === pending.target)?.active) ||
-          (pending.kind === "model" && state.currentModelId === pending.target) ||
-          (pending.kind === "mode" && state.modes?.currentModeId === pending.target) ||
-          (pending.kind === "think" && state.thinkLevel === pending.target);
-        if (confirmed) {
-          if (pendingTimer) {
-            clearTimeout(pendingTimer);
-            pendingTimer = null;
-          }
-          set({ pending: null, state, superTranscripts });
-          return;
-        }
-      }
-      set({ state, superTranscripts });
-      return;
-    }
-    if (msg.type === "superTranscript") {
-      set((s) => {
-        const prev = s.superTranscripts[msg.sessionId] ?? [];
-        if (msg.from > 0 && msg.from > prev.length) {
-          // A patch was missed (should not happen with ordered postMessage):
-          // ask for the full transcript; the reply comes back with from = 0.
-          get().send({ type: "superAgent", action: "transcript", sessionId: msg.sessionId });
-          return s;
-        }
-        const merged =
-          msg.from <= 0 ? msg.blocks : [...prev.slice(0, msg.from), ...msg.blocks];
-        // 历史转录快照 / 旧版 wire 可能带缺字段的畸形块（见 shared 的
-        // sanitizeTranscriptBlocks 注释）。「查看实时进度」把这块数组原样喂给
-        // BlockView，任一畸形块都会在渲染期抛错、冒泡成 page 级白屏。入站时
-        // 先规范化：合法块 identity 不变，畸形块被修补或丢弃。
-        const safe = sanitizeTranscriptBlocks(merged);
-        // Same payload budget as the main transcript: a long-running child can
-        // accumulate large tool outputs, and the detail pane only mounts a
-        // window of blocks at a time.
-        const capped = evictBlockPayloads(safe, EVICT_KEEP_BLOCKS);
-        return { superTranscripts: { ...s.superTranscripts, [msg.sessionId]: capped } };
-      });
-      return;
-    }
-    if (msg.type === "superResidueConfirm") {
-      // 宿主组装好的文案（含警示）原样存入，SuperResidueConfirmDialog 读取它
-      // 弹出阻断式确认框；answer 后由 respondSuperResidueConfirm 清空。
-      set({ superResidueConfirm: msg });
-      return;
-    }
-    if (msg.type === "superResidueList") {
-      // 只认领最近一次请求的回包：requestId 不匹配说明是迟到的旧清单
-      // （刷新期间到达），用它覆盖会把旧令牌塞回视图，下一次操作被宿主拒绝。
-      if (get().superResidueRequestId !== msg.requestId) return;
-      set({ superResidueList: msg, superResidueLoading: false });
-      return;
-    }
-    if (msg.type === "qqSettings") {
-      set({ qqSettings: msg.values });
-      return;
-    }
-    if (msg.type === "qqStatus") {
-      set({ qqStatus: { connected: msg.connected, detail: msg.detail } });
-      return;
-    }
-    if (msg.type === "qqTakeoverState") {
-      // 远程接续是 host 权威的纯内存态：按回推值同步按钮与冻结门，不写快照。
-      set({ remoteTakeover: msg.active });
-      return;
-    }
-    if (msg.type === "qqPendingUsers") {
-      // 授权模型：宿主每次全量重发（新增 / 放行 / 拒绝都会推），直接替换。
-      set({ qqPendingUsers: msg.users });
-      return;
-    }
-    if (msg.type === "qqLoginQr") {
-      // 一键托管的二维码回执走独立通道，快照不覆盖。dataUrl 的合法性由
-      // QqSettings 在送进 <img> 前用 isQrDataUrl 自检（防御恶意 host 消息）。
-      set({ qqLoginQr: msg });
-      return;
-    }
-    if (msg.type === "qqManagedStatus") {
-      set({ qqManagedStatus: msg });
-      return;
-    }
-    if (msg.type === "hostSettings") {
-      const { type, ...settings } = msg;
-      void type;
-      const uiFontSize = settings.uiFontSize ?? "standard";
-      const uiDensity = settings.uiDensity ?? "standard";
-      applyUiScale(uiFontSize, uiDensity);
-      set((s) => ({ hostSettings: { ...s.hostSettings, ...settings, uiFontSize, uiDensity } }));
-      // One-shot migration: the old theme toggle stored the choice in
-      // localStorage. Now it is a synced setting; hand the legacy value to
-      // the host once and clear the key so it never overrides a config edit.
-      try {
-        const legacy = window.localStorage.getItem("iflow-theme");
-        if (legacy) {
-          window.localStorage.removeItem("iflow-theme");
-          if (settings.theme === "auto" && (legacy === "light" || legacy === "dark")) {
-            get().updateHostSetting({ theme: legacy });
-          }
-        }
-      } catch {
-        // localStorage can be unavailable in hardened webviews.
-      }
-      return;
-    }
-    if (msg.type === "contextWindowOverrides") {
-      // The structured 「上下文窗口覆写」 editor's data source: the current
-      // rows plus the current model's built-in window (for its one-click
-      // suggestion). Full replacement — the host always sends the whole table.
-      set({
-        contextWindowOverridesView: {
-          overrides: [...msg.overrides],
-          ...(msg.currentModelId ? { currentModelId: msg.currentModelId } : {}),
-          ...(msg.builtinWindow !== undefined ? { builtinWindow: msg.builtinWindow } : {}),
-        },
-      });
-      return;
-    }
-    if (msg.type === "modelMetadataState") {
-      set({ modelMetadata: { state: msg.state, added: msg.added, error: msg.error } });
-      return;
-    }
-    if (msg.type === "theme") {
-      set({ editorTheme: msg.kind });
-      if (msg.auroraIntensity !== undefined) {
-        const pct = Math.min(100, Math.max(0, msg.auroraIntensity));
-        document.documentElement.style.setProperty("--aurora-opacity", String(pct / 100));
-      }
-      return;
-    }
-    if (msg.type === "playSound") {
-      playCue(msg.kind);
-      return;
-    }
-    if (msg.type === "toast") {
-      const id = ++toastSeq;
-      const countdownDeadline = msg.countdownDeadline;
-      const persistent = msg.persistent === true;
-      const sticky = msg.sticky === true;
-      set((s) => ({
-        toasts: [
-          ...s.toasts,
-          {
-            id,
-            level: msg.level,
-            message: msg.message,
-            countdownDeadline,
-            displayOnly: msg.displayOnly,
-            toastId: msg.toastId,
-            persistent,
-            sticky,
-            action: msg.action,
-            preview: msg.preview,
-          },
-        ],
-      }));
-      // Persistent pills are host-owned (e.g. the auto-compress notice): they
-      // stay until the host sends `dismissToast`. Sticky pills (auto-memory
-      // candidates) also stay, but the user may close them locally. Countdown
-      // toasts live until the host's deadline; others get a clamped default
-      // lifetime (5s, host may extend to 15s).
-      if (!persistent && !sticky) {
-        const duration = countdownDeadline !== undefined
-          ? Math.max(0, countdownDeadline - Date.now())
-          : Math.min(Math.max(msg.durationMs ?? 5000, 2000), 15_000);
-        setTimeout(() => get().dismissToast(id), duration);
-      }
-      return;
-    }
-    if (msg.type === "dismissToast") {
-      // Host ids and WebView-local ids are separate sequences — match on the
-      // stored `toastId`, not the local one.
-      set((s) => ({ toasts: s.toasts.filter((t) => t.toastId !== msg.toastId) }));
-      return;
-    }
-    // Consumed by their own window-level listeners (Composer registers those
-    // itself) — reaching here is normal, not an unknown-message tripwire.
-    if (
-      msg.type === "fileList" ||
-      msg.type === "stagedFiles" ||
-      msg.type === "filesPicked" ||
-      msg.type === "mcpServers" ||
-      msg.type === "mcpStatus" ||
-      msg.type === "assetsState" ||
-      msg.type === "assetContent" ||
-      msg.type === "assetSaved" ||
-      msg.type === "assetDeleted" ||
-      msg.type === "assetGenerated" ||
-      msg.type === "memoryState" ||
-      msg.type === "memorySaved" ||
-      msg.type === "memoryFileContent" ||
-      msg.type === "memoryCandidates" ||
-      msg.type === "memoryCurated" ||
-      msg.type === "knowledgeJob" ||
-      msg.type === "profileDeleteResult" ||
-      msg.type === "saveAuthResult" ||
-      msg.type === "enhancedPrompt" ||
-      msg.type === "queueEdited" ||
-      msg.type === "contextResolved" ||
-      msg.type === "turnChanges" ||
-      msg.type === "turnFileReverted"
-    ) {
-      return;
+      },
+      requestResync,
+    };
+    for (const handler of hostMessageHandlers) {
+      if (handler(ctx, msg)) return;
     }
     // Version-mismatch tripwire: a host/webview pair built from different
-    // commits silently drops unknown message kinds (e.g. a pre-P-1 webview
-    // ignoring blockPatch) — the exact "blocks disappear" bug. Surface it.
-    console.warn(`[iflow] unknown host message: ${(msg as { type?: string }).type}`);
-  },
-  respondSuperResidueConfirm: (confirmed) => {
-    const request = get().superResidueConfirm;
-    if (!request) return;
-    // Clear synchronously BEFORE sending: a second click / Esc-on-backdrop
-    // racing the re-render must not post a second answer. The host also
-    // de-dupes by requestId, but the webview never relies on that.
-    set({ superResidueConfirm: null });
-    get().send({ type: "respondSuperResidueConfirm", requestId: request.requestId, confirmed });
-    // 这条确认框也服务于「丢弃残留」：确认后宿主的清单已经变了，刷新一次
-    // 让看板显示真实结果（清空并新建那条流程没有请求过清单，不会触发）。
-    if (confirmed && get().superResidueRequestId !== null) get().requestSuperResidueList();
-  },
-  requestSuperResidueList: () => {
-    const requestId = `webview-residue-${++superResidueRequestSeq}`;
-    set({ superResidueRequestId: requestId, superResidueLoading: true });
-    get().send({ type: "requestSuperResidueList", requestId });
-  },
-  handleSuperResidueAction: (action, sessionIds) => {
-    const ids = sessionIds.filter((id) => typeof id === "string" && id.length > 0);
-    if (ids.length === 0) return;
-    const list = get().superResidueList;
-    if (!list || !list.confirmToken) {
-      // 没有令牌 = 用户还没拿到清单（或回包被丢弃）：如实提示并重新请求，
-      // 绝不发一条注定被宿主拒绝的处置消息。
-      get().notify(t("残留清单已过期，正在重新获取"), "warning");
-      get().requestSuperResidueList();
-      return;
+    // commits silently drops unknown message kinds - the exact "blocks
+    // disappear" bug. Surface it. Types consumed by `useHostMessage` no
+    // longer need a static ignore list: host-message-bus owns the single
+    // ingress and knows who is listening.
+    const type = (msg as { type?: string }).type;
+    if (!type || !isKnownHostMessageType(type)) {
+      console.warn(`[iflow] unknown host message: ${type}`);
     }
-    get().send({
-      type: "superResidueHandle",
-      action,
-      sessionIds: ids,
-      confirmToken: list.confirmToken,
-    });
-    // 令牌是一次性的：宿主消费后旧令牌立即失效。先清掉本地令牌（保留清单
-    // 行让视图不闪空），再立刻换发新清单 —— 刷新回包到达前的第二次点击会
-    // 走「令牌缺失」分支重新请求，而不是拿死令牌再发一条被宿主拒绝的消息。
-    set({ superResidueList: { ...list, confirmToken: "" } });
-    get().requestSuperResidueList();
-  },
-  beginPending: (kind, target) => {
-    if (pendingTimer) clearTimeout(pendingTimer);
-    set({ pending: { kind, target } });
-    pendingTimer = setTimeout(() => {
-      pendingTimer = null;
-      set({ pending: null });
-    }, PENDING_TIMEOUT_MS);
-  },
-  clearPending: () => {
-    if (pendingTimer) {
-      clearTimeout(pendingTimer);
-      pendingTimer = null;
-    }
-    set({ pending: null });
-  },
-  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-  notify: (message, level = "info") => {
-    // Local notices share the host toast stack (one notification surface) and
-    // the same id sequence, so dismissToast works for both.
-    const id = ++toastSeq;
-    set((s) => ({ toasts: [...s.toasts, { id, level, message }] }));
-    setTimeout(() => get().dismissToast(id), LOCAL_TOAST_MS);
-  },
-  updateHostSetting: (patch) => {
-    set((s) => ({ hostSettings: { ...s.hostSettings, ...patch } }));
-    const next = get().hostSettings;
-    applyUiScale(next.uiFontSize, next.uiDensity);
-    get().send({ type: "setHostSettings", ...patch });
   },
   send: (msg) => {
     // Debounce: identical messages fired within the window (double-clicks on
-    // send / revert / switch buttons) are dropped. `cancel` is exempt — it is
+    // send / revert / switch buttons) are dropped. `cancel` is exempt - it is
     // the user's Stop click, and silently swallowing it is the "clicking Stop
-    // does nothing" bug class. The host already sends at most one
-    // `session/cancel` per in-flight request (`sendTurnCancel`), so letting
-    // every click through cannot turn into a cancel storm.
+    // does nothing" bug class.
     const key = JSON.stringify(msg);
     const now = Date.now();
-    if (msg.type !== "cancel" && key === lastSentKey && now - lastSentAt < SEND_DEBOUNCE_MS) return;
-    lastSentKey = key;
-    lastSentAt = now;
+    if (msg.type !== "cancel" && key === rt.lastSentKey && now - rt.lastSentAt < SEND_DEBOUNCE_MS) return;
+    rt.lastSentKey = key;
+    rt.lastSentAt = now;
     if (msg.type === "sendPrompt") {
       // Signal MessageList to jump to the bottom (see promptSeq on ChatStore).
       set({ promptSeq: get().promptSeq + 1 });
@@ -3414,14 +2812,24 @@ export const useChat = create<ChatStore>((set, get) => ({
   },
 }));
 
-export function setupHostListener(): void {
-  window.addEventListener("message", (event: MessageEvent<HostToWebview>) => {
-    useChat.getState().applyHostMessage(event.data);
-  });
+
+/**
+ * Install the webview's single Host→Webview ingress. The one `window` message
+ * listener lives in `host-message-bus`; component handlers subscribe through
+ * `useHostMessage`. Returns a disposer for a future teardown path — the panel
+ * currently lives for the whole document, so main.tsx just calls this once.
+ */
+export function setupHostListener(): () => void {
+  const disposeSink = installHostMessageSink((msg) => useChat.getState().applyHostMessage(msg));
   // Pre-unlock Web Audio inside user gestures (see unlockAudio): without this
   // the turn-end cue is created suspended and stays silent whenever focus has
   // moved back to the editor — the exact "sound only plays sometimes" bug.
   window.addEventListener("pointerdown", unlockAudio);
   window.addEventListener("keydown", unlockAudio);
   useChat.getState().send({ type: "ready" });
+  return () => {
+    disposeSink();
+    window.removeEventListener("pointerdown", unlockAudio);
+    window.removeEventListener("keydown", unlockAudio);
+  };
 }

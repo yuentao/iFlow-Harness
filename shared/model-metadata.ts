@@ -1,3 +1,4 @@
+import { digObject } from "./json-extract.js";
 import { renderPrompt } from "../prompts/index.js";
 import { normalizeModelId } from "./context-window.js";
 import type { ThinkingModelRuleUi } from "./messages.js";
@@ -106,22 +107,6 @@ export function buildModelMetadataPrompt(
         .map((source) => `${source.id} | ${source.title} | ${source.url} | ${source.snippet}`)
         .join("\n"),
   });
-}
-
-/** Dig the outermost JSON object out of a reply (fences / preambles tolerated). */
-function digObject(raw: string): Record<string, unknown> | null {
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw.slice(start, end + 1));
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    return null;
-  }
-  return null;
 }
 
 /** Model ids must survive the `模型名=数值` line format: no `=`, no newline. */

@@ -22,7 +22,7 @@ import {
   isTransientStreamError,
 } from "../acp/jsonrpc.js";
 import { buildAcpCommand, concealNodeExecutable, configureLocatorPersistence, ensureIflowDefaultConfigs, ensureVendorBinariesExecutable, locateNodeExecutable, resolveVendoredEntry, type LocatorPaths } from "../acp/cli-locator.js";
-import { acpSessionFilePath, applyThinkingRules, mcpScopeOf, projectSettingsFor, queryModelIds, readActiveEndpoint, readMcpServers, resolveActiveProfileName, retireStaleOAuthCreds, settingsFilePath, thinkingForModelRules, thinkingRulesFilePath, updateCliSettings, sanitizeThinkingRules, type ThinkingRuleEntry } from "../acp/models-query.js";
+import { acpSessionFilePath, applyThinkingRules, mcpScopeOf, normalizeModelsUrl, projectSettingsFor, queryModelIds, readActiveEndpoint, readMcpServers, resolveActiveProfileName, retireStaleOAuthCreds, settingsFilePath, thinkingForModelRules, thinkingRulesFilePath, updateCliSettings, sanitizeThinkingRules, type ThinkingRuleEntry } from "../acp/models-query.js";
 import type { McpBrokerStatus } from "../acp/mcp-broker.js";
 import { deleteKernelApiProfile, migrateKernelApiProfiles, readKernelApiProfiles, setKernelActiveProfile, writeKernelApiProfile } from "../acp/api-profiles.js";
 import { resolveCliTokensLimit, tokensLimitEnvFromSettings, readKernelTokensLimits } from "../acp/cli-tokens-limit.js";
@@ -36,7 +36,12 @@ import {
   type OpenAiCompatCredentials,
 } from "../acp/auth.js";
 import { readCliSettings, type CliSettingsShape } from "../acp/models-query.js";
-import { streamChatCompletion } from "../acp/complete.js";
+import { createInternalCompletion } from "../acp/internal-completion.js";
+import {
+  applyIndexPointers,
+  createVscodeIndexFs,
+  runIndexGeneration,
+} from "../memory/init-index.js";
 import type { AuthUiState } from "../../shared/messages.js";
 import type {
   ContentBlock,
@@ -53,8 +58,19 @@ import type {
   McpServerStatusView,
   SessionSettings,
 } from "../acp/protocol.js";
-import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, QueuedPromptUi, SessionState, SessionSummaryUi, SuperResidueBranchUi, ToolBlock, ToolDiffUi, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
-import { extractCorePrompt, normalizeUserPromptText, splitReportedContextSections, AGENT_ATTACHMENT_HEADER } from "../../shared/messages.js";
+import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, QueuedPromptUi, SessionState, SessionSummaryUi, SuperProfileModelsUi, SuperResidueBranchUi, ToolBlock, ToolDiffUi, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
+import { extractCorePrompt, normalizeUserPromptText, splitReportedContextSections, AGENT_ATTACHMENT_HEADER, QQ_LEASE_TAKEOVER_ACTION, QQ_LEASE_WAIT_ACTION } from "../../shared/messages.js";
+import {
+  APPROVAL_TIMEOUT_MS,
+  INTERNAL_PROMPT_IDLE_MS,
+  INTERNAL_PROMPT_TIMEOUT_MS,
+  KNOWLEDGE_PROMPT_IDLE_MS,
+  KNOWLEDGE_PROMPT_TIMEOUT_MS,
+  MEMORY_EXTRACT_TIMEOUT_MS,
+  RESTORE_SETTLE_TIMEOUT_MS,
+} from "../../shared/panel-constants.js";
+import { swallow } from "../../shared/swallow.js";
+import { resolveSuperEndpoint, resolveSuperModel, type SuperApiProfile, type SuperEndpointInput } from "../../shared/super-profile.js";
 import { buildAssetGenPrompt, normalizeGeneratedAsset } from "../../shared/asset-gen.js";
 import {
   EFFICIENCY_STEADY_PROMPT,
@@ -62,6 +78,7 @@ import {
   loadPrompt,
   renderPrompt,
 } from "../../prompts/index.js";
+import { commandRoots, findCommandPreexec } from "../../shared/command-preexec.js";
 import { canReviewTurn, collectTurnChanges } from "../../shared/turn-changes.js";
 import {
   clearQueue as clearQueueUi,
@@ -76,10 +93,12 @@ import { buildAddDirs, rewriteRootMentions } from "./workspace-roots.js";
 import { WorkspaceRootsService } from "./workspace-roots-service.js";
 import { SettingsWriteService } from "./settings-write-service.js";
 import { UsageProvenanceService, type AiMetadataStampEntry, type UsageOverridesCache } from "./usage-provenance-service.js";
-import { SessionPersistenceService, type PersistedTranscript } from "./session-persistence.js";
+import { SessionPersistenceService, TranscriptWriteFailureTracker, type PersistedTranscript } from "./session-persistence.js";
 import { CheckpointService } from "./checkpoint-service.js";
 import { SessionRestoreService, type RestoreOutcome } from "./session-restore.js";
+import { WEBVIEW_ROUTES, type WebviewRouteCtx, type WebviewRouteHandler } from "./panel-routes.js";
 import { SuperAgentHost } from "./super-agent-host.js";
+import { inspectWorkingTree } from "./worktree.js";
 import {
   clampMaxConcurrentSuperSessions,
   clampMaxSuperWorktrees,
@@ -92,6 +111,7 @@ import {
   normalizeSuperTitle,
   type SuperIntegrationMode,
 } from "../../shared/super-agent.js";
+import { isAbsoluteWorkspacePath } from "../../shared/super-workspace.js";
 import {
   awaitSuperSessionArchiveWrite,
   deleteSuperSessionArchive,
@@ -121,6 +141,7 @@ import {
   isAgentOutputUpdate,
   isSubAgentToolCall,
   newSessionState,
+  parseCompressionCommand,
   parseEditArgs,
   renameSessionSummary,
   SESSION_LABEL_MAX,
@@ -173,6 +194,7 @@ import { transcriptToMarkdown, transcriptToJson } from "../../shared/export.js";
 import {
   buildFollowupPrompt,
   parseFollowupResponse,
+  resolveFollowupTitle,
   type FollowupInput,
   type FollowupNextStepsInput,
   type FollowupTaskKind,
@@ -212,9 +234,8 @@ const DIAG_WATCH_DEBOUNCE_MS = 4_000;
 /** M2 P0-4 @url: fetch timeout / response cap / final text cap. */
 const URL_FETCH_TIMEOUT_MS = 10_000;
 const URL_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
-/** User answer window for a tool-approval card. */
-const APPROVAL_TIMEOUT_MS = 5 * 60_000;
-/** Re-check window for the deferred card toasts (policy 2026-10-16): the OS
+/**
+ * Re-check window for the deferred card toasts (policy 2026-10-16): the OS
  * reminder for an approval / question card is scheduled this long and
  * fires only if the card still owns its webview pending slot when the check
  * runs — parallel permission requests replace each other's card (CLI runs a
@@ -278,29 +299,11 @@ const TRANSIENT_STREAM_RETRY_DELAYS_MS = [3_000, 10_000];
  * Transient in most cases (a session recovers on its own minutes later), so
  * retry with a short ladder before surfacing the error. */
 const EMPTY_RESPONSE_RETRY_DELAYS_MS = [3_000, 8_000];
-/** M1 P1-5/P0-7: hard ceiling for an INTERNAL prompt (enhance / AI title).
- * Unlike a user turn (no timeout by design, pitfall #13) these are
- * fire-and-forget conveniences — a wedged gateway must not hold their
- * internal session open forever; on timeout we cancel and give up silently.
- * Third-wave revision (gateway-probed 2026-10-09): 60s was too tight for
- * slow gateways — tencent/hy3 via Y-API spent 60-75s in reasoning before the
- * first content chunk (and CLI-internal rate-limit backoff pauses the update
- * stream with the wall clock still running), so the ceiling killed turns
- * whose enhanced text was in fact being produced. 180s + the idle abort
- * below covers slow-but-progressing turns while still reaping wedged ones. */
-const INTERNAL_PROMPT_TIMEOUT_MS = 180_000;
-/** Turn-end memory extraction is a small JSON task; shorter ceilings keep it
- * from competing with the user's next turn on a slow gateway. */
-const MEMORY_EXTRACT_TIMEOUT_MS = 90_000;
 const MEMORY_EXTRACT_IDLE_MS = 45_000;
 /** L2 语义合并：一轮整理按 MAX_MERGE_FACTS 分批，每批一个直接网关补全。给足
  * 模型时间，但仍有界，避免慢网关把整理拖成永不结束的后台任务。 */
 const MEMORY_CURATE_TIMEOUT_MS = 120_000;
 const MEMORY_CURATE_IDLE_MS = 60_000;
-/** Knowledge index generation summarizes a whole workspace; allow a longer
- * turn while still bounding a wedged gateway. */
-const KNOWLEDGE_PROMPT_TIMEOUT_MS = 180_000;
-const KNOWLEDGE_PROMPT_IDLE_MS = 90_000;
 /** F4 asset generation: a user-initiated single-file draft (frontmatter +
  * body). Longer than memory extraction because a skill/agent body can run to
  * a page, still tight enough that a wedged gateway cannot hold the dialog. */
@@ -344,11 +347,6 @@ const MODEL_METADATA_PAGE_CHARS = 8_000;
  * 200K上下文"), the snippet tail is mostly boilerplate. */
 const MODEL_METADATA_SNIPPET_HITS = 40;
 const MODEL_METADATA_SNIPPET_CHARS = 200;
-/** Abort an internal prompt whose session stream went silent for this long.
- * A healthy stream emits chunks every few seconds; the CLI's rate-limit
- * backoff pauses were observed well under this. Catches a mid-stream wedge
- * without waiting out the full wall-clock ceiling. */
-const INTERNAL_PROMPT_IDLE_MS = 90_000;
 /**
  * Tool gating for the MAIN panel session: a WHITELIST for built-in tools plus a
  * process-level MCP scope — never a blacklist of names.
@@ -503,6 +501,17 @@ export const MAIN_SESSION_DISALLOWED_TOOLS = [
   // executing
   "run_shell_command",
 ] as const;
+
+/**
+ * 命中 `/init`（可带任意参数），不命中 `/initialize`、`/init-project` 等。
+ * token 大小写不敏感。宿主只用它识别「需要并行刷新 .iflow/index/」的时机，
+ * 不再据此预置子会话任务：命令本身照常交主会话，由主会话规划并委派。
+ */
+function parseInitCommand(text: string): { raw: string } | null {
+  const match = /^\/init(?:\s+[\s\S]*)?$/i.exec(text.trim());
+  return match ? { raw: match[0] } : null;
+}
+
 /** The main session's mode is fixed (2026-11-18). Every tool it holds
  * (`super-agent` / `todo_write` / `todo_read` / `ask_user_question`) has
  * `shouldConfirmExecute() === false` and its CLI process runs without MCP
@@ -713,6 +722,10 @@ const LOCATOR_PATHS_KEY = "iflow.locator.paths";
 const UI_FONT_SIZES = ["compact", "standard", "large"] as const;
 /** `iflow.uiDensity` presets — kept in sync with shared/messages.ts. */
 const UI_DENSITIES = ["compact", "standard", "comfortable"] as const;
+
+/** 超流体链路的模型列表缓存存活时长（毫秒）。同一端点短时间内不重复请求
+ * /models；端点切换（缓存 key 变了）自然不命中，另外写入时还会显式清空。 */
+const SUPER_PROFILE_MODELS_CACHE_TTL_MS = 30_000;
 
 /** settings.json is user-editable — fall back to the default on a stale value. */
 function asUiFontSize(value: unknown): (typeof UI_FONT_SIZES)[number] {
@@ -1005,17 +1018,48 @@ export function buildMemoryMaintenanceDeps(options: MemoryMaintenanceDepsOptions
   };
 }
 
+/** Options shared by the sendPrompt phase helpers (see sendPrompt JSDoc). */
+type PromptTurnOptions = {
+  internal?: boolean;
+  delegateOnBusy?: boolean;
+  hidden?: boolean;
+  reportTurn?: boolean;
+  finalReport?: boolean;
+  finalFallbackText?: string;
+  origin?: "qq";
+  displayText?: string;
+  quietBusy?: boolean;
+  onTurnStarted?: () => void | Promise<void>;
+  imageCaptions?: string[];
+};
+
 export class ChatPanel implements vscode.Disposable {
   public static readonly viewId = "iflow.chatPanel";
 
   // Super Agent caps — the runtime now lives in SuperAgentHost (阶段 6), but
   // these remain on ChatPanel as the stable public surface a guard test reads
-  // (super-report-ownership.test.ts). Values mirror the host constants.
-  static readonly SUPER_DISPATCHED_DIRECTIVES_CAP = 100;
-  static readonly SUPER_TOOL_CALL_WARN_CAP = 100;
-  static readonly SUPER_TOOL_CALL_ACTIONS_CAP = 100;
-  static readonly SUPER_TOOL_CALL_OUTCOME_CAP = 100;
-  static readonly SUPER_TOOL_CALL_CORRECTION_CAP = 2;
+  // (super-report-ownership.test.ts). Values alias the host constants so the
+  // two sides cannot drift.
+  static readonly SUPER_DISPATCHED_DIRECTIVES_CAP = SuperAgentHost.SUPER_DISPATCHED_DIRECTIVES_CAP;
+  static readonly SUPER_TOOL_CALL_WARN_CAP = SuperAgentHost.SUPER_TOOL_CALL_WARN_CAP;
+  static readonly SUPER_TOOL_CALL_ACTIONS_CAP = SuperAgentHost.SUPER_TOOL_CALL_ACTIONS_CAP;
+  static readonly SUPER_TOOL_CALL_OUTCOME_CAP = SuperAgentHost.SUPER_TOOL_CALL_OUTCOME_CAP;
+  static readonly SUPER_TOOL_CALL_CORRECTION_CAP = SuperAgentHost.SUPER_TOOL_CALL_CORRECTION_CAP;
+
+  /**
+   * 发出 `session/cancel` 后等待本轮落定的上限。
+   *
+   * 取消是真实动作，但内核可能卡在不可中断的等待里（自动压缩 / 已断流却仍
+   * 占着请求）——没有上限时状态永远停在 streaming，界面只能反复点。超时后
+   * 走**可见**的兜底：提示并强制重启内核（先落盘转录、按 restartRestoreId
+   * 恢复同一会话），绝不静默把状态改成 idle。
+   */
+  private static readonly STOP_SETTLE_TIMEOUT_MS = 15_000;
+  /**
+   * 批量取消活子会话的等待上限。每个子会话先落 cancelled 状态再回收进程，
+   * 这里只限制「等它们回收完」的时间：超时后回收在后台继续，如实提示一次。
+   */
+  private static readonly CHILD_CANCEL_TIMEOUT_MS = 12_000;
 
   private editorPanel: vscode.WebviewPanel | undefined;
   private client: AcpClient | null = null;
@@ -1023,6 +1067,15 @@ export class ChatPanel implements vscode.Disposable {
    * settings.json (the migration itself is idempotent; this only keeps the
    * per-snapshot auth build from re-reading/re-writing the file). */
   private authProfilesMigrated = false;
+  /** 超流体链路的模型列表短缓存：key = 归一化后的 models URL（实际请求的
+   * 那个地址），value = 查询时间 + 所用 apiKey + 模型 id 列表。同一端点
+   * 短时间内不重复请求 /models；端点切换（key 变了）自然不命中，同一端点
+   * 换了 apiKey 也会失效。**只缓存成功结果**，失败不入缓存（端点恢复后
+   * 下一次刷新就能拿到真列表）。 */
+  private readonly superProfileModelsCache = new Map<
+    string,
+    { at: number; apiKey: string; models: string[] }
+  >();
   private store: SessionStore;
   /** F3 Phase 1: global/project memory files (read/edit, not the CLI agent). */
   private readonly memory: MemoryService;
@@ -1066,6 +1119,12 @@ export class ChatPanel implements vscode.Disposable {
    */
   private connectGeneration = 0;
   private disposed = false;
+  /** /init 宿主侧并行索引生成的在途 promise（不阻塞委派，仅用于串行化与测试观察）。 */
+  private initIndexTask: Promise<void> | null = null;
+  /** Workspace root whose `/init` pointer injection was deferred by the
+   * single-writer gate; retried deterministically when the workspace settles. */
+  private pendingIndexInjectionRoot: string | null = null;
+  private pendingIndexInjectionBusy = false;
   /** Diagnostics trail visible in the Output panel (helps locate connect issues). */
   private readonly log: vscode.LogOutputChannel;
   /** Status-bar display (text / tooltip / lifecycle), extracted to
@@ -1078,6 +1137,12 @@ export class ChatPanel implements vscode.Disposable {
    * extension contract are unchanged. The service is also the reuse surface
    * for 阶段 4 (restoreSession / checkpoint). */
   private readonly persistence: SessionPersistenceService;
+  /** H4: shared, bounded transcript-write failure recorder/reporter. Built
+   * before both services; reports through `log` + a real VSCode error toast
+   * (deduped by sessionId) and guards restore/prune from false "unrestorable". */
+  private readonly transcriptWriteFailures: TranscriptWriteFailureTracker;
+  /** H4: ids restored in this process; SessionRestoreService applies TTL/cap. */
+  private readonly recentlyRestoredIds = new Map<string, number>();
   /** M5: agent status at a glance (idle / streaming / approval / error + model).
    * Its tooltip doubles as the session-info entry for usage: the composer's
    * model chip only carries the compact occupancy bar, so the full breakdown
@@ -1095,7 +1160,6 @@ export class ChatPanel implements vscode.Disposable {
    * lazily (the first delegation pays the setup cost).
    */
   get superAgent(): SuperAgentHost["superAgent"] { return this.superHost.superAgent; }
-  set superAgent(value: SuperAgentHost["superAgent"]) { this.superHost.superAgent = value; }
   /**
    * Host-side MCP broker: ONE process per configured MCP server, shared by all
    * Super Agent children (they reach it over loopback streamable HTTP). Started
@@ -1106,10 +1170,8 @@ export class ChatPanel implements vscode.Disposable {
    * is exactly why child MCP used to be switched off entirely.
    */
   get mcpBroker(): SuperAgentHost["mcpBroker"] { return this.superHost.mcpBroker; }
-  set mcpBroker(value: SuperAgentHost["mcpBroker"]) { this.superHost.mcpBroker = value; }
   /** Single-flight guard for broker startup (several children can spawn at once). */
   get mcpBrokerStarting(): SuperAgentHost["mcpBrokerStarting"] { return this.superHost.mcpBrokerStarting; }
-  set mcpBrokerStarting(value: SuperAgentHost["mcpBrokerStarting"]) { this.superHost.mcpBrokerStarting = value; }
   /** SuperAgentHost owns the whole host-side Super Agent orchestration (阶段 6).
    * All `super*` state fields above are compatibility accessors onto this single
    * instance — timers/queues/locks live and are cleared only inside the host.
@@ -1155,6 +1217,7 @@ export class ChatPanel implements vscode.Disposable {
       // vi.spyOn(panel, ...) (tests override them on the panel instance).
       getSuperAgent: () => this.getSuperAgent(),
       refreshSuperWaitHeartbeat: () => this.refreshSuperWaitHeartbeat(),
+      onSuperWorkSettled: () => { void this.flushPendingIndexInjections(); },
       deliverQqMainIntermediateText: (...args) => this.deliverQqMainIntermediateText(...args),
       forwardQqMainTaskChildQuestion: (...args) => this.forwardQqMainTaskChildQuestion(...args),
       forwardQqTaskQuestion: (...args) => this.forwardQqTaskQuestion(...args),
@@ -1172,6 +1235,16 @@ export class ChatPanel implements vscode.Disposable {
       // site (the panel owns the cold-start lookup-key fallbacks).
       tokensLimitEnv: () => this.tokensLimitEnv(),
       readUserSetting: (key, fallback) => this.readUserSetting(key, fallback),
+      // 子会话派发前的 live `/models` 取证复用设置页那条查询 —— **同一份**
+      // 30s TTL 缓存（key = normalizeModelsUrl(baseUrl)，逐次比对 apiKey）。
+      // 不另建缓存、不引入第二个数据源：同批并行派发的多个子会话因此只发
+      // 一次真实请求。modelName 只参与请求构造，不影响缓存键。
+      querySuperModelIds: (creds) =>
+        this.querySuperProfileModelIds({
+          baseUrl: creds.baseUrl,
+          apiKey: creds.apiKey,
+          modelName: "",
+        }),
       chunkText: (content) => ChatPanel.chunkText(content),
       sendPrompt: (text, images, files, contexts, options) => this.sendPrompt(text, images, files, contexts, options),
     });
@@ -1242,10 +1315,8 @@ export class ChatPanel implements vscode.Disposable {
    * 子会话 —— 合并必须发生在主工作区里，并发合并同一个仓库会把状态搅乱。
    */
   get pendingSuperMerges(): SuperAgentHost["pendingSuperMerges"] { return this.superHost.pendingSuperMerges; }
-  set pendingSuperMerges(value: SuperAgentHost["pendingSuperMerges"]) { this.superHost.pendingSuperMerges = value; }
   /** 合并队列正在跑（drain 的重入锁）。 */
   get superMergeRunning(): SuperAgentHost["superMergeRunning"] { return this.superHost.superMergeRunning; }
-  set superMergeRunning(value: SuperAgentHost["superMergeRunning"]) { this.superHost.superMergeRunning = value; }
   /**
    * Rolling buffer of the MAIN session's assistant text, scanned for
    * delegation directives (`super-agent` fenced blocks). Scanned per chunk,
@@ -1335,7 +1406,6 @@ export class ChatPanel implements vscode.Disposable {
    * 提示不能投进 B 的对话。
    */
   get pendingSuperToolCallCorrections(): SuperAgentHost["pendingSuperToolCallCorrections"] { return this.superHost.pendingSuperToolCallCorrections; }
-  set pendingSuperToolCallCorrections(value: SuperAgentHost["pendingSuperToolCallCorrections"]) { this.superHost.pendingSuperToolCallCorrections = value; }
   /**
    * 合并 drain 的一次性唤醒定时器（见 drainSuperMerges）。
    *
@@ -1344,7 +1414,6 @@ export class ChatPanel implements vscode.Disposable {
    * 自己再叫一次 drain，心跳之外多一道保险；有定时器在就不再叠加新的。
    */
   get superMergeWakeupTimer(): SuperAgentHost["superMergeWakeupTimer"] { return this.superHost.superMergeWakeupTimer; }
-  set superMergeWakeupTimer(value: SuperAgentHost["superMergeWakeupTimer"]) { this.superHost.superMergeWakeupTimer = value; }
   /**
    * Rolling buffer of the same MAIN-session text, scanned for management
    * actions (`super-agent-actions` fenced blocks). Kept separate from the
@@ -1352,10 +1421,8 @@ export class ChatPanel implements vscode.Disposable {
    * independent consume offsets, so one can never swallow the other.
    */
   get superActionScanText(): SuperAgentHost["superActionScanText"] { return this.superHost.superActionScanText; }
-  set superActionScanText(value: SuperAgentHost["superActionScanText"]) { this.superHost.superActionScanText = value; }
   /** How much of `superActionScanText` has already been executed. */
   get superActionScanOffset(): SuperAgentHost["superActionScanOffset"] { return this.superHost.superActionScanOffset; }
-  set superActionScanOffset(value: SuperAgentHost["superActionScanOffset"]) { this.superHost.superActionScanOffset = value; }
   /**
    * 本轮还有一个动作围栏停在「未闭合」状态（围栏开了没收）。
    *
@@ -1365,10 +1432,8 @@ export class ChatPanel implements vscode.Disposable {
    * 回合收尾时用它复核并留痕（见 `auditSuperActionsAtSettle`）。
    */
   get superActionPending(): SuperAgentHost["superActionPending"] { return this.superHost.superActionPending; }
-  set superActionPending(value: SuperAgentHost["superActionPending"]) { this.superHost.superActionPending = value; }
   /** 未闭合围栏里那段没收完的正文（日志用，别让痕迹变成一句空话）。 */
   get superActionPendingBody(): SuperAgentHost["superActionPendingBody"] { return this.superHost.superActionPendingBody; }
-  set superActionPendingBody(value: SuperAgentHost["superActionPendingBody"]) { this.superHost.superActionPendingBody = value; }
   /**
    * 最后一条已排队的动作回执文本（去重）。
    *
@@ -1376,14 +1441,12 @@ export class ChatPanel implements vscode.Disposable {
    * 反复收到一模一样的「已生效」，白白多跑几轮。
    */
   get superActionReceiptLast(): SuperAgentHost["superActionReceiptLast"] { return this.superHost.superActionReceiptLast; }
-  set superActionReceiptLast(value: SuperAgentHost["superActionReceiptLast"]) { this.superHost.superActionReceiptLast = value; }
   /**
    * 「扫到围栏却零动作」的告警是否已经记过（去重）。
    *
    * 这条通道每来一段文本都会扫一次，不去重就是同一个问题刷一屏日志。
    */
   get superActionZeroWarned(): SuperAgentHost["superActionZeroWarned"] { return this.superHost.superActionZeroWarned; }
-  set superActionZeroWarned(value: SuperAgentHost["superActionZeroWarned"]) { this.superHost.superActionZeroWarned = value; }
   /**
    * 子会话汇报的缓冲：**逐个即时交付** —— 某个子会话一进入终态，它的汇报
    * 就被取走交给主会话（不必等同一批全部结束）。同一子会话只保留最后一条
@@ -1406,7 +1469,6 @@ export class ChatPanel implements vscode.Disposable {
    * B 的对话（投错会话 = 串台）。
    */
   get pendingSuperReportPrompts(): SuperAgentHost["pendingSuperReportPrompts"] { return this.superHost.pendingSuperReportPrompts; }
-  set pendingSuperReportPrompts(value: SuperAgentHost["pendingSuperReportPrompts"]) { this.superHost.pendingSuperReportPrompts = value; }
   /**
    * 已经执行完、等着回执给主会话的子会话管理动作（先进先出）。
    *
@@ -1421,13 +1483,10 @@ export class ChatPanel implements vscode.Disposable {
    * 回执点亮。
    */
   get pendingSuperActionReceipts(): SuperAgentHost["pendingSuperActionReceipts"] { return this.superHost.pendingSuperActionReceipts; }
-  set pendingSuperActionReceipts(value: SuperAgentHost["pendingSuperActionReceipts"]) { this.superHost.pendingSuperActionReceipts = value; }
   /** 汇报 turn 正在跑（drain 的重入锁，与合并队列互斥）。 */
   get superReportRunning(): SuperAgentHost["superReportRunning"] { return this.superHost.superReportRunning; }
-  set superReportRunning(value: SuperAgentHost["superReportRunning"]) { this.superHost.superReportRunning = value; }
   /** 轮转游标：下一次仲裁从 {@link SUPER_AUTO_TURN_PRIORITY} 的哪一位起步。 */
   get superAutoTurnCursor(): SuperAgentHost["superAutoTurnCursor"] { return this.superHost.superAutoTurnCursor; }
-  set superAutoTurnCursor(value: SuperAgentHost["superAutoTurnCursor"]) { this.superHost.superAutoTurnCursor = value; }
   /**
    * 主会话车道（同步互斥）：同一时刻只允许**一个**回合在准备阶段。
    *
@@ -1443,7 +1502,6 @@ export class ChatPanel implements vscode.Disposable {
    * 释放（此后状态位足以挡住第二个回合）。
    */
   get mainLane(): SuperAgentHost["mainLane"] { return this.superHost.mainLane; }
-  set mainLane(value: SuperAgentHost["mainLane"]) { this.superHost.mainLane = value; }
   /**
    * 等待子会话的心跳。
    *
@@ -1452,16 +1510,12 @@ export class ChatPanel implements vscode.Disposable {
    * 排队的汇报 / 合并请求发出去。没有待办且没有活着的子会话时自动停表。
    */
   get superHeartbeatTimer(): SuperAgentHost["superHeartbeatTimer"] { return this.superHost.superHeartbeatTimer; }
-  set superHeartbeatTimer(value: SuperAgentHost["superHeartbeatTimer"]) { this.superHost.superHeartbeatTimer = value; }
   /** 常驻「等待子会话」提示的 toast id（null = 当前没显示）。 */
   get superWaitToastId(): SuperAgentHost["superWaitToastId"] { return this.superHost.superWaitToastId; }
-  set superWaitToastId(value: SuperAgentHost["superWaitToastId"]) { this.superHost.superWaitToastId = value; }
   /** 常驻提示的状态指纹：子会话进度帧高频触发，指纹不变就不重发。 */
   get superWaitToastKey(): SuperAgentHost["superWaitToastKey"] { return this.superHost.superWaitToastKey; }
-  set superWaitToastKey(value: SuperAgentHost["superWaitToastKey"]) { this.superHost.superWaitToastKey = value; }
   /** 「已停止 · N 项待处理」常驻带动作提示的 toast id（null = 当前没显示）。 */
   get deferredAutoTurnsToastId(): SuperAgentHost["deferredAutoTurnsToastId"] { return this.superHost.deferredAutoTurnsToastId; }
-  set deferredAutoTurnsToastId(value: SuperAgentHost["deferredAutoTurnsToastId"]) { this.superHost.deferredAutoTurnsToastId = value; }
   /**
    * 子会话归档的节流写定时器（null = 没有待写的节流写）。
    *
@@ -1469,7 +1523,6 @@ export class ChatPanel implements vscode.Disposable {
    * 根本不在归档里。关键变更（终态 / 改动去向 / 归属）仍然立刻写。
    */
   get superArchiveTimer(): SuperAgentHost["superArchiveTimer"] { return this.superHost.superArchiveTimer; }
-  set superArchiveTimer(value: SuperAgentHost["superArchiveTimer"]) { this.superHost.superArchiveTimer = value; }
   /**
    * 上次落盘时的归档「关键内容」指纹。
    *
@@ -1477,7 +1530,6 @@ export class ChatPanel implements vscode.Disposable {
    * 指纹没变 = 只有展示性字段变了，节流写即可。
    */
   get superArchiveFingerprint(): SuperAgentHost["superArchiveFingerprint"] { return this.superHost.superArchiveFingerprint; }
-  set superArchiveFingerprint(value: SuperAgentHost["superArchiveFingerprint"]) { this.superHost.superArchiveFingerprint = value; }
   /**
    * 后台残留 worktree 清扫的在飞标记。
    *
@@ -1486,7 +1538,6 @@ export class ChatPanel implements vscode.Disposable {
    * 切会话 / 反复恢复不会叠出多条 `git status` 子进程链。
    */
   get sweepInFlight(): SuperAgentHost["sweepInFlight"] { return this.superHost.sweepInFlight; }
-  set sweepInFlight(value: SuperAgentHost["sweepInFlight"]) { this.superHost.sweepInFlight = value; }
   /**
    * 后台残留清扫的延时（ms）。恢复会话时 CLI 正在跑 session/new、
    * loadSession 与 MCP 发现，此刻三类 sweep 一起读盘 / 跑 git 会争抢 I/O，
@@ -1514,14 +1565,12 @@ export class ChatPanel implements vscode.Disposable {
    * 重复 sync = 状态没变（不重复提示）、子会话从 list 消失 = 清记录。
    */
   get superLastStatus(): SuperAgentHost["superLastStatus"] { return this.superHost.superLastStatus; }
-  set superLastStatus(value: SuperAgentHost["superLastStatus"]) { this.superHost.superLastStatus = value; }
   /**
    * 本轮用户消息的附件（图片 base64 + 带路径的文件）。子会话看不到对话，委派
    * 发生时若不带上它们，用户附的截图/日志会在子任务里静默消失。只在本轮流式
    * 期间有效：回合结束即清空，避免下一次派发拿到上一轮的旧附件。
    */
   get currentTurnAttachments(): SuperAgentHost["currentTurnAttachments"] { return this.superHost.currentTurnAttachments; }
-  set currentTurnAttachments(value: SuperAgentHost["currentTurnAttachments"]) { this.superHost.currentTurnAttachments = value; }
   /**
    * 主会话 streaming（含 laneBusy 窗口）时被改道给子会话的用户消息，等本
    * 回合结束后再以 hidden 回合补投回主会话。
@@ -1538,7 +1587,6 @@ export class ChatPanel implements vscode.Disposable {
    * sendPrompt 真的跑起来才出队，失败/被占用时留着等心跳重投，不丢也不重复。
    */
   get pendingDelegatedUserTurns(): SuperAgentHost["pendingDelegatedUserTurns"] { return this.superHost.pendingDelegatedUserTurns; }
-  set pendingDelegatedUserTurns(value: SuperAgentHost["pendingDelegatedUserTurns"]) { this.superHost.pendingDelegatedUserTurns = value; }
   /**
    * Freshness baseline for the Mod context report BEFORE the next session
    * creation/load. The report is written at startChat (inside session/new /
@@ -1582,7 +1630,6 @@ export class ChatPanel implements vscode.Disposable {
    */
   get pendingSuperResidueConfirms(): SuperAgentHost["pendingSuperResidueConfirms"] { return this.superHost.pendingSuperResidueConfirms; }
   get superResidueConfirmSeq(): SuperAgentHost["superResidueConfirmSeq"] { return this.superHost.superResidueConfirmSeq; }
-  set superResidueConfirmSeq(value: SuperAgentHost["superResidueConfirmSeq"]) { this.superHost.superResidueConfirmSeq = value; }
   /** P6: workspace file list for the @-mention popup — `findFiles` is a full
    * workspace scan; cache it and invalidate on file-system changes. */
   private fileSearchCache: { rels: string[] } | null = null;
@@ -1615,6 +1662,23 @@ export class ChatPanel implements vscode.Disposable {
   /** 本轮在飞请求是否已经发过一次 `session/cancel`（同一回合内不重复发）。 */
   private cancelSentForPrompt = false;
   /**
+   * 「正在停止」窗口的唯一计时器：发出 cancel 后等回合落定，超时就强制重启
+   * 内核（可见兜底）。null = 当前没有停止窗口。
+   */
+  private stopSettleTimer: NodeJS.Timeout | null = null;
+  /** 本停止窗口针对的主会话 id（保证迟到的定时器不会误停新会话）。 */
+  private stoppingSessionId: string | null = null;
+  /**
+   * 测试可覆盖的等待上限（生产用 {@link STOP_SETTLE_TIMEOUT_MS}）。
+   * 单元测试把它调小，就不必和真实 15s 的墙钟赛跑。
+   */
+  private stopSettleTimeoutMs = ChatPanel.STOP_SETTLE_TIMEOUT_MS;
+  /**
+   * 批量取消本会话活子会话的在飞 promise。重复点击停止共用同一轮 —— 既不
+   * 重复 cancel 同一个子会话，也不让第二次点击等第二次完整回收。
+   */
+  private childCancelPromise: Promise<void> | null = null;
+  /**
    * 每会话「已注入的档位」（`iflow.efficiencyMode`）：键是 CLI 会话 id。
    *
    * 注入策略是**仅档位变化时注入一次**：同一会话连续多轮只带一次速推规则，
@@ -1634,7 +1698,6 @@ export class ChatPanel implements vscode.Disposable {
    * 看板动作回执不在此列：那是用户刚在看板上操作的回执，用户期望它立刻送达。
    */
   get autoTurnsStoppedFor(): SuperAgentHost["autoTurnsStoppedFor"] { return this.superHost.autoTurnsStoppedFor; }
-  set autoTurnsStoppedFor(value: SuperAgentHost["autoTurnsStoppedFor"]) { this.superHost.autoTurnsStoppedFor = value; }
   /**
    * Whether the CURRENT prompt attempt produced any visible agent output
    * (text / thought / tool call / plan — see `isAgentOutputUpdate`). Set in
@@ -1945,6 +2008,21 @@ export class ChatPanel implements vscode.Disposable {
     // auth fields out of the shared ~/.iflow/settings.json write-back. The
     // extension therefore uses the SHARED home for everything else (slash
     // commands, agents, skills, memory, acp/sessions) — no private dir.
+    // H4: ONE tracker for the whole panel — the persistence side records and
+    // reports failures, the restore/prune side reads the same bounded state.
+    // The sink is the unified report channel: structured log + a real error
+    // toast carrying the raw error, throttled per session by the tracker.
+    this.transcriptWriteFailures = new TranscriptWriteFailureTracker((sessionId, error) => {
+      const message = errorMessage(error);
+      this.log.error(`transcript write failed (${sessionId}): ${message}`);
+      void vscode.window.showErrorMessage(
+        vscode.l10n.t(
+          "会话记录写入失败（会话 {0}）：{1}。内容仍保留在当前窗口，请检查磁盘空间或权限后重试。",
+          sessionId,
+          message,
+        ),
+      );
+    });
     this.persistence = new SessionPersistenceService({
       log: { info: (m) => this.log.info(m), warn: (m) => this.log.warn(m) },
       // storageUri / sessionCwd are read at call time — never pass a snapshot
@@ -1956,6 +2034,7 @@ export class ChatPanel implements vscode.Disposable {
       sessionsKey: SESSIONS_KEY,
       activeSessionKey: ACTIVE_SESSION_KEY,
       maxRecentSessions: MAX_RECENT_SESSIONS,
+      transcriptWriteFailures: this.transcriptWriteFailures,
     });
     // 阶段 4: checkpoint + restore 服务。所有 path base 与共享状态都在调用时
     // 通过箭头回调读取（陷阱 #8：sessionCwd，不是 process.cwd()），绝不把
@@ -2046,7 +2125,10 @@ export class ChatPanel implements vscode.Disposable {
       applyThinkLevel: (client, id, level) => this.applyThinkLevel(client, id, level),
       cleanupEmptySession: (id) => this.cleanupEmptySession(id),
       recordSession: (id, label, roots) => this.recordSession(id, label, roots),
-      persistActiveTranscript: (force) => { void this.persistActiveTranscript(force); },
+      // H4: the restore seed AWAITS this promise — failures must surface.
+      persistActiveTranscript: (force) => this.persistActiveTranscript(force),
+      hadTranscriptWriteFailure: (id) => this.transcriptWriteFailures.hadFailure(id),
+      getRecentlyRestoredIds: () => this.recentlyRestoredIds,
       restoreSuperSessions: (id) => this.restoreSuperSessions(id),
       postSound: (kind) => this.postSound(kind),
       superStoreDir: () => this.superStoreDir(),
@@ -2062,6 +2144,23 @@ export class ChatPanel implements vscode.Disposable {
             // Every mirrored setting lives in the same settings panel; a
             // direct VSCode-side edit must repaint it too.
             if (e.affectsConfiguration("iflow")) this.postHostSettings();
+            // 默认工作区在激活期被 prefetch 缓存；运行中改了设置就作废，
+            // 下次派发重新解析（沿用「有子会话在跑时不换根」的约束）。
+            if (e.affectsConfiguration("iflow.superAgent.defaultWorkspace")) {
+              this.superHost.invalidateDefaultWorkspace();
+            }
+            // 超流体 Profile 在 VSCode 侧被直接改掉时，模型列表缓存必须失效
+            // （否则下拉里还是上一个端点的列表），并把新端点的实时列表推给
+            // webview —— 面板之外的改动 webview 自己不知道，不会来请求。
+            if (e.affectsConfiguration("iflow.superAgentProfile")) {
+              this.clearSuperProfileModelsCache();
+              void this.pushSuperProfileModels();
+            } else if (e.affectsConfiguration("iflow.superAgentModel")) {
+              // 选中的模型变了但端点没变：缓存里是端点的模型 id 列表，不用失效；
+              // 但载荷里的 currentModelId / 补头项要刷新 —— 否则外部把模型改成
+              // 端点列表之外的 id 时，下拉会渲染成空白直到手动刷新。
+              void this.pushSuperProfileModels();
+            }
         // 记忆整理的周期 / 空闲阈值 / 总量预算是调度器参数，配置变更要热更新
         // （idleMinutes 变化会重建 tick 定时器）。
         if (
@@ -2129,11 +2228,14 @@ export class ChatPanel implements vscode.Disposable {
       }
     }
     // 根集合增减（多根工作区增删文件夹）：缓存作废 + 投影刷新。当前会话的
-    // CLI 上下文不动（它已经建立，改根需要新建会话）。
+    // CLI 上下文不动（它已经建立，改根需要新建会话）。QQ 通道例外：它的现场
+    // 是按旧根建立的（配置快照 / 启动门控 / 存储目录），必须重新解析并重建，
+    // 否则要用户手动重新保存一次设置才生效。
     this.context.subscriptions.push(
       vscode.workspace.onDidChangeWorkspaceFolders(() => {
         this.fileSearchCache = null;
         this.publishWorkspaceRoots();
+        this.handleQqWorkspaceFoldersChanged();
       }),
     );
     // 启动即发布一次投影：多根工作区在首个会话建立前也能看到根选择器。
@@ -2197,8 +2299,8 @@ export class ChatPanel implements vscode.Disposable {
     // the session survives a restart intact. No-op when blocks are empty.
     try {
       await this.persistActiveTranscript(true);
-    } catch {
-      // best-effort; teardown must proceed even if the write failed
+    } catch (error) {
+      swallow(this.log, "dispose.persistActiveTranscript", error);
     }
     // A3: kill the client FIRST, then settle the in-flight handshake. The
     // order matters: awaiting `connecting` before the kill would hang here
@@ -2208,8 +2310,8 @@ export class ChatPanel implements vscode.Disposable {
     // `connecting` settles promptly; its catch skips the destroyed store.
     try {
       await this.client?.dispose();
-    } catch {
-      // best-effort teardown; nothing to do if the kill itself failed
+    } catch (error) {
+      swallow(this.log, "dispose.clientDispose", error);
     }
     if (this.connecting) {
       try {
@@ -2241,10 +2343,10 @@ export class ChatPanel implements vscode.Disposable {
       // unmerged branches) instead of an empty board. `force` — the host exits
       // right after, so a throttled write would never land.
       await this.persistSuperSessions({ force: true });
-    } catch {
-      // best-effort teardown
+    } catch (error) {
+      swallow(this.log, "dispose.persistSuperSessions", error);
     }
-    this.superAgent = null;
+    this.superHost.superAgent = null;
     // MCP broker: kill the shared server processes now that no child can use
     // them. Best-effort — teardown must not be blocked by a wedged server.
     try {
@@ -2252,28 +2354,32 @@ export class ChatPanel implements vscode.Disposable {
     } catch (error) {
       this.log.warn(`MCP broker dispose failed: ${errorMessage(error)}`);
     }
-    this.mcpBroker = null;
-    this.mcpBrokerStarting = null;
+    this.superHost.mcpBroker = null;
+    this.superHost.mcpBrokerStarting = null;
     this.pendingSuperReports.clear();
-    this.pendingSuperReportPrompts = [];
-    this.pendingSuperActionReceipts = [];
-    this.pendingDelegatedUserTurns = [];
+    this.superHost.pendingSuperReportPrompts = [];
+    this.superHost.pendingSuperActionReceipts = [];
+    this.superHost.pendingDelegatedUserTurns = [];
     // 面板销毁后这四个 drain 可能正卡在 await sendPrompt 上；把队列与车道全
     // 清掉，避免它们在 finally 里把「已销毁实例」的锁/标志重新写回（也避免
     // 残留的合并请求在销毁后还能触发一次唤醒）。
-    this.pendingSuperToolCallCorrections = [];
-    this.pendingSuperMerges = [];
-    this.superReportRunning = false;
-    this.superMergeRunning = false;
-    this.mainLane = null;
+    this.superHost.pendingSuperToolCallCorrections = [];
+    this.superHost.pendingSuperMerges = [];
+    this.superHost.superReportRunning = false;
+    this.superHost.superMergeRunning = false;
+    this.superHost.mainLane = null;
     if (this.superMergeWakeupTimer) {
       clearTimeout(this.superMergeWakeupTimer);
-      this.superMergeWakeupTimer = null;
+      this.superHost.superMergeWakeupTimer = null;
     }
-    this.autoTurnsStoppedFor = null;
+    this.superHost.autoTurnsStoppedFor = null;
     this.clearDeferredAutoTurnsToast();
+    // 停止窗口的迟到定时器绝不能在面板销毁后触发强制重启。
+    this.clearStopSettleTimer();
+    this.stoppingSessionId = null;
+    this.childCancelPromise = null;
     this.promptRequestSessionId = null;
-    this.stopSuperHeartbeat();
+    this.superHost.stopSuperHeartbeat();
     // 面板要没了，等待子会话的忙碌标记也一并清掉（别把忙碌态留在快照里）。
     this.store.setSuperWaiting(false);
     // setSuperWaiting(false) 可能幂等早退而没 flush；无条件清掉待触发的
@@ -2333,6 +2439,19 @@ export class ChatPanel implements vscode.Disposable {
     if (!enabled) return;
     void this.ensureClient().catch((error) => {
       this.log.error("warm start failed", errorMessage(error));
+    });
+  }
+
+  /**
+   * 激活期静默预热默认工作区（extension.ts 在 warmStart 之后调用）。
+   *
+   * fire-and-forget：不 await、不抛到激活链。无打开工作区时提前异步建好默认目录，
+   * 让首次派发同步命中；有工作区时宿主内部零 I/O。没有 webview，失败只记日志，
+   * 用户可见提示统一留给派发入口。与派发共享 in-flight promise，避免并发重复。
+   */
+  prefetchSuperWorkspace(): void {
+    void this.superHost.prefetchSuperWorkspace().catch((error) => {
+      this.log.warn(`super agent: 默认工作区预热失败：${errorMessage(error)}`);
     });
   }
 
@@ -2626,6 +2745,24 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
+   * OS folder picker → `iflow.superAgent.defaultWorkspace`. Cancellation is
+   * silent (no write, no toast); a picked absolute path is written to the
+   * setting and echoed back so the settings row shows the effective value.
+   */
+  private async pickDefaultWorkspace(): Promise<void> {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFolders: true,
+      canSelectFiles: false,
+      canSelectMany: false,
+      title: vscode.l10n.t("选择默认工作区目录"),
+    });
+    if (!picked || picked.length === 0) return;
+    const dir = picked[0]!.fsPath;
+    await this.writeUserSetting("superAgent.defaultWorkspace", dir);
+    this.postToWebview({ type: "defaultWorkspacePicked", path: dir });
+  }
+
+  /**
    * OS file picker → attachments. Images are read as base64 (the webview has
    * no fs access); other files keep their real disk paths — no temp-dir
    * staging needed because the picker guarantees an absolute path.
@@ -2696,9 +2833,9 @@ export class ChatPanel implements vscode.Disposable {
     // `qqConfigAction`（连测试 / 解绑 / 扫码三动作）是 webview→host 命令；
     // 它历史上只声明在 HostToWebview 上（方向写反），Wave3-C2 已在
     // WebviewToHost 补上声明，「修正消息方向」这次又把 HostToWebview 上的
-    // 误声明移除，下面 switch 里的 `case "qqConfigAction"` 是类型检查过的
+    // 误声明移除，路由表里的 `qqConfigAction` 条目是类型检查过的
     // 正规通道。这段运行时形状守卫保留，兼容尚未重建、仍按旧声明发送的
-    // 旧 webview（先于 switch 命中，行为与原先一致）。配对码动作已随授权
+    // 旧 webview（先于路由表命中，行为与原先一致）。配对码动作已随授权
     // 模型改造移除，旧 webview 发来会被静默丢弃。
     const qqAction = (msg as { type?: unknown; action?: unknown });
     if (
@@ -2712,114 +2849,29 @@ export class ChatPanel implements vscode.Disposable {
       await this.handleQqConfigAction(qqAction.action);
       return;
     }
-    // 阶段 7（行为不变等价重构）：消息路由按职责拆到 4 个分域分派函数。
-    // 本 switch 只做域选择；每个 case 的处理代码逐字保留在对应分派函数内。
-    // test/panel-message-routing.test.ts 固化了全部 case 类型的完整清单。
-    switch (msg.type) {
-      // --- 会话 / 宿主通用（含设置、MCP、资源、记忆、附件、模型与 Profile） ---
-      case "ready":
-      case "sendPrompt":
-      case "queueAction":
-      case "resolveContext":
-      case "cancel":
-      case "newSession":
-      case "setModel":
-      case "setThink":
-      case "openLocation":
-      case "openExternal":
-      case "runInTerminal":
-      case "searchFiles":
-      case "setSessionRoots":
-      case "stageFiles":
-      case "pickAttachments":
-      case "openImage":
-      case "saveAuth":
-      case "clearAuth":
-      case "activateProfile":
-      case "deleteProfile":
-      case "setOnboardingDismissed":
-      case "loadSession":
-      case "deleteSession":
-      case "setSessionFlags":
-      case "renameSession":
-      case "refreshAuth":
-      case "refreshModels":
-      case "restartCli":
-      case "openSettings":
-      case "setHostSettings":
-      case "setContextWindowOverrides":
-      case "listMcpServers":
-      case "saveMcpServers":
-      case "mcpStatus":
-      case "fetchModelMetadata":
-      case "cancelModelMetadata":
-      case "listAssets":
-      case "readAsset":
-      case "saveAsset":
-      case "createAsset":
-      case "deleteAsset":
-      case "generateAsset":
-      case "listMemory":
-      case "readMemoryFile":
-      case "saveMemoryFile":
-      case "appendMemoryFact":
-      case "deleteMemoryFacts":
-      case "createProjectMemory":
-      case "applyMemoryCandidates":
-      case "dismissMemoryCandidates":
-      case "curateMemoryNow":
-      case "openMemoryFile":
-      case "generateKnowledge":
-      case "setKnowledgeInjection":
-      case "openKnowledgeFile":
-      case "regenerate":
-      case "deleteUserMessage":
-      case "editAndResend":
-      case "exportSession":
-      case "enhancePrompt":
-      case "cancelEnhance":
-      case "toastAction":
-      case "exportToolOutput":
-        await this.handleSessionMessage(msg);
-        break;
-      // --- 审批 / 提问 / Plan / diff 回退确认 ---
-      case "respondApproval":
-      case "answerQuestions":
-      case "respondProfileSwitch":
-      case "revertTool":
-      case "applyHunkSelection":
-      case "restoreCheckpoint":
-      case "requestTurnChanges":
-      case "revertTurnFile":
-      case "openDiff":
-      case "togglePlanItem":
-        await this.handleApprovalMessage(msg);
-        break;
-      // --- Super Agent 看板 / 动作 ---
-      case "stopSubagent":
-      case "superAgent":
-      case "superRetryWave":
-      case "superRetryFailed":
-      case "requestSuperResidueList":
-      case "superResidueHandle":
-      case "respondSuperResidueConfirm":
-        await this.handleSuperMessage(msg);
-        break;
-      // --- QQ ---
-      case "qqSettingsPatch":
-      case "qqTaskAction":
-      case "qqConfigAction":
-      case "qqUserAction":
-      case "qqManagedSetup":
-      case "qqTakeover":
-        await this.handleQqMessage(msg);
-        break;
-      default:
+    // 阶段 8（行为不变等价重构）：用穷尽路由表替代原 switch。4 个分域方法
+    // 与其内部处理逻辑逐字保留；本表只决定「哪个域处理哪个 wire 类型」，
+    // 由类型层保证 WebviewToHost 的每个 type 都有归属，消除双列表漂移。
+    // test/panel-message-routing.test.ts 固化了表 key 与全部 wire type 的对账。
+    const routes: Partial<Record<WebviewToHost["type"], WebviewRouteHandler>> = WEBVIEW_ROUTES;
+    const ctx: WebviewRouteCtx = {
+      session: (m) => this.handleSessionMessage(m),
+      approval: (m) => this.handleApprovalMessage(m),
+      superAgent: (m) => this.handleSuperMessage(m),
+      qq: (m) => this.handleQqMessage(m),
+      warnUnknown: (m) => {
         // C10: version-mismatch tripwire — a webview built from a different
-        // commit can send message kinds this host does not know; without a
-        // default they would be dropped silently.
-        this.log.warn(`webview → host: unknown message type "${(msg as { type?: string }).type}"`);
-        break;
+        // commit can send message kinds this host does not know; without the
+        // fallback they would be dropped silently.
+        this.log.warn(`webview → host: unknown message type "${(m as { type?: string }).type}"`);
+      },
+    };
+    const handler = routes[msg.type];
+    if (handler) {
+      await handler(ctx, msg);
+    } else {
+      // 真正未知的 type（version mismatch / 旧 webview）：保持原 default 行为。
+      ctx.warnUnknown(msg);
     }
   }
 
@@ -2874,6 +2926,9 @@ export class ChatPanel implements vscode.Disposable {
         break;
       case "cancel":
         this.cancelCurrentTurn();
+        break;
+      case "compressNow":
+        void this.compressNowFromComposer();
         break;
       case "newSession":
         await this.startNewSession();
@@ -2941,6 +2996,9 @@ export class ChatPanel implements vscode.Disposable {
         break;
       case "pickAttachments":
         void this.pickAttachments();
+        break;
+      case "pickDefaultWorkspace":
+        void this.pickDefaultWorkspace();
         break;
       case "openImage":
         void this.openImageAttachment(msg.dataUrl);
@@ -3011,6 +3069,12 @@ export class ChatPanel implements vscode.Disposable {
         // Dropdown opened: re-query /models (may take seconds — fire and forget;
         // the store pushes a snapshot when the fresh list lands).
         void this.refreshLiveModels();
+        break;
+      case "refreshSuperProfileModels":
+        // 「超流体」设置页的模型下拉：按该 Profile 的 baseUrl 实时查 /models
+        // （可能耗时数秒 ——  fire and forget，结果以 superProfileModels 推回）。
+        // requestId 原样回显：webview 只认最后发出的那个 id，迟到的旧回包丢弃。
+        void this.pushSuperProfileModels(msg.profileName, msg.requestId);
         break;
       case "restartCli":
         await this.restartCli();
@@ -3173,6 +3237,52 @@ export class ChatPanel implements vscode.Disposable {
         if (typeof msg.superAgentFullTrust === "boolean") {
           writes.push(["superAgent.fullTrust", msg.superAgentFullTrust]);
         }
+        // 默认工作区：空值绝不写盘（resolver 把空值解释为内置默认），相对路径 /
+        // ~ 开头 / 指向文件的路径也不写；拒绝时保留原值并提示，末尾的
+        // postHostSettings 会把生效值回推给输入框，避免出现「框里改了、设置没变」。
+        if (typeof msg.superAgentDefaultWorkspace === "string") {
+          const raw = msg.superAgentDefaultWorkspace.trim();
+          if (raw.length === 0) {
+            this.store.sendToast(
+              "info",
+              vscode.l10n.t("默认工作区不能清空；留空即使用内置默认目录 ~/.iflow/workspace，原设置未改动。"),
+            );
+          } else if (!isAbsoluteWorkspacePath(raw)) {
+            this.store.sendToast(
+              "warning",
+              vscode.l10n.t("默认工作区必须是绝对路径（{0}），已保留原设置；留空则使用内置默认目录。", raw),
+            );
+          } else {
+            let isFile = false;
+            try {
+              isFile = statSync(raw).isFile();
+            } catch (error) {
+              // 目录尚不存在（或暂时 stat 失败）：resolver 首次派发会自动创建，照常写入。
+              swallow(this.log, "settings.defaultWorkspaceStat", error);
+            }
+            if (isFile) {
+              this.store.sendToast(
+                "warning",
+                vscode.l10n.t("默认工作区指向的是文件（{0}），已保留原设置。", raw),
+              );
+            } else {
+              writes.push(["superAgent.defaultWorkspace", raw]);
+            }
+          }
+        }
+        // 超流体链路的独立指针与模型（`iflow.superAgentProfile` /
+        // `iflow.superAgentModel`）：与主链路各持一份「我当前用哪个」。
+        // 两者留空都是合法语义（跟随主链路活动 Profile / 用 Profile 自带的
+        // modelName），因此空串必须照写 —— 否则用户取消不了选择。
+        if (typeof msg.superAgentProfile === "string") {
+          writes.push(["superAgentProfile", msg.superAgentProfile.trim()]);
+        }
+        if (typeof msg.superAgentModel === "string") {
+          writes.push(["superAgentModel", msg.superAgentModel.trim()]);
+        }
+        // 写入前的超流体 Profile：写完再比一次，用来判断端点是否切换
+        // （切换 → 旧的模型列表缓存必须失效）。
+        const previousSuperProfile = this.readStringSetting("superAgentProfile");
         for (const [key, value] of writes) await this.writeUserSetting(key, value);
         // 周期 / 空闲阈值 / 总量预算写盘后热更新调度器（写失败时配置仍是旧值，与设置页显示一致）。
         if (
@@ -3200,6 +3310,14 @@ export class ChatPanel implements vscode.Disposable {
         // instead of waiting for the configuration listener round trip.
         if (msg.auroraIntensity !== undefined) this.postTheme();
         this.postHostSettings();
+        // 超流体 Profile 变了 → 目标端点可能变了：旧的模型列表缓存必须失效，
+        // 并把新端点的实时列表推给 webview（异步，不阻塞上面的设置回显）。
+        // 比的是**生效值**：写入被拒（失败 / 只进了暂存）时生效值没变，
+        // 缓存与列表都不动 —— 界面与磁盘保持一致。
+        if (this.readStringSetting("superAgentProfile") !== previousSuperProfile) {
+          this.clearSuperProfileModelsCache();
+          void this.pushSuperProfileModels();
+        }
         break;
       }
       case "setContextWindowOverrides": {
@@ -3999,6 +4117,11 @@ export class ChatPanel implements vscode.Disposable {
       ),
       superAgentKeepWorktree: this.readUserSetting<boolean>("superAgent.keepWorktree", false),
       superAgentFullTrust: this.readUserSetting<boolean>("superAgent.fullTrust", false),
+      superAgentDefaultWorkspace: this.readUserSetting<string>("superAgent.defaultWorkspace", ""),
+      // 超流体链路的独立指针与模型：留空 = 跟随主链路（回退链）。
+      // 永远是字符串（脏值当空串）：webview 侧按 `?? ""` 消费即可。
+      superAgentProfile: this.readStringSetting("superAgentProfile"),
+      superAgentModel: this.readStringSetting("superAgentModel"),
     });
   }
 
@@ -4462,7 +4585,12 @@ export class ChatPanel implements vscode.Disposable {
       return null;
     }
     const panel = this;
-    const result = await streamChatCompletion(endpoint, model, text, {
+    // Every internal pure-text task shares this factory: shape #1 asks the
+    // gateway to skip reasoning, with a process-wide per endpoint+model latch
+    // so later call sites pay exactly one request. Default salvage stays off
+    // (prose tasks must not promote JSON fragments from the thinking channel).
+    const complete = createInternalCompletion(endpoint, model);
+    const result = await complete(text, {
       timeoutMs,
       idleMs,
       signal: {
@@ -4490,6 +4618,191 @@ export class ChatPanel implements vscode.Disposable {
     }
     this.log.info(`internal prompt ${result.reason === "cancelled" ? "cancelled" : `failed (${result.reason})`}`);
     return null;
+  }
+
+  /**
+   * `/init` 宿主侧并行索引生成。命令本身交主会话，由主会话规划并委派具体工作；
+   * 这里只由 `handleBusyGate` 在识别到可提交的 `/init` 时 fire-and-forget 触发，
+   * 刷新 `.iflow/index/` 这一宿主内部服务。失败记日志并弹携带真实原因的 toast，
+   * 但不回滚/阻塞主会话回合，也不代替主会话做规划。
+   *
+   * 根目录必须与 ensureClient 的 cwd 同源：真实宿主 `new ChatPanel(context)`
+   * 不带 services，`services.workspaceRoot` 只是测试钩子，永远为空；这里按
+   * sessionCwd → 测试钩子 → 工作区首个根（多根时与 CLI cwd 一致）解析。
+   *
+   * 端点/模型解析与 `completeInternalPrompt` 同源（陷阱 #26）——面板凭据优先、
+   * CLI settings.json profile 兜底；凭据解析的任何异常都降级为「无模型」继续
+   * 跑静态索引（服务层在任何模型调用之前先落盘），模型增强失败只降级为
+   * incomplete。token 预算来自 `iflow.initIndex.tokenBudget` 设置，按调用时
+   * 读取（陷阱 #8）。
+   */
+  private generateInitIndex(): void {
+    const enabled = this.readUserSetting<boolean>("initIndex.enabled", true);
+    if (!enabled) {
+      this.store.sendToast("info", vscode.l10n.t("项目索引生成已跳过：设置 iflow.initIndex.enabled 为 false"));
+      return;
+    }
+    if (this.disposed) return;
+    const workspaceRoot =
+      this.sessionCwd ??
+      this.services.workspaceRoot ??
+      this.workspaceRootInfos()[0]?.path ??
+      vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ??
+      null;
+    if (!workspaceRoot) {
+      this.store.sendToast("warning", vscode.l10n.t("项目索引生成失败：没有可用的工作区根目录，请先打开文件夹"));
+      return;
+    }
+
+    const task = (async (): Promise<void> => {
+      let model = this.store.getState().currentModelId ?? "";
+      let complete: ReturnType<typeof createInternalCompletion> | null = null;
+      try {
+        const endpoint =
+          (await this.resolveWorkspaceHandshakeCreds()) ??
+          (await loadCredentials(this.context.secrets)) ??
+          readActiveEndpoint();
+        if (!model) model = endpoint?.modelName ?? "";
+        // Index enrichment expects a structured envelope, so it is the one
+        // internal task that opts into reasoning salvage. Zero-diff/static-first
+        // semantics stay in runIndexGeneration — only the transport changes.
+        if (endpoint && model) {
+          complete = createInternalCompletion(endpoint, model, { salvageFromReasoning: true });
+        }
+      } catch {
+        // 凭据/端点解析失败不得吞掉整次生成：静态索引必须先落盘，模型增强
+        // 最多降级为 incomplete。保留 complete=null 继续调用服务。
+        complete = null;
+      }
+      if (this.disposed) return;
+      const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
+      // Single-writer gate: compute the dirty tracked paths lazily, at
+      // injection time (after the enrichment phase, when a child may have been
+      // spawned). Kept behind a cached promise so no extra await is introduced
+      // before runIndexGeneration — its fire-and-forget timing must not change.
+      let dirtyPromise: Promise<Set<string>> | null = null;
+      const dirtyPaths = (): Promise<Set<string>> => {
+        if (!dirtyPromise) {
+          dirtyPromise = inspectWorkingTree(workspaceRoot)
+            .then((tree) => tree.available ? new Set(tree.trackedPaths) : new Set<string>())
+            .catch(() => new Set<string>());
+        }
+        return dirtyPromise;
+      };
+      const result = await runIndexGeneration({
+        workspaceRoot,
+        mode: "full",
+        options: { indexOutputBudget: tokenBudget, model },
+        deps: {
+          fs: createVscodeIndexFs(workspaceRoot),
+          complete,
+          discoverMemoryFiles: () => this.discoverIndexMemoryFiles(workspaceRoot),
+          canInjectPointer: async (abs) => {
+            if (this.superHost.hasSuperWork() || this.superMergeRunning) return false;
+            const rel = path.relative(workspaceRoot, abs).replace(/\\/g, "/");
+            return !(await dirtyPaths()).has(rel);
+          },
+        },
+      });
+      const deferred = result.skippedInjectionFiles?.length ?? 0;
+      // A skipped injection is not a lost one: remember the root and retry
+      // deterministically once no super task is running and the file is clean
+      // (turn end / super-work settle). Idempotent — re-injection is a no-op
+      // when the block is already correct. No eager retry here: the very next
+      // quiet point is guaranteed (the /init turn end, then the hidden report
+      // turn after all children settle). Only a REAL skipped file triggers
+      // this: with none (e.g. a project with no memory file at all) there is
+      // nothing to re-inject, so no pending marker and no misleading log.
+      if (!this.disposed && deferred > 0) {
+        this.pendingIndexInjectionRoot = workspaceRoot;
+      }
+      this.log.info(
+        vscode.l10n.t("项目索引生成完成：写入 {0} 个文件，token {1}{2}", result.written.length, result.tokens, result.degraded ? vscode.l10n.t("（已降级）") : ""),
+      );
+      if (deferred > 0) {
+        this.log.info(`项目索引：${deferred} 个记忆文件因单写入方门控跳过，待工作区安静后补注入`);
+      }
+    })();
+
+    this.initIndexTask = task;
+    void task.catch((error: unknown) => {
+      const detail = error instanceof Error ? error.message : String(error);
+      // 不阻塞/回滚 /init 委派，但必须把真实错误暴露给用户——静默吞掉是缺陷。
+      this.log.warn(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", detail));
+      this.store.sendToast("error", vscode.l10n.t("项目索引生成失败：{0}", detail));
+    }).finally(() => {
+      if (this.initIndexTask === task) this.initIndexTask = null;
+    });
+  }
+
+  /** Discover editable project memory files for a workspace root. Shared by
+   * the `/init` generation and the deferred injection retry so both see the
+   * exact same file set (including a memory file a child session just wrote). */
+  private async discoverIndexMemoryFiles(workspaceRoot: string): Promise<string[]> {
+    const files = await discoverMemoryFiles({
+      cwd: workspaceRoot,
+      workspaceRoots: [workspaceRoot],
+      contextFileName: readCliSettings(path.join(os.homedir(), ".iflow", "settings.json"))?.contextFileName ?? null,
+    });
+    return files
+      .filter((file) => file.scope === "project" && file.exists && file.editable)
+      .map((file) => file.path);
+  }
+
+  /**
+   * Retry a `/init` managed-pointer injection that the single-writer gate
+   * deferred. Called at deterministic quiet points (turn end, super-work
+   * settle). Re-checks the gate, touches ONLY the managed block, and is
+   * idempotent: a second run leaves every byte unchanged. Errors are surfaced
+   * to the user with the real message; the pending state is kept for retry.
+   */
+  private async flushPendingIndexInjections(): Promise<void> {
+    const root = this.pendingIndexInjectionRoot;
+    if (!root || this.disposed || this.pendingIndexInjectionBusy) return;
+    if (this.superHost.hasSuperWork() || this.superMergeRunning) return;
+    this.pendingIndexInjectionBusy = true;
+    try {
+      let dirty = new Set<string>();
+      try {
+        const tree = await inspectWorkingTree(root);
+        if (tree.available) dirty = new Set(tree.trackedPaths);
+      } catch {
+        return; // cannot prove the workspace is clean — keep pending for later
+      }
+      const memoryFiles = await this.discoverIndexMemoryFiles(root);
+      const injectable = memoryFiles.filter(
+        (file) => !dirty.has(path.relative(root, file).replace(/\\/g, "/")),
+      );
+      if (injectable.length === 0) {
+        // No memory file exists yet (or all are still dirty). When none exists
+        // there is nothing a child could have left for us, so drop the pending
+        // marker to avoid a git scan on every future turn; otherwise keep it
+        // for the next quiet point.
+        if (memoryFiles.length === 0) this.pendingIndexInjectionRoot = null;
+        return;
+      }
+      const injected = await applyIndexPointers(
+        root,
+        injectable,
+        createVscodeIndexFs(root),
+        true,
+        "AGENTS.md",
+      );
+      if (injected.length > 0) {
+        this.log.info(`项目索引：工作区安静后补注入托管块 → ${injected.join(", ")}`);
+      }
+      // Idempotent: applyIndexPointers is a no-op when the block is already
+      // correct, so clearing here is safe even if nothing changed.
+      this.pendingIndexInjectionRoot = null;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.log.warn(`项目索引托管块补注入失败：${detail}`);
+      this.store.sendToast("error", vscode.l10n.t("项目索引生成失败：{0}", detail));
+      // Keep pending so the next quiet point retries with the real error
+      // already shown to the user.
+    } finally {
+      this.pendingIndexInjectionBusy = false;
+    }
   }
 
   /** P1-5: enhance the composer draft. Reply: `enhancedPrompt`. */
@@ -4871,18 +5184,25 @@ export class ChatPanel implements vscode.Disposable {
     // 一轮 followup 把同样的东西重做一遍。子会话全部结束后宿主会以 hidden
     // 汇报 prompt 唤醒主会话，那一轮结束时自然补上这两项，所以这里跳过即可，
     // 不要另做补触发。标题不受影响：它是首轮会话标签，与子会话结果无关。
-    const childrenRunning = this.hasRunningSuperSessions();
+    const childrenRunning = this.superHost.hasRunningSuperSessions();
     if (childrenRunning && opts.conversationTasks) {
       this.log.info("turn followup: skipped next-steps/memory while child sessions are still running");
     }
+    // /init 单写入方：回合结束（特别是子会话全部结束后的隐藏汇报回合）是
+    // 工作区安静的确定时机。补注入自己做门控与幂等判断，未安静则留在队列里
+    // 由超流体 settle 回调 / 下一回合继续重试。
+    void this.flushPendingIndexInjections();
 
     const input: FollowupInput = {};
     const tasks: FollowupTaskKind[] = [];
     const titleTask = opts.allowTitle ? this.titleTaskFor(sessionId) : null;
+    let titleLocale: string | undefined;
     if (titleTask) {
-      input.title = { request: titleTask.request };
+      titleLocale = this.titleLocale();
+      input.title = { request: titleTask.request, locale: titleLocale };
       tasks.push("title");
-      this.titledSessionIds.add(sessionId);
+      // Do NOT register titledSessionIds here — a failed call must be
+      // retried on the next turn. It is set only after a successful write.
     }
     const prediction =
       opts.conversationTasks && !childrenRunning ? this.nextStepTaskFor(sessionId) : null;
@@ -4918,7 +5238,31 @@ export class ChatPanel implements vscode.Disposable {
       );
       if (!raw || this.disposed) return;
       const result = parseFollowupResponse(raw, tasks, NEXT_STEP_MAX_SUGGESTIONS);
-      if (titleTask) await this.applyFollowupTitle(sessionId, titleTask, result.title);
+      if (titleTask && result.title) {
+        // Language safety net: the prompt alone cannot guarantee the model
+        // obeys it (two user reports of English titles on Chinese requests).
+        // Verify the generated script BEFORE writing, allow ONE retry with a
+        // front-loaded instruction, and on a second miss fall back to the
+        // mechanical first-message label — never a third model call.
+        const resolved = await resolveFollowupTitle(
+          titleTask.request,
+          result.title,
+          titleTask.mechanicalLabel,
+          titleLocale,
+          async (retryPrompt) => {
+            const retryRaw = await this.completeInternalPrompt(
+              retryPrompt,
+              ceiling.timeoutMs,
+              ceiling.idleMs,
+            );
+            if (!retryRaw || this.disposed) return null;
+            return parseFollowupResponse(retryRaw, ["title"]).title;
+          },
+          (message) => this.log.info(message),
+        );
+        const titled = await this.applyFollowupTitle(sessionId, titleTask, resolved.title);
+        if (titled) this.titledSessionIds.add(sessionId);
+      }
       if (prediction) this.applyFollowupSuggestions(sessionId, prediction, result.nextSteps);
       if (memory) this.memory.applyExtractionResult(raw, sessionId, memory.existingFacts);
     } finally {
@@ -4970,6 +5314,17 @@ export class ChatPanel implements vscode.Disposable {
     }
     if (unlimited) return { timeoutMs: 0, idleMs: 0 };
     return { timeoutMs, idleMs };
+  }
+
+  /**
+   * Language source for AI titles: `iflow.language` is the existing language
+   * setting (`""` = no override). When unset, follow the VS Code display
+   * language so zh-tw / ja / ko / ru / ar users are covered too. The pure
+   * helper normalises both `zh-CN` (setting) and `zh-cn` (VS Code) identically.
+   */
+  private titleLocale(): string {
+    const configured = this.readUserSetting<string>("language", "");
+    return configured || vscode.env.language;
   }
 
   /**
@@ -5052,19 +5407,20 @@ export class ChatPanel implements vscode.Disposable {
     };
   }
 
-  /** Apply the merged reply's title, re-checking the session and the label. */
+  /** Apply the merged reply's title, re-checking the session and the label.
+   *  Returns true only when the label was really written and persisted. */
   private async applyFollowupTitle(
     sessionId: string,
     task: { mechanicalLabel: string; legacyMechanical: string },
     title: string | null,
-  ): Promise<void> {
-    if (!title || this.disposed) return;
+  ): Promise<boolean> {
+    if (!title || this.disposed) return false;
     const label = clampSessionLabel(title);
-    if (!label) return;
+    if (!label) return false;
     const current = this.store.getState();
-    if (current.sessionId !== sessionId && current.activeSessionId !== sessionId) return;
+    if (current.sessionId !== sessionId && current.activeSessionId !== sessionId) return false;
     const entry = current.sessions.find((s) => s.id === sessionId);
-    if (!entry) return;
+    if (!entry) return false;
     // The user may have renamed the session while the call was in flight:
     // only the mechanical form we asked to replace is overwritten.
     if (
@@ -5072,13 +5428,14 @@ export class ChatPanel implements vscode.Disposable {
       entry.label !== task.legacyMechanical &&
       entry.label !== DEFAULT_SESSION_LABEL
     ) {
-      return;
+      return false;
     }
     const sessions = current.sessions.map((s) => (s.id === sessionId ? { ...s, label } : s));
     this.store.setSessions(sessions, current.activeSessionId);
     await this.persistSessions(sessions, current.activeSessionId);
     // Keep the transcript file's label in sync with the new title.
-    void this.persistActiveTranscript(true);
+    this.persistTranscriptSafely(true);
+    return true;
   }
 
   /** Apply the merged reply's chips, dropping them when the transcript moved. */
@@ -5293,8 +5650,8 @@ export class ChatPanel implements vscode.Disposable {
         // 兜住异常回包：动作来自别的 toast 时也把它收掉（会被 clear 收掉的那条不再重复）。
         this.store.dismissToast(toastId);
       }
-      if (this.autoTurnsHeld()) {
-        this.autoTurnsStoppedFor = null;
+      if (this.superHost.autoTurnsHeld()) {
+        this.superHost.autoTurnsStoppedFor = null;
         this.syncSuperWaitingState();
         void this.drainSuperAutoTurns();
       }
@@ -5307,6 +5664,18 @@ export class ChatPanel implements vscode.Disposable {
       void vscode.commands.executeCommand("workbench.action.reloadWindow");
       return;
     }
+    if (actionId === QQ_LEASE_WAIT_ACTION) {
+      // QQ 租约冲突卡片的「等待」：只关 toast，不接管（默认行为）。
+      if (typeof toastId === "number") this.store.dismissToast(toastId);
+      return;
+    }
+    if (actionId === QQ_LEASE_TAKEOVER_ACTION) {
+      // QQ 租约冲突卡片的「接管」：与原 showWarningMessage 分支完全同一条
+      // forceTake + 旧窗口心跳让出流程，租约语义不变。
+      if (typeof toastId === "number") this.store.dismissToast(toastId);
+      void this.qqHost.takeoverQqLease();
+      return;
+    }
     if (typeof toastId === "number") this.store.dismissToast(toastId);
   }
 
@@ -5317,20 +5686,32 @@ export class ChatPanel implements vscode.Disposable {
    * collapsible CompressionBlock. `dismissToastId` removes the warning pill
    * that carried this action, right as the compress turn opens.
    */
-  private async runCompressTurn(dismissToastId?: number): Promise<void> {
-    if (this.historySyncBusy) return;
+  /**
+   * 主动压缩一轮的结果。调用方（底部「压缩上下文」按钮）据此补一条面向
+   * 用户的原因提示；警告 pill 的入口只关心是否真的跑起来。
+   */
+  private async runCompressTurn(
+    dismissToastId?: number,
+  ): Promise<"ok" | "empty" | "busy" | "not-ready" | `error:${string}`> {
+    if (this.historySyncBusy) return "not-ready";
     const state = this.store.getState();
-    if (state.initializing || state.status === "streaming") return;
+    // Stop 窗口里绝不抢跑：cancel 已发出、回合尚未落定，此时再发 prompt 会
+    // 与正在取消的请求并发。
+    if (state.cancelling || state.initializing || state.status === "streaming") return "busy";
     const sessionId = state.sessionId;
-    if (!sessionId) return;
+    if (!sessionId) return "not-ready";
+    if (!state.blocks.some((block) => block.kind === "user")) return "empty";
     const client = await this.ensureClient().catch(() => null);
-    if (!client || this.disposed || this.client !== client) return;
-    if (this.store.getState().sessionId !== sessionId) return;
+    if (!client || this.disposed || this.client !== client) return "not-ready";
+    if (this.store.getState().sessionId !== sessionId) return "not-ready";
     // State-machine flip and pill removal move together, immediately before
     // beginCompressTurn's flush: no push can observe the half-dismissed
     // intermediate (the 2026-10-14 flicker).
     this.contextWarnActive = false;
-    if (typeof dismissToastId === "number") this.store.dismissToast(dismissToastId);
+    if (typeof dismissToastId === "number") {
+      this.store.dismissToast(dismissToastId);
+      if (this.contextWarnToastId === dismissToastId) this.contextWarnToastId = null;
+    }
     // Stream the session for the duration of the turn: without this the
     // whole `/compress` runs inside `idle` and the webview's 正在压缩 pill
     // never renders (2026-10-14 report). Status flips via the reducer; the
@@ -5339,8 +5720,9 @@ export class ChatPanel implements vscode.Disposable {
     try {
       const result = await this.promptWithRetry(client, sessionId, [{ type: "text", text: "/compress" }]);
       if (this.store.getState().sessionId === sessionId) this.store.promptCompleted(result.stopReason, result.usage);
+      return "ok";
     } catch (error) {
-      if (this.disposed || this.store.getState().sessionId !== sessionId) return;
+      if (this.disposed || this.store.getState().sessionId !== sessionId) return "not-ready";
       this.log.warn(`manual compress failed: ${errorMessage(error)}`);
       this.store.sendToast(
         "warning",
@@ -5351,6 +5733,74 @@ export class ChatPanel implements vscode.Disposable {
       // The turn is over on the failure path too — leaving 状态 streaming
       // would strand the panel in a phantom generating state.
       this.store.endCompressTurn();
+      return `error:${errorMessage(error)}`;
+    }
+  }
+
+  /** 底部「压缩上下文」按钮的单飞锁：连点只发一轮。 */
+  private compressTurnActive = false;
+
+  /**
+   * 底部「压缩上下文」按钮：主动发起一轮 `/compress`（与上下文警告 pill 的
+   * 「立即压缩」共用 runCompressTurn）。webview 只负责禁用态与 1.5s 防抖，
+   * 真正的守卫都在这里 —— 所有拒绝都带真实原因，绝不静默吞掉点击。
+   */
+  private async compressNowFromComposer(): Promise<void> {
+    if (this.disposed || this.compressTurnActive) return;
+    // 同步占锁（第一个 await 之前）：连点 / pill + 按钮同时触发只跑一轮。
+    this.compressTurnActive = true;
+    try {
+      const state = this.store.getState();
+      // Stop 窗口里不抢跑：cancel 已发出，回合尚未落定。
+      if (state.cancelling) return;
+      if (state.initializing || state.replaying) {
+        this.store.sendToast("warning", vscode.l10n.t("会话尚未就绪，暂时无法压缩"));
+        return;
+      }
+      if (state.auth.needsSetup) {
+        this.store.sendToast("warning", vscode.l10n.t("会话尚未就绪，暂时无法压缩"));
+        return;
+      }
+      if (this.historySyncBusy) {
+        this.store.sendToast("warning", vscode.l10n.t("正在同步会话历史，请稍后再压缩"));
+        return;
+      }
+      if (!state.sessionId) {
+        this.store.sendToast("warning", vscode.l10n.t("会话尚未就绪，暂时无法压缩"));
+        return;
+      }
+      if (state.status === "streaming" || state.compressing) {
+        this.store.sendToast("warning", vscode.l10n.t("主会话正在生成，等本轮结束后再压缩"));
+        return;
+      }
+      if (!state.blocks.some((block) => block.kind === "user")) {
+        this.store.sendToast("info", vscode.l10n.t("暂无可压缩的对话内容"));
+        return;
+      }
+      // 上一轮 Stop 留下的 cancelSeen 会让 promptWithRetry 在顶部直接判
+      // cancelled（用户看到「点压缩没反应」）。用户此刻明确要求压缩，清掉它。
+      this.cancelSeen = false;
+      // 常驻的上下文警告 pill 用同一个 toastId 收掉（runCompressTurn 内部与
+      // 状态翻转同步执行，不会闪回）。
+      const outcome = await this.runCompressTurn(this.contextWarnToastId ?? undefined);
+      if (outcome === "empty") {
+        this.store.sendToast("info", vscode.l10n.t("暂无可压缩的对话内容"));
+      } else if (outcome === "busy") {
+        this.store.sendToast("warning", vscode.l10n.t("主会话正在生成，等本轮结束后再压缩"));
+      } else if (outcome === "not-ready") {
+        this.store.sendToast(
+          "warning",
+          vscode.l10n.t(
+            this.historySyncBusy
+              ? "正在同步会话历史，请稍后再压缩"
+              : "会话尚未就绪，暂时无法压缩",
+          ),
+        );
+      }
+      // `error:…` 已在 runCompressTurn 内部按「压缩失败：{0}」提示真实错误，
+      // 这里不重复弹第二条。
+    } finally {
+      this.compressTurnActive = false;
     }
   }
 
@@ -5430,7 +5880,7 @@ export class ChatPanel implements vscode.Disposable {
       this.log.info(
         `turn-end auto-compress on session ${sessionId} (context ratio ${Math.round(ratio * 100)}%)`,
       );
-      void this.persistActiveTranscript();
+      this.persistTranscriptSafely();
     } catch (error) {
       // The reactive overflow path still guards the next real prompt, so a
       // failed proactive compress is a warning, not an error banner.
@@ -5568,26 +6018,146 @@ export class ChatPanel implements vscode.Disposable {
     pending.resolve({ outcome: { outcome: "selected", optionId } });
   }
 
-  /** Shared complete user-stop chain: unblock cards, suppress retries/watchdog. */
+  /**
+   * Shared complete user-stop chain: unblock cards, suppress retries/watchdog.
+   *
+   * 一次点击的职责边界：
+   *  - **幂等**：已经在「正在停止」里就不再重复发 cancel / 重复取消子会话；
+   *  - **真实取消**：主会话发一次 `session/cancel`，并并行中断本主会话名下
+   *    仍在跑的超流体（用户按停止的语义是「全停」，旧实现只管主会话，子会话
+   *    继续跑、继续把汇报排进队列）；
+   *  - **宿主权威的进行态**：回合仍在 streaming 时置 `cancelling`，webview
+   *    只按它显示「正在停止…」并禁用按钮；
+   *  - **有界**：等待落定有上限，超时强制重启内核并如实提示。
+   */
   private cancelCurrentTurn(): void {
     const client = this.client;
     this.cancelAllApprovals(vscode.l10n.t("用户取消"));
     this.cancelAllPendingQuestions(vscode.l10n.t("用户取消"));
     this.cancelSeen = true;
     this.clearPostRejectionWatchdog();
-    const sessionId = this.store.getState().sessionId;
+    const state = this.store.getState();
+    const sessionId = state.sessionId;
     if (!sessionId) return;
+    // 已经在这个停止窗口里：再点一次是幂等重复 —— 不再发第二条 cancel，
+    // 也不重跑一遍子会话取消（那只会让回收更慢）。按钮仍保持「正在停止…」。
+    if (state.cancelling) return;
     // Stop means "stop". Host-driven turns (child-session reports / re-delivered
     // user messages) would otherwise start the NEXT turn the instant this one
     // settles, flipping the panel straight back to 正在生成 — a single click
     // then reads as "nothing happened" and users click again and again
     // (measured: one cancel per queued report turn). Hold those automatic
     // turns until the user sends the next message; nothing is dropped.
-    if (this.store.getState().status === "streaming") {
-      this.autoTurnsStoppedFor = this.currentMainSessionId();
-      this.announceDeferredAutoTurns();
-    }
+    //
+    // **不再以 status==="streaming" 为前提**：点击经常落在「本轮刚 settle、
+    // 下一条汇报/回执尚未开跑」的缝隙里。旧实现那时直接跳过压制，紧接着的
+    // 自动回合把面板翻回「生成中」——子会话越多，这个缝隙命中得越频繁，表现
+    // 就是「点了没反应 / 要点好几次」。停止意图是无条件的。
+    this.superHost.autoTurnsStoppedFor = this.currentMainSessionId();
+    this.announceDeferredAutoTurns();
     this.sendTurnCancel(sessionId, client);
+    void this.cancelLiveChildSessions();
+    if (state.status === "streaming") this.beginStopWindow(sessionId);
+  }
+
+  /**
+   * 中断本主会话名下仍在跑的超流体（并行、有界、重复点击共享同一轮）。
+   *
+   * 归属过滤与 `superBelongsToCurrentMain` 同口径：另一个主会话的子会话不能
+   * 被这一次点击误伤。每个子会话的 cancel 先落 `cancelled` 状态再回收进程，
+   * 所以超时只影响「等回收完」的时间，看板状态早已如实是已中断。
+   */
+  private cancelLiveChildSessions(): Promise<void> {
+    if (this.childCancelPromise) return this.childCancelPromise;
+    const manager = this.superAgent;
+    if (!manager || typeof manager.cancelAll !== "function") return Promise.resolve();
+    const owner = this.currentMainSessionId();
+    this.childCancelPromise = (async () => {
+      let timer: NodeJS.Timeout | null = null;
+      try {
+        const finished = manager.cancelAll("user", { mainSessionId: owner });
+        const timeout = new Promise<"timeout">((resolve) => {
+          timer = setTimeout(() => resolve("timeout"), ChatPanel.CHILD_CANCEL_TIMEOUT_MS);
+        });
+        const result = await Promise.race([
+          finished.then((count) => ({ kind: "done" as const, count })),
+          timeout.then(() => ({ kind: "timeout" as const })),
+        ]);
+        if (result.kind === "timeout") {
+          // 真实的进程回收仍在后台继续（状态已落 cancelled）；如实告诉用户，
+          // 不把「还在回收」说成「没停」。
+          this.log.warn(
+            `super agent: child-session cleanup still running after ${ChatPanel.CHILD_CANCEL_TIMEOUT_MS / 1000}s; continuing in background`,
+          );
+          this.store.appendNotice(
+            vscode.l10n.t("部分超流体进程未在 {0} 秒内回收，已在后台继续清理", ChatPanel.CHILD_CANCEL_TIMEOUT_MS / 1000),
+          );
+        } else if (result.count > 0) {
+          this.log.info(`super agent: stopped ${result.count} live child session(s) on user Stop`);
+        }
+      } catch (error) {
+        this.log.warn(`super agent: cancelling live child sessions failed: ${errorMessage(error)}`);
+      } finally {
+        if (timer) clearTimeout(timer);
+        this.childCancelPromise = null;
+      }
+    })();
+    return this.childCancelPromise;
+  }
+
+  /** 开启宿主权威的「正在停止」窗口（见 `SessionState.cancelling`）。 */
+  private beginStopWindow(sessionId: string): void {
+    this.clearStopSettleTimer();
+    this.stoppingSessionId = sessionId;
+    this.store.setCancelling(true);
+    this.stopSettleTimer = setTimeout(() => this.onStopSettleDeadline(sessionId), this.stopSettleTimeoutMs);
+  }
+
+  /** 收掉「正在停止」窗口：回合已落定（成功 / 取消 / 失败）或会话已替换。 */
+  private endStopWindow(): void {
+    this.clearStopSettleTimer();
+    this.stoppingSessionId = null;
+    if (!this.disposed) this.store.setCancelling(false);
+  }
+
+  private clearStopSettleTimer(): void {
+    if (this.stopSettleTimer) {
+      clearTimeout(this.stopSettleTimer);
+      this.stopSettleTimer = null;
+    }
+  }
+
+  /**
+   * 停止超时兜底：cancel 已发出、内核仍未让本轮落定。
+   *
+   * 不静默把状态改成 idle（那是谎报）：先如实提示，再走内核强制重启 ——
+   * `performCliRestart` 会先落盘转录，再按 `restartRestoreId` 恢复同一会话，
+   * 被丢弃的 in-flight 请求在 catch 里因会话已替换而静默丢弃，状态回到 idle。
+   */
+  private onStopSettleDeadline(sessionId: string): void {
+    this.stopSettleTimer = null;
+    if (this.disposed) return;
+    const state = this.store.getState();
+    if (!state.cancelling) return;
+    if (
+      this.stoppingSessionId !== sessionId ||
+      state.sessionId !== sessionId ||
+      state.status !== "streaming"
+    ) {
+      this.endStopWindow();
+      return;
+    }
+    this.log.warn(
+      `stop did not settle within ${this.stopSettleTimeoutMs}ms on session ${sessionId} — forcing CLI restart`,
+    );
+    this.store.sendToast(
+      "warning",
+      vscode.l10n.t("停止超时：内核未响应取消请求，正在重启内核以结束本轮（对话记录已保存）"),
+    );
+    void this.performCliRestart().catch((error: unknown) => {
+      this.log.warn(`forced CLI restart after stop timeout failed: ${errorMessage(error)}`);
+      this.endStopWindow();
+    });
   }
 
   /**
@@ -6238,6 +6808,27 @@ export class ChatPanel implements vscode.Disposable {
       );
       return;
     }
+    await this.performCliRestart();
+  }
+
+  /**
+   * Unguarded restart core shared by {@link restartCli} and the stop-timeout
+   * fallback.
+   *
+   * The forced-stop path calls it while the panel is still `streaming` on
+   * purpose: after `session/cancel` was ignored there is no gentler escape,
+   * and this path is the one that preserves the conversation (tail persisted
+   * first, `restartRestoreId` restores the same session). The in-flight
+   * prompt rejects against the disposed client and its catch sees the
+   * replaced session id, so it drops silently instead of painting an error.
+   */
+  private async performCliRestart(): Promise<void> {
+    if (this.disposed) return;
+    // The stop window is over here: the state is about to be replaced and a
+    // late deadline must not fire against the fresh session.
+    this.clearStopSettleTimer();
+    this.stoppingSessionId = null;
+    const state = this.store.getState();
     const outgoingId = state.activeSessionId ?? state.sessionId;
     if (outgoingId) {
       // A restart must NOT drop the conversation the user is looking at: the
@@ -6249,7 +6840,7 @@ export class ChatPanel implements vscode.Disposable {
     this.cancelAllPendingQuestions("");
     // Tail rescue BEFORE the state swap (same rationale as the profile
     // switch): the in-memory blocks are discarded by replaceState below.
-    void this.persistActiveTranscript();
+    this.persistTranscriptSafely();
     const oldClient = this.client;
     this.client = null;
     // P0-3: a handshake still in flight owns its own child. ensureClient
@@ -6268,7 +6859,9 @@ export class ChatPanel implements vscode.Disposable {
     this.store.replaceState(newSessionState(this.store.getState()));
     this.store.markConnecting();
     // Kill the old child while the new one boots (independent processes).
-    const teardown = oldClient?.dispose().catch(() => {}) ?? Promise.resolve();
+    const teardown =
+      oldClient?.dispose().catch((error: unknown) => swallow(this.log, "restartCli.oldClientDispose", error)) ??
+      Promise.resolve();
     const tRestart = Date.now();
     try {
       await this.ensureClient();
@@ -6870,7 +7463,8 @@ export class ChatPanel implements vscode.Disposable {
     // A first connect still in flight owns the `connecting` promise —
     // ensureClient would hand it straight back, skipping the reconnect and
     // keeping the OLD credentials. Settle it (success or failure) first.
-    if (this.connecting) await this.connecting.catch(() => {});
+    if (this.connecting)
+      await this.connecting.catch((error: unknown) => swallow(this.log, "reauth.connectingSettle", error));
     // A3: a window close during the settle above would otherwise drive the
     // hot re-auth / restart path against a destroyed store.
     if (this.disposed) return;
@@ -6970,7 +7564,7 @@ export class ChatPanel implements vscode.Disposable {
           this.discardedSessionIds.add(keepId);
         }
         // Tail rescue BEFORE the state swap (same rationale as below).
-        void this.persistActiveTranscript();
+        this.persistTranscriptSafely();
         this.store.replaceState(newSessionState(this.store.getState()));
         // The stale currentModelId belongs to the previous endpoint — keep it
         // out of restoreSession's fallback chain. Use the reducer-backed store
@@ -7020,7 +7614,7 @@ export class ChatPanel implements vscode.Disposable {
     // persistActiveTranscript serializes synchronously at call time, so it
     // must run before the swap; the file write itself lands on the persist
     // chain and targets the old session's file — no race with the new state.
-    void this.persistActiveTranscript();
+    this.persistTranscriptSafely();
     // Splash + "连接中" chip BEFORE the teardown: the old child's kill can
     // wait up to 3s and the new CLI boot 10-60s — feedback must be immediate.
     this.store.replaceState(newSessionState(this.store.getState()));
@@ -7039,7 +7633,9 @@ export class ChatPanel implements vscode.Disposable {
     // client are filtered by the `this.client !== client` guards in
     // ensureClient's callbacks; the finally below still waits for the kill,
     // so a failed reconnect never leaks the old process.
-    const teardown = oldClient?.dispose().catch(() => {}) ?? Promise.resolve();
+    const teardown =
+      oldClient?.dispose().catch((error: unknown) => swallow(this.log, "profileSwitch.oldClientDispose", error)) ??
+      Promise.resolve();
     const tSwitch = Date.now();
     const coldKeeps = this.restartRestoreId !== null;
     try {
@@ -7303,7 +7899,7 @@ export class ChatPanel implements vscode.Disposable {
         n.update.status === "completed" ||
         n.update.status === "failed")
     ) {
-      this.handleSuperToolCall(n.update);
+      this.superHost.handleSuperToolCall(n.update);
     }
     // 思考通道（`agent_thought_chunk`）只进转录：思考里写出的委派围栏不是
     // 指令，不派发任务、不执行动作，也不因写坏的载荷弹「无法解析」提示。
@@ -7487,7 +8083,7 @@ export class ChatPanel implements vscode.Disposable {
     // Active session: force a transcript write so its stored label matches.
     const liveId = state.activeSessionId ?? state.sessionId;
     if (sessionId === liveId && state.blocks.length > 0) {
-      void this.persistActiveTranscript(true);
+      this.persistTranscriptSafely(true);
       return;
     }
     // Inactive session: rewrite that transcript's label in place.
@@ -7510,7 +8106,15 @@ export class ChatPanel implements vscode.Disposable {
     // outgoing transcript as a fire-and-forget enqueued write BEFORE the
     // state swap clears the blocks — an existsSync check here would race
     // that write and misread a real session as empty.
-    await this.persistence.awaitPersistChain();
+    // H4: a failed write must NOT fall through to the existence check — the
+    // file may be missing precisely because the write failed. Forgetting the
+    // session here is the data-loss chain; keep it for a retry instead.
+    try {
+      await this.persistence.awaitPersistChain();
+    } catch {
+      this.log.warn(`transcript write failure; keep session ${id} for retry`);
+      return;
+    }
     const state = this.store.getState();
     const liveId = state.activeSessionId ?? state.sessionId;
     // The live session with blocks on screen is never "empty" — its
@@ -7556,19 +8160,19 @@ export class ChatPanel implements vscode.Disposable {
       // 又会让 hasSuperWork() 永远为真（心跳停不下来）。
       const goneIds = new Set(forgotten?.ids ?? []);
       this.pendingSuperReports.delete(sessionId);
-      this.pendingSuperReportPrompts = this.pendingSuperReportPrompts.filter(
+      this.superHost.pendingSuperReportPrompts = this.pendingSuperReportPrompts.filter(
         (item) => item.mainSessionId !== sessionId,
       );
-      this.pendingSuperActionReceipts = this.pendingSuperActionReceipts.filter(
+      this.superHost.pendingSuperActionReceipts = this.pendingSuperActionReceipts.filter(
         (item) => item.mainSessionId !== sessionId,
       );
-      this.pendingDelegatedUserTurns = this.pendingDelegatedUserTurns.filter(
+      this.superHost.pendingDelegatedUserTurns = this.pendingDelegatedUserTurns.filter(
         (item) => item.mainSessionId !== sessionId,
       );
-      this.pendingSuperToolCallCorrections = this.pendingSuperToolCallCorrections.filter(
+      this.superHost.pendingSuperToolCallCorrections = this.pendingSuperToolCallCorrections.filter(
         (item) => item.mainSessionId !== sessionId,
       );
-      this.pendingSuperMerges = this.pendingSuperMerges.filter((item) => !goneIds.has(item.id));
+      this.superHost.pendingSuperMerges = this.pendingSuperMerges.filter((item) => !goneIds.has(item.id));
       for (const id of goneIds) {
         this.superReportedChildIds.delete(id);
         this.superLastStatus.delete(id);
@@ -7607,7 +8211,7 @@ export class ChatPanel implements vscode.Disposable {
       // 汇报」，没有待办时心跳必须停表（旧实现让它常驻）。
       this.publishSuperSessions();
       this.syncSuperWaitingState();
-      if (!this.hasSuperWork()) this.stopSuperHeartbeat();
+      if (!this.superHost.hasSuperWork()) this.superHost.stopSuperHeartbeat();
     } finally {
       this.historySyncBusy = false;
       if (!this.disposed && this.store.getState() === lockState && this.client === lockClient) {
@@ -7660,20 +8264,11 @@ export class ChatPanel implements vscode.Disposable {
   persistSuperSessions(...args: Parameters<SuperAgentHost["persistSuperSessions"]>): ReturnType<SuperAgentHost["persistSuperSessions"]> {
     return this.superHost.persistSuperSessions(...args);
   }
-  writeSuperArchives(...args: Parameters<SuperAgentHost["writeSuperArchives"]>): ReturnType<SuperAgentHost["writeSuperArchives"]> {
-    return this.superHost.writeSuperArchives(...args);
-  }
   superStoreDir(...args: Parameters<SuperAgentHost["superStoreDir"]>): ReturnType<SuperAgentHost["superStoreDir"]> {
     return this.superHost.superStoreDir(...args);
   }
   async restoreSuperSessions(...args: Parameters<SuperAgentHost["restoreSuperSessions"]>): ReturnType<SuperAgentHost["restoreSuperSessions"]> {
     return this.superHost.restoreSuperSessions(...args);
-  }
-  async restoreSuperTranscriptSnapshots(...args: Parameters<SuperAgentHost["restoreSuperTranscriptSnapshots"]>): ReturnType<SuperAgentHost["restoreSuperTranscriptSnapshots"]> {
-    return this.superHost.restoreSuperTranscriptSnapshots(...args);
-  }
-  sweepStaleWorktreesInBackground(...args: Parameters<SuperAgentHost["sweepStaleWorktreesInBackground"]>): ReturnType<SuperAgentHost["sweepStaleWorktreesInBackground"]> {
-    return this.superHost.sweepStaleWorktreesInBackground(...args);
   }
   superRepoRoot(...args: Parameters<SuperAgentHost["superRepoRoot"]>): ReturnType<SuperAgentHost["superRepoRoot"]> {
     return this.superHost.superRepoRoot(...args);
@@ -7681,17 +8276,15 @@ export class ChatPanel implements vscode.Disposable {
   prepareSuperSpec(...args: Parameters<SuperAgentHost["prepareSuperSpec"]>): ReturnType<SuperAgentHost["prepareSuperSpec"]> {
     return this.superHost.prepareSuperSpec(...args);
   }
-  collectSuperAttachments(...args: Parameters<SuperAgentHost["collectSuperAttachments"]>): ReturnType<SuperAgentHost["collectSuperAttachments"]> {
-    return this.superHost.collectSuperAttachments(...args);
-  }
-  resolveSuperAttachmentPath(...args: Parameters<SuperAgentHost["resolveSuperAttachmentPath"]>): ReturnType<SuperAgentHost["resolveSuperAttachmentPath"]> {
-    return this.superHost.resolveSuperAttachmentPath(...args);
-  }
   getSuperAgent(...args: Parameters<SuperAgentHost["getSuperAgent"]>): ReturnType<SuperAgentHost["getSuperAgent"]> {
     return this.superHost.getSuperAgent(...args);
   }
-  async ensureMcpBroker(...args: Parameters<SuperAgentHost["ensureMcpBroker"]>): ReturnType<SuperAgentHost["ensureMcpBroker"]> {
-    return this.superHost.ensureMcpBroker(...args);
+  /**
+   * 派发前拿到子会话管理器（宿主侧唯一判空点：无打开工作区时回退
+   * `iflow.superAgent.defaultWorkspace`，失败按真实原因 toast）。
+   */
+  async ensureSuperAgentForDispatch(...args: Parameters<SuperAgentHost["ensureSuperAgentForDispatch"]>): ReturnType<SuperAgentHost["ensureSuperAgentForDispatch"]> {
+    return this.superHost.ensureSuperAgentForDispatch(...args);
   }
   async createSuperClient(...args: Parameters<SuperAgentHost["createSuperClient"]>): ReturnType<SuperAgentHost["createSuperClient"]> {
     return this.superHost.createSuperClient(...args);
@@ -7702,29 +8295,8 @@ export class ChatPanel implements vscode.Disposable {
   scanSuperDirectives(...args: Parameters<SuperAgentHost["scanSuperDirectives"]>): ReturnType<SuperAgentHost["scanSuperDirectives"]> {
     return this.superHost.scanSuperDirectives(...args);
   }
-  dispatchSuperTasks(...args: Parameters<SuperAgentHost["dispatchSuperTasks"]>): ReturnType<SuperAgentHost["dispatchSuperTasks"]> {
-    return this.superHost.dispatchSuperTasks(...args);
-  }
-  handleSuperToolCall(...args: Parameters<SuperAgentHost["handleSuperToolCall"]>): ReturnType<SuperAgentHost["handleSuperToolCall"]> {
-    return this.superHost.handleSuperToolCall(...args);
-  }
-  auditSuperToolCallCompletion(...args: Parameters<SuperAgentHost["auditSuperToolCallCompletion"]>): ReturnType<SuperAgentHost["auditSuperToolCallCompletion"]> {
-    return this.superHost.auditSuperToolCallCompletion(...args);
-  }
-  recordSuperToolCallOutcome(...args: Parameters<SuperAgentHost["recordSuperToolCallOutcome"]>): ReturnType<SuperAgentHost["recordSuperToolCallOutcome"]> {
-    return this.superHost.recordSuperToolCallOutcome(...args);
-  }
-  rememberSuperToolCallActions(...args: Parameters<SuperAgentHost["rememberSuperToolCallActions"]>): ReturnType<SuperAgentHost["rememberSuperToolCallActions"]> {
-    return this.superHost.rememberSuperToolCallActions(...args);
-  }
   rememberDispatchedDirective(...args: Parameters<SuperAgentHost["rememberDispatchedDirective"]>): ReturnType<SuperAgentHost["rememberDispatchedDirective"]> {
     return this.superHost.rememberDispatchedDirective(...args);
-  }
-  warnUnsupportedSuperToolCall(...args: Parameters<SuperAgentHost["warnUnsupportedSuperToolCall"]>): ReturnType<SuperAgentHost["warnUnsupportedSuperToolCall"]> {
-    return this.superHost.warnUnsupportedSuperToolCall(...args);
-  }
-  queueSuperToolCallCorrection(...args: Parameters<SuperAgentHost["queueSuperToolCallCorrection"]>): ReturnType<SuperAgentHost["queueSuperToolCallCorrection"]> {
-    return this.superHost.queueSuperToolCallCorrection(...args);
   }
   async drainSuperToolCallCorrections(...args: Parameters<SuperAgentHost["drainSuperToolCallCorrections"]>): ReturnType<SuperAgentHost["drainSuperToolCallCorrections"]> {
     return this.superHost.drainSuperToolCallCorrections(...args);
@@ -7732,14 +8304,8 @@ export class ChatPanel implements vscode.Disposable {
   scanSuperActions(...args: Parameters<SuperAgentHost["scanSuperActions"]>): ReturnType<SuperAgentHost["scanSuperActions"]> {
     return this.superHost.scanSuperActions(...args);
   }
-  auditSuperActionsAtSettle(...args: Parameters<SuperAgentHost["auditSuperActionsAtSettle"]>): ReturnType<SuperAgentHost["auditSuperActionsAtSettle"]> {
-    return this.superHost.auditSuperActionsAtSettle(...args);
-  }
   async runSuperActions(...args: Parameters<SuperAgentHost["runSuperActions"]>): ReturnType<SuperAgentHost["runSuperActions"]> {
     return this.superHost.runSuperActions(...args);
-  }
-  queueSuperActionReceipt(...args: Parameters<SuperAgentHost["queueSuperActionReceipt"]>): ReturnType<SuperAgentHost["queueSuperActionReceipt"]> {
-    return this.superHost.queueSuperActionReceipt(...args);
   }
   async drainSuperActionReceipts(...args: Parameters<SuperAgentHost["drainSuperActionReceipts"]>): ReturnType<SuperAgentHost["drainSuperActionReceipts"]> {
     return this.superHost.drainSuperActionReceipts(...args);
@@ -7747,23 +8313,8 @@ export class ChatPanel implements vscode.Disposable {
   async drainDelegatedUserTurns(...args: Parameters<SuperAgentHost["drainDelegatedUserTurns"]>): ReturnType<SuperAgentHost["drainDelegatedUserTurns"]> {
     return this.superHost.drainDelegatedUserTurns(...args);
   }
-  superAgentsDigest(...args: Parameters<SuperAgentHost["superAgentsDigest"]>): ReturnType<SuperAgentHost["superAgentsDigest"]> {
-    return this.superHost.superAgentsDigest(...args);
-  }
   queueSuperReport(...args: Parameters<SuperAgentHost["queueSuperReport"]>): ReturnType<SuperAgentHost["queueSuperReport"]> {
     return this.superHost.queueSuperReport(...args);
-  }
-  superReportOwnerKey(...args: Parameters<SuperAgentHost["superReportOwnerKey"]>): ReturnType<SuperAgentHost["superReportOwnerKey"]> {
-    return this.superHost.superReportOwnerKey(...args);
-  }
-  superBelongsToCurrentMain(...args: Parameters<SuperAgentHost["superBelongsToCurrentMain"]>): ReturnType<SuperAgentHost["superBelongsToCurrentMain"]> {
-    return this.superHost.superBelongsToCurrentMain(...args);
-  }
-  settleSuperReportsIfReady(...args: Parameters<SuperAgentHost["settleSuperReportsIfReady"]>): ReturnType<SuperAgentHost["settleSuperReportsIfReady"]> {
-    return this.superHost.settleSuperReportsIfReady(...args);
-  }
-  announceArchivedLateReports(...args: Parameters<SuperAgentHost["announceArchivedLateReports"]>): ReturnType<SuperAgentHost["announceArchivedLateReports"]> {
-    return this.superHost.announceArchivedLateReports(...args);
   }
   async drainSuperReports(...args: Parameters<SuperAgentHost["drainSuperReports"]>): ReturnType<SuperAgentHost["drainSuperReports"]> {
     return this.superHost.drainSuperReports(...args);
@@ -7771,32 +8322,14 @@ export class ChatPanel implements vscode.Disposable {
   mainSessionFree(...args: Parameters<SuperAgentHost["mainSessionFree"]>): ReturnType<SuperAgentHost["mainSessionFree"]> {
     return this.superHost.mainSessionFree(...args);
   }
-  autoTurnsHeld(...args: Parameters<SuperAgentHost["autoTurnsHeld"]>): ReturnType<SuperAgentHost["autoTurnsHeld"]> {
-    return this.superHost.autoTurnsHeld(...args);
-  }
-  pendingAutoTurnCount(...args: Parameters<SuperAgentHost["pendingAutoTurnCount"]>): ReturnType<SuperAgentHost["pendingAutoTurnCount"]> {
-    return this.superHost.pendingAutoTurnCount(...args);
-  }
   ensureSuperHeartbeat(...args: Parameters<SuperAgentHost["ensureSuperHeartbeat"]>): ReturnType<SuperAgentHost["ensureSuperHeartbeat"]> {
     return this.superHost.ensureSuperHeartbeat(...args);
   }
   async drainSuperAutoTurns(...args: Parameters<SuperAgentHost["drainSuperAutoTurns"]>): ReturnType<SuperAgentHost["drainSuperAutoTurns"]> {
     return this.superHost.drainSuperAutoTurns(...args);
   }
-  superAutoTurnHasWork(...args: Parameters<SuperAgentHost["superAutoTurnHasWork"]>): ReturnType<SuperAgentHost["superAutoTurnHasWork"]> {
-    return this.superHost.superAutoTurnHasWork(...args);
-  }
   superHeartbeatTick(...args: Parameters<SuperAgentHost["superHeartbeatTick"]>): ReturnType<SuperAgentHost["superHeartbeatTick"]> {
     return this.superHost.superHeartbeatTick(...args);
-  }
-  hasSuperWork(...args: Parameters<SuperAgentHost["hasSuperWork"]>): ReturnType<SuperAgentHost["hasSuperWork"]> {
-    return this.superHost.hasSuperWork(...args);
-  }
-  hasRunningSuperSessions(...args: Parameters<SuperAgentHost["hasRunningSuperSessions"]>): ReturnType<SuperAgentHost["hasRunningSuperSessions"]> {
-    return this.superHost.hasRunningSuperSessions(...args);
-  }
-  stopSuperHeartbeat(...args: Parameters<SuperAgentHost["stopSuperHeartbeat"]>): ReturnType<SuperAgentHost["stopSuperHeartbeat"]> {
-    return this.superHost.stopSuperHeartbeat(...args);
   }
   superWaitingForReports(...args: Parameters<SuperAgentHost["superWaitingForReports"]>): ReturnType<SuperAgentHost["superWaitingForReports"]> {
     return this.superHost.superWaitingForReports(...args);
@@ -7804,17 +8337,8 @@ export class ChatPanel implements vscode.Disposable {
   syncSuperWaitingState(...args: Parameters<SuperAgentHost["syncSuperWaitingState"]>): ReturnType<SuperAgentHost["syncSuperWaitingState"]> {
     return this.superHost.syncSuperWaitingState(...args);
   }
-  syncChildSettledAnnouncements(...args: Parameters<SuperAgentHost["syncChildSettledAnnouncements"]>): ReturnType<SuperAgentHost["syncChildSettledAnnouncements"]> {
-    return this.superHost.syncChildSettledAnnouncements(...args);
-  }
-  announceChildSettled(...args: Parameters<SuperAgentHost["announceChildSettled"]>): ReturnType<SuperAgentHost["announceChildSettled"]> {
-    return this.superHost.announceChildSettled(...args);
-  }
   refreshSuperWaitHeartbeat(...args: Parameters<SuperAgentHost["refreshSuperWaitHeartbeat"]>): ReturnType<SuperAgentHost["refreshSuperWaitHeartbeat"]> {
     return this.superHost.refreshSuperWaitHeartbeat(...args);
-  }
-  clearSuperWaitHeartbeat(...args: Parameters<SuperAgentHost["clearSuperWaitHeartbeat"]>): ReturnType<SuperAgentHost["clearSuperWaitHeartbeat"]> {
-    return this.superHost.clearSuperWaitHeartbeat(...args);
   }
   async handleSuperAgentAction(...args: Parameters<SuperAgentHost["handleSuperAgentAction"]>): ReturnType<SuperAgentHost["handleSuperAgentAction"]> {
     return this.superHost.handleSuperAgentAction(...args);
@@ -8075,10 +8599,11 @@ export class ChatPanel implements vscode.Disposable {
     return this.qqHost.qqWorkspaceRoots(...args);
   }
 
-
-  reportSuperCleanupBatch(...args: Parameters<SuperAgentHost["reportSuperCleanupBatch"]>): ReturnType<SuperAgentHost["reportSuperCleanupBatch"]> {
-    return this.superHost.reportSuperCleanupBatch(...args);
+  handleQqWorkspaceFoldersChanged(...args: Parameters<QqHost["handleWorkspaceFoldersChanged"]>): ReturnType<QqHost["handleWorkspaceFoldersChanged"]> {
+    return this.qqHost.handleWorkspaceFoldersChanged(...args);
   }
+
+
   async requestSuperMerge(...args: Parameters<SuperAgentHost["requestSuperMerge"]>): ReturnType<SuperAgentHost["requestSuperMerge"]> {
     return this.superHost.requestSuperMerge(...args);
   }
@@ -8087,12 +8612,6 @@ export class ChatPanel implements vscode.Disposable {
   }
   async drainSuperMerges(...args: Parameters<SuperAgentHost["drainSuperMerges"]>): ReturnType<SuperAgentHost["drainSuperMerges"]> {
     return this.superHost.drainSuperMerges(...args);
-  }
-  scheduleSuperMergeWakeup(...args: Parameters<SuperAgentHost["scheduleSuperMergeWakeup"]>): ReturnType<SuperAgentHost["scheduleSuperMergeWakeup"]> {
-    return this.superHost.scheduleSuperMergeWakeup(...args);
-  }
-  superMergeChildRunning(...args: Parameters<SuperAgentHost["superMergeChildRunning"]>): ReturnType<SuperAgentHost["superMergeChildRunning"]> {
-    return this.superHost.superMergeChildRunning(...args);
   }
   private static chunkText(content: unknown): string {
     if (typeof content === "string") return content;
@@ -8324,8 +8843,9 @@ export class ChatPanel implements vscode.Disposable {
             }
             // Crash tail rescue: persist whatever streamed before the CLI died
             // — the next persist point (prompt completion) will never run.
-            void this.persistActiveTranscript();
+            this.persistTranscriptSafely();
             this.client = null;
+            this.endStopWindow();
             this.cancelAllApprovals(vscode.l10n.t("内核进程已退出"));
             this.cancelAllPendingQuestions(vscode.l10n.t("内核进程已退出，提问已跳过"));
             this.store.markError(vscode.l10n.t("内核进程已退出，重新打开面板可重试"));
@@ -8520,7 +9040,9 @@ export class ChatPanel implements vscode.Disposable {
         // itself fails, but a failure in the post-handshake steps (restore,
         // prune, new session) leaves a healthy child with no owner. dispose()
         // is idempotent, so this is safe even after connect()'s own cleanup.
-        void client.dispose().catch(() => {});
+        void client.dispose().catch((disposeError: unknown) =>
+          swallow(this.log, "ensureClient.failedHandshakeDispose", disposeError),
+        );
         // P0-3: restartCli already owns the recovery — the successor handshake
         // runs with its own error/status handling. Touching shared state here
         // (client, restartRestoreId, store error) would clobber it mid-flight;
@@ -8617,8 +9139,8 @@ export class ChatPanel implements vscode.Disposable {
           vscode.l10n.t("已同步 {0} 条思考能力规则到本机 iFlow 配置，下次会话启动时生效", result.added + result.changed),
         );
       }
-    } catch {
-      // best effort — never block the connect path
+    } catch (error) {
+      swallow(this.log, "thinkingRules.sync", error);
     }
   }
 
@@ -9010,11 +9532,11 @@ export class ChatPanel implements vscode.Disposable {
       const core = extractCorePrompt(systemPrompt);
       if (!core) return;
       const dir = (this.context.storageUri ?? this.context.globalStorageUri).fsPath;
-      void writeFile(path.join(dir, "core-prompt.md"), core, "utf8").catch(() => {
-        /* best effort */
-      });
-    } catch {
-      /* best effort */
+      void writeFile(path.join(dir, "core-prompt.md"), core, "utf8").catch((error: unknown) =>
+        swallow(this.log, "exportCorePrompt.writeFile", error),
+      );
+    } catch (error) {
+      swallow(this.log, "exportCorePrompt.extract", error);
     }
   }
 
@@ -9055,7 +9577,7 @@ export class ChatPanel implements vscode.Disposable {
     if (items.length === 0) return;
     // Null = the reducer skipped (card already present) — nothing to persist.
     if (this.store.injectedContext(items) === null) return;
-    void this.persistActiveTranscript();
+    this.persistTranscriptSafely();
   }
 
   // --- Turn-level checkpoints (M3 P0-1) ------------------------------------------
@@ -9234,6 +9756,332 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
+   * 读一个 `iflow.*` 字符串设置，**永远**返回字符串（去空白）。
+   *
+   * settings.json 是用户可手改的：`"iflow.superAgentProfile": 123` 这类脏值
+   * 会被 `readUserSetting<string>()` 原样返回，随后 `.trim()` 直接抛
+   * TypeError —— 一个脏值足以带崩整条设置写入链路（同一批里的其它设置
+   * 也一起写不进去）。非字符串一律当空串（= 跟随主链路 / 未选模型），
+   * 绝不抛错。
+   */
+  private readStringSetting(key: string): string {
+    const raw = this.readUserSetting<unknown>(key, "");
+    return typeof raw === "string" ? raw.trim() : "";
+  }
+
+  /**
+   * 收集「超流体端点解析链」的输入，交给 `shared/super-profile.ts` 的
+   * `resolveSuperEndpoint` —— 端点优先级链**只有那一份实现**，宿主不再自己
+   * 实现 ①→⑤ 的回退顺序（两处各写一套，改一处就会分叉）。
+   *
+   * 这里只负责取事实：
+   *  - `superProfileName`：本次要解析的超流体指针（`iflow.superAgentProfile`
+   *    或 webview 显式传入的名字）；
+   *  - `mainProfileName`：本工作区记录过的活动 Profile（`workspaceActiveProfile`
+   *    ）—— 与 `resolveWorkspaceHandshakeCreds` 只认这一个名字，不同；
+   *  - `profiles`：SecretStorage `iflow.profiles` 与内核 `apiProfiles` 合并，
+   *    **同名时内核优先**，与握手路径 `kernelProfileCredentials(name) ??
+   *    profiles[name]` 完全同序；
+   *  - `activeCredentials`：握手路径工作区指针之后的下一级
+   *    （`loadCredentials(secrets)`，SecretStorage 活动凭据槽）；
+   *  - `kernelProfileName` / `kernelDefaultEndpoint`：第⑤级的两小步
+   *    （内核 `currentApiProfile` 具名指针 → 内核顶层默认）。
+   */
+  private async superEndpointInput(
+    wantedProfile: string,
+    taskProfileId: string | null = null,
+  ): Promise<SuperEndpointInput> {
+    const kernelProfiles = readKernelApiProfiles();
+    const legacyProfiles = await loadProfiles(this.context.secrets);
+    const profiles: Record<string, SuperApiProfile> = {};
+    for (const [name, creds] of Object.entries(legacyProfiles)) {
+      profiles[name] = { baseUrl: creds.baseUrl, apiKey: creds.apiKey, modelName: creds.modelName };
+    }
+    for (const [name, creds] of Object.entries(kernelProfiles)) {
+      profiles[name] = { baseUrl: creds.baseUrl, apiKey: creds.apiKey, modelName: creds.modelName };
+    }
+    const cli = readCliSettings();
+    // ⑤a 具名内核指针：与 `readActiveEndpoint()` 的前置门保持同一条 ——
+    //   • 认证类型必须是 openai-compatible（否则内核端点整体不算数）；
+    //   • 只认内核文件里确实存在的 `apiProfiles` 条目 —— 否则 SecretStorage
+    //     里一个同名的历史 Profile 会冒充内核指针，解析出
+    //     `readActiveEndpoint()` 永远不会用的凭据。
+    const kernelActive =
+      cli?.selectedAuthType === "openai-compatible" ? cli.currentApiProfile?.trim() : undefined;
+    const kernelProfileName =
+      kernelActive && cli?.apiProfiles?.[kernelActive] ? kernelActive : null;
+    return {
+      taskProfileId,
+      superProfileName: wantedProfile,
+      mainProfileName:
+        this.context.workspaceState.get<string>(WORKSPACE_PROFILE_KEY)?.trim() || null,
+      kernelProfileName,
+      profiles,
+      activeCredentials: await loadCredentials(this.context.secrets).catch(() => null),
+      // ⑤b 内核顶层默认：`readActiveEndpoint()` 已经把「currentApiProfile →
+      // 顶层 baseUrl/apiKey」逐字段合并完，直接作为最后一档喂进去。
+      kernelDefaultEndpoint: readActiveEndpoint(),
+    };
+  }
+
+  /**
+   * 超流体侧「跟随主链路」时回推给 webview 的**展示名**。
+   *
+   * 只用于 UI：它与管理名（真正决定凭据的那个具名 Profile，见
+   * `resolveSuperEndpoint().profileName`）**不同源** —— 命中活动凭据或内核
+   * 顶层默认时没有任何具名 Profile 可展示，而设置页需要给用户一个能看懂的
+   * 名字。展示名只在宿主算这一份，纯模块不重复计算。
+   */
+  private async superActiveProfileDisplayName(): Promise<string> {
+    return (
+      this.context.workspaceState.get<string>(WORKSPACE_PROFILE_KEY)?.trim() ||
+      resolveActiveProfileName(readCliSettings(), await getActiveProfileName(this.context.secrets)) ||
+      ""
+    );
+  }
+
+  /**
+   * 超流体侧「按 Profile 拉模型列表」的端点解析。
+   *
+   * **优先级链只有一份实现**（`shared/super-profile.ts` 的
+   * `resolveSuperEndpoint`）：本方法只喂输入、解释结果，不再自己写一遍
+   * 回退顺序。链路与今天主会话握手/活动端点同序：
+   *   ① task `profileId` → ② `iflow.superAgentProfile` → ③
+   *   `iflow.workspaceActiveProfile`（本工作区的握手指针）→ ④ 活动凭据
+   *   （`loadCredentials`，SecretStorage 活动槽）→ ⑤ 内核 `currentApiProfile`
+   *   → 内核顶层默认（`readActiveEndpoint()`）。
+   *
+   * `wanted` 是超流体侧选中的 Profile 名（`iflow.superAgentProfile`）：
+   *   • 非空 → 只认这个具名 Profile。内核 settings.json 的 `apiProfiles` 是
+   *     权威，SecretStorage 里的历史 Profile 只作补充（还没迁移过去的）。
+   *   • 空 → 「跟随主链路」，即上面 ③→⑤。
+   *
+   * 找不到时返回**真实原因**（不是一句泛化的「加载失败」），webview 直接
+   * 展示这条文案。
+   *
+   * `wanted` 收 `unknown`：载荷来自 webview（JS）也可能是非字符串，
+   * 归一化在函数内部做，调用方不必各自防御。
+   */
+  private async resolveSuperProfileTarget(
+    wanted: unknown,
+    /** 任务级 Profile 覆盖（`SuperTaskSpec.profileId`，链上第①级）。UI 的模型
+     *  列表路径没有任务语境，传 null；派发侧才用得到。 */
+    taskProfileId: string | null = null,
+  ): Promise<
+    { name: string; creds: OpenAiCompatCredentials } | { name: string; error: string }
+  > {
+    const name = typeof wanted === "string" ? wanted.trim() : "";
+    const endpoint = resolveSuperEndpoint(await this.superEndpointInput(name, taskProfileId));
+    // 用户在设置页**显式点名**了一个 Profile 时，「选中项必须真实存在」是
+    // UI 契约：纯模块的指针链在名字不存在时会继续往下回退（任务级覆盖写错
+    // 名字不该瘫痪整条链路），但设置页点名的配置找不到时该看到真实原因，
+    // 而不是静默展示主链路的端点。`profileName` 就是命中的那个具名 Profile。
+    if (name && endpoint?.profileName !== name) {
+      return { name, error: vscode.l10n.t("未找到 API 配置：{0}", name) };
+    }
+    if (!endpoint) {
+      return {
+        name,
+        error: vscode.l10n.t(
+          "还没有配置 API 端点，无法刷新模型列表。请先在设置里填写 API 端点并保存。",
+        ),
+      };
+    }
+    return {
+      name: name || (await this.superActiveProfileDisplayName()),
+      creds: {
+        baseUrl: endpoint.baseUrl,
+        apiKey: endpoint.apiKey,
+        modelName: endpoint.modelName ?? "",
+      },
+    };
+  }
+
+  /**
+   * 实时拉取某个端点的模型 id 列表（`GET {baseUrl}/models`）。
+   *
+   * 两条硬纪律：
+   *   • **唯一数据源是实时查询**。CLI 上报的 `_meta.models.availableModels`
+   *     是硬编码目录，绝不可作为回退 —— 端点不可达就返回空列表。
+   *   • **走原生 `node:http(s)` 直连**（`queryModelIds`）。扩展宿主被代理
+   *     agent patch 过，全局 `fetch` 遇到 SOCKS / 无 scheme 代理会抛
+   *     "Invalid URL protocol"，哪怕目标 URL 完全合法。
+   *
+   * 失败只记日志并返回空数组 + 真实原因（不抛错）；失败结果**不进缓存**，
+   * 这样端点恢复后下一次刷新就能拿到真列表。
+   */
+  private async querySuperProfileModelIds(
+    creds: OpenAiCompatCredentials,
+  ): Promise<{ ids: string[]; error?: string }> {
+    // 缓存 key = 实际请求的 models URL（`queryModelIds` 内部用的同一个
+    // 归一化）：同一个端点的不同写法（尾斜杠 / 省略 scheme / 直接写
+    // /models）共用一份缓存，而「换了端点」必然换 key —— 不可能命中旧端点
+    // 的列表。凭据仍逐次比对（同一端点换了 key 也必须重查）。
+    const key = normalizeModelsUrl(creds.baseUrl);
+    const cached = this.superProfileModelsCache.get(key);
+    if (
+      cached &&
+      cached.apiKey === creds.apiKey &&
+      Date.now() - cached.at < SUPER_PROFILE_MODELS_CACHE_TTL_MS
+    ) {
+      return { ids: [...cached.models] };
+    }
+    let ids: string[];
+    try {
+      ids = await queryModelIds({
+        baseUrl: creds.baseUrl,
+        apiKey: creds.apiKey,
+        modelName: creds.modelName,
+      });
+    } catch (error) {
+      const detail = errorMessage(error);
+      const reason = vscode.l10n.t("模型列表查询失败（不回退内置目录）：{0}", detail);
+      this.log.warn(reason);
+      return { ids: [], error: reason };
+    }
+    this.superProfileModelsCache.set(key, { at: Date.now(), apiKey: creds.apiKey, models: [...ids] });
+    return { ids };
+  }
+
+  /**
+   * 超流体侧当前选中的模型 id。**模型优先级链只有一份实现**
+   * （`shared/super-profile.ts` 的 `resolveSuperModel`）：
+   *   ① 任务级 `modelId` → ② `iflow.superAgentModel` → ③ 目标 Profile 自带的
+   *   `modelName` → ④ 主 store 的 `currentModelId`。
+   *
+   * 原先宿主只实现了 ②③，①（任务覆盖）与④（跟随主会话当前模型）都缺 ——
+   * 「未配置超流体」时模型链会在 Profile 没写 modelName 时断掉，与纯逻辑层
+   * 分叉。`taskModelId` 由派发侧提供（任务级临时覆盖）；UI 的模型列表路径
+   * 没有任务语境，传 null 即按 ②→④ 解析。
+   *
+   * 本方法只解析「链上的目标模型」，**不做** live 下架判定（不传
+   * `liveModelIds`）。下架判定与显式降级在 {@link buildSuperProfileModels}
+   * 里用带 live 列表的同一份 `resolveSuperModel` 完成，并把
+   * `degraded` / `delistedModelId` / 原因带回 `SuperProfileModelsUi` ——
+   * 「降级必须显式」由 UI 提示兑现，宿主不改写用户的 `superAgentModel`。
+   */
+  private superSelectedModel(
+    creds: OpenAiCompatCredentials | null,
+    taskModelId: string | null = null,
+  ): string {
+    return (
+      resolveSuperModel({
+        taskModelId,
+        superModelId: this.readStringSetting("superAgentModel"),
+        // `null` = 明确没有「Profile 自带模型名」这个候选，直接落到主会话
+        // 当前模型；空串也会被纯函数按「没有」处理。
+        profileModelName: creds?.modelName ?? null,
+        mainModelId: this.store.getState().currentModelId,
+      }).modelId ?? ""
+    );
+  }
+
+  /**
+   * 组装「超流体侧按 Profile 的模型列表」载荷。
+   *
+   * 端点不可达 → `models` 为空数组并带 `error`（绝不回退内建目录）；当前
+   * 选中的模型会被补到列表头，避免下拉框渲染成空白。
+   *
+   * `profileName` 收 `unknown`：webview 显式传字符串时以它为准（空串 =
+   * 跟随主链路）；没传 / 传了非字符串 → 用设置里的值。
+   */
+  private async buildSuperProfileModels(profileName?: unknown): Promise<SuperProfileModelsUi> {
+    const wanted =
+      typeof profileName === "string"
+        ? profileName
+        : this.readStringSetting("superAgentProfile");
+    const target = await this.resolveSuperProfileTarget(wanted);
+    if ("error" in target) {
+      return {
+        profileName: target.name,
+        models: [],
+        currentModelId: this.superSelectedModel(null),
+        error: target.error,
+      };
+    }
+    const { ids, error } = await this.querySuperProfileModelIds(target.creds);
+    const currentModelId = this.superSelectedModel(target.creds);
+    // live 下架判定只有一份实现（`shared/super-profile.ts` 的
+    // `resolveSuperModel`）：空 / 失败的 live 列表不构成下架证据（防误伤），
+    // 只有「列表非空且确实不含目标模型」才降级，且降级必须带原因。
+    // 这里只把结论**带回 UI 提示**；绝不因此改写用户的 `superAgentModel`。
+    const resolution = resolveSuperModel({
+      superModelId: this.readStringSetting("superAgentModel"),
+      profileModelName: target.creds.modelName ?? null,
+      mainModelId: this.store.getState().currentModelId,
+      liveModelIds: ids,
+    });
+    const models = ids.map((id) => ({ id, name: id }));
+    if (currentModelId && !models.some((m) => m.id === currentModelId)) {
+      models.unshift({ id: currentModelId, name: currentModelId });
+    }
+    return {
+      profileName: target.name,
+      models,
+      currentModelId,
+      error,
+      ...(resolution.degraded
+        ? {
+            degraded: true,
+            ...(resolution.delistedModelId
+              ? { delistedModelId: resolution.delistedModelId }
+              : {}),
+            ...(resolution.modelId ? { degradedModelId: resolution.modelId } : {}),
+            ...(resolution.reason ? { degradedReason: resolution.reason } : {}),
+          }
+        : {}),
+    };
+  }
+
+  /**
+   * 把「超流体侧按 Profile 的模型列表」推给 webview。
+   *
+   * **一定回一条载荷**：宿主这一侧出了预料之外的错（脏配置、文件读不了…）
+   * 也不能让 webview 的下拉框永远转圈 —— 回一条空列表 + 真实原因即可。
+   */
+  private async pushSuperProfileModels(
+    profileName?: unknown,
+    requestId?: unknown,
+  ): Promise<void> {
+    // 请求序号由 webview 生成，宿主只负责原样回显；脏值（非数字）按「主动
+    // 推送」处理（不带 requestId），绝不伪造一个 id 冒充另一次请求的回包。
+    const echoRequestId =
+      typeof requestId === "number" && Number.isFinite(requestId) ? requestId : undefined;
+    let payload: SuperProfileModelsUi;
+    try {
+      payload = {
+        ...(await this.buildSuperProfileModels(profileName)),
+        ...(echoRequestId !== undefined ? { requestId: echoRequestId } : {}),
+      };
+    } catch (error) {
+      const reason = vscode.l10n.t(
+        "模型列表查询失败（不回退内置目录）：{0}",
+        errorMessage(error),
+      );
+      this.log.warn(reason);
+      payload = {
+        profileName:
+          typeof profileName === "string" ? profileName : this.readStringSetting("superAgentProfile"),
+        models: [],
+        currentModelId: this.superSelectedModel(null),
+        error: reason,
+        ...(echoRequestId !== undefined ? { requestId: echoRequestId } : {}),
+      };
+    }
+    this.postToWebview({ type: "superProfileModels", ...payload });
+  }
+
+  /**
+   * 清空超流体模型列表缓存。端点切换（`iflow.superAgentProfile` 改了名字）
+   * 时调用：缓存 key 是归一化后的 models URL（换端点必然换 key），但同名
+   * Profile 在别处被改写了端点时 key 可能不变，所以这里显式清空，保证
+   * 「切换后绝不命中旧端点的列表」。
+   */
+  private clearSuperProfileModelsCache(): void {
+    this.superProfileModelsCache.clear();
+  }
+
+  /**
    * Late-push the live /models result so the HTTP round trip never gates the
    * session's first paint (a slow or dead endpoint previously stalled the
    * splash for up to the full 10s query timeout AFTER session/new had already
@@ -9328,6 +10176,41 @@ export class ChatPanel implements vscode.Disposable {
     }
   }
 
+  /**
+   * Wait for an in-flight restore's settle handle, with a hard ceiling.
+   *
+   * A wedged background restore must never leave 「新建会话」 hanging forever.
+   * The restore's own `finally` still resolves the handle after a timeout —
+   * nobody awaits it any more, but `resolve` (not reject) means no unhandled
+   * rejection. The timer is always cleared, including on timeout.
+   */
+  private async awaitRestoreSettle(
+    promise: Promise<RestoreOutcome>,
+    timeoutMs = RESTORE_SETTLE_TIMEOUT_MS,
+  ): Promise<RestoreOutcome | "timeout"> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timeout = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), timeoutMs);
+    });
+    try {
+      return await Promise.race([promise, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /** Log + truthful user notice when the restore settle wait hit the ceiling. */
+  private reportRestoreSettleTimeout(): void {
+    this.log.warn(
+      `new session: restore settle did not resolve within ${RESTORE_SETTLE_TIMEOUT_MS}ms; continuing without waiting`,
+    );
+    if (!this.disposed) {
+      this.store.appendNotice(
+        vscode.l10n.t("恢复未在 {0} 秒内结束，已继续新建会话（后台可能仍在进行）", RESTORE_SETTLE_TIMEOUT_MS / 1000),
+      );
+    }
+  }
+
   private async runStartNewSession(options?: { bypassSuperWait?: boolean }): Promise<void> {
     if (this.historySyncBusy) {
       // 不静默：命令面板会绕过 webview 的禁用按钮，点了却毫无反应会被读成
@@ -9347,7 +10230,7 @@ export class ChatPanel implements vscode.Disposable {
     // 否则用户点完停止就再无出路（唯一解锁是发消息，而那条 toast 转瞬即逝）。
     // Profile 切换必须能换会话（它走的是另一条路：状态已经被换掉了），用
     // bypassSuperWait 放行。
-    if (!options?.bypassSuperWait && !this.autoTurnsHeld() && this.superWaitingForReports()) {
+    if (!options?.bypassSuperWait && !this.superHost.autoTurnsHeld() && this.superWaitingForReports()) {
       this.log.warn("new session refused: the host is still waiting for child session reports");
       this.store.appendNotice(
         vscode.l10n.t("还有超流体在运行并等待汇报，请等它们结束（或在看板上中断）后再新建会话"),
@@ -9367,10 +10250,12 @@ export class ChatPanel implements vscode.Disposable {
       this.log.info("new session requested during a restore: asking the restore to abort");
       // 在等一个后台恢复收尾：明确告诉用户不是卡住了。
       if (!this.disposed) this.store.setNewSessionPhase("waiting");
-      const outcome = await restoreSettle.promise;
+      const outcome = await this.awaitRestoreSettle(restoreSettle.promise);
       this.pendingNewSession = false;
       if (!this.disposed) this.store.setNewSessionPhase("starting");
-      if (outcome === "aborted") {
+      if (outcome === "timeout") {
+        this.reportRestoreSettleTimeout();
+      } else if (outcome === "aborted") {
         this.store.appendNotice(vscode.l10n.t("已取消正在进行的恢复，正在新建会话"));
       } else if (outcome === "completed") {
         this.store.appendNotice(vscode.l10n.t("恢复完成后将自动新建会话"));
@@ -9396,7 +10281,7 @@ export class ChatPanel implements vscode.Disposable {
     // Tail rescue: a manual reset discards the active session's in-memory
     // blocks below — persist whatever the last (possibly errored) turn left
     // unsaved first. No-op on first connect (blocks are empty).
-    void this.persistActiveTranscript();
+    this.persistTranscriptSafely();
     // Drop the outgoing session if it never carried content: startNewSession
     // records every fresh session up front, so without this each reset /
     // profile switch would strand an empty "(无标题会话)" husk in the
@@ -9416,7 +10301,7 @@ export class ChatPanel implements vscode.Disposable {
     // the source too). This also closes the command-palette entry, which
     // bypasses the webview's disabled 新会话 button.
     // 新会话不继承上一个会话的「用户已停止」压制。
-    this.autoTurnsStoppedFor = null;
+    this.superHost.autoTurnsStoppedFor = null;
     this.clearDeferredAutoTurnsToast();
     const inFlight = this.store.getState().sessionId;
     if (inFlight) {
@@ -9426,8 +10311,8 @@ export class ChatPanel implements vscode.Disposable {
       this.cancelSeen = true;
       try {
         this.client?.cancel(inFlight);
-      } catch {
-        // dying client — the restart path handles it
+      } catch (error) {
+        swallow(this.log, "startNewSession.cancelInFlight", error);
       }
       // Abandoned-session guard (mirrors the profile-switch path): drop any
       // trailing session_update from the outgoing session so it cannot leak
@@ -9451,7 +10336,8 @@ export class ChatPanel implements vscode.Disposable {
       if (settle) {
         this.restoreAbort = true;
         this.pendingNewSession = true;
-        await settle.promise;
+        const outcome = await this.awaitRestoreSettle(settle.promise);
+        if (outcome === "timeout") this.reportRestoreSettleTimeout();
         this.pendingNewSession = false;
       }
       if (this.disposed) return;
@@ -9682,14 +10568,16 @@ export class ChatPanel implements vscode.Disposable {
     // A `/compress` turn is housekeeping, not conversation: it must not
     // trigger automatic memory extraction. Auto-compression after a real turn
     // is covered separately by maybeAutoCompressOnIdle's return value.
-    const isCompressTurn = !hasContexts && trimmed === "/compress";
+    // 别名（`/compact`、`/summarize`，大小写不敏感、可带尾随参数）同属压缩
+    // 命令 —— 用共享判定，别在这里再写一遍字符串比较。
+    const isCompressTurn = !hasContexts && parseCompressionCommand(trimmed) !== null;
     // A3: the panel was disposed (window close / extension reload) — the
     // store is gone, so there is nothing to send.
     if (this.disposed) return false;
     // 用户自己开口 = 明确「继续」：解除 Stop 对宿主自动回合的压制
     // （见 autoTurnsStoppedFor）。排队内容一直在队列里，这里只是放开闸门。
     if (!internal && !hidden) {
-      this.autoTurnsStoppedFor = null;
+      this.superHost.autoTurnsStoppedFor = null;
       this.clearDeferredAutoTurnsToast();
       // 用户真正开了一轮新对话：super-agent 参数纠错的每轮配额重新给满。
       // 绝不能放在 hidden 分支：纠错提示自己会触发一次 hidden 回合，重置
@@ -9712,7 +10600,12 @@ export class ChatPanel implements vscode.Disposable {
     const laneToken = Symbol("main-lane");
     const laneBusy = this.mainLane !== null;
     const releaseLane = (): void => {
-      if (this.mainLane === laneToken) this.mainLane = null;
+      if (this.mainLane === laneToken) this.superHost.mainLane = null;
+    };
+    // 车道必须**同步**申领（与检查之间没有 await）：把申领交给闸门方法在它
+    // 返回前完成，避免 async 调用的微任务边界让汇报回合插进来（陷阱 #13）。
+    const claimLane = (): void => {
+      this.superHost.mainLane = laneToken;
     };
     // The main session only DELEGATES: while a turn is streaming, a new user
     // prompt is not queued behind it — it is dispatched as a child session
@@ -9722,7 +10615,105 @@ export class ChatPanel implements vscode.Disposable {
     // restore would race the transcript the restore is rebuilding.
     // Host-driven reports (`internal`) never delegate — a report arriving
     // while the main session is busy is dropped, not turned into a child.
+    // ── 忙闸门：/init 回主会话（宿主仅并行刷新索引）、streaming 时按策略委派或拒绝 ──
+    if (!(await this.handleBusyGate({
+      trimmed, hasContexts, contexts, images, files, imageCaptions,
+      internal, hidden, options, laneBusy, claimLane,
+    }))) return false;
+    // 自定义命令的 `!{cmd}` 预执行在主会话里必然失败（无 shell 审批）：
+    // 车道已由忙闸门同步申领，这里只读命令文件做识别；命中就释放车道并拒绝
+    // 派发，绝不让 CLI 的底层 shell 错误以「本轮结果」的形式结束回合。
+    if (!internal && !hidden && (await this.refusePreexecCommand(trimmed))) {
+      releaseLane();
+      return false;
+    }
+    const { fullText, typedText, promptText, slashFirst, slashRestBlock } =
+      await this.buildPromptBlocks({
+        trimmed, hasContexts, contexts, files, imageCaptions,
+        hasImageCaptions, internal, hidden, laneToken, releaseLane,
+      });
+    // C3/C9: the webview's busy lock cannot guard the command channels
+    // (`iflow.askSelection`, `@iflow` participant). A prompt during a session
+    // reset would hit the about-to-be-discarded sessionId; two overlapping
+    // prompts interleave in the transcript. The webview already disables its
+    // composer in both states — this gate closes the side doors.
+    const state = this.store.getState();
+    if (state.initializing || state.status === "streaming" || this.historySyncBusy) {
+      this.log.info(
+        `sendPrompt rejected: initializing=${state.initializing}, status=${state.status}, historySync=${this.historySyncBusy}`,
+      );
+      releaseLane();
+      return false;
+    }
+    this.cancelSeen = false;
+    // 新回合开始 = 上一条停止窗口已无意义：残留的 cancelling 会把这一轮的
+    // 停止按钮锁成「正在停止…」，永远点不动。
+    this.endStopWindow();
+    // Hoisted for the catch: a profile switch (hot re-auth or full restart)
+    // cancels an in-flight prompt, whose rejection then lands here AFTER the
+    // fresh state is already in place.
+    let promptSessionId: string | null = null;
+    try {
+      const prepared = await this.prepareTurn({
+        images, files, internal, hidden, options, fullText,
+        imageCaptions, hasImageCaptions, typedText, promptText,
+        slashFirst, slashRestBlock, isCompressTurn, finalReport,
+        releaseLane,
+      });
+      promptSessionId = prepared.promptSessionId;
+      const result = await this.promptWithRetry(
+        prepared.client, promptSessionId, prepared.prompt,
+      );
+      if (!(await this.settleTurn({
+        promptSessionId, result, internal, hidden, reportTurn,
+        finalReport, finalFallbackText,
+        finalReportAnchorId: prepared.finalReportAnchorId,
+        finalReportAnchorLen: prepared.finalReportAnchorLen,
+        finalReportFallbackCount: prepared.finalReportFallbackCount,
+        qqTurn, isCompressTurn,
+      }))) return false;
+    } catch (error) {
+      return this.handlePromptError(error, internal, promptSessionId, releaseLane);
+    }
+    releaseLane();
+    return true;
+  }
+
+  /**
+   * Phase: busy gate. `/init` follows the same route as every other slash command —
+   * it reaches the main session, which plans and delegates the concrete work; the
+   * host only triggers its internal index refresh in parallel. A streaming/lane-busy
+   * turn is delegated, refused, or dropped per policy. Returns false when sendPrompt
+   * must return false without running a turn.
+   */
+  private async handleBusyGate(input: {
+    trimmed: string; hasContexts: boolean; contexts?: ContextRefUi[];
+    images?: { data: string; mimeType: string }[];
+    files?: { name: string; path: string }[];
+    imageCaptions: string[]; internal: boolean; hidden: boolean;
+    options?: PromptTurnOptions; laneBusy: boolean; claimLane: () => void;
+  }): Promise<boolean> {
+    const { trimmed, hasContexts, contexts, images, files, imageCaptions, internal, hidden, options, laneBusy, claimLane } = input;
     const gateState = this.store.getState();
+    // ── `/init`：命令归主会话，宿主只并行刷新索引 ───────────────────
+    // 路由原则：所有 slash 命令（含 `/init`）先交给主会话，由主会话规划并把
+    // 具体操作委派给子会话。宿主不得把 `/init` 劫持成预置任务的子会话：
+    // prompts/system-prompt.md 已写明 `/init` 的委派指引与推荐任务书，主会话
+    // 据此自行规划、派发「分析仓库 + 产出/更新项目记忆文件」的子会话。
+    // 这里只做宿主内部服务的触发：识别到可提交的 `/init` 时 fire-and-forget
+    // 刷新 .iflow/index/ —— 不阻塞、不代替主会话的规划；命令本身继续走下面
+    // 的通用规则回到主会话（idle 直接进 prompt，忙时按既有策略拒绝）。
+    // 回放 / 历史同步 / streaming 时该轮命令不会提交，故也不刷新索引。
+    const initInvocation = !internal && !hidden ? parseInitCommand(trimmed) : null;
+    if (
+      initInvocation &&
+      !gateState.replaying &&
+      !this.historySyncBusy &&
+      gateState.status !== "streaming" &&
+      !laneBusy
+    ) {
+      this.generateInitIndex();
+    }
     if (gateState.status === "streaming" || laneBusy) {
       if (gateState.replaying || this.historySyncBusy) {
         this.log.info("sendPrompt rejected: replay/history-sync in flight");
@@ -9733,6 +10724,25 @@ export class ChatPanel implements vscode.Disposable {
       // 把它留在队列里等空闲时重投。绝不能把它派发成子会话（汇报得投给
       // 主会话），也绝不能悄悄丢掉（丢了主会话就永远读不到孩子的结果）。
       if (hidden) return false;
+      // slash 命令绝不能走委派：CLI 只在 `prompt[0].text.trim()` 以 "/" 开头时
+      // 解析命令，而本分支会把它包进子会话 task / 补投散文 —— `/compress` 于是
+      // 变成一段交给子会话的普通文本（压缩不执行），自定义命令同理。
+      // 最小且不乱丢输入的方案：明确告知「本轮结束后重发」，不 spawn、不压
+      // 补投队列（补投协议会把它当普通用户消息，仍然是错的）。
+      if (!hasContexts && parseCompressionCommand(trimmed)) {
+        this.store.sendToast(
+          "warning",
+          vscode.l10n.t("主会话正在生成，等本轮结束后再压缩"),
+        );
+        return false;
+      }
+      if (trimmed.trimStart().startsWith("/")) {
+        this.store.sendToast(
+          "warning",
+          vscode.l10n.t("主会话正在生成，命令请本轮结束后重发"),
+        );
+        return false;
+      }
       // A merge request must run in the MAIN workspace, so delegating it to
       // an isolated child session would be wrong (the child's worktree has
       // its own branch). Refuse and say why instead of doing something else.
@@ -9755,16 +10765,16 @@ export class ChatPanel implements vscode.Disposable {
       // Quoting a main-workspace path in the task text would be useless — the
       // child works inside its own worktree and cannot read the parent tree.
       let droppedAttachments = 0;
-      const attachments = this.collectSuperAttachments(images, files, (count) => {
+      const attachments = this.superHost.collectSuperAttachments(images, files, (count) => {
         droppedAttachments += count;
       }, imageCaptions);
       const task = [contextBlock, trimmed].filter(Boolean).join("\n\n");
       const title = normalizeSuperTitle(trimmed.split("\n")[0] ?? "");
-      const manager = this.getSuperAgent();
-      if (!manager) {
-        this.store.sendToast("warning", vscode.l10n.t("没有打开的工作区，无法派发超流体"));
-        return false;
-      }
+      // 唯一的判空点：宿主在没有打开工作区时会回退设置里的默认工作区，
+      // 校验失败时自己按真实原因（未配置 / 非绝对路径 / 不存在 / 不是目录）
+      // 弹 toast，这里不要再补一句一刀切文案。
+      const manager = await this.ensureSuperAgentForDispatch();
+      if (!manager) return false;
       manager.spawn({ title, task, ...(attachments.length > 0 ? { attachments } : {}) });
       // 主会话此刻收不到这条消息（本分支马上 return false）：先把原文与附件
       // 缓存下来，等本回合结束后由 drainDelegatedUserTurns 以 hidden 回合补投。
@@ -9798,6 +10808,18 @@ export class ChatPanel implements vscode.Disposable {
       }
       return false;
     }
+    claimLane();
+    return true;
+  }
+
+  /** Phase: assemble transcript/model texts, claim the lane, expand skill/root mentions. */
+  private async buildPromptBlocks(input: {
+    trimmed: string; hasContexts: boolean; contexts?: ContextRefUi[];
+    files?: { name: string; path: string }[];
+    imageCaptions: string[]; hasImageCaptions: boolean;
+    internal: boolean; hidden: boolean; laneToken: symbol; releaseLane: () => void;
+  }): Promise<{ fullText: string; typedText: string; promptText: string; slashFirst: boolean; slashRestBlock: string }> {
+    const { trimmed, hasContexts, contexts, files, imageCaptions, hasImageCaptions, internal, hidden, laneToken, releaseLane } = input;
     // Context cards (right-click selection + @folder/@problems/@git/@url):
     // each becomes a titled fenced section ahead of the typed text. Sections
     // ride RAW — the composed text starts with a section title, never with
@@ -9842,7 +10864,7 @@ export class ChatPanel implements vscode.Disposable {
     // confirmation the default approval policy denies, so the model cannot be
     // relied on to run it).
     // 申领车道（**第一个 await 之前**）：从这一刻起，汇报回合不能再插进来。
-    this.mainLane = laneToken;
+    this.superHost.mainLane = laneToken;
     const skillCall = parseSkillInvocation(trimmed);
     let typedText = toAgentPromptText(trimmed, this.store.getState().commands);
     if (skillCall) {
@@ -9871,341 +10893,422 @@ export class ChatPanel implements vscode.Disposable {
     // child-session board (host state, NOT user text — it is never written to
     // the user bubble). Internal helper requests (titles / enhance / reports)
     // must not carry it: they are not turns of the conversation.
-    const superDigest = internal ? "" : this.superAgentsDigest();
+    const superDigest = internal ? "" : this.superHost.superAgentsDigest();
     // 图片在模型眼里只是没有名字的内联块：清单必须紧贴在正文之前，模型才
     // 能把「第 2 张」对应到用户的说明。没有说明时不插入任何占位段落。
     const imageCaptionBlock = hasImageCaptions ? buildImageCaptionPrompt(imageCaptions) : "";
-    const promptText =
-      [superDigest, agentContextBlock, imageCaptionBlock, typedText]
-        .filter(Boolean)
-        .join("\n\n") + attachmentBlock;
-    // C3/C9: the webview's busy lock cannot guard the command channels
-    // (`iflow.askSelection`, `@iflow` participant). A prompt during a session
-    // reset would hit the about-to-be-discarded sessionId; two overlapping
-    // prompts interleave in the transcript. The webview already disables its
-    // composer in both states — this gate closes the side doors.
-    const state = this.store.getState();
-    if (state.initializing || state.status === "streaming" || this.historySyncBusy) {
-      this.log.info(
-        `sendPrompt rejected: initializing=${state.initializing}, status=${state.status}, historySync=${this.historySyncBusy}`,
-      );
-      releaseLane();
-      return false;
-    }
-    this.cancelSeen = false;
-    // Hoisted for the catch: a profile switch (hot re-auth or full restart)
-    // cancels an in-flight prompt, whose rejection then lands here AFTER the
-    // fresh state is already in place.
+    // CLI 只把 `prompt[0].text.trim()` 以 "/" 开头的那一份 prompt 当作命令解析
+    // （vendor bundle）。看板摘要 / 上下文块 / 图片说明 / 附件清单因此绝不能
+    // 拼在命令正文之前 —— 否则 `/compress`、`/compact` 乃至自定义命令都会
+    // 退化成普通正文（被编排模型当成任务派给子会话）。slash 回合把纯命令放进
+    // prompt[0]，其余内容（restBlock）作为**后续**文本块追加；普通回合维持
+    // 既有顺序，零波及。
+    //
+    // 已知且可接受：自定义命令命中时 CLI 会用展开模板**整份替换** prompt，
+    // 后续块（看板摘要 / 上下文）会被丢弃 —— 这是用户命令自身的语义。
+    //
+    // `typedText` 已经过 toAgentPromptText：未知 "/" 文本会被补一个零宽空格
+    // （trimStart 不会去掉它），因此这里的判断只对真实命令 / 路径成立。
+    const restBlock = [superDigest, agentContextBlock, imageCaptionBlock]
+      .filter(Boolean)
+      .join("\n\n");
+    const slashFirst = !internal && !hidden && typedText.trimStart().startsWith("/");
+    // 附件块自带前导空行；作为独立文本块时收掉行首空白（附件协议头本身不变，
+    // 删除消息流程仍按 AGENT_ATTACHMENT_HEADER 原文定位）。
+    const slashRestBlock = [restBlock, attachmentBlock.trimStart()].filter(Boolean).join("\n\n");
+    const promptText = [restBlock, typedText].filter(Boolean).join("\n\n") + attachmentBlock;
+    return { fullText, typedText, promptText, slashFirst, slashRestBlock };
+  }
+
+  /** Phase: ensure client, sync mode, write user turn, snapshot, build ContentBlocks. */
+  private async prepareTurn(input: {
+    images?: { data: string; mimeType: string }[];
+    files?: { name: string; path: string }[];
+    internal: boolean; hidden: boolean; options?: PromptTurnOptions; fullText: string;
+    imageCaptions: string[]; hasImageCaptions: boolean;
+    typedText: string; promptText: string; slashFirst: boolean; slashRestBlock: string;
+    isCompressTurn: boolean; finalReport: boolean; releaseLane: () => void;
+  }): Promise<{ client: AcpClient; promptSessionId: string; prompt: ContentBlock[]; finalReportAnchorId: string | undefined; finalReportAnchorLen: number; finalReportFallbackCount: number }> {
+    const { images, files, internal, hidden, options, fullText, imageCaptions, hasImageCaptions, typedText, promptText, slashFirst, slashRestBlock, isCompressTurn, finalReport, releaseLane } = input;
     let promptSessionId: string | null = null;
-    try {
-      const client = await this.ensureClient();
-      // A3: a dispose during the handshake rejects ensureClient with
-      // DisposedError; a dispose AFTER it must not write into the destroyed
-      // store either.
-      if (this.disposed) throw new DisposedError();
-      promptSessionId = this.store.getState().sessionId;
-      if (!promptSessionId) throw new Error(vscode.l10n.t("会话未就绪"));
-      // The CLI's mode is invisible to us (no `current_mode_update`), so any
-      // drift would otherwise surface as the agent silently acting under a
-      // different mode than the composer shows — make the CLI follow the mode
-      // the user sees before every turn.
-      await this.assertModeForPrompt(client, promptSessionId);
-      // First turn of this session: show what the request auto-injects
-      // (system prompt / memory / context files) BEFORE the user bubble.
-      // Fire-and-forget — the card rides the next snapshot; a slow CLI
-      // startChat never delays the prompt. The injected-card check matters
-      // because deleting/edit-resending the first user message truncates
-      // FROM the user block — the card before it survives, and without this
-      // guard the next send would insert a duplicate.
-      const promptBlocks = this.store.getState().blocks;
+    const client = await this.ensureClient();
+    // A3: a dispose during the handshake rejects ensureClient with
+    // DisposedError; a dispose AFTER it must not write into the destroyed
+    // store either.
+    if (this.disposed) throw new DisposedError();
+    promptSessionId = this.store.getState().sessionId;
+    if (!promptSessionId) throw new Error(vscode.l10n.t("会话未就绪"));
+    // The CLI's mode is invisible to us (no `current_mode_update`), so any
+    // drift would otherwise surface as the agent silently acting under a
+    // different mode than the composer shows — make the CLI follow the mode
+    // the user sees before every turn.
+    await this.assertModeForPrompt(client, promptSessionId);
+    // First turn of this session: show what the request auto-injects
+    // (system prompt / memory / context files) BEFORE the user bubble.
+    // Fire-and-forget — the card rides the next snapshot; a slow CLI
+    // startChat never delays the prompt. The injected-card check matters
+    // because deleting/edit-resending the first user message truncates
+    // FROM the user block — the card before it survives, and without this
+    // guard the next send would insert a duplicate.
+    const promptBlocks = this.store.getState().blocks;
+    if (
+      !promptBlocks.some((b) => b.kind === "user") &&
+      !promptBlocks.some((b) => b.kind === "injected")
+    ) {
+      void this.insertInjectedContextCard(this.contextReportBaseline);
+    }
+    if (!internal) {
+      this.superHost.currentTurnAttachments =
+        (images?.length ?? 0) + (files?.length ?? 0) > 0
+          ? { images: images ?? [], files: files ?? [] }
+          : null;
+      // 本回合是否 slash 命令：buildPromptBlocks 已把真实命令判据算进 slashFirst
+      // （未知 "/" 文本被 toAgentPromptText 补了零宽空格，不会被误判）。内部回合
+      // 不覆盖，防止汇报/动作回执把进行中的 slash 回合标记清掉。
+      this.superHost.currentTurnOriginSlashCommand = slashFirst;
+    }
+    // `hidden`: the prompt goes to the agent but must not show up in the
+    // transcript — no user bubble, no session rename. The agent's answer
+    // still streams in as an assistant message.
+    if (!hidden) {
+      // QQ 注入：气泡显示对方原文，模型拿到的是带来源包裹的版本（服务
+      // 生成），来源标记另走 `origin` —— 三者不得混为一谈。
+      const bubbleText = options?.displayText ?? fullText;
+      this.store.userPrompt(
+        bubbleText,
+        (images ?? []).map((img) => `data:${img.mimeType};base64,${img.data}`),
+        files,
+        options?.origin,
+        hasImageCaptions ? imageCaptions : undefined,
+      );
+      if (!internal) void this.labelSessionWithPrompt(fullText);
+      this.persistTranscriptSafely(); // user turn lands even on a crash
+    } else {
+      // hidden 回合（子会话汇报）：不写用户块 → beginUserPrompt 不会把状态
+      // 翻成 streaming → 那一轮在面板上不显示「正在生成」浮动 pill，顶栏
+      // 「新会话」也不禁用，用户点它会把在飞的汇报回合废掉。这里显式开启：
+      // 状态翻成 streaming，转录底部浮动 pill 按「正在生成」渲染。
+      this.store.beginHiddenTurn();
+    }
+    // 状态已经翻成 streaming：从这一刻起状态位足以挡住第二个回合，车道
+    // 可以还回去 —— 否则回合收尾的家务（队列里的下一条消息、汇报投递）
+    // 会被自己的车道挡住。
+    releaseLane();
+    // QQ 注入的「已注入」锚点：user 气泡已落地、这一轮确定要跑。回调失败
+    // 只记日志 —— 它只是投影状态，不能把一整轮真实工作打红。
+    if (options?.onTurnStarted) {
+      try {
+        await options.onTurnStarted();
+      } catch (error) {
+        this.log.warn(`turn-started callback failed: ${errorMessage(error)}`);
+      }
+    }
+    // M3 P0-1: snapshot the workspace BEFORE the agent runs so this turn's
+    // file changes are revertible. Awaited — a parallel capture would race
+    // the agent's writes and bake them into the "before" snapshot. Best
+    // effort: a partial capture never blocks the prompt. Host-driven turns
+    // (Super Agent reports) skip it: they change no files, and a snapshot
+    // per report would tax every child-session completion.
+    if (!internal && !hidden) {
+      const afterUser = this.store.getState().blocks;
+      const userIndex = afterUser.length - 1;
+      const userBlockId = afterUser[userIndex]?.id;
+      const sha = await this.captureWorkspaceSnapshot(promptSessionId, fullText);
+      if (userBlockId) {
+        const turnIndex = afterUser
+          .slice(0, userIndex + 1)
+          .filter((b) => b.kind === "user").length - 1;
+        this.recordCheckpoint(promptSessionId, {
+          userBlockId,
+          turnIndex,
+          sha,
+          createdAt: Date.now(),
+          partial: sha === null,
+          label: checkpointLabelFromText(fullText),
+        });
+      }
+    }
+    const prompt: ContentBlock[] = slashFirst
+      ? [{ type: "text", text: typedText }]
+      : [{ type: "text", text: promptText }];
+    // slash 回合：看板摘要 / 上下文 / 图片说明 / 附件清单跟随在命令之后。
+    if (slashFirst && slashRestBlock) prompt.push({ type: "text", text: slashRestBlock });
+    for (const img of images ?? []) {
+      prompt.push({ type: "image", data: img.data, mimeType: img.mimeType });
+    }
+    // 效率开关：档位变化时在本轮末尾追加一段档位块（仅真实用户回合）。
+    // CLI 只按 `prompt[0]` 判定 slash 指令，末尾追加文本块不影响命令识别。
+    // 宿主驱动的回合（internal 家务 / hidden 汇报回灌）不消耗档位变化：
+    // 否则用户的下一条真实消息反而拿不到规则，而一次汇报轮把它带走了。
+    // `/compress` 同理 —— promptWithRetry 会把整份 prompt 换成 `/compress`。
+    if (!internal && !hidden && !isCompressTurn) {
+      this.appendEfficiencyBlock(prompt, promptSessionId);
+    }
+    // 最终汇报轮的 assistant 文本锚点：与 injectQqMainTurn 同口径（可见
+    // text 块、排除 system），轮末只取基线之后的文本，避免把上一轮内容
+    // 当成本轮结论回给 QQ。除了 id 还要记下锚块**当前文本长度**：hidden
+    // 回合没有 user 块边界，流式正文会被并进这个块且 id 不变，只按 id
+    // slice 会整段漏掉（2026-11-19 空摘要回归）。
+    let finalReportAnchorId: string | undefined;
+    let finalReportAnchorLen = 0;
+    let finalReportFallbackCount = 0;
+    if (finalReport) {
+      const visible = this.store.getState().blocks.filter(
+        (block) => block.kind === "text" && !block.system,
+      );
+      finalReportFallbackCount = visible.length;
+      const anchor = visible[visible.length - 1];
+      finalReportAnchorId = anchor?.id;
+      finalReportAnchorLen = anchor?.kind === "text" ? anchor.text.length : 0;
+    }
+    return { client, promptSessionId, prompt, finalReportAnchorId, finalReportAnchorLen, finalReportFallbackCount };
+  }
+
+  /** Phase: settle a completed turn. False means sendPrompt must return false. */
+  private async settleTurn(input: {
+    promptSessionId: string; result: PromptResponse;
+    internal: boolean; hidden: boolean; reportTurn: boolean;
+    finalReport: boolean; finalFallbackText: string | undefined;
+    finalReportAnchorId: string | undefined; finalReportAnchorLen: number;
+    finalReportFallbackCount: number; qqTurn: boolean; isCompressTurn: boolean;
+  }): Promise<boolean> {
+    const { promptSessionId, result, internal, hidden, reportTurn, finalReport, finalFallbackText, finalReportAnchorId, finalReportAnchorLen, finalReportFallbackCount, qqTurn, isCompressTurn } = input;
+    // 本轮已结束：委派指令只在流式期间出现，之后不该再把旧附件带给新子会话。
+    if (!internal) this.superHost.currentTurnAttachments = null;
+    // 同理清掉 slash 回合标记：只有本回合流式期间派发的任务才带这个来源。
+    if (!internal) this.superHost.currentTurnOriginSlashCommand = false;
+    // Session replaced mid-flight (新会话/profile switch cancelled the
+    // in-flight turn): the completion must not settle the NEW session's
+    // state (or overwrite its usage estimate) — drop like the catch path.
+    if (this.store.getState().sessionId !== promptSessionId) {
+      this.log.info(`prompt completed after session switch — dropped (session replaced)`);
+      return false;
+    }
+    this.store.promptCompleted(result.stopReason, result.usage);
+    // The turn settled (cancelled included) — the host-owned stop window is
+    // over; the Stop button must leave 「正在停止…」 on this same push.
+    this.endStopWindow();
+    // QQ 最终回执：pendingCount=0 的汇报汇总轮收尾后，把本轮 assistant 文本
+    // 作为等待中的 QQ 任务的真正答复回传（fire-and-forget，不挡回合收尾）。
+    // 锚点失效（转录被清空/重排）时按「回合开始时的块数」切片取本轮新增文本；
+    // 切片为空则由 finalFallbackText（子会话汇报正文）接管 —— 绝不静默放弃，
+    // 那会让 awaiter 一直挂到空缓存补发、最终只发一句占位文案。
+    let takeoverReportSent = false;
+    if (finalReport && result.stopReason !== "cancelled") {
+      const { text: answer } = this.extractQqTurnTextFromAnchor(
+        finalReportAnchorId,
+        finalReportAnchorLen,
+        finalReportFallbackCount,
+      );
+      // 有 QQ awaiter 时任务通道会投递真实正文；本地发起的任务没有 QQ 归属，
+      // 那条通道找不到任何任务 —— 此时改由接管态的绑定者私聊补投正文。
+      const awaitedHere = [...this.qqHost.qqMainFinalAwaiters.values()].includes(promptSessionId);
+      const takeoverActive = this.qqHost.qqTakeoverActive;
+      // 纯可观测：无论是否补投都留一条决策快照，供 QQ 归档事后核对
+      // 「这一轮为什么没投正文 / 投给了谁」。fire-and-forget，不影响回合收尾。
+      void this.appendQqArchiveEvent("takeover_report_decision", undefined, {
+        source: "final-report",
+        sessionId: promptSessionId,
+        awaitedHere,
+        takeoverActive,
+        stopReason: result.stopReason,
+        injectedTaskPresent: this.qqInjectedTaskId !== null,
+        supplemented: !awaitedHere && takeoverActive,
+        answerChars: answer.length,
+      });
+      void this.deliverQqMainFinalAnswer(
+        promptSessionId,
+        answer,
+        result.stopReason,
+        undefined,
+        finalFallbackText,
+      );
+      // 本地发起的任务（qqInjectedTaskId === null）即使残留 awaiter，正文也只到
+      // completeMainFinalAnswer 任务通道、私聊看不到，必须补投。QQ 注入回合由
+      // forwardTakeoverReport 内部 `qqInjectedTaskId !== null` 守卫(3347)跳过，不会重复。
       if (
-        !promptBlocks.some((b) => b.kind === "user") &&
-        !promptBlocks.some((b) => b.kind === "injected")
+        (!awaitedHere || this.qqInjectedTaskId === null) &&
+        takeoverActive
       ) {
-        void this.insertInjectedContextCard(this.contextReportBaseline);
-      }
-      if (!internal) {
-        this.currentTurnAttachments =
-          (images?.length ?? 0) + (files?.length ?? 0) > 0
-            ? { images: images ?? [], files: files ?? [] }
-            : null;
-      }
-      // `hidden`: the prompt goes to the agent but must not show up in the
-      // transcript — no user bubble, no session rename. The agent's answer
-      // still streams in as an assistant message.
-      if (!hidden) {
-        // QQ 注入：气泡显示对方原文，模型拿到的是带来源包裹的版本（服务
-        // 生成），来源标记另走 `origin` —— 三者不得混为一谈。
-        const bubbleText = options?.displayText ?? fullText;
-        this.store.userPrompt(
-          bubbleText,
-          (images ?? []).map((img) => `data:${img.mimeType};base64,${img.data}`),
-          files,
-          options?.origin,
-          hasImageCaptions ? imageCaptions : undefined,
-        );
-        if (!internal) void this.labelSessionWithPrompt(fullText);
-        void this.persistActiveTranscript(); // user turn lands even on a crash
-      } else {
-        // hidden 回合（子会话汇报）：不写用户块 → beginUserPrompt 不会把状态
-        // 翻成 streaming → 那一轮在面板上不显示「正在生成」浮动 pill，顶栏
-        // 「新会话」也不禁用，用户点它会把在飞的汇报回合废掉。这里显式开启：
-        // 状态翻成 streaming，转录底部浮动 pill 按「正在生成」渲染。
-        this.store.beginHiddenTurn();
-      }
-      // 状态已经翻成 streaming：从这一刻起状态位足以挡住第二个回合，车道
-      // 可以还回去 —— 否则回合收尾的家务（队列里的下一条消息、汇报投递）
-      // 会被自己的车道挡住。
-      releaseLane();
-      // QQ 注入的「已注入」锚点：user 气泡已落地、这一轮确定要跑。回调失败
-      // 只记日志 —— 它只是投影状态，不能把一整轮真实工作打红。
-      if (options?.onTurnStarted) {
-        try {
-          await options.onTurnStarted();
-        } catch (error) {
-          this.log.warn(`turn-started callback failed: ${errorMessage(error)}`);
-        }
-      }
-      // M3 P0-1: snapshot the workspace BEFORE the agent runs so this turn's
-      // file changes are revertible. Awaited — a parallel capture would race
-      // the agent's writes and bake them into the "before" snapshot. Best
-      // effort: a partial capture never blocks the prompt. Host-driven turns
-      // (Super Agent reports) skip it: they change no files, and a snapshot
-      // per report would tax every child-session completion.
-      if (!internal && !hidden) {
-        const afterUser = this.store.getState().blocks;
-        const userIndex = afterUser.length - 1;
-        const userBlockId = afterUser[userIndex]?.id;
-        const sha = await this.captureWorkspaceSnapshot(promptSessionId, fullText);
-        if (userBlockId) {
-          const turnIndex = afterUser
-            .slice(0, userIndex + 1)
-            .filter((b) => b.kind === "user").length - 1;
-          this.recordCheckpoint(promptSessionId, {
-            userBlockId,
-            turnIndex,
-            sha,
-            createdAt: Date.now(),
-            partial: sha === null,
-            label: checkpointLabelFromText(fullText),
-          });
-        }
-      }
-      const prompt: ContentBlock[] = [{ type: "text", text: promptText }];
-      for (const img of images ?? []) {
-        prompt.push({ type: "image", data: img.data, mimeType: img.mimeType });
-      }
-      // 效率开关：档位变化时在本轮末尾追加一段档位块（仅真实用户回合）。
-      // CLI 只按 `prompt[0]` 判定 slash 指令，末尾追加文本块不影响命令识别。
-      // 宿主驱动的回合（internal 家务 / hidden 汇报回灌）不消耗档位变化：
-      // 否则用户的下一条真实消息反而拿不到规则，而一次汇报轮把它带走了。
-      // `/compress` 同理 —— promptWithRetry 会把整份 prompt 换成 `/compress`。
-      if (!internal && !hidden && !isCompressTurn) {
-        this.appendEfficiencyBlock(prompt, promptSessionId);
-      }
-      // 最终汇报轮的 assistant 文本锚点：与 injectQqMainTurn 同口径（可见
-      // text 块、排除 system），轮末只取基线之后的文本，避免把上一轮内容
-      // 当成本轮结论回给 QQ。除了 id 还要记下锚块**当前文本长度**：hidden
-      // 回合没有 user 块边界，流式正文会被并进这个块且 id 不变，只按 id
-      // slice 会整段漏掉（2026-11-19 空摘要回归）。
-      let finalReportAnchorId: string | undefined;
-      let finalReportAnchorLen = 0;
-      let finalReportFallbackCount = 0;
-      if (finalReport) {
-        const visible = this.store.getState().blocks.filter(
-          (block) => block.kind === "text" && !block.system,
-        );
-        finalReportFallbackCount = visible.length;
-        const anchor = visible[visible.length - 1];
-        finalReportAnchorId = anchor?.id;
-        finalReportAnchorLen = anchor?.kind === "text" ? anchor.text.length : 0;
-      }
-      const result = await this.promptWithRetry(client, promptSessionId, prompt);
-      // 本轮已结束：委派指令只在流式期间出现，之后不该再把旧附件带给新子会话。
-      if (!internal) this.currentTurnAttachments = null;
-      // Session replaced mid-flight (新会话/profile switch cancelled the
-      // in-flight turn): the completion must not settle the NEW session's
-      // state (or overwrite its usage estimate) — drop like the catch path.
-      if (this.store.getState().sessionId !== promptSessionId) {
-        this.log.info(`prompt completed after session switch — dropped (session replaced)`);
-        return false;
-      }
-      this.store.promptCompleted(result.stopReason, result.usage);
-      // QQ 最终回执：pendingCount=0 的汇报汇总轮收尾后，把本轮 assistant 文本
-      // 作为等待中的 QQ 任务的真正答复回传（fire-and-forget，不挡回合收尾）。
-      // 锚点失效（转录被清空/重排）时按「回合开始时的块数」切片取本轮新增文本；
-      // 切片为空则由 finalFallbackText（子会话汇报正文）接管 —— 绝不静默放弃，
-      // 那会让 awaiter 一直挂到空缓存补发、最终只发一句占位文案。
-      let takeoverReportSent = false;
-      if (finalReport && result.stopReason !== "cancelled") {
-        const { text: answer } = this.extractQqTurnTextFromAnchor(
-          finalReportAnchorId,
-          finalReportAnchorLen,
-          finalReportFallbackCount,
-        );
-        // 有 QQ awaiter 时任务通道会投递真实正文；本地发起的任务没有 QQ 归属，
-        // 那条通道找不到任何任务 —— 此时改由接管态的绑定者私聊补投正文。
-        const awaitedHere = [...this.qqHost.qqMainFinalAwaiters.values()].includes(promptSessionId);
-        const takeoverActive = this.qqHost.qqTakeoverActive;
-        // 纯可观测：无论是否补投都留一条决策快照，供 QQ 归档事后核对
-        // 「这一轮为什么没投正文 / 投给了谁」。fire-and-forget，不影响回合收尾。
-        void this.appendQqArchiveEvent("takeover_report_decision", undefined, {
-          source: "final-report",
-          sessionId: promptSessionId,
+        this.forwardTakeoverReport(answer, finalFallbackText, {
           awaitedHere,
-          takeoverActive,
           stopReason: result.stopReason,
-          injectedTaskPresent: this.qqInjectedTaskId !== null,
-          supplemented: !awaitedHere && takeoverActive,
-          answerChars: answer.length,
         });
-        void this.deliverQqMainFinalAnswer(
+        takeoverReportSent = true;
+      }
+      if (!takeoverReportSent && this.qqHost.qqTakeoverActive) {
+        void this.appendQqArchiveEvent("takeover_report_forward_skipped", undefined, {
+          awaitedHere,
+          takeoverActive: this.qqHost.qqTakeoverActive,
+          injectedTaskId: this.qqInjectedTaskId,
           promptSessionId,
-          answer,
-          result.stopReason,
-          undefined,
-          finalFallbackText,
-        );
-        // 本地发起的任务（qqInjectedTaskId === null）即使残留 awaiter，正文也只到
-        // completeMainFinalAnswer 任务通道、私聊看不到，必须补投。QQ 注入回合由
-        // forwardTakeoverReport 内部 `qqInjectedTaskId !== null` 守卫(3347)跳过，不会重复。
-        if (
-          (!awaitedHere || this.qqInjectedTaskId === null) &&
-          takeoverActive
-        ) {
-          this.forwardTakeoverReport(answer, finalFallbackText, {
-            awaitedHere,
-            stopReason: result.stopReason,
-          });
-          takeoverReportSent = true;
-        }
-        if (!takeoverReportSent && this.qqHost.qqTakeoverActive) {
-          void this.appendQqArchiveEvent("takeover_report_forward_skipped", undefined, {
-            awaitedHere,
-            takeoverActive: this.qqHost.qqTakeoverActive,
-            injectedTaskId: this.qqInjectedTaskId,
-            promptSessionId,
-            answerChars: answer.trim().length,
-            fallbackChars: sanitizeQqReportFallback(finalFallbackText).length,
-            awaitingTaskIds: [...this.qqHost.qqMainFinalAwaiters.entries()]
-              .filter(([, owner]) => owner === promptSessionId)
-              .map(([taskId]) => taskId),
-            stopReason: result.stopReason,
-          });
-        }
-      }
-      // 回合收尾：复核动作围栏 —— 回合都结束了还停在未闭合围栏上，说明这个
-      // 动作块永远不会被执行。旧实现对此完全静默（零日志、零 toast）。
-      this.auditSuperActionsAtSettle();
-      // Completion cue, but a user stop/cancel stays silent. The chime is the
-      // universal cue (postSound); the native toast is the ADDITIVE
-      // away-notification (M1 P0-5) with its own gate — no longer mutually
-      // exclusive, the exclusivity made the chime unreachable for away users
-      // on `osNotifications: all` (user report 2026-10-13).
-      if (result.stopReason !== "cancelled") {
-        if (!hidden) {
-          // 用户回合：照旧「iFlow 已完成本轮回复」+ done 音（见 announceCue
-          // 的可见信号对称规则）。
-          this.announceTurnDone(vscode.l10n.t("iFlow 已完成本轮回复"));
-        } else if (reportTurn) {
-          // 主会话汇报回合：主 Agent 读完子会话结果并汇报回来，那是主会话
-          // 真实的收尾工作，用**独立事件** superReport + 常规 done 音 —— 与
-          // 单个子会话收尾（childDone + child 音）明确分开。
-          // 接管态下无 awaiter 的最终汇报已把正文（含状态抬头）投给 QQ，
-          // 不再重复发一句纯状态文案；其余情形照旧走完成提示。
-          if (!takeoverReportSent) {
-            this.announceSuperReport(vscode.l10n.t("主会话已汇报超流体结果"));
-          }
-        }
-        // 其余 hidden 回合（动作回执 / 被改道用户消息补投）**完全静音**：
-        // 那是宿主自己的记账回合，转录里没有用户气泡，也不对应任何新事件。
-        // 单个子会话的完成提示挂在状态迁移上（syncChildSettledAnnouncements）。
-      }
-      void this.persistActiveTranscript();
-      void this.touchActiveSession();
-      // Turn-end proactive compression (see maybeAutoCompressOnIdle): a user
-      // Stop (cancelled) skips it — the user is steering, and firing a
-      // compress turn right after they pressed Stop reads as "won't stop".
-      // Awaited so a queued next message rides the SMALLER context.
-      let autoCompressed = false;
-      if (result.stopReason !== "cancelled") {
-        autoCompressed = await this.maybeAutoCompressOnIdle(promptSessionId);
-      }
-      // Turn-end follow-up (ONE merged request: AI title + next-step chips +
-      // memory candidates; silent on failure, fire-and-forget so it never
-      // delays the queue). The housekeeping discipline still applies to the
-      // conversation-derived tasks: a compression turn — typed `/compress` or
-      // a turn-end auto-compress — must not seed 下一步 chips or memory
-      // candidates from housekeeping chatter (2026-10-19 report: chips like
-      // "查看压缩结果" after a compress turn). The batch is fired AFTER the
-      // auto-compress decision on purpose: pre-fold firing burned a call whose
-      // anchor the compression fold invalidates anyway.
-      if (promptSessionId && result.stopReason !== "cancelled") {
-        void this.runTurnFollowup(promptSessionId, {
-          allowTitle: true,
-          // QQ 消息是外部渠道内容：绝不从中提炼「下一步」或写入自动记忆
-          // （记忆会进后续系统提示）。标题只是本地会话标签，不涉安全边界。
-          conversationTasks: !qqTurn && !isCompressTurn && !autoCompressed,
+          answerChars: answer.trim().length,
+          fallbackChars: sanitizeQqReportFallback(finalFallbackText).length,
+          awaitingTaskIds: [...this.qqHost.qqMainFinalAwaiters.entries()]
+            .filter(([, owner]) => owner === promptSessionId)
+            .map(([taskId]) => taskId),
+          stopReason: result.stopReason,
         });
       }
-      // M2 P0-3: the turn settled — the idle slot is free, feed it the next
-      // queued message (no-op when the queue is empty). A user Stop
-      // (cancelled) also drains: Stop interrupts the CURRENT turn, the queue
-      // keeps steering (roadmap Steer semantics).
-      void this.dispatchQueue();
-      // 主会话空闲了 → 统一仲裁 5 条自动回合队列（汇报 / 动作回执 / 被改道
-      // 消息 / 纠错 / 合并），按明确优先级 + 轮转每拍取一条队列投出（该队列
-      // 沿用既有顺序投递语义）。剩下的交给下一次仲裁或心跳 —— 任一队列卡住
-      // 都不会挡死其余。
-      void this.drainSuperAutoTurns();
-      this.refreshSuperWaitHeartbeat();
-      if (this.hasSuperWork()) this.ensureSuperHeartbeat();
-    } catch (error) {
-      if (!internal) this.currentTurnAttachments = null;
-      // A3: the panel was disposed mid-flight — the store is gone, so there
-      // is nothing to mark and nothing to persist.
-      if (this.disposed) {
-        this.log.info(`prompt dropped after dispose: ${errorMessage(error)}`);
-        releaseLane();
-        return false;
+    }
+    // 回合收尾：复核动作围栏 —— 回合都结束了还停在未闭合围栏上，说明这个
+    // 动作块永远不会被执行。旧实现对此完全静默（零日志、零 toast）。
+    this.superHost.auditSuperActionsAtSettle();
+    // Completion cue, but a user stop/cancel stays silent. The chime is the
+    // universal cue (postSound); the native toast is the ADDITIVE
+    // away-notification (M1 P0-5) with its own gate — no longer mutually
+    // exclusive, the exclusivity made the chime unreachable for away users
+    // on `osNotifications: all` (user report 2026-10-13).
+    if (result.stopReason !== "cancelled") {
+      if (!hidden) {
+        // 用户回合：照旧「iFlow 已完成本轮回复」+ done 音（见 announceCue
+        // 的可见信号对称规则）。
+        this.announceTurnDone(vscode.l10n.t("iFlow 已完成本轮回复"));
+      } else if (reportTurn) {
+        // 主会话汇报回合：主 Agent 读完子会话结果并汇报回来，那是主会话
+        // 真实的收尾工作，用**独立事件** superReport + 常规 done 音 —— 与
+        // 单个子会话收尾（childDone + child 音）明确分开。
+        // 接管态下无 awaiter 的最终汇报已把正文（含状态抬头）投给 QQ，
+        // 不再重复发一句纯状态文案；其余情形照旧走完成提示。
+        if (!takeoverReportSent) {
+          this.announceSuperReport(vscode.l10n.t("主会话已汇报超流体结果"));
+        }
       }
-      // Session replaced mid-flight (profile switch cancels the in-flight
-      // prompt): the rejection lands after the fresh state is in place, so
-      // the old turn's failure must not mark the new session errored — and
-      // persistActiveTranscript would serialize the emptied blocks over the
-      // NEW session's file. Drop everything but the log line.
-      if (this.store.getState().sessionId !== promptSessionId) {
-        this.log.info(`prompt failed after session switch — dropped (session replaced)`);
-        releaseLane();
-        return false;
-      }
-      // R1 (final): prompts run without a timeout — failures here are real
-      // errors (CLI died, connection closed), not slow turns. Long turns are
-      // stopped by the user via Stop (`session/cancel`).
-      // The banner shows the extracted message; the log gets the full
-      // envelope + recent CLI stderr so "[object Object]-shaped" failures
-      // remain diagnosable from the Output panel.
-      this.log.error(`prompt failed: ${this.formatErrorForLog(error)}`);
-      this.store.markError(errorMessage(error));
-      // Policy 2026-10-16 (user restated): OS reminders exist for exactly the
-      // blocking-card triggers — question/approval card displayed — plus turn
-      // completion. A failed turn keeps its in-panel banner (markError above) +
-      // the error chime (postSound below) but earns no system toast.
-      // M2 P0-3: a real failure pauses auto-dispatch — every queued message
-      // would hit the same broken endpoint/CLI. The composer's queue strip
-      // shows 继续/清空; dispatch resumes on `queueAction: resume`.
-      this.pauseQueueOnError();
-      // Errored-turn rescue: the completion-time persist never runs for a
-      // failed prompt, so whatever streamed before the failure exists only in
-      // memory. Write it now or a restart / profile switch loses it for good.
-      void this.persistActiveTranscript();
-      void this.touchActiveSession();
-      this.postSound("error");
+      // 其余 hidden 回合（动作回执 / 被改道用户消息补投）**完全静音**：
+      // 那是宿主自己的记账回合，转录里没有用户气泡，也不对应任何新事件。
+      // 单个子会话的完成提示挂在状态迁移上（syncChildSettledAnnouncements）。
+    }
+    this.persistTranscriptSafely();
+    void this.touchActiveSession();
+    // Turn-end proactive compression (see maybeAutoCompressOnIdle): a user
+    // Stop (cancelled) skips it — the user is steering, and firing a
+    // compress turn right after they pressed Stop reads as "won't stop".
+    // Awaited so a queued next message rides the SMALLER context.
+    let autoCompressed = false;
+    if (result.stopReason !== "cancelled") {
+      autoCompressed = await this.maybeAutoCompressOnIdle(promptSessionId);
+    }
+    // Turn-end follow-up (ONE merged request: AI title + next-step chips +
+    // memory candidates; silent on failure, fire-and-forget so it never
+    // delays the queue). The housekeeping discipline still applies to the
+    // conversation-derived tasks: a compression turn — typed `/compress` or
+    // a turn-end auto-compress — must not seed 下一步 chips or memory
+    // candidates from housekeeping chatter (2026-10-19 report: chips like
+    // "查看压缩结果" after a compress turn). The batch is fired AFTER the
+    // auto-compress decision on purpose: pre-fold firing burned a call whose
+    // anchor the compression fold invalidates anyway.
+    if (promptSessionId && result.stopReason !== "cancelled") {
+      void this.runTurnFollowup(promptSessionId, {
+        allowTitle: true,
+        // QQ 消息是外部渠道内容：绝不从中提炼「下一步」或写入自动记忆
+        // （记忆会进后续系统提示）。标题只是本地会话标签，不涉安全边界。
+        conversationTasks: !qqTurn && !isCompressTurn && !autoCompressed,
+      });
+    }
+    // M2 P0-3: the turn settled — the idle slot is free, feed it the next
+    // queued message (no-op when the queue is empty). A user Stop
+    // (cancelled) also drains: Stop interrupts the CURRENT turn, the queue
+    // keeps steering (roadmap Steer semantics).
+    void this.dispatchQueue();
+    // 主会话空闲了 → 统一仲裁 5 条自动回合队列（汇报 / 动作回执 / 被改道
+    // 消息 / 纠错 / 合并），按明确优先级 + 轮转每拍取一条队列投出（该队列
+    // 沿用既有顺序投递语义）。剩下的交给下一次仲裁或心跳 —— 任一队列卡住
+    // 都不会挡死其余。
+    void this.drainSuperAutoTurns();
+    this.refreshSuperWaitHeartbeat();
+    if (this.superHost.hasSuperWork()) this.ensureSuperHeartbeat();
+    return true;
+  }
+
+  /** Phase: classify and report a failed turn; always returns false for sendPrompt. */
+  private handlePromptError(error: unknown, internal: boolean, promptSessionId: string | null, releaseLane: () => void): boolean {
+    if (!internal) this.superHost.currentTurnAttachments = null;
+    if (!internal) this.superHost.currentTurnOriginSlashCommand = false;
+    // Any failure exit also closes the stop window: an error banner must not
+    // coexist with a Stop button frozen on 「正在停止…」.
+    this.endStopWindow();
+    // A3: the panel was disposed mid-flight — the store is gone, so there
+    // is nothing to mark and nothing to persist.
+    if (this.disposed) {
+      this.log.info(`prompt dropped after dispose: ${errorMessage(error)}`);
       releaseLane();
       return false;
     }
+    // Session replaced mid-flight (profile switch cancels the in-flight
+    // prompt): the rejection lands after the fresh state is in place, so
+    // the old turn's failure must not mark the new session errored — and
+    // persistActiveTranscript would serialize the emptied blocks over the
+    // NEW session's file. Drop everything but the log line.
+    if (this.store.getState().sessionId !== promptSessionId) {
+      this.log.info(`prompt failed after session switch — dropped (session replaced)`);
+      releaseLane();
+      return false;
+    }
+    // R1 (final): prompts run without a timeout — failures here are real
+    // errors (CLI died, connection closed), not slow turns. Long turns are
+    // stopped by the user via Stop (`session/cancel`).
+    // The banner shows the extracted message; the log gets the full
+    // envelope + recent CLI stderr so "[object Object]-shaped" failures
+    // remain diagnosable from the Output panel.
+    this.log.error(`prompt failed: ${this.formatErrorForLog(error)}`);
+    this.store.markError(errorMessage(error));
+    // Policy 2026-10-16 (user restated): OS reminders exist for exactly the
+    // blocking-card triggers — question/approval card displayed — plus turn
+    // completion. A failed turn keeps its in-panel banner (markError above) +
+    // the error chime (postSound below) but earns no system toast.
+    // M2 P0-3: a real failure pauses auto-dispatch — every queued message
+    // would hit the same broken endpoint/CLI. The composer's queue strip
+    // shows 继续/清空; dispatch resumes on `queueAction: resume`.
+    this.pauseQueueOnError();
+    // Errored-turn rescue: the completion-time persist never runs for a
+    // failed prompt, so whatever streamed before the failure exists only in
+    // memory. Write it now or a restart / profile switch loses it for good.
+    this.persistTranscriptSafely();
+    void this.touchActiveSession();
+    this.postSound("error");
     releaseLane();
-    return true;
+    return false;
+  }
+
+
+  /**
+   * Custom commands may embed `!{…}` shell snippets that the CLI executes at
+   * template-expansion time. The ACP main session has `run_shell_command`
+   * globally disabled and no approval channel, so letting such a command
+   * through only produces a low-level "Shell tool is globally disabled"
+   * error that ends the turn with no actionable next step. Resolve the
+   * command file under the CLI's roots BEFORE dispatch and refuse with a
+   * clear hint instead. A name we cannot resolve is never blocked.
+   */
+  private async refusePreexecCommand(text: string): Promise<boolean> {
+    if (!text.trimStart().startsWith("/")) return false;
+    try {
+      const found = await findCommandPreexec({
+        text,
+        roots: commandRoots(
+          memoryHome(),
+          this.sessionCwd ?? this.services.workspaceRoot ?? null,
+        ),
+        readFile: (file) => readIfExists(file),
+      });
+      if (!found.hasPreexec) return false;
+      this.log.warn(
+        `refusing command /${found.name ?? "?"}: !{cmd} pre-exec unsupported in ACP main session (${found.file ?? "unknown file"})`,
+      );
+      this.store.sendToast(
+        "warning",
+        vscode.l10n.t(
+          "命令「{0}」包含 !{cmd} 预执行，当前模式不支持 shell 审批；请改用子会话执行，或改成不含 !{cmd} 的普通脚本后再发送。",
+          found.name ?? "",
+        ),
+      );
+      return true;
+    } catch (error) {
+      // Best-effort guard: a broken/unreadable command root must never turn
+      // into a hard failure. The CLI stays authoritative for the dispatch.
+      this.log.warn(`command pre-exec check failed: ${errorMessage(error)}`);
+      return false;
+    }
   }
 
   /**
@@ -10267,10 +11370,10 @@ export class ChatPanel implements vscode.Disposable {
     // 的纯 prompt（与正常发送时 typedText 的口径一致）。
     const regenText = normalizeUserPromptText(lastUserText);
     if (!regenText) return;
-    const isCompressTurn = regenText === "/compress";
+    const isCompressTurn = parseCompressionCommand(regenText) !== null;
     this.cancelSeen = false;
     // 用户主动发起的一轮同样算「继续」：解除 Stop 对自动回合的压制。
-    this.autoTurnsStoppedFor = null;
+    this.superHost.autoTurnsStoppedFor = null;
     this.clearDeferredAutoTurnsToast();
     let promptSessionId: string | null = null;
     try {
@@ -10322,7 +11425,7 @@ export class ChatPanel implements vscode.Disposable {
       // would be escaped into prose by toAgentPromptText).
       const regenSkill = parseSkillInvocation(regenText);
       const regenExpanded = regenSkill ? await this.expandSkillCall(regenSkill) : null;
-      const regenDigest = this.superAgentsDigest();
+      const regenDigest = this.superHost.superAgentsDigest();
       let regenAgentText = regenExpanded ?? toAgentPromptText(regenText, this.store.getState().commands);
       {
         const mentionRoots = this.workspaceRootInfos();
@@ -10331,15 +11434,31 @@ export class ChatPanel implements vscode.Disposable {
           regenAgentText = rewriteRootMentions(regenAgentText, mentionRoots, mentionCwd);
         }
       }
-      const prompt: ContentBlock[] = [
-        {
-          type: "text",
-          text:
-            [regenDigest, regenHasCaptions ? buildImageCaptionPrompt(regenCaptions) : "", regenAgentText]
-              .filter(Boolean)
-              .join("\n\n") + regenAttachmentBlock,
-        },
-      ];
+      // 与 sendPrompt 同一 slash 语义：CLI 只解析 `prompt[0].text.trim()` 以
+      // "/" 开头的那一份 prompt，重生成一条命令轮（`/compress` 等）时看板摘要
+      // 与图片说明必须让位到后续块，否则命令退化成普通正文。
+      // 无 user 块时本方法已在上面早退（`!lastUserText` → return），因此这里
+      // 一定拿得到原文，不存在「没有可重放的命令」的分支。
+      const regenSlashFirst = regenAgentText.trimStart().startsWith("/");
+      const regenRestBlock = [
+        regenDigest,
+        regenHasCaptions ? buildImageCaptionPrompt(regenCaptions) : "",
+        regenAttachmentBlock.trimStart(),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      const prompt: ContentBlock[] = regenSlashFirst
+        ? [{ type: "text", text: regenAgentText }]
+        : [
+            {
+              type: "text",
+              text:
+                [regenDigest, regenHasCaptions ? buildImageCaptionPrompt(regenCaptions) : "", regenAgentText]
+                  .filter(Boolean)
+                  .join("\n\n") + regenAttachmentBlock,
+            },
+          ];
+      if (regenSlashFirst && regenRestBlock) prompt.push({ type: "text", text: regenRestBlock });
       for (const img of regenImages) {
         prompt.push({ type: "image", data: img.data, mimeType: img.mimeType });
       }
@@ -10384,7 +11503,7 @@ export class ChatPanel implements vscode.Disposable {
           });
         }
       }
-      void this.persistActiveTranscript();
+      this.persistTranscriptSafely();
       void this.touchActiveSession();
     } catch (error) {
       // A3: the panel was disposed mid-flight — the store is gone.
@@ -10397,7 +11516,7 @@ export class ChatPanel implements vscode.Disposable {
       this.store.markError(errorMessage(error));
       // Same failure policy as sendPrompt (policy 2026-10-16): banner + chime,
       // no OS toast — the four card/completion triggers are the only ones.
-      void this.persistActiveTranscript();
+      this.persistTranscriptSafely();
       void this.touchActiveSession();
       this.postSound("error");
     }
@@ -11076,7 +12195,7 @@ export class ChatPanel implements vscode.Disposable {
     this.clearQueue();
     // M3 P0-1: same checkpoint prune as the full delete path.
     this.pruneCheckpointIndexAfterTruncation();
-    void this.persistActiveTranscript(true, true);
+    this.persistTranscriptSafely(true, true);
     void this.touchActiveSession();
   }
 
@@ -11226,7 +12345,7 @@ export class ChatPanel implements vscode.Disposable {
         const firstBlock = blocks[0];
         const isCompressAttempt =
           compressNext ||
-          (firstBlock?.type === "text" && firstBlock.text.trimStart() === "/compress");
+          (firstBlock?.type === "text" && parseCompressionCommand(firstBlock.text) !== null);
         this.store.setCompressing(isCompressAttempt);
         // Fresh output flag per attempt: the gate below judges THIS attempt
         // only (a compress turn's own output must not mask an empty resend).
@@ -11436,6 +12555,16 @@ export class ChatPanel implements vscode.Disposable {
   private persistDirty = false;
   private static readonly PERSIST_DEBOUNCE_MS = 500;
 
+  /**
+   * H4: fire-and-forget transcript persist. The failure is recorded + reported
+   * by the shared tracker (structured log + real error toast, deduped per
+   * session), and the promise never rejects to the caller — every `void`
+   * persist site goes through this wrapper.
+   */
+  private persistTranscriptSafely(force = false, allowEmpty = false): void {
+    void this.persistActiveTranscript(force, allowEmpty).catch(() => {});
+  }
+
   private persistActiveTranscript(force = false, allowEmpty = false): Promise<void> {
     const state = this.store.getState();
     const id = state.activeSessionId ?? state.sessionId;
@@ -11475,7 +12604,11 @@ export class ChatPanel implements vscode.Disposable {
     const id = state.activeSessionId ?? state.sessionId;
     if (!id || state.blocks.length === 0) return;
     const label = state.sessions.find((s) => s.id === id)?.label ?? DEFAULT_SESSION_LABEL;
-    this.enqueueTranscriptWrite(id, () => this.serializeTranscript(label, state.blocks));
+    // H4: fire-and-forget — the shared tracker already logged + toasted the
+    // real error; never let the rejected promise escape this timer callback.
+    void this.enqueueTranscriptWrite(id, () => this.serializeTranscript(label, state.blocks)).catch(
+      () => {},
+    );
   }
 
   // --- Turn-level checkpoints (M3 P0-1) ------------------------------------------

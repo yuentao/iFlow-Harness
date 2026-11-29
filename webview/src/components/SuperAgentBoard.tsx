@@ -81,6 +81,7 @@ import {
 } from "../../../shared/super-board";
 import { useChat } from "../store";
 import { t } from "../i18n";
+import { formatCost, formatCostPrecise, failureKindLabel, superStatusLabel as statusLabel } from "../format";
 import { SuperDelegationFly } from "./SuperDelegationFly";
 import { SuperBatchGroups } from "./SuperBatchGroups";
 import { SuperDiagnosticTimeline } from "./SuperDiagnosticTimeline";
@@ -92,6 +93,7 @@ import {
   ConfirmDialog,
   CountdownBar,
   DisclosureButton,
+  EmptyState,
   HelpTip,
   Hint,
   ICON_INLINE,
@@ -120,34 +122,6 @@ const BOARD_VIEW_OPTIONS: ReadonlyArray<{ value: BoardView; label: string }> = [
   { value: "waves", label: "按波次" },
   { value: "diagnostics", label: "诊断" },
 ];
-
-/**
- * 状态文案。
- *
- * 文案是状态的第一重编码 —— 与颜色、图标并列，而不是补充：折叠态一行只有
- * 几十像素，色点在截图里、在色觉障碍下都读不出六种状态的差别。
- */
-function statusLabel(session: SuperSessionUi): string {
-  // A queued delegation waits for a free concurrency slot — say so instead of
-  // pretending it started.
-  if (session.queued && session.status === "preparing") {
-    return t("排队中");
-  }
-  switch (session.status) {
-    case "preparing":
-      return t("准备中");
-    case "running":
-      return t("运行中");
-    case "awaiting_input":
-      return t("等你回答");
-    case "completed":
-      return t("已完成");
-    case "failed":
-      return t("失败");
-    case "cancelled":
-      return t("已中断");
-  }
-}
 
 /**
  * 状态 → 颜色 + 图标（形状）。
@@ -213,25 +187,6 @@ function interruptedByLabel(session: SuperSessionUi): string | null {
       return t("由智能体中断");
     case "system":
       return t("由系统中断");
-  }
-}
-
-/**
- * 失败分类 → 中文源文案。
- *
- * 分类本身是 shared 层给出的稳定英文枚举（retryable / terminal / blocked /
- * interrupted），由 UI 翻成中文 —— 绝不能把枚举原样印到界面上。
- */
-function failureKindLabel(kind: SuperBoardFailureKind): string {
-  switch (kind) {
-    case "retryable":
-      return t("可重试的失败");
-    case "terminal":
-      return t("不可重试的失败");
-    case "blocked":
-      return t("阻塞");
-    case "interrupted":
-      return t("中断退出");
   }
 }
 
@@ -1112,19 +1067,6 @@ function formatTokens(n: number): string {
   }
   const m = n / 1_000_000;
   return `${m < 10 ? m.toFixed(1) : Math.round(m)}M`;
-}
-
-/** Compact USD estimate for the row chip: sub-cent figures keep 4 decimals. */
-function formatCost(usd: number): string {
-  if (usd > 0 && usd < 0.01) return `$${usd.toFixed(4)}`;
-  return `$${usd.toFixed(2)}`;
-}
-
-/** Detail/total precision: a child turn is usually a fraction of a cent, so
- * keep four decimals until the figure reaches a dollar. */
-function formatCostPrecise(usd: number): string {
-  if (usd > 0 && usd < 1) return `$${usd.toFixed(4)}`;
-  return `$${usd.toFixed(2)}`;
 }
 
 /**
@@ -3147,6 +3089,11 @@ function SuperSessionLive({
               : t("已运行 {0}", elapsedText(session, now))}
           </span>
           {session.model && <Chip tone="muted">{session.model}</Chip>}
+          {session.profileId && (
+            <Chip tone="muted" truncate title={t("API 配置")}>
+              {session.profileId}
+            </Chip>
+          )}
           <span className="ml-auto text-ui-caption text-muted-foreground">
             {historical ? t("已保存的转录") : t("实时输出")}
           </span>
@@ -3164,11 +3111,11 @@ function SuperSessionLive({
               margins) is the MAIN transcript's spacing — stacking it with
               divide-y and py-1 here made rows drift apart unevenly. */}
           {transcript.length === 0 ? (
-            <div className="text-ui-caption text-muted-foreground">
+            <EmptyState className="text-ui-caption text-muted-foreground">
               {session.status === "preparing" || session.queued
                 ? t("准备中…")
                 : t("暂无输出")}
-            </div>
+            </EmptyState>
           ) : (
             <div className="flex flex-col gap-2">
               {transcript.map((block, index) => {

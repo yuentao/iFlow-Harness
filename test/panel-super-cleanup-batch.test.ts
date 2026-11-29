@@ -111,7 +111,7 @@ describe("Super Agent · 批量清理的汇总回执", () => {
     });
     p = panel as unknown as PanelInternals;
     cleanup = vi.fn(async (_id: string): Promise<CleanupResult> => ({ ok: true }));
-    p.superAgent = { list: () => [], reportPrompt: () => "", cleanup };
+    (p as any).superHost.superAgent = { list: () => [], reportPrompt: () => "", cleanup };
     toasts = [];
     vi.spyOn(p.store, "sendToast").mockImplementation(((
       level: string,

@@ -3,6 +3,7 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { useChat } from "../store";
 import { escapeHtml, renderCodeBlock } from "../highlight";
+import { t } from "../i18n";
 
 marked.setOptions({ gfm: true, breaks: true });
 
@@ -285,8 +286,8 @@ function MarkdownImpl({ text, streamCaret = false }: MarkdownProps) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "copy-btn";
-      btn.setAttribute("aria-label", "复制代码");
-      btn.textContent = "复制";
+      btn.setAttribute("aria-label", t("复制代码"));
+      btn.textContent = t("复制");
       btn.dataset.role = "copy-code";
       wrap.appendChild(btn);
     });
@@ -409,13 +410,22 @@ function MarkdownImpl({ text, streamCaret = false }: MarkdownProps) {
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [html]);
 
-  // P2-2 event delegation: ONE click listener on the container handles every
-  // copy button (past and future), instead of a per-button listener plus a
-  // fresh querySelectorAll pass on every html change during streaming. The
-  // delegated handler reads the sibling <pre> at click time.
+  // Copy feedback timers are tracked per button: re-clicking the same button
+  // resets its own countdown instead of stranding an earlier reset, and
+  // unmount clears every pending timer so a detached node is never written.
+  const copyResetTimers = useRef<Map<HTMLElement, number>>(new Map());
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
+    const resetCopyLabel = (btn: HTMLElement) => {
+      const previous = copyResetTimers.current.get(btn);
+      if (previous !== undefined) window.clearTimeout(previous);
+      const timer = window.setTimeout(() => {
+        copyResetTimers.current.delete(btn);
+        if (btn.isConnected) btn.textContent = t("复制");
+      }, 1500);
+      copyResetTimers.current.set(btn, timer);
+    };
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const btn = target.closest<HTMLElement>("button[data-role='copy-code']");
@@ -423,21 +433,23 @@ function MarkdownImpl({ text, streamCaret = false }: MarkdownProps) {
       const code = btn.parentElement?.querySelector("pre code")?.textContent ?? "";
       copyText(code).then(
         () => {
-          btn.textContent = "已复制";
-          window.setTimeout(() => {
-            btn.textContent = "复制";
-          }, 1500);
+          if (!btn.isConnected) return;
+          btn.textContent = t("已复制");
+          resetCopyLabel(btn);
         },
         () => {
-          btn.textContent = "失败";
-          window.setTimeout(() => {
-            btn.textContent = "复制";
-          }, 1500);
+          if (!btn.isConnected) return;
+          btn.textContent = t("失败");
+          resetCopyLabel(btn);
         },
       );
     };
     root.addEventListener("click", onClick);
-    return () => root.removeEventListener("click", onClick);
+    return () => {
+      root.removeEventListener("click", onClick);
+      for (const timer of copyResetTimers.current.values()) window.clearTimeout(timer);
+      copyResetTimers.current.clear();
+    };
   }, []);
 
   // MutationObserver guard: React rewrites dangerouslySetInnerHTML whenever

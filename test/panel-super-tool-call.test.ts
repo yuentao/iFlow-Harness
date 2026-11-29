@@ -127,7 +127,7 @@ describe("Super Agent · 结构化工具调用兜底", () => {
       list: () => [],
       reportPrompt: () => "",
     };
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     // 动作回执会以 hidden prompt 投回主会话；这里只关心动作本身，直接吞掉。
     p.sendPrompt = vi.fn(async () => true);
     p.store.sessionStarted({ sessionId: "tool-session" });
@@ -213,7 +213,7 @@ describe("Super Agent · 结构化工具调用兜底", () => {
     await internals.drainDelegatedUserTurns();
     expect(p.sendPrompt).toHaveBeenCalledTimes(1);
     expect(p.sendPrompt).toHaveBeenCalledWith(
-      expect.stringContaining("[补投用户消息]"),
+      expect.stringContaining("[redelivered user message]"),
       undefined,
       undefined,
       undefined,
@@ -264,7 +264,7 @@ describe("Super Agent · 结构化工具调用兜底", () => {
     expect(p.superToolCallOutcomes.get("tc-no-manager")).not.toBe("dispatched");
     expect(
       toast.mock.calls.some(
-        (call) => call[0] === "warning" && String(call[1]).includes("没有打开的工作区"),
+        (call) => call[0] === "warning" && String(call[1]).includes("已就绪，但超流体管理器未能启动"),
       ),
     ).toBe(true);
   });

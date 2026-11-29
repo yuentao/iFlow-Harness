@@ -18,6 +18,16 @@
  */
 
 import type { QqConfig } from "./config.js";
+import { superStatusKey } from "../../shared/super-status.js";
+
+// 终态词表、别名归一化与终态判定的单一真源在 shared/super-status.ts；这里原样
+// re-export，让既有调用方（store.ts / panel-host.ts / qq-host.ts / 测试）的
+// import 路径与符号名逐字不变，避免再出现第二份本地词表。
+export {
+  QQ_SUPER_TERMINAL_STATUSES,
+  isTerminalSuperStatus,
+  superStatusKey as qqSuperStatusKey,
+} from "../../shared/super-status.js";
 
 // ---------------------------------------------------------------------------
 // 常量
@@ -84,63 +94,82 @@ export function shouldRestartOnPatch(
 }
 
 // ---------------------------------------------------------------------------
-// 子会话终态
+// 工作区根集合变化
 // ---------------------------------------------------------------------------
 
 /**
- * 子会话终态词表（**唯一权威**，大小写不敏感）。
+ * 路径比较键：trim、去掉尾部路径分隔符，Windows 上再小写。
  *
- * 除了 `SuperStatus` 的三个标准终态（completed / failed / cancelled），还包含
- * 上游执行体与归档里真实出现的别名：`done`（完成）、`error`（失败）、
- * `aborted` / `interrupted`（中断）、`merged`（已完成并合并）。
- *
- * 为什么必须收全：`src/panel/panel.ts` 的 QQ `waitForSettle` 用本模块的
- * {@link isTerminalSuperStatus} 轮询看板状态，漏判任一别名都会让本该收尾的
- * 子会话一直挂到 2 小时兜底超时；而 `src/qq/store.ts` 的归档清理词表也认这些
- * 别名 —— 两处口径必须一致，故集中在此导出。
+ * VSCode 回传的根路径在大小写 / 尾分隔符上并不稳定（用户从最近列表打开时
+ * 盘符大小写会变），直接逐字比较会把「同一个根」判成变化并触发一次无谓的
+ * 通道重建 —— 那会打断正在跑的 QQ 任务。
  */
-export const QQ_SUPER_TERMINAL_STATUSES: readonly string[] = [
-  "completed",
-  "failed",
-  "cancelled",
-  "done",
-  "error",
-  "aborted",
-  "interrupted",
-  "merged",
-];
-
-/** 状态归一化：字符串 trim + 小写；非字符串（脏值）返回空串。 */
-export function qqSuperStatusKey(status: string | null | undefined): string {
-  return typeof status === "string" ? status.trim().toLowerCase() : "";
+function qqRootKey(root: string): string {
+  const trimmed = root.trim().replace(/[\\/]+$/, "");
+  return process.platform === "win32" ? trimmed.toLowerCase() : trimmed;
 }
+
+/**
+ * 工作区根集合是否真的变了（**顺序敏感**）。
+ *
+ * 顺序必须参与比较：`roots[0]` 决定 CLI 进程 cwd 与默认任务目录，删掉第一个
+ * 根会让剩余根本身不变、但语义已经改变。
+ */
+export function qqWorkspaceRootsChanged(
+  previous: readonly string[] | null | undefined,
+  next: readonly string[] | null | undefined,
+): boolean {
+  const before = previous ?? [];
+  const after = next ?? [];
+  if (before.length !== after.length) return true;
+  return before.some((root, index) => qqRootKey(root) !== qqRootKey(after[index] ?? ""));
+}
+
+/**
+ * 工作区根集合变化后的处置。
+ *
+ * QQ 通道的现场在启动时固定了一批与根相关的东西（配置快照、启动门控用的
+ * activeRoot、任务 / 待审核存储目录），根一变就必须重新解析并重建，否则表现
+ * 为「换工作区后 QQ 不生效，必须手动重新保存一次配置」：
+ *  - `noop`：根没变。什么都不做（重建会打断在跑的 QQ 任务）；
+ *  - `restart`：通道正在跑 → 释放旧现场后按新根重建（开关在新工作区里被关掉
+ *    时，重建即「只停不起」）；
+ *  - `start`：没有现场 → 按新工作区重新读设置，能起就起（空窗口激活时启动
+ *    可能被工作区门控拦下，打开文件夹后正是这一次补起）。
+ */
+export type QqWorkspaceChangeAction = "noop" | "start" | "restart";
+
+export function planQqWorkspaceChange(input: {
+  previousRoots: readonly string[] | null | undefined;
+  nextRoots: readonly string[] | null | undefined;
+  running: boolean;
+}): QqWorkspaceChangeAction {
+  if (!qqWorkspaceRootsChanged(input.previousRoots, input.nextRoots)) return "noop";
+  return input.running ? "restart" : "start";
+}
+
+// ---------------------------------------------------------------------------
+// 子会话终态
+// ---------------------------------------------------------------------------
+
+// 终态词表 {@link QQ_SUPER_TERMINAL_STATUSES}、状态归一化（别名
+// `qqSuperStatusKey`）与 {@link isTerminalSuperStatus} 已统一收敛到
+// `shared/super-status.ts`，在文件顶部原样 re-export。这里只保留 QQ 特有的
+// 三个语义谓词（失败 / 取消 / 已合并），它们沿用同一套 trim + 小写口径。
 
 /** 终态且语义为「失败」的别名。 */
 export function isSuperFailureStatus(status: string | null | undefined): boolean {
-  const key = qqSuperStatusKey(status);
+  const key = superStatusKey(status);
   return key === "failed" || key === "error";
 }
 
 /** 终态且语义为「取消 / 中断」的别名。 */
 export function isSuperCancelStatus(status: string | null | undefined): boolean {
-  const key = qqSuperStatusKey(status);
+  const key = superStatusKey(status);
   return key === "cancelled" || key === "canceled" || key === "aborted" || key === "interrupted";
 }
 
 /** 终态且语义为「已合并」的别名。 */
 export function isSuperMergedStatus(status: string | null | undefined): boolean {
-  return qqSuperStatusKey(status) === "merged";
-}
-
-/**
- * 子会话是否已到终态。
- *
- * 入参刻意是 `string`：状态来自 wire / 归档，可能带着旧版本或脏值；用
- * `SuperStatus` 断言会让「未知值」被当成终态或非终态的其中一边。词表来自
- * {@link QQ_SUPER_TERMINAL_STATUSES}，与归档清理、终态映射同一口径。
- */
-export function isTerminalSuperStatus(status: string | null | undefined): boolean {
-  const key = qqSuperStatusKey(status);
-  if (key.length === 0) return false;
-  return (QQ_SUPER_TERMINAL_STATUSES as readonly string[]).includes(key);
+  return superStatusKey(status) === "merged";
 }

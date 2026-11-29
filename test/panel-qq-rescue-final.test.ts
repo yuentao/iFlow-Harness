@@ -238,7 +238,7 @@ describe("QQ 主会话迟到补发：等待过久 ≠ 定终局", () => {
       }),
       reportPrompt: (entries) => `【汇报】${entries.map((e) => e.session.title).join("/")}`,
     };
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     p.ensureClient = async () => ({});
     p.promptWithRetry = vi.fn(
       (_c: unknown, _s: string, prompt: Array<{ type: string; text?: string }>) =>
@@ -394,7 +394,7 @@ describe("QQ 主会话迟到补发：等待过久 ≠ 定终局", () => {
     p.qqFinalHardRescueMs = 1;
 
     // ① 汇报轮在途 → 补发让路（不投递、不定终局），并写归档事件。
-    p.superReportRunning = true;
+    (p as any).superHost.superReportRunning = true;
     p.rescueStaleQqFinalAwaiters();
     for (let i = 0; i < 30; i += 1) await flush();
 
@@ -408,7 +408,7 @@ describe("QQ 主会话迟到补发：等待过久 ≠ 定终局", () => {
     expect(deferred[0]!["taskId"]).toBe(TASK);
 
     // ② 硬上限到点 + 子会话仍在跑 → 降级为进度措辞，同样写归档事件。
-    p.superReportRunning = false;
+    (p as any).superHost.superReportRunning = false;
     p.rescueStaleQqFinalAwaiters();
     for (let i = 0; i < 30; i += 1) await flush();
 

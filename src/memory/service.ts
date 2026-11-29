@@ -13,6 +13,11 @@ import type {
   MemoryStateUi,
 } from "../../shared/messages.js";
 import { estimateTokens } from "../../shared/session-state.js";
+import {
+  advanceFence,
+  appendArchivedSection,
+  createFenceState,
+} from "../../shared/memory-format.js";
 import { createBackup, readBackup } from "./backup.js";
 import { discoverMemoryFiles, type DiscoveredMemoryFile } from "./discovery.js";
 import { buildExtractionConversation, normalizeFact, parseCandidates } from "./extract.js";
@@ -123,13 +128,20 @@ export interface ArchiveFactsResult {
   archived: number;
 }
 
-/** Heading that holds retired facts. Deliberately English to match the
- * CLI-generated `## iFlow Added Memories` marker, and because `parseFacts`
- * stops at the next `## ` heading — archived rows are therefore never counted
- * as live facts. */
-const ARCHIVED_MARKER = "## Archived Memories";
+/** Intent for the single managed-knowledge-block write path. `ensure` adds the
+ * import to the CLI's primary project memory file after proving no loaded
+ * memory file already has it; `remove` strips it from every loaded file. */
+type KnowledgeBlockOperation =
+  | { kind: "ensure"; docPath: string }
+  | { kind: "remove"; docPath: string };
 
-const FENCE_LINE = /^\s*(```|~~~)/;
+interface KnowledgeBlockWriteResult {
+  /** Memory files actually rewritten (projectMemoryFiles already dedupes). */
+  changedPaths: string[];
+}
+
+/** Archived heading lives in shared/memory-format.ts (ARCHIVED_MARKER); the
+ * parseFacts boundary rule below is why archived rows stop being live facts. */
 
 /**
  * Character range of the managed section body: right after the
@@ -158,14 +170,11 @@ interface BulletLine {
  */
 function scanBullets(lines: readonly string[]): BulletLine[] {
   const out: BulletLine[] = [];
-  let inFence = false;
+  const fence = createFenceState();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
-    if (FENCE_LINE.test(line)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
+    if (advanceFence(fence, line)) continue;
+    if (fence.active) continue;
     const match = /^(\s*-\s+)(.*\S)\s*$/.exec(line);
     if (!match) continue;
     out.push({ index: i, prefix: match[1] ?? "- ", text: (match[2] ?? "").trim() });
@@ -227,24 +236,6 @@ function archiveManagedBody(
   }
   if (drop.size === 0) return { body, archived: [] };
   return { body: lines.filter((_, index) => !drop.has(index)).join("\n"), archived };
-}
-
-/** Append retired facts to the file-end Archived Memories section, creating
- * the heading when absent. Nothing above is touched. */
-function appendArchived(content: string, facts: readonly string[]): string {
-  if (facts.length === 0) return content;
-  const bullets = facts.map((fact) => `- ${fact}`).join("\n");
-  const heading = /^## Archived Memories[ \t]*$/m.exec(content);
-  if (!heading) {
-    const base = content.trimEnd();
-    return `${base}${base ? "\n\n" : ""}${ARCHIVED_MARKER}\n${bullets}\n`;
-  }
-  const sectionStart = heading.index + heading[0].length;
-  let sectionEnd = content.indexOf("\n## ", sectionStart);
-  if (sectionEnd === -1) sectionEnd = content.length;
-  const before = content.slice(0, sectionEnd).trimEnd();
-  const after = content.slice(sectionEnd).trimStart();
-  return `${before}\n${bullets}${after ? `\n\n${after}` : "\n"}`;
 }
 
 /** Minimum gap between automatic extractions (one per ~2 minutes at most). */
@@ -579,7 +570,13 @@ export class MemoryService {
       if (result.applied === 0) return { applied: 0, skipped: result.skipped };
       const next = `${current.slice(0, bounds.bodyStart)}${result.body}${current.slice(bounds.bodyEnd)}`;
       if (next === current) return { applied: result.applied, skipped: result.skipped };
-      await createBackup(this.home(), target.path, current);
+      const backup = await createBackup(this.home(), target.path, current);
+      if (backup.backupPath === null) {
+        // Fail closed: without a recovery copy the edit cannot be rolled
+        // back, so abort before touching the user's file. Surface the real
+        // write error, not a generic "backup failed".
+        throw new Error(vscode.l10n.t("记忆文件备份失败，已中止写入：{0}", backup.error ?? "未知错误"));
+      }
       await writeAtomic(target.path, next);
       target.exists = true;
       const file = await this.buildFileUi(target);
@@ -613,8 +610,11 @@ export class MemoryService {
       const result = archiveManagedBody(body, texts);
       if (result.archived.length === 0) return { archived: 0 };
       const withBody = `${current.slice(0, bounds.bodyStart)}${result.body}${current.slice(bounds.bodyEnd)}`;
-      const next = appendArchived(withBody, result.archived);
-      await createBackup(this.home(), target.path, current);
+      const next = appendArchivedSection(withBody, result.archived);
+      const backup = await createBackup(this.home(), target.path, current);
+      if (backup.backupPath === null) {
+        throw new Error(vscode.l10n.t("记忆文件备份失败，已中止写入：{0}", backup.error ?? "未知错误"));
+      }
       await writeAtomic(target.path, next);
       target.exists = true;
       const file = await this.buildFileUi(target);
@@ -654,7 +654,10 @@ export class MemoryService {
       if (expectedHash !== undefined && expectedHash !== null && expectedHash !== currentHash) {
         throw new MemoryConflictError();
       }
-      await createBackup(this.home(), target.path, current);
+      const backup = await createBackup(this.home(), target.path, current);
+      if (backup.backupPath === null) {
+        throw new Error(vscode.l10n.t("记忆文件备份失败，已中止写入：{0}", backup.error ?? "未知错误"));
+      }
       await writeAtomic(target.path, content);
       target.exists = true;
       const file = await this.buildFileUi(target);
@@ -1158,6 +1161,57 @@ export class MemoryService {
     }
   }
 
+  /**
+   * Single write path for the managed knowledge block. Enumerates every
+   * exists && editable project memory file the CLI loads (primary, ancestor
+   * additional and recursive hierarchy — trap #30), applies the import change
+   * idempotently, writes atomically and returns what changed. Callers keep
+   * ownership of toasts / manifest sync so write timing stays unchanged.
+   */
+  private async applyKnowledgeBlockToAllMemoryFiles(
+    root: string,
+    operation: KnowledgeBlockOperation,
+  ): Promise<KnowledgeBlockWriteResult> {
+    const memoryFiles = await this.projectMemoryFiles(root);
+    if (operation.kind === "ensure") {
+      for (const memoryFile of memoryFiles) {
+        const content = (await readIfExists(memoryFile)) ?? "";
+        const imports = new Set(
+          readManagedKnowledgeImports(content).map((imp) => this.normalizeImport(imp)),
+        );
+        if (this.knowledgeImportMatches(memoryFile, operation.docPath, root, imports)) {
+          return { changedPaths: [] };
+        }
+      }
+      const memoryFile = await this.memoryFileForKnowledge(root);
+      const current = (await readIfExists(memoryFile)) ?? "";
+      const imports = readManagedKnowledgeImports(current);
+      const target = this.importPathFor(memoryFile, operation.docPath);
+      if (!imports.some((imp) => this.normalizeImport(imp) === this.normalizeImport(target))) {
+        imports.push(target);
+      }
+      await writeAtomic(memoryFile, setManagedKnowledgeBlock(current, imports));
+      return { changedPaths: [memoryFile] };
+    }
+    const changedPaths: string[] = [];
+    for (const memoryFile of memoryFiles) {
+      const current = (await readIfExists(memoryFile)) ?? "";
+      const target = this.normalizeImport(this.importPathFor(memoryFile, operation.docPath));
+      const imports = readManagedKnowledgeImports(current);
+      const isRootMemory = this.pathKey(path.dirname(memoryFile)) === this.pathKey(root);
+      const workspaceRelative = this.normalizeImport(path.relative(root, operation.docPath));
+      const next = imports.filter((imp) => {
+        const normalized = this.normalizeImport(imp);
+        return normalized !== target && !(isRootMemory && normalized === workspaceRelative);
+      });
+      if (next.length !== imports.length) {
+        await writeAtomic(memoryFile, setManagedKnowledgeBlock(current, next));
+        changedPaths.push(memoryFile);
+      }
+    }
+    return { changedPaths };
+  }
+
   async setKnowledgeInjection(docPath: string, injected: boolean): Promise<void> {
     const root = this.projectRoot();
     if (!root) {
@@ -1186,53 +1240,15 @@ export class MemoryService {
     }
     await this.enqueue(async () => {
       try {
-        const memoryFiles = await this.projectMemoryFiles(root);
-        const changedPaths: string[] = [];
-        if (injected) {
-          for (const memoryFile of memoryFiles) {
-            const content = (await readIfExists(memoryFile)) ?? "";
-            const imports = new Set(
-              readManagedKnowledgeImports(content).map((imp) => this.normalizeImport(imp)),
-            );
-            if (this.knowledgeImportMatches(memoryFile, resolved, root, imports)) {
-              await this.sendState();
-              return;
-            }
-          }
-          const memoryFile = await this.memoryFileForKnowledge(root);
-          const current = (await readIfExists(memoryFile)) ?? "";
-          const target = this.importPathFor(memoryFile, resolved);
-          const imports = readManagedKnowledgeImports(current);
-          if (!imports.some((imp) => this.normalizeImport(imp) === this.normalizeImport(target))) {
-            imports.push(target);
-          }
-          await writeAtomic(memoryFile, setManagedKnowledgeBlock(current, imports));
-          changedPaths.push(memoryFile);
-        } else {
-          let changed = false;
-          for (const memoryFile of memoryFiles) {
-            const current = (await readIfExists(memoryFile)) ?? "";
-            const target = this.normalizeImport(this.importPathFor(memoryFile, resolved));
-            const imports = readManagedKnowledgeImports(current);
-            const isRootMemory = this.pathKey(path.dirname(memoryFile)) === this.pathKey(root);
-            const workspaceRelative = this.normalizeImport(path.relative(root, resolved));
-            const next = imports.filter((imp) => {
-              const normalized = this.normalizeImport(imp);
-              return (
-                normalized !== target &&
-                !(isRootMemory && normalized === workspaceRelative)
-              );
-            });
-            if (next.length !== imports.length) {
-              await writeAtomic(memoryFile, setManagedKnowledgeBlock(current, next));
-              changedPaths.push(memoryFile);
-              changed = true;
-            }
-          }
-          if (!changed) {
-            await this.sendState();
-            return;
-          }
+        const { changedPaths } = await this.applyKnowledgeBlockToAllMemoryFiles(
+          root,
+          injected
+            ? { kind: "ensure", docPath: resolved }
+            : { kind: "remove", docPath: resolved },
+        );
+        if (changedPaths.length === 0) {
+          await this.sendState();
+          return;
         }
         await this.syncManifestSources(root, changedPaths);
         this.invalidateDiscovery();
@@ -1342,23 +1358,11 @@ export class MemoryService {
 
   /** Returns the memory file it wrote, or null when the import already exists. */
   private async ensureKnowledgeImport(root: string, docPath: string): Promise<string | null> {
-    const existingFiles = await this.projectMemoryFiles(root);
-    for (const memoryFile of existingFiles) {
-      const content = (await readIfExists(memoryFile)) ?? "";
-      const imports = new Set(
-        readManagedKnowledgeImports(content).map((imp) => this.normalizeImport(imp)),
-      );
-      if (this.knowledgeImportMatches(memoryFile, docPath, root, imports)) return null;
-    }
-    const memoryFile = await this.memoryFileForKnowledge(root);
-    const current = (await readIfExists(memoryFile)) ?? "";
-    const imports = readManagedKnowledgeImports(current);
-    const target = this.importPathFor(memoryFile, docPath);
-    if (!imports.some((imp) => this.normalizeImport(imp) === this.normalizeImport(target))) {
-      imports.push(target);
-    }
-    await writeAtomic(memoryFile, setManagedKnowledgeBlock(current, imports));
-    return memoryFile;
+    const { changedPaths } = await this.applyKnowledgeBlockToAllMemoryFiles(root, {
+      kind: "ensure",
+      docPath,
+    });
+    return changedPaths[0] ?? null;
   }
 
   /** Keep the manifest's source fingerprints in sync after our own writes to

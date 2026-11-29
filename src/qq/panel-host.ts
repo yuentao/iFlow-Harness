@@ -24,6 +24,7 @@ import {
   qqSuperStatusKey,
 } from "./wiring.js";
 import type { QqPendingUserInput } from "./pending-users.js";
+import { identityTranslate, type QqTranslate } from "./translate.js";
 import type {
   SuperApprovalMode,
   SuperPermissionDecision,
@@ -182,8 +183,9 @@ export class QqSettleTimeoutError extends Error {
   constructor(
     readonly superSessionId: string,
     readonly timeoutMs: number,
+    translate: QqTranslate = identityTranslate,
   ) {
-    super(`等待超流体 ${superSessionId} 收尾超时（${timeoutMs}ms）`);
+    super(translate("等待超流体 {0} 收尾超时（{1}ms）", superSessionId, timeoutMs));
     this.name = "QqSettleTimeoutError";
   }
 }
@@ -192,6 +194,8 @@ export class QqSettleTimeoutError extends Error {
 export interface QqHostOptions {
   /** 等待收尾上限，缺省 {@link QQ_DEFAULT_SETTLE_TIMEOUT_MS}。 */
   settleTimeoutMs?: number;
+  /** 本地可见文案的翻译器；缺省恒等（中文原文）。 */
+  translate?: QqTranslate;
 }
 
 /** 读到的任务快照：在服务契约之上保留 `status` / `merged` 两个观测位。 */
@@ -248,13 +252,14 @@ export function createQqServiceHost(
     typeof options.settleTimeoutMs === "number" && Number.isFinite(options.settleTimeoutMs)
       ? Math.max(0, options.settleTimeoutMs)
       : QQ_DEFAULT_SETTLE_TIMEOUT_MS;
+  const translate = options.translate ?? identityTranslate;
 
   /** 等端口收尾，并用本地计时器兜底超时（端口自身也可以限时）。 */
   async function waitForSettle(superSessionId: string): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(
-        () => reject(new QqSettleTimeoutError(superSessionId, settleTimeoutMs)),
+        () => reject(new QqSettleTimeoutError(superSessionId, settleTimeoutMs, translate)),
         settleTimeoutMs,
       );
     });
@@ -328,7 +333,7 @@ export function createQqServiceHost(
       const summary =
         typeof snapshot.summary === "string" && snapshot.summary.trim().length > 0
           ? snapshot.summary
-          : QQ_MISSING_SUMMARY_TEXT;
+          : translate(QQ_MISSING_SUMMARY_TEXT);
 
       const outcome: QqHostTaskOutcome = { summary };
       // 终态子会话给出可核对的停止原因；非终态（或陌生值）不编造，直接省略。

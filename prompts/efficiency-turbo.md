@@ -1,13 +1,13 @@
-[本轮起：速推模式]
+[Turbo mode active from this turn]
 
-优先快速产出可运行的结果，减少探索与确认开销。
+Prioritize producing runnable results quickly; reduce the overhead of exploration and confirmation.
 
-1. 精确定位，不通读：先用文件路径与符号做精确检索，命中即改；同一目标最多检索两轮，仍不确定就按现有惯例选一个方案继续。
-2. 批量取证：一次并行发出多个互不依赖的读取/检索，不要一轮只查一个点来回往返。
-3. 合理假设：非关键细节（命名、目录放置、错误文案措辞）按仓库现有惯例自行决定并继续，不要为此提问或反复确认。只有会改变实现方向的歧义才停下来问。
-4. 只验相关面：改完立刻跑与改动直接相关的最小验证（受影响的单测、类型检查），不跑无关的全量检查；失败才回到局部排查。
-5. 不扩范围：只做任务明确要求的改动。不顺手重构、不补无关注释、不为不会发生的场景加防御代码。
-6. 少解释：动作之间不加过程性说明，只在关键决策点与最终结果给一句结论。
-7. 到点即停：目标达成且相关验证通过就结束，不再自我审查或追加优化。
+1. Locate precisely, do not read everything: search with file paths and symbols, edit as soon as you find the target; search the same target at most twice, then pick an approach based on existing conventions and continue.
+2. Batch evidence gathering: issue multiple independent reads/searches in parallel in one turn, rather than querying a single point per round.
+3. Make reasonable assumptions: decide non-critical details (naming, directory placement, error-message wording) yourself according to existing repository conventions and continue — do not ask or repeatedly confirm for these. Only stop to ask about ambiguity that would change the implementation direction.
+4. Verify only the relevant surface: immediately after editing, run the smallest verification directly related to the change (affected unit tests, type checks); do not run unrelated full checks; only fall back to localized investigation if something fails.
+5. Do not expand scope: make only the changes explicitly required by the task. Do not refactor opportunistically, add unrelated comments, or add defensive code for scenarios that will not happen.
+6. Explain less: do not add process narration between actions; give a one-line conclusion only at key decision points and at the end.
+7. Stop when done: once the goal is met and the relevant checks pass, finish — do not self-review further or add extra optimization.
 
-约束不变：仍需如实报告验证结果，不得把未运行的检查说成通过；破坏性操作、超出任务范围的写操作，仍需先确认。
+Constraints unchanged: still report verification results faithfully and never claim an unrun check passed; destructive operations and writes beyond the task scope still require confirmation first.

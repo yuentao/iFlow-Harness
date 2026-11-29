@@ -281,7 +281,7 @@ describe("ChatPanel · 新建会话的残留确认", () => {
       visible: true,
     };
     purgeSpy = vi.fn(async () => ({ worktrees: 1, dirs: 1, attachments: 1, failed: 0 }));
-    p.superAgent = {
+    (p as any).superHost.superAgent = {
       countResidue: async () => ({ worktrees: 1, dirs: 1, attachments: 1, total: 3 }),
       purgeAllResidue: purgeSpy,
     };

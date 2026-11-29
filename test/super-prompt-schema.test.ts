@@ -39,9 +39,9 @@ const FENCE = "```";
  * 就会出现「模板里是一套、shared 层按另一套解析」的静默错配。
  */
 const DEPENDENCY_EXAMPLE =
-  '{"tasks":[{"title":"实现数据层","task":"按任务书实现数据层"},{"title":"实现接口层","task":"依赖数据层，实现接口层","dependsOn":["实现数据层"]}]}';
+  '{"tasks":[{"title":"implement-data-layer","task":"Implement the data layer"},{"title":"implement-api-layer","task":"Implement the API layer, depending on the data layer","dependsOn":["implement-data-layer"]}]}';
 const BATCH_EXAMPLE =
-  '{"tasks":[{"title":"实现 A","task":"第一批任务"},{"title":"实现 B","task":"第二批任务","batch":2}]}';
+  '{"tasks":[{"title":"task-1","task":"First batch of tasks"},{"title":"task-2","task":"Second batch of tasks","batch":2}]}';
 
 /** 任务书模板允许存在的占位符（与宿主 `buildTaskPrompt` 的渲染清单同源）。 */
 const TASK_TEMPLATE_PLACEHOLDERS = [
@@ -105,7 +105,7 @@ describe("super agent · 委派提示词模板（依赖 / 批次表达）", () =
     const dependency = JSON.parse(DEPENDENCY_EXAMPLE) as {
       tasks: Array<{ title: string; dependsOn?: string[] }>;
     };
-    expect(dependency.tasks[1]?.dependsOn).toEqual(["实现数据层"]);
+    expect(dependency.tasks[1]?.dependsOn).toEqual(["implement-data-layer"]);
     // 批次模式：batch 从 1 基开始，不写即第一批。
     const batch = JSON.parse(BATCH_EXAMPLE) as { tasks: Array<{ title: string; batch?: number }> };
     expect(batch.tasks[0]?.batch).toBeUndefined();
@@ -141,7 +141,7 @@ describe("super agent · 委派提示词模板（依赖 / 批次表达）", () =
     expect(dependencyPayload.ok).toBe(true);
     if (dependencyPayload.ok) {
       // 依赖标识按 id 优先、其次 title 解析；示例没有 id，故保留 title。
-      expect(dependencyPayload.tasks[1]?.dependsOn).toEqual(["实现数据层"]);
+      expect(dependencyPayload.tasks[1]?.dependsOn).toEqual(["implement-data-layer"]);
       // 没有声明依赖的任务不带 dependsOn 字段。
       expect(dependencyPayload.tasks[0]?.dependsOn).toBeUndefined();
     }

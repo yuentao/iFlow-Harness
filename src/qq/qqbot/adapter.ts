@@ -38,6 +38,7 @@
  */
 
 import { readFile as nodeReadFile } from "node:fs/promises";
+import { identityTranslate, type QqTranslate } from "../translate.js";
 import type { ChannelAdapter, ChannelHealth, InboundMessage, OutboundMessage, SendResult } from "../adapter/types.js";
 import {
   buildAccessTokenRequest,
@@ -139,6 +140,8 @@ export interface QqBotAdapterDeps {
   uploadConfig?: QqBotUploadConfig;
   /** 富媒体消息体 msg_type / file_info 字段配置；缺省用 protocol.ts 占位常量。 */
   richMediaBodyConfig?: QqBotRichMediaBodyConfig;
+  /** health().detail（本地面板状态）文案的翻译器；缺省恒等（中文原文）。 */
+  translate?: QqTranslate;
 }
 
 /** 过期前 5 分钟刷新：避免请求打到临界点被拒。 */
@@ -314,6 +317,8 @@ export class QqBotAdapter implements ChannelAdapter {
   private readonly readFileBytes: (filePath: string) => Promise<Buffer>;
   private readonly uploadConfig: QqBotUploadConfig;
   private readonly richMediaBodyConfig: QqBotRichMediaBodyConfig;
+  /** health().detail 本地面板文案的翻译器；缺省恒等。 */
+  private readonly translate: QqTranslate;
 
   private token: string | undefined;
   private tokenExpiresAt = 0;
@@ -474,6 +479,7 @@ export class QqBotAdapter implements ChannelAdapter {
     this.readFileBytes = deps.readFileBytes ?? nodeReadFile;
     this.uploadConfig = deps.uploadConfig ?? {};
     this.richMediaBodyConfig = deps.richMediaBodyConfig ?? {};
+    this.translate = deps.translate ?? identityTranslate;
     this.reconnectBaseDelayMs =
       typeof deps.reconnectBaseDelayMs === "number" && deps.reconnectBaseDelayMs > 0
         ? deps.reconnectBaseDelayMs
@@ -571,7 +577,10 @@ export class QqBotAdapter implements ChannelAdapter {
         const detail = describeAccessTokenFailure(raw);
         throw new Error(
           this.redact(
-            `QQBot: getAppAccessToken 未返回 access_token${detail ? `（${detail}）` : ""}`,
+            this.translate(
+              "QQBot: getAppAccessToken 未返回 access_token{0}",
+              detail ? `（${detail}）` : "",
+            ),
           ),
         );
       }
@@ -663,7 +672,7 @@ export class QqBotAdapter implements ChannelAdapter {
     socket.onClose?.((error) => {
       if (epoch !== this.socketEpoch) return;
       this.handleDisconnect(
-        error ? `连接断开：${errorText(error)}` : "连接已断开",
+        error ? this.translate("连接断开：{0}", errorText(error)) : this.translate("连接已断开"),
         "connection",
       );
     });
@@ -749,7 +758,7 @@ export class QqBotAdapter implements ChannelAdapter {
         try {
           this.socket?.send({ op: QQBOT_OP.HEARTBEAT, d: this.lastSequence });
         } catch (error) {
-          this.handleDisconnect(`心跳发送失败：${errorText(error)}`, "connection");
+          this.handleDisconnect(this.translate("心跳发送失败：{0}", errorText(error)), "connection");
         }
         break;
       case QQBOT_OP.HEARTBEAT_ACK: {
@@ -777,7 +786,7 @@ export class QqBotAdapter implements ChannelAdapter {
       case QQBOT_OP.RECONNECT:
         // 服务端明确要求重连：立即断开并重连，不等底层 close 或心跳看门狗
         // （最坏约两个心跳周期），否则半开连接期间的消息会静默丢失。
-        this.handleDisconnect("服务端要求重连（op=7）", "connection");
+        this.handleDisconnect(this.translate("服务端要求重连（op=7）"), "connection");
         break;
       case QQBOT_OP.INVALID_SESSION: {
         // op=9：会话已被平台判死。不可恢复时立即作废会话与序号，使下一轮重连
@@ -795,13 +804,15 @@ export class QqBotAdapter implements ChannelAdapter {
           this.lastSequence = null;
           this.lastSequenceSessionId = undefined;
           if (hadSession) {
-            this.missedWindowNotice = "断线区间可能丢消息（会话已失效，无法 resume）";
+            this.missedWindowNotice = this.translate(
+              "断线区间可能丢消息（会话已失效，无法 resume）",
+            );
           }
         }
         this.handleDisconnect(
           resumable
-            ? "会话失效（op=9，平台允许 resume，立即重连）"
-            : "会话已失效（op=9 invalid session，立即重连）",
+            ? this.translate("会话失效（op=9，平台允许 resume，立即重连）")
+            : this.translate("会话已失效（op=9 invalid session，立即重连）"),
           "connection",
         );
         break;
@@ -848,7 +859,7 @@ export class QqBotAdapter implements ChannelAdapter {
       this.resumeFailures = 0;
       this.sendIdentify();
     } catch (error) {
-      this.handleDisconnect(`鉴权帧发送失败：${errorText(error)}`, "connection");
+      this.handleDisconnect(this.translate("鉴权帧发送失败：{0}", errorText(error)), "connection");
     }
   }
 
@@ -892,7 +903,7 @@ export class QqBotAdapter implements ChannelAdapter {
     if (this.handshake === "resume") {
       this.missedWindowNotice = undefined;
     } else if (this.disconnectedSinceReady) {
-      this.missedWindowNotice = "断线区间可能丢消息（未使用 resume 恢复旧会话）";
+      this.missedWindowNotice = this.translate("断线区间可能丢消息（未使用 resume 恢复旧会话）");
     }
     this.disconnectedSinceReady = false;
     this.reconnectAttempts = 0;
@@ -933,7 +944,7 @@ export class QqBotAdapter implements ChannelAdapter {
     if (!this.socket || this.closing) return;
     if (this.awaitingHeartbeatAcks >= this.heartbeatMaxMissedAcks) {
       this.handleDisconnect(
-        `心跳 ACK 超时（${this.heartbeatIntervalMs}ms × ${this.heartbeatMaxMissedAcks}）`,
+        this.translate("心跳 ACK 超时（{0}ms × {1}）", this.heartbeatIntervalMs, this.heartbeatMaxMissedAcks),
         "connection",
       );
       return;
@@ -943,7 +954,7 @@ export class QqBotAdapter implements ChannelAdapter {
     } catch (error) {
       // 关键修复：旧实现的 send 抛错会打断 setInterval 回调，此后心跳与 ACK
       // 检测都不再运行，连接「看着活着实际已死」且永不重连。
-      this.handleDisconnect(`心跳发送失败：${errorText(error)}`, "connection");
+      this.handleDisconnect(this.translate("心跳发送失败：{0}", errorText(error)), "connection");
     }
   }
 
@@ -974,7 +985,11 @@ export class QqBotAdapter implements ChannelAdapter {
       // resumeFailures，达到上限立即回退 Identify（不必等下一次重连）。
       const wasResume = this.handshake === "resume";
       this.handleDisconnect(
-        `握手超时（${timeoutMs}ms 内未收到 READY${wasResume ? "，resume 无响应" : ""}）`,
+        this.translate(
+          "握手超时（{0}ms 内未收到 READY{1}）",
+          timeoutMs,
+          wasResume ? "，resume 无响应" : "",
+        ),
         "connection",
       );
     }, timeoutMs);
@@ -1032,7 +1047,9 @@ export class QqBotAdapter implements ChannelAdapter {
         this.resumeGatewayUrl = undefined;
         this.lastSequence = null;
         this.lastSequenceSessionId = undefined;
-        this.missedWindowNotice = "断线区间可能丢消息（resume 多次失败，已改为新建会话）";
+        this.missedWindowNotice = this.translate(
+          "断线区间可能丢消息（resume 多次失败，已改为新建会话）",
+        );
         this.resumeFailures = 0;
       }
     }
@@ -1073,7 +1090,7 @@ export class QqBotAdapter implements ChannelAdapter {
       // 即时完成（不再在退避 timer 里等 reconnectAttempts 上限），避免每次
       // resume 握手超时 + 指数退避叠加成分钟级恢复。
       void this.openSocket().catch((error: unknown) => {
-        const reason = `重连失败：${errorText(error)}`;
+        const reason = this.translate("重连失败：{0}", errorText(error));
         // 不在这里推进 consecutiveFailures：断线时 handleDisconnect 已记过一次，
         // 二次累加会让单次故障跳两级退避。这里只让重连尝试继续（attempts 由
         // 下一次 scheduleReconnect 自增），并保留可观测错误。
@@ -1090,7 +1107,9 @@ export class QqBotAdapter implements ChannelAdapter {
             this.resumeGatewayUrl = undefined;
             this.lastSequence = null;
             this.lastSequenceSessionId = undefined;
-            this.missedWindowNotice = "断线区间可能丢消息（resume 多次失败，已改为新建会话）";
+            this.missedWindowNotice = this.translate(
+              "断线区间可能丢消息（resume 多次失败，已改为新建会话）",
+            );
             this.resumeFailures = 0;
           }
         }
@@ -1171,7 +1190,7 @@ export class QqBotAdapter implements ChannelAdapter {
             : status === undefined
               ? true
               : !isPermanentHttpStatus(status);
-        this.noteError("send", `富媒体上传失败：${text}`);
+        this.noteError("send", this.translate("富媒体上传失败：{0}", text));
         this.lastSendRejection = this.redact(text);
         return { ok: false, error: text, retryable };
       }
@@ -1205,7 +1224,7 @@ export class QqBotAdapter implements ChannelAdapter {
       // HTTP 200 不等于发送成功：平台可能用 `code`/`errcode` 承载拒绝。
       const failure = businessError(raw);
       if (failure) {
-        const error = `QQBot: 业务错误 ${failure.code}（${failure.message}）`;
+        const error = this.translate("QQBot: 业务错误 {0}（{1}）", failure.code, failure.message);
         // 发送失败也属于「最近错误」：health().detail 必须能看出发不出去。
         this.noteError("send", error);
         // 另外留一份「最近被平台拒绝的原因」：它带业务错误码（如 40054
@@ -1237,7 +1256,7 @@ export class QqBotAdapter implements ChannelAdapter {
       const status = errorStatus(error);
       const retryable = status === undefined ? true : !isPermanentHttpStatus(status);
       const text = errorText(error);
-      this.noteError("send", `发送失败：${text}`);
+      this.noteError("send", this.translate("发送失败：{0}", text));
       // 同上：被拒原因留着（含 HTTP 状态码的拒绝文案），成功后也不清除。
       this.lastSendRejection = this.redact(text);
       // 网络/服务端异常交给上层重试；错误文本不含凭据。
@@ -1268,11 +1287,15 @@ export class QqBotAdapter implements ChannelAdapter {
     const failure = businessError(raw);
     if (failure) {
       throw new QqBotUploadPermanentError(
-        `QQBot: 富媒体上传业务错误 ${failure.code}（${failure.message}）`,
+        this.translate("QQBot: 富媒体上传业务错误 {0}（{1}）", failure.code, failure.message),
       );
     }
     const fileInfo = parseUploadResponse(raw);
-    if (!fileInfo) throw new QqBotUploadPermanentError("QQBot: 富媒体上传响应缺少 file_info");
+    if (!fileInfo) {
+      throw new QqBotUploadPermanentError(
+        this.translate("QQBot: 富媒体上传响应缺少 file_info"),
+      );
+    }
     return { fileInfo, kind: contentType.startsWith("image/") ? "image" : "file" };
   }
 
@@ -1325,22 +1348,22 @@ export class QqBotAdapter implements ChannelAdapter {
     // 件事 —— 主动消息额度用尽（40054）/ 被动回复过期 / 频率限制这些信息，
     // 即便被另一条通道救回来也不该被抹掉，否则用户与运维都看不出额度见底。
     if (this.lastSendRejection) {
-      parts.push(`最近发送被拒：${this.lastSendRejection}`);
+      parts.push(this.translate("最近发送被拒：{0}", this.lastSendRejection));
     }
     // 判死原因单独带标签（可能与 lastError 同一句，成对出现也无害）。
     const deathReason = this.lastDeathReason ? this.redact(this.lastDeathReason) : undefined;
     if (deathReason) {
-      parts.push(`最近断线原因：${deathReason}`);
+      parts.push(this.translate("最近断线原因：{0}", deathReason));
     }
     if (this.consecutiveFailures > 0) {
-      parts.push(`连续失败 ${this.consecutiveFailures} 次`);
+      parts.push(this.translate("连续失败 {0} 次", this.consecutiveFailures));
     }
     if (this.missedWindowNotice) parts.push(this.missedWindowNotice);
     if (this.droppedInbound > 0) {
-      parts.push(`已丢弃 ${this.droppedInbound} 条缺 msgId 的入站事件`);
+      parts.push(this.translate("已丢弃 {0} 条缺 msgId 的入站事件", this.droppedInbound));
     }
     if (this.duplicateInbound > 0) {
-      parts.push(`已丢弃 ${this.duplicateInbound} 条重复入站事件`);
+      parts.push(this.translate("已丢弃 {0} 条重复入站事件", this.duplicateInbound));
     }
     return {
       connected: this.connected,

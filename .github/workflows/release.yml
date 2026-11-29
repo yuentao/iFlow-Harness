@@ -9,6 +9,12 @@ on:
     branches: [release]
   workflow_dispatch:
 
+# Serialize releases per ref. Do NOT cancel in-progress runs: an interrupted
+# publish can leave a released tag in an inconsistent state.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   # `gh release create/edit/upload` below needs write access; keep `contents:
   # write` (the official OIDC sample uses `contents: read`, which would break
@@ -19,7 +25,11 @@ permissions:
 
 jobs:
   release:
+    # A push to release always publishes; manual dispatch is restricted to the
+    # release branch so an accidental run from another branch cannot publish.
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -139,3 +149,4 @@ jobs:
       # trusted publishing; --packagePath reuses it instead of repackaging.
       - name: Publish to VS Code Marketplace (OIDC trusted publishing)
         run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "iflow-harness-${{ steps.changelog.outputs.version }}.vsix"
+

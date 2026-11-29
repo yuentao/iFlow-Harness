@@ -158,7 +158,7 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
     calls = [];
     notices = [];
     manager = makeManager([child()]);
-    p.superAgent = manager;
+    (p as any).superHost.superAgent = manager;
     p.ensureClient = async () => ({});
     p.promptWithRetry = vi.fn(
       (_c: unknown, _s: string, prompt: Array<{ type: string; text?: string }>) =>
@@ -246,7 +246,7 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
     const done = child({ status: "completed", summary: "登录跳转已修好" });
     manager.list = () => [done];
     // 汇报已备好、还没投出去（主会话此刻不空闲）。
-    p.pendingSuperReportPrompts = [{ mainSessionId: "sw-session", text: "【汇报】修好登录跳转" }];
+    (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "sw-session", text: "【汇报】修好登录跳转" }];
     p.store.replaceState({ ...p.store.getState(), status: "idle" });
     p.refreshSuperWaitHeartbeat();
     expect(p.store.getState().superWaiting).toBe(true);
@@ -318,7 +318,7 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
     expect(calls).toHaveLength(1);
 
     // 期间有两条子会话汇报备好、排在队列里等主会话空闲。
-    p.pendingSuperReportPrompts = [
+    (p as any).superHost.pendingSuperReportPrompts = [
       { mainSessionId: "sw-session", text: "【汇报】超流体 A 完成" },
       { mainSessionId: "sw-session", text: "【汇报】超流体 B 完成" },
     ];
@@ -368,7 +368,7 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
   it("停止的正是汇报回合本身：drain 循环不会立刻接上下一条汇报", async () => {
     const done = child({ status: "completed", summary: "登录跳转已修好" });
     manager.list = () => [done];
-    p.pendingSuperReportPrompts = [
+    (p as any).superHost.pendingSuperReportPrompts = [
       { mainSessionId: "sw-session", text: "【汇报】超流体 A 完成" },
       { mainSessionId: "sw-session", text: "【汇报】超流体 B 完成" },
     ];
@@ -503,11 +503,11 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
     });
 
     it("syncSuperWaitingState 把 held/pendingCount 与 waiting 同源写进 store", () => {
-      p.pendingSuperReportPrompts = [
+      (p as any).superHost.pendingSuperReportPrompts = [
         { mainSessionId: "sw-session", text: "A" },
         { mainSessionId: "other", text: "B" },
       ];
-      p.autoTurnsStoppedFor = "sw-session";
+      (p as any).superHost.autoTurnsStoppedFor = "sw-session";
       manager.list = () => [child({ status: "completed" })];
       p.syncSuperWaitingState();
 
@@ -529,8 +529,8 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
         dismissed.push(id);
       }) as PanelInternals["store"]["dismissToast"]);
 
-      p.pendingSuperReportPrompts = [{ mainSessionId: "sw-session", text: "【汇报】A 完成" }];
-      p.autoTurnsStoppedFor = "sw-session";
+      (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "sw-session", text: "【汇报】A 完成" }];
+      (p as any).superHost.autoTurnsStoppedFor = "sw-session";
       p.announceDeferredAutoTurns();
 
       const deferred = sent.find((s) => s.message.includes("已停止"));
@@ -560,8 +560,8 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
 
       const done = child({ status: "completed", summary: "A 完成" });
       manager.list = () => [done];
-      p.pendingSuperReportPrompts = [{ mainSessionId: "sw-session", text: "【汇报】A 完成" }];
-      p.autoTurnsStoppedFor = "sw-session";
+      (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "sw-session", text: "【汇报】A 完成" }];
+      (p as any).superHost.autoTurnsStoppedFor = "sw-session";
       p.announceDeferredAutoTurns();
 
       p.handleToastAction("resume-super-turns", 77);
@@ -600,8 +600,8 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
 
       const done = child({ status: "completed", summary: "A 完成" });
       manager.list = () => [done];
-      p.pendingSuperReportPrompts = [{ mainSessionId: "sw-session", text: "【汇报】A 完成" }];
-      p.autoTurnsStoppedFor = "sw-session";
+      (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "sw-session", text: "【汇报】A 完成" }];
+      (p as any).superHost.autoTurnsStoppedFor = "sw-session";
 
       const before = p.store.getState().sessionId;
       await p.handleWebviewMessage({ type: "newSession" });
@@ -609,8 +609,8 @@ describe("ChatPanel 等待超流体汇报期间的状态", () => {
       expect(p.store.getState().sessionId).not.toBe(before);
 
       // 真在等（没按停止）时依旧拒绝：会话不会被换掉。
-      p.autoTurnsStoppedFor = null;
-      p.pendingSuperReportPrompts = [{ mainSessionId: "sw-new-session", text: "【汇报】B 完成" }];
+      (p as any).superHost.autoTurnsStoppedFor = null;
+      (p as any).superHost.pendingSuperReportPrompts = [{ mainSessionId: "sw-new-session", text: "【汇报】B 完成" }];
       await p.handleWebviewMessage({ type: "newSession" });
       expect(p.store.getState().sessionId).toBe("sw-new-session");
       expect(client.newSession).toHaveBeenCalledTimes(1);

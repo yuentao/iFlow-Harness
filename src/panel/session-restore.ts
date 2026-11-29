@@ -46,6 +46,13 @@ import {
   newSessionState,
   reassignBlockIds,
 } from "../../shared/session-state.js";
+import {
+  createRestoreMachine,
+  step as stepRestoreMachine,
+  type RestoreEvent,
+  type RestoreMachineState,
+  type RestoreStep,
+} from "../../shared/restore-machine.js";
 import { CheckpointManager } from "./checkpoints.js";
 import type { SessionPersistenceService } from "./session-persistence.js";
 import {
@@ -169,7 +176,15 @@ export interface SessionRestoreDeps {
   applyThinkLevel(client: AcpClient, sessionId: string, level: SessionState["thinkLevel"]): Promise<void>;
   cleanupEmptySession(sessionId: string | null): Promise<void>;
   recordSession(sessionId: string, label: string | null, roots?: readonly string[] | null): Promise<void>;
-  persistActiveTranscript(force?: boolean): void;
+  /** H4: awaited so a failed seed write can be observed (never a void toast). */
+  persistActiveTranscript(force?: boolean): Promise<void>;
+  /** H4: a transcript write failed in this process — prune must keep it. */
+  hadTranscriptWriteFailure(sessionId: string): boolean;
+  /**
+   * H4: ids restored in this process with their restore timestamp. The
+   * service mutates it on a successful restore; prune applies a TTL + cap.
+   */
+  getRecentlyRestoredIds(): Map<string, number>;
   restoreSuperSessions(sessionId: string): Promise<void>;
   postSound(kind: "done" | "error" | "child"): void;
   superStoreDir(): string;
@@ -259,6 +274,10 @@ export class SessionRestoreService {
     const outgoingId = this.deps.getState().activeSessionId ?? this.deps.getState().sessionId;
     const tRestore = Date.now();
     this.deps.log.info(`restoring session ${sessionId} …`);
+    // The restore chain below is driven by the pure machine. It only decides
+    // the phase and the abort verdict at CP1–CP4; every side effect keeps its
+    // original order and timing (including the store writes after CP4).
+    let machine = stepRestoreMachine(createRestoreMachine(), { type: "RESTORE_REQUEST" }).state;
     this.deps.setRestoring(true);
     this.deps.setRestoringSessionId(sessionId);
     this.deps.setReplayTitle(null);
@@ -305,6 +324,7 @@ export class SessionRestoreService {
       // internally, only ~50ms of the ~1.5s overlap. The serial order stays:
       // no measurable win, and the probe's meta/modes ordering stays obvious.
       this.deps.setContextReportBaseline(Date.now());
+      machine = stepRestoreMachine(machine, { type: "PREPARE_DONE" }).state;
       const tProbe = Date.now();
       const probe = await client.newSession({
         cwd: workspaceRoot,
@@ -312,8 +332,14 @@ export class SessionRestoreService {
         settings: this.deps.getMainSessionSettings(restoreAddDirs),
       });
       this.deps.log.info(`restore: probe session/new ok in ${Date.now() - tProbe}ms`);
-      // Abort checkpoint 1 — nothing has been written to the store yet.
-      if (this.abortRestoreIfRequested(sessionId, outgoingId)) return false;
+      // Abort checkpoint 1 — the probe finished; no transcript/store commit yet.
+      if (this.disposedAtCheckpoint(1)) return false;
+      const cp1 = this.machineCheckpoint(machine, { type: "PROBE_OK" });
+      machine = cp1.state;
+      if (cp1.next === "abandon") {
+        this.abandonRestore(sessionId, outgoingId);
+        return false;
+      }
       const probeMeta: NewSessionMeta | undefined = probe._meta;
       const tLoad = Date.now();
       const session = await client.loadSession({
@@ -323,8 +349,14 @@ export class SessionRestoreService {
         settings: this.deps.getMainSessionSettings(restoreAddDirs),
       });
       this.deps.log.info(`restore: session/load ok in ${Date.now() - tLoad}ms`);
-      // Abort checkpoint 2 — still nothing written to the store.
-      if (this.abortRestoreIfRequested(sessionId, outgoingId)) return false;
+      // Abort checkpoint 2 — session/load done, transcript not rebuilt yet.
+      if (this.disposedAtCheckpoint(2)) return false;
+      const cp2 = this.machineCheckpoint(machine, { type: "LOAD_OK" });
+      machine = cp2.state;
+      if (cp2.next === "abandon") {
+        this.abandonRestore(sessionId, outgoingId);
+        return false;
+      }
       const meta: NewSessionMeta | undefined = probeMeta ?? session._meta;
       const modes = session.modes ?? probe.modes;
       endReplay(this.deps.getState());
@@ -334,8 +366,14 @@ export class SessionRestoreService {
       const tTranscript = Date.now();
       const restored = await this.deps.loadPersistedTranscript(loadedId);
       this.deps.log.info(`restore: transcript loaded in ${Date.now() - tTranscript}ms (${restored.blocks.length} blocks)`);
-      // Abort checkpoint 3 — the transcript is rebuilt but not yet written.
-      if (this.abortRestoreIfRequested(sessionId, outgoingId)) return false;
+      // Abort checkpoint 3 — transcript rebuilt, checkpoint index not loaded.
+      if (this.disposedAtCheckpoint(3)) return false;
+      const cp3 = this.machineCheckpoint(machine, { type: "TRANSCRIPT_OK" });
+      machine = cp3.state;
+      if (cp3.next === "abandon") {
+        this.abandonRestore(sessionId, outgoingId);
+        return false;
+      }
       if (restored.blocks.length === 0) {
         restored.blocks.push({
           kind: "text",
@@ -356,11 +394,17 @@ export class SessionRestoreService {
       const tCheckpoint = Date.now();
       await this.deps.loadCheckpointIndex(loadedId);
       this.deps.log.info(`restore: checkpoint index loaded in ${Date.now() - tCheckpoint}ms`);
-      // Abort checkpoint 4 — the LAST await before the first store write
-      // (sessionStarted / replaceTranscript). Beyond this point the restore
-      // has already committed to the store and can no longer be abandoned;
-      // a 新会话 request waits for it to settle instead.
-      if (this.abortRestoreIfRequested(sessionId, outgoingId)) return false;
+      // Abort checkpoint 4 — the LAST abandonable point before the content
+      // store writes (sessionStarted / replaceTranscript). Once the machine
+      // enters `committing`, an abort request is a no-op and a 新会话 request
+      // waits for this restore to settle instead.
+      if (this.disposedAtCheckpoint(4)) return false;
+      const cp4 = this.machineCheckpoint(machine, { type: "INDEX_OK" });
+      machine = cp4.state;
+      if (cp4.next === "abandon") {
+        this.abandonRestore(sessionId, outgoingId);
+        return false;
+      }
       const preRemintUserIds = restored.blocks
         .filter((b) => b.kind === "user" && b.id)
         .map((b) => b.id as string);
@@ -428,7 +472,22 @@ export class SessionRestoreService {
       );
       await this.deps.cleanupEmptySession(outgoingId);
       await this.deps.recordSession(loadedId, restored.firstUserText ? clampSessionLabel(restored.firstUserText) : null, storedRoots);
-      this.deps.persistActiveTranscript(true); // seed the extension-owned copy
+      // H4: seed the extension-owned copy and AWAIT it. A failed write must
+      // never be reported as a successful restore — the outer catch keeps the
+      // session in the switcher for a retry instead of letting prune GC it.
+      try {
+        await this.deps.persistActiveTranscript(true);
+      } catch (error) {
+        const writeError = errorMessage(error);
+        this.deps.log.error(`restore: seed transcript write failed: ${writeError}`);
+        // The shared reporter already logged/toasted the raw error; repeat it
+        // in the restore context so the user knows THIS restore is not durable.
+        this.deps.sendToast(
+          "error",
+          vscode.l10n.t("会话记录写入失败：{0}。会话内容仍保留在当前窗口，请检查磁盘空间或权限后重试。", writeError),
+        );
+        throw error;
+      }
       // 该主会话当年派发的子会话（重启后进程已亡，但分支与工作目录还在）：
       // 把它们取回看板，用户才知道有哪些分支等着合并或清理。
       //
@@ -442,9 +501,14 @@ export class SessionRestoreService {
           vscode.l10n.t("超流体记录恢复失败（不影响会话）：{0}", errorMessage(error)),
         );
       });
+      // H4: remember this id for the prune guard — a just-restored session
+      // must not be GC'd while its seed write is still settling.
+      this.markRecentlyRestored(loadedId);
       void vscode.window.showInformationMessage(vscode.l10n.t("已恢复会话"));
+      machine = stepRestoreMachine(machine, { type: "COMMIT_DONE" }).state;
       return true;
     } catch (error) {
+      machine = stepRestoreMachine(machine, { type: "FAIL" }).state;
       const message = errorMessage(error);
       endReplay(this.deps.getState());
       this.deps.log.error(`session restore failed: ${message} (after ${Date.now() - tRestore}ms)`);
@@ -471,26 +535,77 @@ export class SessionRestoreService {
     }
   }
 
+  /** H4: TTL + cap for the "just restored" prune guard. */
+  private static readonly RECENT_RESTORE_TTL_MS = 60_000;
+  private static readonly RECENT_RESTORE_CAP = 16;
+
+  private markRecentlyRestored(sessionId: string): void {
+    const ids = this.deps.getRecentlyRestoredIds();
+    ids.set(sessionId, Date.now());
+    while (ids.size > SessionRestoreService.RECENT_RESTORE_CAP) {
+      const oldest = ids.keys().next().value;
+      if (oldest === undefined) return;
+      ids.delete(oldest);
+    }
+  }
+
+  private wasRestoredRecently(sessionId: string): boolean {
+    const ids = this.deps.getRecentlyRestoredIds();
+    const at = ids.get(sessionId);
+    if (at === undefined) return false;
+    if (Date.now() - at >= SessionRestoreService.RECENT_RESTORE_TTL_MS) {
+      ids.delete(sessionId);
+      return false;
+    }
+    return true;
+  }
+
   /**
-   * Abort checkpoint of an in-flight restore.
+   * A dispose between checkpoints means the webview/store is already gone.
    *
-   * True → the restore was abandoned: the user asked for a 新会话 while the
-   * history was still being restored. Every store write of a restore happens
-   * AFTER the last checkpoint, so abandoning here leaves the store untouched:
-   * no sessionStarted, no replaceTranscript, no applyLiveModels, no
-   * restoreSuperSessions, no "已恢复会话" toast. The state is reset to a
-   * clean idle (the replay marker must not survive) and the abandoned
-   * session id is remembered so its late traffic cannot leak into the fresh
-   * session.
-   *
-   * False → no abort was requested: the restore continues.
+   * This is deliberately NOT `abandonRestore`: that path rolls the replay
+   * markers back with `replaceState` and records the abandoned id — both are
+   * writes into a store nobody can see any more. A disposed panel must skip
+   * every store write and every toast; `finally` still releases the settle
+   * handle so a 新会话 that joined this restore cannot hang. We do mark the
+   * outcome "aborted" so a waiter is not told the restore "completed".
    */
-  private abortRestoreIfRequested(sessionId: string, outgoingId: string | null): boolean {
-    if (!this.deps.isRestoreAbort()) return false;
-    // Both flags are set together by the 新会话 flow: the abort REQUEST and
-    // the queued INTENT. The restore only gives up when the intent is really
-    // there — otherwise the request was stale.
-    if (!this.deps.isPendingNewSession()) return false;
+  private disposedAtCheckpoint(checkpoint: number): boolean {
+    if (!this.deps.isDisposed()) return false;
+    this.deps.setRestoreAbort(false);
+    this.deps.setLastRestoreOutcome("aborted");
+    this.deps.log.warn(`session restore stopped at CP${checkpoint}: panel was disposed; skipping store writes`);
+    return true;
+  }
+
+  /**
+   * Feed one checkpoint event to the pure machine. Both abort flags are set
+   * together by the 新会话 flow: the abort REQUEST and the queued INTENT.
+   * The machine only abandons when the intent is really there — otherwise
+   * the request was stale. This is the exact condition the four hand-written
+   * checkpoints used before the machine extraction.
+   */
+  private machineCheckpoint(machine: RestoreMachineState, event: RestoreEvent): RestoreStep {
+    if (this.deps.isRestoreAbort() && this.deps.isPendingNewSession()) {
+      machine = stepRestoreMachine(machine, { type: "ABORT_REQUEST" }).state;
+    }
+    return stepRestoreMachine(machine, event);
+  }
+
+  /**
+   * Roll an abandoned restore back to a clean idle.
+   *
+   * The content writes (sessionStarted / replaceTranscript / applyLiveModels /
+   * restoreSuperSessions / "已恢复会话" toast) all happen after CP4, so an
+   * abort at CP1–CP4 skips them. The setup-phase `replaceState(fresh)` and
+   * `beginReplay` DID already run before CP1: this handler explicitly undoes
+   * them — endReplay, sessionId=null, activeSessionId=outgoingId,
+   * initializing=false, replaceState — so no replay marker survives and the
+   * switcher points back at the session we came from (the 新会话 flow cleans
+   * THAT one up). The abandoned id is remembered so its late traffic cannot
+   * leak into the fresh session.
+   */
+  private abandonRestore(sessionId: string, outgoingId: string | null): void {
     this.deps.setRestoreAbort(false);
     this.deps.setLastRestoreOutcome("aborted");
     // The replayed history of the abandoned session must never reach the
@@ -512,7 +627,6 @@ export class SessionRestoreService {
     this.deps.setInitializing(false);
     this.deps.replaceState(state);
     this.deps.log.warn(`session restore of ${sessionId} abandoned: the user asked for a 新会话`);
-    return true;
   }
 
   /**
@@ -535,7 +649,17 @@ export class SessionRestoreService {
     // the orphan cleanup below deletes its transcript file on the next
     // refresh (close / profile switch) = total content loss.
     const liveActiveId = this.deps.getState().activeSessionId;
-    const kept = before.filter((s) => this.deps.hasPersistedTranscript(s.id) || s.id === liveActiveId);
+    // H4: a session whose transcript write failed in this process, or that
+    // was just restored, must NEVER be pruned — hasPersistedTranscript is a
+    // pure existence check and would otherwise misread a failed write as an
+    // unrestorable dead husk, then GC its remaining data.
+    const kept = before.filter(
+      (s) =>
+        this.deps.hasPersistedTranscript(s.id) ||
+        s.id === liveActiveId ||
+        this.deps.hadTranscriptWriteFailure(s.id) ||
+        this.wasRestoredRecently(s.id),
+    );
     if (kept.length !== before.length) {
       this.deps.log.info(`pruned ${before.length - kept.length} unrestorable session(s)`);
     }
