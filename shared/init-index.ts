@@ -1,0 +1,461 @@
+/**
+ * Pure logic for the AI-first index (`/init` → `.iflow/index/`).
+ *
+ * Design source: `docs/init-ai-first-index-design.md` (only the "纯逻辑" unit).
+ * This module has ZERO VSCode / Node built-in imports and is safe to load in
+ * both the Extension Host and the webview runtimes. No new dependencies.
+ *
+ * Assumptions where the design doc leaves a choice open (kept deliberately
+ * minimal — no new manifest fields are invented beyond §5):
+ *  - Token estimation uses the CJK-aware heuristic that backs `estimateTokens`
+ *    in `shared/session-state.ts` (`ceil(cjk * 1.5 + other * 0.25)`). A real
+ *    tokenizer may be injected; `estimateTokens` itself cannot be imported
+ *    here because that module pulls in `vscode` + `gpt-tokenizer`.
+ *  - Content hashing is a pure-JS FNV-1a (32-bit, lowercase hex) over UTF-16
+ *    code units; an alternative hasher may be injected. No `node:crypto`.
+ *  - Stable IDs are path-derived at creation (design §5: "路径即模块 ID").
+ *    Renames register the new path in an alias map that points to the same
+ *    stable ID, so the entry's `id` and all old references stay resolvable
+ *    ("改名不换 ID"). The alias map is a plain JSON object and round-trips.
+ *  - Ordering uses code-unit comparison (not `localeCompare`) so output is
+ *    identical across processes/locales — required for zero-diff idempotency.
+ */
+
+// ---------- Schema version & budget constants ----------
+
+/** Current manifest schema version. Readers branch/migrate on this value. */
+export const INIT_INDEX_SCHEMA_VERSION = 1 as const;
+
+/** Budget ceilings from design §7 ("建议上限，最终值待确认"). */
+export const INDEX_TOKEN_BUDGETS = {
+  /** Single-generation source read budget. */
+  scanRead: 20_000,
+  /** LLM output budget per batch. */
+  llmWrite: 8_000,
+  /** Index text injected into the model; aligned with the knowledge index cap. */
+  indexOutput: 12_000,
+  /** Fixed system-prompt/tool-schema overhead when using direct completion. */
+  fixedOverhead: 0,
+} as const;
+
+export type IndexBudgetKind = keyof typeof INDEX_TOKEN_BUDGETS;
+
+// ---------- Manifest types (design §5) ----------
+
+/** One module row in `manifest.json`: stable id, repo-relative path, content hash. */
+export interface InitIndexEntry {
+  id: string;
+  path: string;
+  hash: string;
+}
+
+/** `stats` block: token count, call count, cache hit rate, degradation flag. */
+export interface InitIndexStats {
+  tokens: number;
+  calls: number;
+  cacheHitRate: number;
+  incomplete: boolean;
+}
+
+/** Normalized path (or old id) → stable module id. Plain JSON-serializable. */
+export type AliasMap = Record<string, string>;
+
+export interface InitIndexManifest {
+  version: number;
+  generatedAt: string;
+  model: string | null;
+  inputFingerprint: string;
+  modules: InitIndexEntry[];
+  aliases: AliasMap;
+  stats: InitIndexStats;
+}
+
+// ---------- Deterministic helpers ----------
+
+/** Code-unit string comparison — locale-independent, safe for sorting keys/ids. */
+function cmp(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Normalize a repo-relative path: forward slashes, strip `./`, collapse and
+ * trim separators. Case is preserved here; `makeModuleId` lowercases for IDs. */
+export function normalizeRepoPath(value: string): string {
+  return value
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "")
+    .replace(/\/{2,}/g, "/")
+    .replace(/\/+$/, "")
+    .trim();
+}
+
+// ---------- Stable IDs & aliases ----------
+
+/** Path-based module ID: normalized + lowercase repo-relative path (design §5).
+ * "Ambiguous suffixes" (`./`, trailing/duplicate separators) are removed by
+ * `normalizeRepoPath`; file extensions are KEPT to avoid `foo.ts`/`foo.js`
+ * collisions. Line numbers never participate. */
+export function makeModuleId(value: string): string {
+  return normalizeRepoPath(value).toLowerCase();
+}
+
+/** Symbol ID: `moduleId#name:kind`, lowercased (design §5). */
+export function makeSymbolId(moduleId: string, name: string, kind: string): string {
+  return `${moduleId}#${name}:${kind}`.toLowerCase();
+}
+
+/** Build an alias map from the current entries: each path → its stable id. */
+export function createAliasMap(entries: readonly InitIndexEntry[]): AliasMap {
+  const map: AliasMap = {};
+  for (const entry of entries) {
+    map[normalizeRepoPath(entry.path)] = entry.id;
+  }
+  return map;
+}
+
+/** Register a path → id alias without mutating the input (pure). */
+export function registerAlias(aliases: AliasMap, path: string, id: string): AliasMap {
+  const key = normalizeRepoPath(path);
+  if (aliases[key] === id) return aliases;
+  return { ...aliases, [key]: id };
+}
+
+/** Record a rename: the new path inherits the id the old path resolved to, so
+ * the module keeps its identity and existing references stay valid. */
+export function registerRename(aliases: AliasMap, oldPath: string, newPath: string): AliasMap {
+  const stableId = resolveAlias(aliases, oldPath) ?? makeModuleId(oldPath);
+  return registerAlias(aliases, newPath, stableId);
+}
+
+/** Resolve a path (or legacy id) to its stable module id, if registered. */
+export function resolveAlias(aliases: AliasMap, pathOrId: string): string | undefined {
+  return aliases[normalizeRepoPath(pathOrId)];
+}
+
+/** Deterministic serialization: alias keys emitted in sorted order. */
+export function serializeAliases(aliases: AliasMap): string {
+  const sorted: AliasMap = {};
+  for (const key of Object.keys(aliases).sort(cmp)) sorted[key] = aliases[key]!;
+  return JSON.stringify(sorted);
+}
+
+/** Parse a serialized alias map; unknown/malformed input degrades to `{}`. */
+export function parseAliases(raw: string | null): AliasMap {
+  if (!raw) return {};
+  try {
+    const value: unknown = JSON.parse(raw);
+    return readAliasObject(value);
+  } catch {
+    return {};
+  }
+}
+
+function readAliasObject(value: unknown): AliasMap {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: AliasMap = {};
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof val === "string" && val) out[normalizeRepoPath(key)] = val;
+  }
+  return out;
+}
+
+// ---------- Content hashing (pure JS, injectable) ----------
+
+/** FNV-1a 32-bit over UTF-16 code units; deterministic in host and webview. */
+export function fnv1a32(content: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < content.length; i++) {
+    hash ^= content.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+export type ContentHasher = (content: string) => string;
+
+/** Default `ContentHasher`: FNV-1a as 8-char lowercase hex. */
+export function defaultContentHasher(content: string): string {
+  return fnv1a32(content).toString(16).padStart(8, "0");
+}
+
+/** Hash entry content to decide whether a row must be rewritten.
+ * An alternative `hasher` can be injected (e.g. a stronger function on the
+ * host side); the default keeps this module dependency-free. */
+export function hashContent(content: string, hasher: ContentHasher = defaultContentHasher): string {
+  return hasher(content);
+}
+
+/** Fingerprint the whole input set by hashing its sorted parts (design §5). */
+export function computeInputFingerprint(
+  parts: readonly string[],
+  hasher: ContentHasher = defaultContentHasher,
+): string {
+  return hasher([...parts].sort(cmp).join("\n"));
+}
+
+// ---------- Incremental diff ----------
+
+export interface InitIndexDiff {
+  /** ids present only in `current`. */
+  added: string[];
+  /** ids in both but with a different hash or path (includes renames). */
+  changed: string[];
+  /** ids present only in `previous`. */
+  removed: string[];
+  /** ids identical in both by hash and path. */
+  unchanged: string[];
+}
+
+/** Diff old manifest entries against a fresh scan. Keyed by stable id;
+ * symmetric, deterministic (sorted lists) and pure. A second diff against
+ * the same `current` snapshot yields everything in `unchanged`. */
+export function diffIndexEntries(
+  previous: readonly InitIndexEntry[],
+  current: readonly InitIndexEntry[],
+): InitIndexDiff {
+  const before = new Map<string, InitIndexEntry>(previous.map((entry) => [entry.id, entry]));
+  const after = new Map<string, InitIndexEntry>(current.map((entry) => [entry.id, entry]));
+  const added: string[] = [];
+  const changed: string[] = [];
+  const removed: string[] = [];
+  const unchanged: string[] = [];
+  for (const [id, entry] of after) {
+    const old = before.get(id);
+    if (!old) added.push(id);
+    else if (old.hash !== entry.hash || old.path !== entry.path) changed.push(id);
+    else unchanged.push(id);
+  }
+  for (const id of before.keys()) if (!after.has(id)) removed.push(id);
+  added.sort(cmp);
+  changed.sort(cmp);
+  removed.sort(cmp);
+  unchanged.sort(cmp);
+  return { added, changed, removed, unchanged };
+}
+
+export function hasIndexChanges(diff: InitIndexDiff): boolean {
+  return diff.added.length > 0 || diff.changed.length > 0 || diff.removed.length > 0;
+}
+
+// ---------- Deterministic ordering & dedup ----------
+
+function compareEntries(a: InitIndexEntry, b: InitIndexEntry): number {
+  return cmp(a.id, b.id) || cmp(a.path, b.path) || cmp(a.hash, b.hash);
+}
+
+/** Sort by (id, path, hash) and keep the first row per id. Independent of
+ * input order, so repeated builds produce byte-identical output (zero diff). */
+export function sortAndDedupEntries(entries: readonly InitIndexEntry[]): InitIndexEntry[] {
+  const sorted = [...entries].sort(compareEntries);
+  const seen = new Set<string>();
+  const out: InitIndexEntry[] = [];
+  for (const entry of sorted) {
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    out.push(entry);
+  }
+  return out;
+}
+
+// ---------- Managed-block pointer reachability ----------
+
+/** Extract `@`-prefixed pointers (one per line) from a managed-block body.
+ * Mirrors `knowledge.ts`'s `readManagedKnowledgeImports` convention; pass the
+ * block body (or any text) and normalize away `./` and duplicate separators. */
+export function extractPointers(content: string): string[] {
+  const found = new Set<string>();
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("@")) continue;
+    const pointer = normalizeRepoPath(trimmed.slice(1).trim());
+    if (pointer) found.add(pointer);
+  }
+  return [...found].sort(cmp);
+}
+
+export interface PointerCheck {
+  ok: boolean;
+  reachable: string[];
+  missing: string[];
+}
+
+/** Every pointer in the managed block must exist in the given file set.
+ * Paths are normalized on both sides; duplicates collapse; output is sorted. */
+export function checkPointerReachability(
+  pointers: readonly string[],
+  files: readonly string[],
+): PointerCheck {
+  const available = new Set(files.map(normalizeRepoPath));
+  const reachable: string[] = [];
+  const missing: string[] = [];
+  for (const raw of pointers) {
+    const pointer = normalizeRepoPath(raw);
+    if (available.has(pointer)) reachable.push(pointer);
+    else missing.push(pointer);
+  }
+  return {
+    ok: missing.length === 0,
+    reachable: [...new Set(reachable)].sort(cmp),
+    missing: [...new Set(missing)].sort(cmp),
+  };
+}
+
+/** Convenience: extract pointers from a managed block, then validate them. */
+export function checkManagedPointers(content: string, files: readonly string[]): PointerCheck {
+  return checkPointerReachability(extractPointers(content), files);
+}
+
+// ---------- Token estimation & budget ----------
+
+/** CJK-aware heuristic — the fallback of `estimateTokens` in
+ * `shared/session-state.ts`: `ceil(cjk * 1.5 + other * 0.25)`.
+ * Pure JS (no `gpt-tokenizer`), so it also runs in the webview. */
+export function heuristicIndexTokens(text: string): number {
+  if (!text) return 0;
+  const cjk = (text.match(/[　-鿿぀-ヿ＀-￯]/g) ?? []).length;
+  const other = text.length - cjk;
+  return Math.ceil(cjk * 1.5 + other * 0.25);
+}
+
+export type Tokenizer = (text: string) => number;
+
+/** Estimate tokens with an optional real tokenizer, falling back to the
+ * CJK-aware heuristic if it is absent or throws. */
+export function estimateIndexTokens(text: string, tokenizer: Tokenizer = heuristicIndexTokens): number {
+  if (!text) return 0;
+  try {
+    return tokenizer(text);
+  } catch {
+    return heuristicIndexTokens(text);
+  }
+}
+
+export function estimateEntryTokens(entry: InitIndexEntry, tokenizer?: Tokenizer): number {
+  return estimateIndexTokens(JSON.stringify(entry), tokenizer);
+}
+
+export function estimateManifestTokens(manifest: InitIndexManifest, tokenizer?: Tokenizer): number {
+  return estimateIndexTokens(JSON.stringify(manifest), tokenizer);
+}
+
+export interface BudgetCheck {
+  kind: IndexBudgetKind;
+  limit: number;
+  estimate: number;
+  /** `estimate <= limit` — equality is within budget (boundary inclusive). */
+  withinBudget: boolean;
+}
+
+/** Compare an estimate (or raw text) with a named budget ceiling. */
+export function checkTokenBudget(
+  kind: IndexBudgetKind,
+  estimateOrText: number | string,
+  tokenizer?: Tokenizer,
+): BudgetCheck {
+  const estimate =
+    typeof estimateOrText === "number"
+      ? estimateOrText
+      : estimateIndexTokens(estimateOrText, tokenizer);
+  const limit = INDEX_TOKEN_BUDGETS[kind];
+  return { kind, limit, estimate, withinBudget: estimate <= limit };
+}
+
+/** Estimate a serialized manifest and check it against the index-output cap. */
+export function evaluateIndexOutputBudget(
+  manifest: InitIndexManifest,
+  tokenizer?: Tokenizer,
+): BudgetCheck {
+  return checkTokenBudget("indexOutput", estimateManifestTokens(manifest, tokenizer));
+}
+
+// ---------- Manifest parse / validate / migrate / serialize ----------
+
+export type ManifestParseFailure = "empty" | "invalid-json" | "invalid-shape" | "unknown-version";
+
+export type ManifestParseResult =
+  | { ok: true; manifest: InitIndexManifest }
+  | { ok: false; reason: ManifestParseFailure; version?: number };
+
+/** Parse a serialized manifest and migrate it to the current schema.
+ * Unknown *newer* versions fail explicitly (`unknown-version`) so callers can
+ * degrade to a static rebuild instead of silently misreading data. Older
+ * supported versions are migrated: missing fields are filled and stable IDs
+ * are recomputed from paths (design §8). */
+export function parseManifest(raw: string | null): ManifestParseResult {
+  if (!raw) return { ok: false, reason: "empty" };
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: "invalid-json" };
+  }
+  return migrateManifest(value);
+}
+
+export function migrateManifest(value: unknown): ManifestParseResult {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { ok: false, reason: "invalid-shape" };
+  }
+  const obj = value as Record<string, unknown>;
+  const version = typeof obj.version === "number" ? obj.version : Number.NaN;
+  if (!Number.isInteger(version) || version < 0 || version > INIT_INDEX_SCHEMA_VERSION) {
+    return Number.isInteger(version) && version > INIT_INDEX_SCHEMA_VERSION
+      ? { ok: false, reason: "unknown-version", version }
+      : { ok: false, reason: "invalid-shape" };
+  }
+  const migrating = version < INIT_INDEX_SCHEMA_VERSION;
+  const modulesRaw = Array.isArray(obj.modules) ? obj.modules : [];
+  const modules: InitIndexEntry[] = [];
+  for (const item of modulesRaw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    if (typeof row.path !== "string") continue;
+    const entryPath = normalizeRepoPath(row.path);
+    if (!entryPath) continue;
+    const id = !migrating && typeof row.id === "string" && row.id ? row.id : makeModuleId(entryPath);
+    modules.push({ id, path: entryPath, hash: typeof row.hash === "string" ? row.hash : "" });
+  }
+  return {
+    ok: true,
+    manifest: {
+      version: INIT_INDEX_SCHEMA_VERSION,
+      generatedAt: typeof obj.generatedAt === "string" ? obj.generatedAt : "",
+      model: typeof obj.model === "string" ? obj.model : null,
+      inputFingerprint: typeof obj.inputFingerprint === "string" ? obj.inputFingerprint : "",
+      modules: sortAndDedupEntries(modules),
+      aliases: readAliasObject(obj.aliases),
+      stats: readStats(obj.stats),
+    },
+  };
+}
+
+function readStats(value: unknown): InitIndexStats {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { tokens: 0, calls: 0, cacheHitRate: 0, incomplete: false };
+  }
+  const obj = value as Record<string, unknown>;
+  return {
+    tokens: typeof obj.tokens === "number" ? obj.tokens : 0,
+    calls: typeof obj.calls === "number" ? obj.calls : 0,
+    cacheHitRate: typeof obj.cacheHitRate === "number" ? obj.cacheHitRate : 0,
+    incomplete: obj.incomplete === true,
+  };
+}
+
+/** Serialize a manifest deterministically: sorted modules and alias keys,
+ * stable field order, two-space indent. Round-trips through `parseManifest`. */
+export function serializeManifest(manifest: InitIndexManifest): string {
+  const sortedAliases: AliasMap = {};
+  for (const key of Object.keys(manifest.aliases).sort(cmp)) {
+    sortedAliases[key] = manifest.aliases[key]!;
+  }
+  const normalized: InitIndexManifest = {
+    version: manifest.version,
+    generatedAt: manifest.generatedAt,
+    model: manifest.model,
+    inputFingerprint: manifest.inputFingerprint,
+    modules: sortAndDedupEntries(manifest.modules),
+    aliases: sortedAliases,
+    stats: manifest.stats,
+  };
+  return JSON.stringify(normalized, null, 2);
+}
