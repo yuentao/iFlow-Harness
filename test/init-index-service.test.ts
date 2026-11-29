@@ -1888,6 +1888,39 @@ describe("init-index service: bounded split-retry", () => {
     expect(result.staticRetainedFiles.length).toBe(4);
   });
 
+  it("never retries an empty-content batch: static cards, incomplete, plain-language reason", async () => {
+    const files = manyFiles(4);
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: "", reason: "empty-content" }),
+    });
+    const progress: EnrichmentBatchProgress[] = [];
+    const result = await runBatched(s, { enrichConcurrency: 1 }, (p) => progress.push(p));
+
+    // Splitting a thinking-only response cannot produce a body: one call only.
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(1);
+    expect(result.batchRetries).toBe(0);
+    expect(result.splitBatches).toBe(0);
+    expect(result.failedBatches).toBe(1);
+    expect(result.degraded).toBe(true);
+    expect(result.staticRetainedFiles).toEqual(Object.keys(files).sort());
+
+    const reasonText = "模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式";
+    expect(result.errors.join("\n")).toContain(reasonText);
+    expect(result.degradationReason).toContain(reasonText);
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`)) ?? "").toContain(reasonText);
+    expect(progress[0]?.message).toContain(reasonText);
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+    if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
+    for (const rel of Object.keys(files)) {
+      const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
+      expect(card).toContain("路径: ");
+      expect(card).not.toContain("LLM summary");
+    }
+  });
+
   it("caps split depth at INDEX_RETRY_MAX_DEPTH", () => {
     expect(INDEX_RETRY_MAX_DEPTH).toBe(3);
   });

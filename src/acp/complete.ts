@@ -6,12 +6,15 @@ import type { ActiveEndpoint } from "./models-query.js";
 
 /** Result of one direct gateway completion. */
 export interface CompletionResult {
-  /** Accumulated assistant text (partial when reason is timeout/stalled). */
+  /** Accumulated assistant text (partial when reason is timeout/stalled; empty
+   * when reason is empty-content — reasoning deltas are never the answer). */
   text: string;
   /** Why the stream ended: a clean stop, the wall-clock ceiling, a stalled
-   * stream, a transport/HTTP failure, or an external cancel (user dismissed
-   * the enhancement — never salvage a cancelled partial). */
-  reason: "complete" | "timeout" | "stalled" | "failed" | "cancelled";
+   * stream, a transport/HTTP failure, an external cancel (user dismissed
+   * the enhancement — never salvage a cancelled partial), or a stream that
+   * ended with SSE data but zero `content` (thinking-only model output —
+   * never promote reasoning text to the answer). */
+  reason: "complete" | "timeout" | "stalled" | "failed" | "cancelled" | "empty-content";
 }
 
 export interface CompletionOptions {
@@ -79,8 +82,10 @@ export function parseSseLine(line: string): string | "done" | null {
  * Salvage semantics: on timeout/stalled the text accumulated so far is
  * returned with the reason set — a slow gateway often has the FULL answer
  * streamed while the turn-stop never arrives. `failed` discards (a transport
- * error's partial is not trustworthy). apiKey only ever enters the
- * Authorization header — never logged.
+ * error's partial is not trustworthy). `empty-content` reports a stream that
+ * ended with SSE data (frequently reasoning-only chatter) but zero `content`;
+ * the thinking text is NEVER returned as the answer. apiKey only ever enters
+ * the Authorization header — never logged.
  */
 export async function streamChatCompletion(
   endpoint: ActiveEndpoint,
@@ -102,10 +107,19 @@ export async function streamChatCompletion(
   const transport = url.protocol === "http:" ? http : https;
   return new Promise<CompletionResult>((resolve) => {
     let text = "";
+    // Any `data:` line counts as liveness — including reasoning-only deltas
+    // (which parseSseLine maps to ""). Distinguishing "the stream produced
+    // data" from "nothing ever arrived" is what separates a thinking-only
+    // answer from a genuinely dead HTTP response.
+    let sawSseData = false;
     let settled = false;
     let lastActivity = Date.now();
     let idleTimer: NodeJS.Timeout | null = null;
     let signalTimer: NodeJS.Timeout | null = null;
+    /** Stream ended without a timer/cancel: zero `content` is a thinking-only
+     * completion when SSE data arrived, otherwise a plain transport failure. */
+    const endReason = (): CompletionResult["reason"] =>
+      text ? "complete" : sawSseData ? "empty-content" : "failed";
     const finish = (reason: CompletionResult["reason"]) => {
       if (settled) return;
       settled = true;
@@ -145,15 +159,18 @@ export async function streamChatCompletion(
             const line = buf.slice(0, idx);
             buf = buf.slice(idx + 1);
             const parsed = parseSseLine(line);
+            // Reasoning deltas / malformed keep-alives parse to "" — still
+            // SSE data, and still proof that the gateway was alive.
+            if (parsed !== null) sawSseData = true;
             if (parsed === "done") {
-              finish("complete");
+              finish(endReason());
               return;
             }
             if (parsed) text += parsed;
           }
         });
-        res.on("end", () => finish(text ? "complete" : "failed"));
-        res.on("error", () => finish(text ? "complete" : "failed"));
+        res.on("end", () => finish(endReason()));
+        res.on("error", () => finish(endReason()));
       },
     );
     // Both guards are opt-out: 0 means "no ceiling" / "no watchdog". They
@@ -193,7 +210,7 @@ export async function streamChatCompletion(
         finish("complete");
         return;
       }
-      finish("failed");
+      finish(endReason());
     });
     req.write(body);
     req.end();

@@ -1725,6 +1725,7 @@
   "## 项目索引": "## Project Index",
   "无可用模型凭据，生成静态索引": "No model credentials available; generating a static index",
   "模型未返回可用结果：{0}": "Model returned no usable result: {0}",
+  "模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式": "The model returned only thinking content and no index body; switch models or turn off thinking mode",
   "模型结果不符合索引契约：{0}": "Model result does not match the index contract: {0}",
   "模型返回空卡片，已回退静态骨架：{0}": "Model returned an empty card; falling back to the static skeleton: {0}",
   "卡片缺少 FRAS 四字段标题，已回退静态骨架：{0}": "Card is missing a required FRAS heading; falling back to the static skeleton: {0}",
