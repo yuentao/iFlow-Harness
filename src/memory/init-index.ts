@@ -80,11 +80,13 @@ const MAX_CARD_CHARS = 50_000;
 /**
  * Enrichment batching (arbitrary project sizes). A batch is cut when ANY of
  * three ceilings is reached: model-output estimate (8K, design §7), input
- * `excerpts` characters (24K) or file count (16). All are inclusive. The
+ * `excerpts` characters (24K) or file count (8). All are inclusive. The
  * outline cap keeps a single huge source file from monopolising a request.
+ * Small batches matter on slow gateways: one 8-file request often completes
+ * where a 16-file request stalls for minutes.
  */
 export const ENRICH_BATCH_MAX_CHARS = 24_000;
-export const ENRICH_BATCH_MAX_FILES = 16;
+export const ENRICH_BATCH_MAX_FILES = 8;
 export const ENRICH_BATCH_MAX_OUTPUT_TOKENS = INDEX_TOKEN_BUDGETS.llmWrite;
 export const ENRICH_FILE_OUTLINE_CHARS = 1_500;
 export const ENRICH_OUTLINE_HEAD_LINES = 60;
@@ -96,12 +98,21 @@ export const ENRICH_MAX_CONCURRENCY = 4;
  * Bounded adaptive split-retry ceiling for enrichment batches. Only a batch
  * that failed for a transport reason (`timeout` / `stalled` / `failed`, or a
  * thrown error) is retried: split into two deterministic halves, retry each
- * half once, and repeat at most this many levels (16 → 8 → 4 → stop). This
- * keeps the worst case at 1 + 2 + 4 = 7 attempts per batch instead of an
+ * half once, and repeat at most this many levels (8 → 4 → 2 → stop). This
+ * keeps the worst case at 1 + 2 + 4 + 8 = 15 attempts per batch instead of an
  * unbounded retry loop. Parse / contract / budget / cancel failures are
  * never retried (see `dispatchBatch`).
  */
-export const INDEX_RETRY_MAX_DEPTH = 2;
+export const INDEX_RETRY_MAX_DEPTH = 3;
+
+/**
+ * Wall-clock ceiling for the WHOLE enrichment phase (default 10 minutes),
+ * accumulated across every batch and split retry. Once exhausted, no new
+ * batch or retry is dispatched and the unfinished files keep their static
+ * card. Overridable via `IndexGenerationOptions.enrichmentTimeBudgetMs`;
+ * 0 disables the ceiling.
+ */
+export const ENRICHMENT_TIME_BUDGET_MS = 10 * 60 * 1000;
 
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -174,7 +185,7 @@ export interface IndexGenerationOptions {
   cardOutputBudget?: number;
   /** Treat an incremental run as a full rebuild. */
   forceFull?: boolean;
-  /** Max files in one enrichment batch (default 16, any positive integer). */
+  /** Max files in one enrichment batch (default 8, any positive integer). */
   enrichBatchFiles?: number;
   /** Max `{{excerpts}}` characters in one batch (default 24000). */
   enrichBatchChars?: number;
@@ -190,6 +201,12 @@ export interface IndexGenerationOptions {
    * accepted card text crosses this ceiling, no further batch is dispatched
    * and the remaining files stay static + `incomplete` (no silent truncation). */
   enrichmentTokenBudget?: number;
+  /** Global wall-clock budget for the WHOLE enrichment phase, in milliseconds
+   * (default `ENRICHMENT_TIME_BUDGET_MS` = 10 minutes). Accumulated across all
+   * batches and split retries. Once exhausted, no new batch or retry is
+   * dispatched and the remaining files stay static + `incomplete`. 0 disables
+   * the ceiling. */
+  enrichmentTimeBudgetMs?: number;
 }
 
 /** Progress record handed to the optional host callback after each batch. */
@@ -218,6 +235,12 @@ export interface IndexGenerationDeps {
   /** Optional observability hook; failures here never abort generation. */
   onBatch?: (progress: EnrichmentBatchProgress) => void | Promise<void>;
 }
+
+/** Why enrichment stopped dispatching new batches/retries before every file
+ * was covered. `null` means the run finished (or had nothing to enrich). */
+export type EnrichmentStopReason =
+  | "enrichmentTimeBudgetExceeded"
+  | "enrichmentTokenBudgetExceeded";
 
 export interface IndexGenerationResult {
   mode: IndexMode;
@@ -275,6 +298,13 @@ export interface IndexGenerationResult {
   /** Number of half-batch completion attempts dispatched by split retries
    * (included in `calls`). Zero when no batch needed a retry. */
   splitBatches: number;
+  /** Effective enrichment settings used this run (after option overrides). */
+  enrichBatchFiles: number;
+  enrichRetryMaxDepth: number;
+  /** Effective wall-clock ceiling in ms (0 = disabled). */
+  enrichmentTimeBudgetMs: number;
+  /** Set when a global budget stopped enrichment early; null otherwise. */
+  enrichmentStopReason: EnrichmentStopReason | null;
 }
 
 /** One deterministic enrichment batch: bounded by both excerpt characters and
@@ -790,7 +820,7 @@ export function buildEnrichmentOutline(
  * Partition files into enrichment batches. Ordering is code-point sorted by
  * repo-relative path and a batch closes as soon as ANY of the three ceilings
  * is reached: estimated output tokens (8K), excerpt characters (24K) or file
- * count (16). Same input → same batches, independent of completion timing or
+ * count (8). Same input → same batches, independent of completion timing or
  * map insertion order.
  */
 export function partitionEnrichmentBatches(
@@ -1593,8 +1623,15 @@ export async function runIndexGeneration(input: {
   let splitBatches = 0;
   let batchOutputTokens = 0;
   const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? INDEX_TOKEN_BUDGETS.enrichmentTotal);
+  const timeBudgetMs = Math.max(0, options.enrichmentTimeBudgetMs ?? ENRICHMENT_TIME_BUDGET_MS);
+  let enrichmentStopReason: EnrichmentStopReason | null = null;
   let enrichmentDurationMs = 0;
   let envelope: ParsedIndexEnvelope | null = null;
+  // The injected clock drives both the manifest timestamp and the enrichment
+  // wall clock, so tests can advance time deterministically without real waits.
+  const enrichmentStartedAt = now().getTime();
+  const timeExceeded = (): boolean =>
+    timeBudgetMs > 0 && now().getTime() - enrichmentStartedAt >= timeBudgetMs;
 
   if (targetDocs.length === 0) {
     // Zero-diff incremental: no request and no enrichment state change.
@@ -1686,7 +1723,23 @@ export async function runIndexGeneration(input: {
       );
       let budgetStopped = false;
       let nextBatch = 0;
-      const started = Date.now();
+      let timeStopReported = false;
+      let timeStopMessage = "";
+      /** Mark the run as time-stopped exactly once; unfinished files stay
+       * static + incomplete and no new work is dispatched after this point. */
+      const stopForTime = (remainingFiles: number): string => {
+        enrichmentStopReason = "enrichmentTimeBudgetExceeded";
+        timeStopMessage = vscode.l10n.t(
+          "索引补全时间预算耗尽，剩余 {0} 个文件保留静态卡片",
+          remainingFiles,
+        );
+        if (!timeStopReported) {
+          timeStopReported = true;
+          errors.push(timeStopMessage);
+          degrade(timeStopMessage);
+        }
+        return timeStopMessage;
+      };
 
       type AttemptOutcome =
         | { kind: "accepted"; envelope: ParsedIndexEnvelope; partial: boolean; message: string }
@@ -1704,17 +1757,24 @@ export async function runIndexGeneration(input: {
         batch: EnrichmentBatch,
         index: number,
       ): Promise<AttemptOutcome> => {
-        const t0 = Date.now();
+        const t0 = now().getTime();
         let outcome: AttemptOutcome;
         try {
+          // Never let one in-flight request overshoot the global deadline by
+          // a full 180s; clamp both ceilings to the remaining wall-clock time.
+          const remaining = timeBudgetMs > 0
+            ? Math.max(1, timeBudgetMs - (now().getTime() - enrichmentStartedAt))
+            : Number.POSITIVE_INFINITY;
+          const timeoutMs = Math.min(options.timeoutMs ?? INTERNAL_PROMPT_TIMEOUT_MS, remaining);
+          const idleMs = Math.min(options.idleMs ?? INTERNAL_PROMPT_IDLE_MS, timeoutMs);
           const result = await complete(
             renderBatchPrompt(render, { manifest: manifestText, batch, tree }),
             {
               // Pitfall #26: same direct-gateway channel as enhance / AI
               // titles; use the shared 180s/90s defaults instead of local
               // 90s/30s literals that cut off slow-but-progressing gateways.
-              timeoutMs: options.timeoutMs ?? INTERNAL_PROMPT_TIMEOUT_MS,
-              idleMs: options.idleMs ?? INTERNAL_PROMPT_IDLE_MS,
+              timeoutMs,
+              idleMs,
             },
           );
           calls += 1;
@@ -1770,6 +1830,7 @@ export async function runIndexGeneration(input: {
                 outcome = { kind: "failed", reason: why, message: why };
               } else if (batchOutputTokens + charge > budgetCeiling) {
                 budgetStopped = true;
+                enrichmentStopReason ??= "enrichmentTokenBudgetExceeded";
                 const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
                 budgetExceeded.push({
                   kind: "enrichmentTotal",
@@ -1851,7 +1912,7 @@ export async function runIndexGeneration(input: {
         }
         // Retries accumulate under the ORIGINAL batch index so progress and
         // the per-batch duration report stay 1:1 with the deterministic plan.
-        batchDurationsMs[index] = (batchDurationsMs[index] ?? 0) + (Date.now() - t0);
+        batchDurationsMs[index] = (batchDurationsMs[index] ?? 0) + (now().getTime() - t0);
         return outcome;
       };
 
@@ -1867,7 +1928,10 @@ export async function runIndexGeneration(input: {
        *    we never burn calls on a deterministic error.
        *  - a retry splits the batch into two deterministic halves (the files
        *    are code-point sorted) and retries EACH half once per level, capped
-       *    at INDEX_RETRY_MAX_DEPTH (16 → 8 → 4 → stop; ≤ 7 attempts/batch).
+       *    at INDEX_RETRY_MAX_DEPTH (8 → 4 → 2 → stop; ≤ 15 attempts/batch).
+       *  - the global wall-clock budget is checked before every attempt, before
+       *    a split and before each half. Once exhausted nothing new is sent, so
+       *    one slow gateway can never amplify into dozens of slow requests.
        *  - a half that still fails keeps its static card and is listed in
        *    `incomplete` via `retained`; no exception escapes this function.
        */
@@ -1876,6 +1940,11 @@ export async function runIndexGeneration(input: {
         index: number,
         depth: number,
       ): Promise<{ status: EnrichmentBatchProgress["status"]; message: string }> => {
+        // No new attempt (including a retry half) once the wall clock is up.
+        if (timeExceeded()) {
+          retained[index]!.push(...batch.files);
+          return { status: "budget", message: stopForTime(batch.files.length) };
+        }
         const outcome = await attemptBatch(batch, index);
         if (outcome.kind === "accepted") {
           accepted[index]!.push({ envelope: outcome.envelope, partial: outcome.partial });
@@ -1884,6 +1953,12 @@ export async function runIndexGeneration(input: {
         if (outcome.kind === "budget") {
           recordFailure(outcome);
           return { status: "budget", message: outcome.message };
+        }
+        if (outcome.kind === "retryable" && timeExceeded()) {
+          // The gateway failed AND the budget is gone: stop splitting instead
+          // of turning one slow request into many more slow requests.
+          retained[index]!.push(...batch.files);
+          return { status: "budget", message: stopForTime(batch.files.length) };
         }
         if (outcome.kind === "failed" || depth >= INDEX_RETRY_MAX_DEPTH || batch.files.length < 2) {
           recordFailure(outcome);
@@ -1894,12 +1969,25 @@ export async function runIndexGeneration(input: {
         const halves = [batch.files.slice(0, mid), batch.files.slice(mid)];
         batchRetries += 1;
         const halfStatuses: EnrichmentBatchProgress["status"][] = [];
+        let halfStoppedByTime = false;
         for (const files of halves) {
           if (files.length === 0) continue;
+          if (timeExceeded()) {
+            halfStoppedByTime = true;
+            retained[index]!.push(...files);
+            halfStatuses.push("budget");
+            stopForTime(files.length);
+            continue;
+          }
           splitBatches += 1;
           const half = makeSubBatch(files, index);
-          halfStatuses.push((await dispatchBatch(half, index, depth + 1)).status);
+          const status = (await dispatchBatch(half, index, depth + 1)).status;
+          halfStatuses.push(status);
+          if (status === "budget" && enrichmentStopReason === "enrichmentTimeBudgetExceeded") {
+            halfStoppedByTime = true;
+          }
         }
+        if (halfStoppedByTime) return { status: "budget", message: timeStopMessage };
         const recovered =
           halfStatuses.length > 0 &&
           halfStatuses.every((status) => status === "ok" || status === "partial");
@@ -1915,6 +2003,12 @@ export async function runIndexGeneration(input: {
       const worker = async (): Promise<void> => {
         while (true) {
           if (budgetStopped || batchOutputTokens >= budgetCeiling) break;
+          if (timeExceeded()) {
+            // Stop dispatching new batches; the cleanup pass below marks every
+            // not-yet-dispatched batch as a static + incomplete budget skip.
+            enrichmentStopReason = "enrichmentTimeBudgetExceeded";
+            break;
+          }
           const i = nextBatch++;
           const batch = batchesPlan[i];
           if (!batch) break;
@@ -1926,7 +2020,7 @@ export async function runIndexGeneration(input: {
       await Promise.all(
         Array.from({ length: Math.min(concurrency, batchesPlan.length) }, worker),
       );
-      enrichmentDurationMs = Date.now() - started;
+      enrichmentDurationMs = now().getTime() - enrichmentStartedAt;
     }
 
     // A batch that never got dispatched (budget exhausted before its turn)
@@ -1935,18 +2029,30 @@ export async function runIndexGeneration(input: {
       if (statuses[i] === undefined) {
         statuses[i] = "budget";
         batchDurationsMs[i] = 0;
-        const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batchesPlan[i]!.files.length);
+        const byTime = enrichmentStopReason === "enrichmentTimeBudgetExceeded";
+        const why = byTime
+          ? vscode.l10n.t("索引补全时间预算耗尽，剩余 {0} 个文件保留静态卡片", batchesPlan[i]!.files.length)
+          : vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batchesPlan[i]!.files.length);
         errors.push(why);
         degrade(why);
-        budgetExceeded.push({
-          kind: "enrichmentTotal",
-          estimate: batchOutputTokens,
-          limit: budgetCeiling,
-          action: "stopped",
-        });
+        if (!byTime) {
+          // The four token budgets stay intact: a wall-clock stop is reported
+          // via `enrichmentStopReason`, not as a fake token-budget row.
+          budgetExceeded.push({
+            kind: "enrichmentTotal",
+            estimate: batchOutputTokens,
+            limit: budgetCeiling,
+            action: "stopped",
+          });
+        }
         report(i, "budget", why);
       }
       if (batchDurationsMs[i] === undefined) batchDurationsMs[i] = 0;
+      // Files a retry gave up on stay static even when some sibling halves
+      // were accepted (e.g. the time budget ran out mid-retry).
+      for (const rel of retained[i] ?? []) {
+        if (!staticRetainedFiles.includes(rel)) staticRetainedFiles.push(rel);
+      }
       const status = statuses[i];
       if (status === "failed" || status === "budget" || status === "skipped") {
         // A retried batch records only the halves that definitively failed;
@@ -2230,5 +2336,9 @@ export async function runIndexGeneration(input: {
     staticRetainedFiles: [...staticRetainedFiles].sort(cmp),
     batchRetries,
     splitBatches,
+    enrichBatchFiles: Math.max(1, options.enrichBatchFiles ?? ENRICH_BATCH_MAX_FILES),
+    enrichRetryMaxDepth: INDEX_RETRY_MAX_DEPTH,
+    enrichmentTimeBudgetMs: timeBudgetMs,
+    enrichmentStopReason,
   };
 }

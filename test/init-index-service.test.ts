@@ -17,6 +17,7 @@ import {
   ENRICH_BATCH_MAX_OUTPUT_TOKENS,
   ENRICH_FILE_OUTLINE_CHARS,
   INDEX_RETRY_MAX_DEPTH,
+  ENRICHMENT_TIME_BUDGET_MS,
   filterIndexFiles,
   parseIndexEnvelope,
   partitionEnrichmentBatches,
@@ -1304,9 +1305,9 @@ describe("init-index service: arbitrary-size batching", () => {
     });
     const result = await runBatched(s, { enrichConcurrency: 1 });
 
-    expect(result.batches).toBe(2);
+    expect(result.batches).toBe(4);
     expect(result.failedBatches).toBe(1);
-    expect(result.successfulBatches).toBe(1);
+    expect(result.successfulBatches).toBe(3);
     expect(result.degraded).toBe(true);
     expect(result.degradationReason).toContain("batch boom");
     expect(result.staticRetainedFiles).toContain("src/f000.ts");
@@ -1346,7 +1347,7 @@ describe("init-index service: arbitrary-size batching", () => {
     // per-card tolerance only that card is dropped: the batch succeeds and
     // its files fall back to static cards.
     expect(result.failedBatches).toBe(0);
-    expect(result.successfulBatches).toBe(2);
+    expect(result.successfulBatches).toBe(4);
     expect(result.degraded).toBe(true);
     expect(result.degradationReason).toContain("丢弃");
     expect(result.staticRetainedFiles).toContain("src/f000.ts");
@@ -1416,9 +1417,9 @@ describe("init-index service: arbitrary-size batching", () => {
       enrichmentTokenBudget: 1,
     });
 
-    expect(result.batches).toBe(3);
+    expect(result.batches).toBe(6);
     expect(result.calls).toBe(1);
-    expect(result.failedBatches).toBe(3);
+    expect(result.failedBatches).toBe(6);
     expect(result.degraded).toBe(true);
     expect(result.errors.join("\n")).toContain("预算耗尽");
     expect(result.staticRetainedFiles.length).toBe(48);
@@ -1536,9 +1537,9 @@ describe("init-index service: arbitrary-size batching", () => {
         expect(result.budget.kind).toBe("rootIndex");
         expect(result.budget.withinBudget).toBe(true);
     
-        // 500 files with 16-file cap → at most 32 batches (far below old 69).
+        // 500 files with 8-file cap → at most 63 batches.
         expect(result.batches).toBe(Math.ceil(500 / ENRICH_BATCH_MAX_FILES));
-        expect(result.batches).toBeLessThan(40);
+        expect(result.batches).toBeLessThan(80);
         expect(result.batchOutputTokens).toBeGreaterThan(0);
     
         // Every pointer from the root reaches an existing card.
@@ -1641,9 +1642,10 @@ describe("init-index service: arbitrary-size batching", () => {
         });
         const result = await runBatched(s, { enrichConcurrency: 1, enrichmentTokenBudget: 1 });
     
-        expect(result.failedBatches).toBe(3);
+        expect(result.failedBatches).toBe(6);
         expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(true);
         expect(result.batchOutputTokens).toBe(0);
+        expect(result.enrichmentStopReason).toBe("enrichmentTokenBudgetExceeded");
       });
     });
 
@@ -1843,6 +1845,134 @@ describe("init-index service: bounded split-retry", () => {
   });
 
   it("caps split depth at INDEX_RETRY_MAX_DEPTH", () => {
-    expect(INDEX_RETRY_MAX_DEPTH).toBe(2);
+    expect(INDEX_RETRY_MAX_DEPTH).toBe(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Regression: slow-gateway batch sizing and global enrichment time budget
+// ---------------------------------------------------------------------------
+
+describe("init-index service: enrichment defaults and time budget", () => {
+  it("uses 8-file batches and a 3-level retry depth by default", async () => {
+    expect(ENRICH_BATCH_MAX_FILES).toBe(8);
+    expect(INDEX_RETRY_MAX_DEPTH).toBe(3);
+    expect(ENRICHMENT_TIME_BUDGET_MS).toBe(600_000);
+
+    const files = manyFiles(20);
+    const docs = Object.entries(files).map(([rel, text]) => ({ rel, text }));
+    expect(partitionEnrichmentBatches(docs).map((batch) => batch.files.length)).toEqual([8, 8, 4]);
+
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.batches).toBe(3);
+    expect(result.calls).toBe(3);
+    expect(result.batchRetries).toBe(0);
+    expect(result.splitBatches).toBe(0);
+    expect(result.enrichBatchFiles).toBe(8);
+    expect(result.enrichRetryMaxDepth).toBe(3);
+    expect(result.enrichmentTimeBudgetMs).toBe(600_000);
+    expect(result.enrichmentStopReason).toBeNull();
+    expect(result.degraded).toBe(false);
+  });
+
+  it("splits a timed-out 8-file batch into 4+4 and keeps every model card", async () => {
+    const files = manyFiles(8);
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        if (attempt === 1) return { text: "", reason: "timeout" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(3); // 1 timeout + 2 retried halves
+    expect(result.batchRetries).toBe(1);
+    expect(result.splitBatches).toBe(2);
+    expect(result.successfulBatches).toBe(1);
+    expect(result.failedBatches).toBe(0);
+    expect(result.staticRetainedFiles).toEqual([]);
+    for (const rel of Object.keys(files)) {
+      const id = makeModuleId(rel);
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${id}.md`))).toContain(`LLM summary for ${id}`);
+    }
+  });
+
+  it("stops dispatching later batches once the global time budget is exhausted", async () => {
+    const files = manyFiles(24); // 3 batches of 8
+    let fakeMs = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      now: () => new Date(fakeMs),
+      complete: async (prompt) => {
+        fakeMs += 60_000; // each slow gateway call burns one minute
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, {
+      enrichConcurrency: 1,
+      enrichmentTimeBudgetMs: 100_000,
+    });
+
+    expect(result.batches).toBe(3);
+    expect(result.calls).toBe(2); // third batch never dispatched
+    expect(result.enrichmentStopReason).toBe("enrichmentTimeBudgetExceeded");
+    expect(result.degraded).toBe(true);
+    expect(result.errors.join("\n")).toContain("时间预算耗尽");
+    expect(result.failedBatches).toBe(1);
+    expect(result.staticRetainedFiles).toEqual(
+      Array.from({ length: 8 }, (_, i) => `src/f${String(16 + i).padStart(3, "0")}.ts`),
+    );
+    const f016 = s.fs.get(abs(`${INDEX_DIR}/modules/src/f016.ts.md`)) ?? "";
+    expect(f016).toContain("路径: src/f016.ts");
+    expect(f016).not.toContain("LLM summary");
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`))).toContain("LLM summary");
+    // A wall-clock stop is not misreported as one of the four token budgets.
+    expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(false);
+  });
+
+  it("stops split retries once the global time budget is exhausted", async () => {
+    const files = manyFiles(8);
+    let fakeMs = 0;
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      now: () => new Date(fakeMs),
+      complete: async (prompt) => {
+        fakeMs += 60_000;
+        attempt += 1;
+        if (attempt === 1) return { text: "", reason: "timeout" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, {
+      enrichConcurrency: 1,
+      enrichmentTimeBudgetMs: 100_000,
+    });
+
+    // 1 timeout (t=60s) → split; first half succeeds (t=120s) → the second
+    // half is never dispatched because the 100s budget is already gone.
+    expect(result.calls).toBe(2);
+    expect(result.batchRetries).toBe(1);
+    expect(result.splitBatches).toBe(1);
+    expect(result.enrichmentStopReason).toBe("enrichmentTimeBudgetExceeded");
+    expect(result.staticRetainedFiles).toEqual(
+      Array.from({ length: 4 }, (_, i) => `src/f${String(4 + i).padStart(3, "0")}.ts`),
+    );
+    expect(result.degraded).toBe(true);
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
   });
 });

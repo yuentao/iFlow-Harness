@@ -12,6 +12,7 @@ The host writes `manifest.json` from runtime data (fixed schema fields ONLY: `ve
 - Files that are unchanged must be left byte-for-byte as they are. NEVER re-emit an unchanged card.
 - For `root`, `symbols`, `deps` and `incomplete`: include a key ONLY when its content actually changes; OMIT the key otherwise so the host keeps the previous bytes verbatim. Re-emitting an unchanged file with even one different word breaks the zero-diff guarantee.
 - A stable module id is the repo-relative path of the ONE source file the card covers, lower-cased with uniform separators and ambiguous suffixes removed; the path IS the id. A symbol id is module id + symbol name + kind. Line numbers never take part in ids. Copy ids/paths verbatim from the previous manifest; never rename an id for an unchanged module.
+- Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `src/mod16.ts` → `modules/src/mod16.ts.md`, never `modules/src/mod16.md`).
 
 ## What you emit
 Exactly one JSON object, no code fence, with these keys:
