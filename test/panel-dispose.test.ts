@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import path from "node:path";
 import os from "node:os";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { rmTempDir } from "./rm-temp-dir.js";
+import { setConfigOverrides } from "./vscode-stub.js";
 import { ChatPanel, DisposedError } from "../src/panel/panel.js";
 import { AcpClient } from "../src/acp/client.js";
 import { acpSessionFilePath } from "../src/acp/models-query.js";
@@ -13,6 +15,15 @@ import type * as vscode from "vscode";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const mockAgent = path.join(here, "mock-acp-agent.mjs");
+
+// Deterministic fast spawn prelude: without this, ensureClient() shells out to
+// `where.exe node` + `node --version` and copies the node binary into a fresh
+// temp runtime dir for EVERY test. Under CI coverage load that prelude can
+// outlast the waitFor window, leaving `p.client` null when dispose() runs —
+// the source of both the waitFor timeout and the afterEach hook timeout.
+// Same convention as panel-spawn-env.test.ts / super-spawn-credentials.test.ts.
+beforeEach(() => setConfigOverrides({ nodePath: process.execPath }));
+afterEach(() => setConfigOverrides({}));
 
 /**
  * Review A3: dispose() must cancel an in-flight connect handshake instead of
@@ -92,8 +103,8 @@ describe("ChatPanel delete-user-message transaction", () => {
 
   afterEach(async () => {
     await panel.dispose();
-    await rm(iflowHome, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-    await rm(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await rmTempDir(iflowHome);
+    await rmTempDir(storageDir);
     delete process.env.IFLOW_HOME;
   });
 
@@ -203,7 +214,7 @@ describe("ChatPanel dispose vs in-flight connect (review A3)", () => {
     } catch {
       // already disposed
     }
-    await rm(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await rmTempDir(storageDir);
     delete process.env.ACP_MOCK_MODE;
   });
 
@@ -212,7 +223,7 @@ describe("ChatPanel dispose vs in-flight connect (review A3)", () => {
     const connect = p.ensureClient();
     void connect.catch(() => {}); // keep the rejection handled while dispose() runs
     // Wait until the child is actually spawned (ensureClient is async).
-    await vi.waitFor(() => expect(p.client).not.toBeNull(), { timeout: 5000 });
+    await vi.waitFor(() => expect(p.client).not.toBeNull(), { timeout: 12_000, interval: 50 });
     expect(p.connecting).not.toBeNull();
 
     const t0 = Date.now();
@@ -236,7 +247,7 @@ describe("ChatPanel dispose vs in-flight connect (review A3)", () => {
   it("does not mark the store errored when the handshake bailed on dispose", async () => {
     const p = panelOf(panel);
     void p.ensureClient().catch(() => {});
-    await vi.waitFor(() => expect(p.client).not.toBeNull(), { timeout: 5000 });
+    await vi.waitFor(() => expect(p.client).not.toBeNull(), { timeout: 12_000, interval: 50 });
     expect(p.connecting).not.toBeNull();
     await panel.dispose();
     // The store is destroyed, so the handshake must skip markError/setAuth.
@@ -266,7 +277,7 @@ describe("ChatPanel restartCli vs wedged connect (P0-3)", () => {
     } catch {
       // already disposed
     }
-    await rm(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await rmTempDir(storageDir);
     delete process.env.ACP_MOCK_MODE;
   });
 
@@ -280,7 +291,7 @@ describe("ChatPanel restartCli vs wedged connect (P0-3)", () => {
     const p = panelOf(panel);
     const wedged = p.ensureClient();
     void wedged.catch(() => {}); // the superseded handshake rejects — keep it handled
-    await vi.waitFor(() => expect(p.client).not.toBeNull(), { timeout: 5000 });
+    await vi.waitFor(() => expect(p.client).not.toBeNull(), { timeout: 12_000, interval: 50 });
 
     // The replacement child must answer initialize: drop the hang mode BEFORE
     // restartCli spawns it (AcpClient snapshots process.env at spawn time).
@@ -326,7 +337,7 @@ describe("ChatPanel connect failure disposes child at both points (S4)", () => {
     } catch {
       // already disposed
     }
-    await rm(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await rmTempDir(storageDir);
     delete process.env.ACP_MOCK_MODE;
   });
 
