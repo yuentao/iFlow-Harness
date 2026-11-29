@@ -308,8 +308,10 @@ export interface IndexGenerationResult {
   injectedMemoryFiles: string[];
   /**
    * Memory files whose injection was skipped by `deps.canInjectPointer`.
-   * Workspace-relative; when no file existed yet the fallback name is used.
-   * The host uses this to schedule a deferred, idempotent re-injection.
+   * Workspace-relative. Only already-existing, non-empty project memory files
+   * are injected into — no placeholder is ever created. When none exists the
+   * fallback name may still be reported for host bookkeeping, but there is
+   * nothing to re-inject until a real file actually appears.
    */
   skippedInjectionFiles: string[];
   /** Drift detected at the START of this run (four repo-relative path lists). */
