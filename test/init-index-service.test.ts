@@ -1045,7 +1045,7 @@ describe("init-index service: managed pointer block", () => {
     expect(fs.get(abs("AGENTS.md"))).not.toContain(INDEX_MANAGED_START);
   });
 
-  it("honors contextFileName instead of hardcoding AGENTS.md", async () => {
+  it("does not create a fallback memory file from contextFileName", async () => {
     const s = scene({ files: SOURCE_FILES, complete: null, memory: {} });
     await runIndexGeneration({
       workspaceRoot: root,
@@ -1053,8 +1053,64 @@ describe("init-index service: managed pointer block", () => {
       options: { memoryFiles: [], contextFileName: "CLAUDE.md" },
       deps: s.deps,
     });
-    expect(s.fs.get(abs("CLAUDE.md"))).toContain(`@${INDEX_POINTER}`);
+    // A fabricated memory file blocks the child session's later merge
+    // (untracked file would be covered), so neither the custom name nor the
+    // hardcoded AGENTS.md may be created out of thin air.
+    expect(s.fs.get(abs("CLAUDE.md"))).toBeNull();
     expect(s.fs.get(abs("AGENTS.md"))).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// No placeholder memory files: the host may only inject its managed block into
+// an EXISTING, NON-EMPTY project memory file. Creating (or rewriting) an empty
+// AGENTS.md blocks the child session's later `git merge --no-ff` because the
+// untracked file in the main workspace would be overwritten.
+// ---------------------------------------------------------------------------
+
+describe("init-index service: never creates placeholder memory files", () => {
+  it("creates no AGENTS.md at all when the workspace has none", async () => {
+    const s = scene({ files: SOURCE_FILES, complete: null, memory: {} });
+    const result = await runFull(s);
+
+    // Index output is written normally.
+    expect(result.files).toContain(INDEX_MANIFEST);
+    expect(result.files).toContain(INDEX_ROOT_CARD);
+    expect(s.fs.get(abs(INDEX_ROOT_CARD))).not.toBeNull();
+    expect(s.fs.get(abs(INDEX_MANIFEST))).not.toBeNull();
+    // But no memory placeholder is fabricated.
+    expect(s.fs.get(abs("AGENTS.md"))).toBeNull();
+    expect(result.injectedMemoryFiles).toEqual([]);
+    expect(result.written).not.toContain("AGENTS.md");
+  });
+
+  it("injects the managed block into an existing non-empty AGENTS.md and stays idempotent", async () => {
+    const original = "# 项目记忆\n\n## 约定\n\n- keep me\n";
+    const s = scene({ files: SOURCE_FILES, complete: null, memory: { "AGENTS.md": original } });
+    const first = await runFull(s);
+    expect(first.injectedMemoryFiles).toEqual(["AGENTS.md"]);
+    const injected = s.fs.get(abs("AGENTS.md")) ?? "";
+    expect(injected).toContain(INDEX_MANAGED_START);
+    expect(injected).toContain(`@${INDEX_POINTER}`);
+    expect(injected).toContain("- keep me");
+
+    const second = await runFull(s);
+    expect(second.injectedMemoryFiles).toEqual([]);
+    expect(s.fs.get(abs("AGENTS.md"))).toBe(injected);
+  });
+
+  it("leaves a pre-existing 0-byte AGENTS.md byte-for-byte unchanged", async () => {
+    const s = scene({ files: SOURCE_FILES, complete: null, memory: { "AGENTS.md": "" } });
+    const first = await runFull(s);
+    expect(s.fs.get(abs("AGENTS.md"))).toBe("");
+    expect(first.injectedMemoryFiles).toEqual([]);
+    expect(first.written).not.toContain("AGENTS.md");
+    // Index output is still produced.
+    expect(s.fs.get(abs(INDEX_MANIFEST))).not.toBeNull();
+
+    const second = await runFull(s);
+    expect(second.injectedMemoryFiles).toEqual([]);
+    expect(s.fs.get(abs("AGENTS.md"))).toBe("");
   });
 });
 
@@ -1798,7 +1854,7 @@ describe("init-index service: arbitrary-size batching", () => {
 // ---------------------------------------------------------------------------
 
 describe("init-index service: self-reference guard", () => {
-  it("never indexes the memory file it creates: empty workspace → full → zero-diff incremental", async () => {
+  it("never indexes a memory file written between runs: empty workspace → full → zero-diff incremental", async () => {
     const files: Record<string, string> = {
       "src/a.ts": "export function run(): void {}\n",
     };
@@ -1818,20 +1874,23 @@ describe("init-index service: self-reference guard", () => {
       options: {},
       deps: s.deps,
     });
-    expect(first.injectedMemoryFiles).toContain("AGENTS.md");
-    const createdMemory = s.fs.get(abs("AGENTS.md")) ?? "";
-    expect(createdMemory).toContain(`@${INDEX_POINTER}`);
+    // The host must not fabricate a memory file at all.
+    expect(first.injectedMemoryFiles).toEqual([]);
+    expect(s.fs.get(abs("AGENTS.md"))).toBeNull();
     expect(calls).toBe(1);
     const manifestAfterFirst = s.fs.get(abs(INDEX_MANIFEST));
     const writesAfterFirst = s.fs.writes.length;
 
-    // Second run: AGENTS.md now exists on disk and is listed as a workspace
-    // source. The buggy build treated it as a brand-new file (extra call,
-    // card churn, manifest drift), breaking zero-diff incrementality.
+    // A child session writes the real AGENTS.md between runs and it is listed
+    // as a workspace source. The buggy build treated it as a BRAND-NEW file
+    // (extra call, card churn, manifest drift), breaking zero-diff
+    // incrementality. Already carrying our block, so no re-injection write.
+    const childMemory = `# 项目记忆\n\n- keep me\n\n${INDEX_MANAGED_START}\n## 项目索引\n@${INDEX_POINTER}\n${INDEX_MANAGED_END}\n`;
+    s.fs.set(abs("AGENTS.md"), childMemory);
     s.fs.list.push({
       path: abs("AGENTS.md"),
       rel: "AGENTS.md",
-      size: createdMemory.length,
+      size: childMemory.length,
       mtimeMs: 2,
     });
     const second = await runIndexGeneration({
