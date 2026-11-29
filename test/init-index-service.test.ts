@@ -16,6 +16,7 @@ import {
   ENRICH_BATCH_MAX_FILES,
   ENRICH_BATCH_MAX_OUTPUT_TOKENS,
   ENRICH_FILE_OUTLINE_CHARS,
+  INDEX_RETRY_MAX_DEPTH,
   filterIndexFiles,
   parseIndexEnvelope,
   partitionEnrichmentBatches,
@@ -1506,4 +1507,203 @@ describe("init-index service: arbitrary-size batching", () => {
         expect(result.batchOutputTokens).toBe(0);
       });
     });
-    
+
+// ---------------------------------------------------------------------------
+// Regression: self-reference (two real smoke defects)
+// ---------------------------------------------------------------------------
+
+describe("init-index service: self-reference guard", () => {
+  it("never indexes the memory file it creates: empty workspace → full → zero-diff incremental", async () => {
+    const files: Record<string, string> = {
+      "src/a.ts": "export function run(): void {}\n",
+    };
+    let calls = 0;
+    const s = scene({
+      files,
+      memory: {}, // no AGENTS.md yet — exactly the smoke scenario
+      complete: async () => {
+        calls += 1;
+        return { text: fullEnvelope(["src/a.ts"]), reason: "complete" };
+      },
+    });
+
+    const first = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: {},
+      deps: s.deps,
+    });
+    expect(first.injectedMemoryFiles).toContain("AGENTS.md");
+    const createdMemory = s.fs.get(abs("AGENTS.md")) ?? "";
+    expect(createdMemory).toContain(`@${INDEX_POINTER}`);
+    expect(calls).toBe(1);
+    const manifestAfterFirst = s.fs.get(abs(INDEX_MANIFEST));
+    const writesAfterFirst = s.fs.writes.length;
+
+    // Second run: AGENTS.md now exists on disk and is listed as a workspace
+    // source. The buggy build treated it as a brand-new file (extra call,
+    // card churn, manifest drift), breaking zero-diff incrementality.
+    s.fs.list.push({
+      path: abs("AGENTS.md"),
+      rel: "AGENTS.md",
+      size: createdMemory.length,
+      mtimeMs: 2,
+    });
+    const second = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: {},
+      deps: s.deps,
+    });
+
+    expect(second.calls).toBe(0);
+    expect(calls).toBe(1);
+    expect(second.written).toEqual([]);
+    expect(s.fs.writes.length).toBe(writesAfterFirst);
+    expect(s.fs.get(abs(INDEX_MANIFEST))).toBe(manifestAfterFirst);
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
+    if (manifest.ok) {
+      expect(manifest.manifest.modules.map((m) => m.path)).toEqual(["src/a.ts"]);
+    }
+  });
+
+  it("excludes all discovered project memory files and the whole .iflow/ tree", async () => {
+    const files: Record<string, string> = {
+      "src/a.ts": "export function run(): void {}\n",
+      "docs/IFLOW.md": "# 文档记忆\n",
+      ".iflow/index/root.md": "# stale index bytes\n",
+    };
+    const s = scene({
+      files,
+      memory: {},
+      complete: async () => ({ text: fullEnvelope(["src/a.ts"]), reason: "complete" }),
+    });
+    const deps: IndexGenerationDeps = {
+      ...s.deps,
+      discoverMemoryFiles: async () => [abs("docs/IFLOW.md"), abs("AGENTS.md")],
+    };
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: {},
+      deps,
+    });
+
+    expect(result.degraded).toBe(false);
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
+    if (manifest.ok) {
+      expect(manifest.manifest.modules.map((m) => m.path)).toEqual(["src/a.ts"]);
+    }
+    for (const rel of ["docs/IFLOW.md", "AGENTS.md", ".iflow/index/root.md"]) {
+      expect(result.files.some((file) => file.startsWith(`${INDEX_DIR}/modules/`) && file.includes(rel))).toBe(false);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Regression: bounded adaptive binary split-retry (slow gateway)
+// ---------------------------------------------------------------------------
+
+describe("init-index service: bounded split-retry", () => {
+  it("splits a timed-out batch into deterministic halves, retries both and keeps every model card", async () => {
+    const files = manyFiles(4); // all four fit in one batch
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        if (attempt === 1) return { text: "", reason: "timeout" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(3); // 1 initial timeout + 2 retried halves
+    expect(result.batchRetries).toBe(1);
+    expect(result.splitBatches).toBe(2);
+    expect(result.successfulBatches).toBe(1);
+    expect(result.failedBatches).toBe(0);
+    expect(result.staticRetainedFiles).toEqual([]);
+    expect(result.degraded).toBe(false);
+    for (const rel of Object.keys(files)) {
+      const id = makeModuleId(rel);
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${id}.md`))).toContain(`LLM summary for ${id}`);
+    }
+  });
+
+  it("keeps every file static when the batch and both halves time out (depth capped)", async () => {
+    const files = manyFiles(4);
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: "", reason: "timeout" }),
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.degraded).toBe(true);
+    expect(result.failedBatches).toBe(1);
+    // 1 initial + 2 halves + 4 quarters (depth 2 stops any further split).
+    expect(result.calls).toBe(7);
+    expect(result.batchRetries).toBe(3); // parent + two half batches entered split
+    expect(result.splitBatches).toBe(6); // 2 halves + 4 quarters
+    expect(result.staticRetainedFiles).toEqual(Object.keys(files).sort());
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+    for (const rel of Object.keys(files)) {
+      const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
+      expect(card).toContain("路径: ");
+      expect(card).not.toContain("LLM summary");
+    }
+  });
+
+  it("retries stalled/failed transport reasons but never a user cancellation", async () => {
+    for (const reason of ["stalled", "failed"] as const) {
+      const files = manyFiles(4);
+      let attempt = 0;
+      const s = scene({
+        files,
+        memory: { "AGENTS.md": "# 记忆\n" },
+        complete: async (prompt) => {
+          attempt += 1;
+          if (attempt === 1) return { text: "", reason };
+          return { text: batchEnvelope(prompt), reason: "complete" };
+        },
+      });
+      const result = await runBatched(s, { enrichConcurrency: 1 });
+      expect(result.batchRetries).toBe(1);
+      expect(result.calls).toBe(3);
+    }
+
+    const cancelled = scene({
+      files: manyFiles(4),
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: "", reason: "cancelled" }),
+    });
+    const result = await runBatched(cancelled, { enrichConcurrency: 1 });
+    expect(result.calls).toBe(1);
+    expect(result.batchRetries).toBe(0);
+    expect(result.splitBatches).toBe(0);
+  });
+
+  it("does NOT retry a parse error and reports the batch as failed", async () => {
+    const s = scene({
+      files: manyFiles(4),
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: "not-json", reason: "complete" }),
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.calls).toBe(1);
+    expect(result.batchRetries).toBe(0);
+    expect(result.splitBatches).toBe(0);
+    expect(result.failedBatches).toBe(1);
+    expect(result.degraded).toBe(true);
+    expect(result.errors.join("\n")).toContain("不符合索引契约");
+    expect(result.staticRetainedFiles.length).toBe(4);
+  });
+
+  it("caps split depth at INDEX_RETRY_MAX_DEPTH", () => {
+    expect(INDEX_RETRY_MAX_DEPTH).toBe(2);
+  });
+});
