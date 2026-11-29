@@ -53,8 +53,6 @@ const THINKING_DISABLE_SHAPES: ReadonlyArray<{
  */
 const thinkingShapeLatch = new Map<string, ThinkingMode>();
 
-export type { ThinkingMode };
-
 function withThinkingDiagnostics(
   result: CompletionResult,
   mode: ThinkingMode,

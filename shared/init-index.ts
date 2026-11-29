@@ -41,10 +41,6 @@ export const CARD_SECTION_TITLES = [
   "Contract",
   "Invariants",
 ] as const;
-export type CardSectionTitle = (typeof CARD_SECTION_TITLES)[number];
-
-/** Suggested per-section character ceiling (design: ≤120 chars per section). */
-export const CARD_SECTION_MAX_CHARS = 120;
 
 /**
  * Token budgets for the AI-first index (design §7). These are SOFT ceilings
