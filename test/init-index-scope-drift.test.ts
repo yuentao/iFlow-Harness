@@ -133,11 +133,28 @@ function run(s: Scene, mode: "full" | "incremental" = "full") {
 }
 
 function envelope(ids: readonly string[]): string {
+  const frasCard = (id: string): string =>
+    [
+      `# 模块 ${id}`,
+      "",
+      "## Responsibility",
+      `- summary for ${id}.`,
+      "",
+      "## Coupled files",
+      `- ${id}`,
+      "",
+      "## Contract",
+      `- ${id} exposes its public API.`,
+      "",
+      "## Invariants",
+      `- ${id} keeps a stable module id.`,
+      "",
+    ].join("\n");
   return JSON.stringify({
     root: `# 项目索引\n\n- 模块数: ${ids.length}\n`,
     upsertCards: ids.map((id) => ({
       path: `modules/${id}.md`,
-      content: `# 模块 ${id}\n\nsummary\n`,
+      content: frasCard(id),
     })),
     removePaths: [],
     symbols: "# 符号索引\n",

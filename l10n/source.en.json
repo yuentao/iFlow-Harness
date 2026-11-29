@@ -1727,6 +1727,8 @@
   "模型未返回可用结果：{0}": "Model returned no usable result: {0}",
   "模型结果不符合索引契约：{0}": "Model result does not match the index contract: {0}",
   "模型返回空卡片，已回退静态骨架：{0}": "Model returned an empty card; falling back to the static skeleton: {0}",
+  "卡片缺少 FRAS 四字段标题，已回退静态骨架：{0}": "Card is missing a required FRAS heading; falling back to the static skeleton: {0}",
+  "卡片引用路径无法解析，已丢弃该条：{0}": "Unresolvable path reference in card; dropped that entry: {0}",
   "卡片路径无法对应到本批文件，已丢弃该卡：{0}": "Card path cannot be mapped to a file in this batch; card discarded: {0}",
   "索引指针不可达：{0}": "Unreachable index pointers: {0}",
   "模型响应超时或部分返回：{0}": "Model response timed out or was partial: {0}",

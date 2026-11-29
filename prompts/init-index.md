@@ -7,7 +7,7 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 
 - `.iflow/index/manifest.json` — host-written. Fixed schema fields ONLY, no extras: `version` (schema version, for reader-side migration), `generatedAt`, `model`, `inputFingerprint` (hash of the input set), `modules` (array of `{ "id", "path", "hash" }` — stable id, repo-relative path, content hash), and `stats` (tokens, call count, cache-hit rate, degradation flags). Never invent a version number or a field.
 - `.iflow/index/root.md` — root index: project purpose, tech stack, pointers to build/test commands, and one short summary plus pointer per top-level module. Each summary at most two sentences. Holds pointers only; never copy a module card's body here.
-- `.iflow/index/modules/<id>.md` — one module card per module. Summary at most three sentences, all fields present, short factual statements.
+- `.iflow/index/modules/<id>.md` — one module card per module. Its body MUST contain exactly these four second-level headings, in this order: `## Responsibility`, `## Coupled files`, `## Contract`, `## Invariants`. At most 120 characters of prose per section. No other `##` headings; a missing heading invalidates the card.
 - `.iflow/index/symbols.md` — symbol index: one line per symbol containing name, kind, signature summary (truncated to a fixed length) and definition location.
 - `.iflow/index/deps.md` — dependency edges: one line per edge containing source, target, kind and evidence location. De-duplicate and stable-sort.
 - `.iflow/index/incomplete.md` — emitted ONLY when coverage is degraded: uncovered modules and the reason for each. Otherwise null.
@@ -15,6 +15,8 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 ## Granularity and stable ID rules — one card per source file
 - Every module card corresponds to exactly ONE source file. Its module id is derived from that single file's repo-relative path — lower-cased, uniform separators, ambiguous suffixes removed. The path IS the id. Line numbers never take part in ids.
 - A card describes only its own file: responsibility, key exports, notable dependencies and usage notes. Do not include facts about any other file.
+- **FRAS card contract (mandatory).** Every card body uses these exact English headings and nothing else at level two, in this order: `## Responsibility` (what the file does), `## Coupled files` (repo-relative paths of files it depends on or that depend on it), `## Contract` (exported symbols and their observable behaviour), `## Invariants` (constraints that must always hold). Each section holds at most 120 characters of prose; short factual sentences only, no pronouns or rhetoric.
+- **Never invent paths.** Every path cited in `Coupled files` and `Invariants` MUST be a repo-relative path that appears in the file tree or outlines provided. Do not emit absolute paths, `..` traversal, guessed filenames or paths outside the inputs. Unresolvable references are stripped by the host, so cite only what you can verify. Do not add or remove any other JSON output field.
 - NEVER merge multiple files from the same directory into one card. NEVER emit a directory-level, folder-summary or aggregate card covering more than one source file. One card per file, no exceptions.
 - Symbol id: module id + symbol name + kind, disambiguated. Line numbers never take part in ids.
 - A module card's file path is `modules/<id>.md`. Never rename an id when the inputs are unchanged.
@@ -42,7 +44,7 @@ Rules:
 - Deterministic order: stable-sort `moduleCards` by path, `symbols` lines by symbol name, and `deps` lines by source then target.
 - One fact per short sentence. No pronouns, no long causal chains, no rhetoric.
 - Write prose in the language of the repository's key documentation in the inputs; keep all identifiers, paths, commands and symbol names verbatim.
-- Keep each module-card summary to at most three sentences and each root summary to at most two.
+- Keep each section of a module card to at most 120 characters and each root summary to at most two sentences. Do not add level-two headings beyond the four FRAS headings.
 - If a module cannot be fully summarised from the excerpts, still emit its card with the facts you do have and add it to `incomplete` with the reason — never fabricate missing facts.
 
 ## Inputs

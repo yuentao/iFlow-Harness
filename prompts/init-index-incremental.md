@@ -7,6 +7,8 @@ The host writes `manifest.json` from runtime data (fixed schema fields ONLY: `ve
 
 ## Incremental rule — zero diff is mandatory
 - Granularity is one card per source file. Only FILES listed as added or modified in the change set may be re-summarised; emit exactly one card per changed/added FILE in `upsertCards`. NEVER re-emit a card for an unchanged FILE.
+- **FRAS card contract (mandatory).** Every emitted card body MUST contain exactly these four second-level headings, in this order: `## Responsibility`, `## Coupled files`, `## Contract`, `## Invariants`. At most 120 characters of prose per section; no other `##` headings. A card missing any heading is rejected and replaced by a static card by the host, so never omit one. Do not add or remove any other JSON output field.
+- **Never invent paths.** Every path cited in `Coupled files` and `Invariants` MUST be a repo-relative path present in the provided tree, manifest or outlines. No absolute paths, no `..` traversal, no guessed filenames, nothing outside the inputs. Unresolvable references are stripped by the host; cite only what you can verify.
 - Every FILE listed as removed must have its card path added to `removePaths`.
 - NEVER merge multiple files into one card and NEVER emit a directory-level or aggregate card. A card describes only its own file: responsibility, key exports, notable dependencies and usage notes.
 - Files that are unchanged must be left byte-for-byte as they are. NEVER re-emit an unchanged card.
@@ -30,7 +32,7 @@ Exactly one JSON object, no code fence, with these keys:
 
 Rules:
 - Each `upsertCards[]` item covers exactly one source file; its `path` is `modules/<id>.md` where `<id>` comes from that file's repo-relative path, and each entry in `removePaths` is the card path of one deleted FILE. Do not emit directory-level or aggregate cards.
-- `root.md` holds pointers only (at most two sentences per module summary). A module card holds at most three sentences, all fields present, short factual statements. Symbols have one entry per line, deps one edge per line, both stable-sorted.
+- `root.md` holds pointers only (at most two sentences per module summary). A module card uses the four FRAS headings with at most 120 characters of prose per section. Symbols have one entry per line, deps one edge per line, both stable-sorted.
 - One fact per short sentence. No pronouns, no long causal chains, no rhetoric.
 - Write prose in the language of the repository's key documentation in the inputs; keep all identifiers, paths, commands and symbol names verbatim.
 - If an added/modified module cannot be fully summarised from the excerpts, emit its card with the facts you do have and mark it in `incomplete` — never fabricate missing facts.

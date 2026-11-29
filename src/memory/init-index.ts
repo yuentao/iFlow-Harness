@@ -30,17 +30,23 @@ import {
   emptyIndexDrift,
   estimateIndexTokens,
   groupEntriesByTopDir,
+  hasCentrality,
   hasIndexChanges,
   hasIndexDrift,
   hashContent,
   makeModuleId,
   makeSymbolId,
+  missingCardSections,
   normalizeRepoPath,
   parseIndexScopeConfig,
   parseManifest,
+  rankPathsByCentrality,
+  sanitizeCardPathRefs,
   serializeManifest,
   sortAndDedupEntries,
+  type CentralityEdge,
   type IndexDrift,
+  type IndexRootGroup,
 } from "../../shared/init-index.js";
 import { buildWorkspaceTreeSummary } from "./knowledge.js";
 import { isWithin, resolveContextFileNames } from "./files.js";
@@ -101,6 +107,9 @@ export const ENRICH_OUTLINE_HEAD_LINES = 60;
 /** Requests in flight (default 3, hard ceiling 4). */
 export const ENRICH_DEFAULT_CONCURRENCY = 3;
 export const ENRICH_MAX_CONCURRENCY = 4;
+
+/** Max hub pointers kept directly in the root when it exceeds its budget. */
+export const ROOT_CENTRALITY_HUB_LIMIT = 16;
 
 /**
  * Bounded adaptive split-retry ceiling for enrichment batches. Only a batch
@@ -639,6 +648,13 @@ export function cardIndexPath(moduleId: string): string {
 // Static skeleton renderers
 // ---------------------------------------------------------------------------
 
+/**
+ * Static fallback card. It carries EXACTLY the four FRAS second-level
+ * headings (the same canonical titles the prompts and validator use), so a
+ * degraded card has byte-identical structure to a model card. Key exports
+ * and notable dependencies are kept as third-level headings underneath
+ * `## Contract` — they are facts, not additional top-level sections.
+ */
 function renderStaticCard(module: ModuleView): string {
   const exports = module.symbols.length
     ? module.symbols.map((symbol) => `- ${symbol.name} | ${symbol.kind} | ${symbol.signature}`)
@@ -646,29 +662,37 @@ function renderStaticCard(module: ModuleView): string {
   const dependencies = module.deps.length
     ? module.deps.map((dep) => `- ${dep.target} | ${dep.evidence}`)
     : ["- (none)"];
+  const coupled = module.deps.length
+    ? module.deps.map((dep) => `- ${dep.target} (${dep.evidence})`)
+    : [`- ${module.path}`];
   const lines = [
     `# 模块 ${module.id}`,
     "",
     `- 路径: ${module.path}`,
     `- 符号数: ${module.symbols.length}`,
     "",
-    "## 职责",
+    "## Responsibility",
     "",
     `- 由源文件 \`${module.path}\` 静态提取生成；语义摘要待 LLM 补全。`,
     "",
-    "## 关键导出",
+    "## Coupled files",
+    "",
+    ...coupled,
+    "",
+    "## Contract",
+    "",
+    "### 关键导出",
     "",
     ...exports,
     "",
-    "## 显著依赖",
+    "### 显著依赖",
     "",
     ...dependencies,
     "",
-    "## 注意事项",
+    "## Invariants",
     "",
     "- 静态骨架仅含可验证事实；细节见符号与依赖索引。",
-    "",
-    "## 指针",
+    `- \`${module.path}\` 的模块 ID 由仓库相对路径确定，行号不参与。`,
     "",
     `@${INDEX_DIR}/symbols.md`,
     `@${INDEX_DIR}/deps.md`,
@@ -709,41 +733,90 @@ interface StaticRootRender {
 }
 
 /**
- * Render the root index within `budget`. A flat list is preferred while it
- * fits; once it would exceed the root budget, switch to deterministic
- * top-level grouping: the root lists only directories + counts + one pointer
- * per group file, and each group file lists its module-card pointers. Every
- * card stays reachable through exactly one group, and identical inputs yield
- * byte-identical files (sorted groups + sorted paths, code-point order).
+ * Resolve raw import specifiers (`DepEdge.target`) to repo-relative source
+ * paths known to this run. Only edges that land on a real file contribute to
+ * centrality; bare/native imports and unresolved specifiers are ignored, so
+ * `deps` being empty or unusable degrades to the original path ordering.
  */
-function renderStaticRoot(
-  modules: readonly ModuleView[],
-  tokenizer: Tokenizer | undefined,
-  budget: number,
-): StaticRootRender {
-  const flat = renderFlatStaticRoot(modules);
-  if (estimateIndexTokens(flat, tokenizer) <= budget) {
-    return { root: flat, groupFiles: new Map(), grouped: false };
+function resolveCentralityEdges(
+  edges: readonly DepEdge[],
+  knownPaths: ReadonlySet<string>,
+): CentralityEdge[] {
+  const out: CentralityEdge[] = [];
+  for (const edge of edges) {
+    const source = normalizeRepoPath(edge.source);
+    if (!source) continue;
+    const rawTarget = edge.target.trim().replace(/^@/, "");
+    let target: string;
+    if (rawTarget.startsWith("./") || rawTarget.startsWith("../")) {
+      // `normalizeRepoPath` strips a leading `./`, so resolve BEFORE it runs.
+      const dir = source.includes("/") ? source.slice(0, source.lastIndexOf("/")) : "";
+      const parts = [...dir.split("/").filter(Boolean), ...rawTarget.split("/")];
+      const stack: string[] = [];
+      for (const part of parts) {
+        if (!part || part === ".") continue;
+        if (part === "..") {
+          stack.pop();
+          continue;
+        }
+        stack.push(part);
+      }
+      target = normalizeRepoPath(stack.join("/"));
+    } else {
+      target = normalizeRepoPath(rawTarget);
+    }
+    if (!target) continue;
+    const candidates = new Set<string>();
+    if (knownPaths.has(target)) candidates.add(target);
+    const dot = target.lastIndexOf(".");
+    const stem = dot > 0 ? target.slice(0, dot) : target;
+    for (const ext of [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".md", ".json"]) {
+      const candidate = `${stem}${ext}`;
+      if (knownPaths.has(candidate)) candidates.add(candidate);
+    }
+    const indexCandidate = `${stem}/index.ts`;
+    if (knownPaths.has(indexCandidate)) candidates.add(indexCandidate);
+    for (const candidate of candidates) out.push({ source, target: candidate });
   }
-  const entries: InitIndexEntry[] = modules.map((module) => ({
-    id: module.id,
-    path: module.path,
-    hash: module.hash,
-  }));
-  const groups = groupEntriesByTopDir(entries);
-  const groupFiles = new Map<string, string>();
+  return out;
+}
+
+/** Render the budget-degraded root with optional centrality hubs. Every card
+ * is reachable exactly once: either as a hub pointer in the root, or through
+ * exactly one group file. Deterministic in both input order and hub count. */
+function renderDegradedRoot(
+  modules: readonly ModuleView[],
+  groups: readonly IndexRootGroup[],
+  hubs: readonly string[],
+): StaticRootRender {
+  const hubSet = new Set(hubs);
+  const activeGroups = groups
+    .map((group) => ({ ...group, paths: group.paths.filter((path) => !hubSet.has(path)) }))
+    .filter((group) => group.paths.length > 0);
   const lines = [
     "# 项目索引",
     "",
     `- 模块数: ${modules.length}`,
-    `- 分组数: ${groups.length}`,
+    `- 分组数: ${activeGroups.length}`,
+    ...(hubs.length > 0 ? [`- 中心性枢纽: ${hubs.length}`] : []),
     "",
-    "> 根索引超出 token 预算，已按顶层目录分组；所有模块指针经分组文件可达。",
-    "",
-    "## 分组",
+    hubs.length > 0
+      ? "> 根索引超出 token 预算，已保留高中心性模块指针，其余按顶层目录分组；所有模块指针可达。"
+      : "> 根索引超出 token 预算，已按顶层目录分组；所有模块指针经分组文件可达。",
     "",
   ];
-  for (const group of groups) {
+  if (hubs.length > 0) {
+    lines.push("## 中心性枢纽", "");
+    for (const path of hubs) {
+      const module = modules.find((candidate) => candidate.path === path);
+      lines.push(`- ${path} — ${module?.symbols.length ?? 0} symbols`);
+      lines.push(`@${cardIndexPath(makeModuleId(path))}`);
+      lines.push("");
+    }
+  }
+  lines.push("## 分组", "");
+  const groupFiles = new Map<string, string>();
+  for (const group of activeGroups) {
     const rel = rootGroupIndexPath(group.dir);
     lines.push(`- ${group.dir} — ${group.paths.length} 个模块`);
     lines.push(`@${rel}`);
@@ -757,14 +830,54 @@ function renderStaticRoot(
       "",
     ];
     for (const path of group.paths) {
-      const id = makeModuleId(path);
       body.push(`- ${path}`);
-      body.push(`@${cardIndexPath(id)}`);
+      body.push(`@${cardIndexPath(makeModuleId(path))}`);
       body.push("");
     }
     groupFiles.set(rel, `${body.join("\n").trimEnd()}\n`);
   }
   return { root: `${lines.join("\n").trimEnd()}\n`, groupFiles, grouped: true };
+}
+
+/**
+ * Render the root index within `budget`. A flat list is preferred while it
+ * fits. Once it exceeds the budget:
+ *  - with resolvable dependency edges, rank modules by in-degree centrality
+ *    (ties by path code-point order) and keep the top hubs directly in the
+ *    root; every other module goes into exactly one deterministic group file.
+ *    If the root still does not fit, reduce the hub count until it does —
+ *    ultimately degrading to pure grouping with no hubs.
+ *  - with no usable `deps`, skip hub selection entirely so the output is
+ *    byte-identical to the original pure top-level grouping.
+ * All pointers stay reachable; identical inputs yield byte-identical files.
+ */
+function renderStaticRoot(
+  modules: readonly ModuleView[],
+  centralityEdges: readonly CentralityEdge[],
+  tokenizer: Tokenizer | undefined,
+  budget: number,
+): StaticRootRender {
+  const flat = renderFlatStaticRoot(modules);
+  if (estimateIndexTokens(flat, tokenizer) <= budget) {
+    return { root: flat, groupFiles: new Map(), grouped: false };
+  }
+  const entries: InitIndexEntry[] = modules.map((module) => ({
+    id: module.id,
+    path: module.path,
+    hash: module.hash,
+  }));
+  const groups = groupEntriesByTopDir(entries);
+  const paths = modules.map((module) => module.path);
+  if (!hasCentrality(paths, centralityEdges)) {
+    return renderDegradedRoot(modules, groups, []);
+  }
+  const ranked = rankPathsByCentrality(paths, centralityEdges);
+  const hubCap = Math.min(ranked.length, ROOT_CENTRALITY_HUB_LIMIT);
+  for (let hubCount = hubCap; hubCount > 0; hubCount--) {
+    const render = renderDegradedRoot(modules, groups, ranked.slice(0, hubCount));
+    if (estimateIndexTokens(render.root, tokenizer) <= budget) return render;
+  }
+  return renderDegradedRoot(modules, groups, []);
 }
 
 function renderStaticSymbols(symbols: readonly ExtractedSymbol[]): string {
@@ -932,6 +1045,12 @@ export interface ParsedIndexEnvelope {
   emptyCards: string[];
   /** Cards dropped solely for exceeding the per-card token budget. */
   overBudgetCards: OverBudgetCard[];
+  /** Cards rejected because one or more FRAS `##` headings were missing.
+   * Only the offending file falls back to its static card. */
+  invalidCards: string[];
+  /** Hallucinated repo-relative paths stripped out of `Coupled files` /
+   * `Invariants` sections. Logged, never a reason to drop the whole card. */
+  hallucinatedPaths: string[];
   /** Raw card paths dropped because they could not be resolved to exactly one
    * module in the batch (illegal / ambiguous / out-of-batch). Such a card is
    * never written; its source file keeps the static skeleton. */
@@ -1074,8 +1193,12 @@ function stripJsonFence(raw: string): string {
  * illegal or cannot be mapped to exactly one module is dropped into `dropped`
  * instead of rejecting the envelope; the caller keeps that file static. A
  * malformed array/row still rejects the whole envelope (contract violation).
- * There is intentionally NO "sum of all cards" rejection: cards are lazy
- * loaded and a large repo has a legitimately large on-disk total.
+ * A card missing any FRAS heading goes to `invalid` (that one file falls back
+ * to static). When `isKnownPath` is supplied, unresolvable path references in
+ * `Coupled files` / `Invariants` are stripped into `hallucinatedPaths` while
+ * the card itself is kept. There is intentionally NO "sum of all cards"
+ * rejection: cards are lazy loaded and a large repo has a legitimately large
+ * on-disk total.
  */
 function readCardArray(
   value: unknown,
@@ -1083,17 +1206,22 @@ function readCardArray(
   cardTokenLimit: number,
   tokenizer?: Tokenizer,
   batchModules?: readonly IndexCardModule[],
+  isKnownPath?: (repoPath: string) => boolean,
 ): {
   cards: Map<string, string>;
   empty: string[];
   overBudget: OverBudgetCard[];
   dropped: string[];
+  invalid: string[];
+  hallucinatedPaths: string[];
 } | null {
   if (!Array.isArray(value)) return null;
   const cards = new Map<string, string>();
   const empty: string[] = [];
   const overBudget: OverBudgetCard[] = [];
   const dropped: string[] = [];
+  const invalid: string[] = [];
+  const hallucinatedPaths: string[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const row = item as Record<string, unknown>;
@@ -1120,10 +1248,22 @@ function readCardArray(
       overBudget.push({ path: rel, estimate: cardTokens });
       continue;
     }
+    // FRAS contract: all four `##` headings must be present. A single bad
+    // card only falls back to its static skeleton — never reject the batch.
+    if (missingCardSections(row.content).length > 0) {
+      invalid.push(rel);
+      continue;
+    }
+    let content = row.content;
+    if (isKnownPath) {
+      const sanitized = sanitizeCardPathRefs(content, isKnownPath);
+      content = sanitized.content;
+      hallucinatedPaths.push(...sanitized.dropped);
+    }
     if (mode === "full" && cards.has(rel)) return null;
-    cards.set(rel, row.content);
+    cards.set(rel, content);
   }
-  return { cards, empty, overBudget, dropped };
+  return { cards, empty, overBudget, dropped, invalid, hallucinatedPaths };
 }
 
 function readOptionalText(value: unknown): string | null | undefined {
@@ -1136,11 +1276,19 @@ function readOptionalText(value: unknown): string | null | undefined {
 export function parseIndexEnvelope(
   raw: string,
   mode: IndexMode,
-  budget: { cardTokenLimit?: number; tokenizer?: Tokenizer } = {},
+  budget: { cardTokenLimit?: number; tokenizer?: Tokenizer; knownPaths?: ReadonlySet<string> } = {},
   batchModules?: readonly IndexCardModule[],
 ): EnvelopeParseResult {
   const cardTokenLimit = Math.max(0, budget.cardTokenLimit ?? INDEX_TOKEN_BUDGETS.cardOutput);
   const tokenizer = budget.tokenizer;
+  const knownPaths = budget.knownPaths;
+  const knownLower = knownPaths ? new Set([...knownPaths].map((path) => path.toLowerCase())) : null;
+  const isKnownPath = knownPaths
+    ? (rawPath: string): boolean => {
+        const normalized = normalizeRepoPath(rawPath);
+        return knownPaths.has(normalized) || (knownLower?.has(normalized.toLowerCase()) ?? false);
+      }
+    : undefined;
   let parsed: unknown;
   try {
     parsed = JSON.parse(stripJsonFence(raw));
@@ -1163,6 +1311,8 @@ export function parseIndexEnvelope(
     cards: new Map(),
     emptyCards: [],
     overBudgetCards: [],
+    invalidCards: [],
+    hallucinatedPaths: [],
     droppedCards: [],
     removePaths: [],
     symbols: null,
@@ -1175,7 +1325,14 @@ export function parseIndexEnvelope(
     if (typeof obj.root !== "string" || typeof obj.symbols !== "string" || typeof obj.deps !== "string") {
       return { ok: false, reason: "missing-required-fields" };
     }
-    const parsedCards = readCardArray(obj.moduleCards, mode, cardTokenLimit, tokenizer, batchModules);
+    const parsedCards = readCardArray(
+      obj.moduleCards,
+      mode,
+      cardTokenLimit,
+      tokenizer,
+      batchModules,
+      isKnownPath,
+    );
     if (!parsedCards) return { ok: false, reason: "invalid-moduleCards" };
     envelope.root = obj.root;
     envelope.symbols = obj.symbols;
@@ -1183,6 +1340,8 @@ export function parseIndexEnvelope(
     envelope.cards = parsedCards.cards;
     envelope.emptyCards = parsedCards.empty;
     envelope.overBudgetCards = parsedCards.overBudget;
+    envelope.invalidCards = parsedCards.invalid;
+    envelope.hallucinatedPaths = parsedCards.hallucinatedPaths;
     envelope.droppedCards = parsedCards.dropped;
     envelope.overrides = new Set(["root", "symbols", "deps"]);
     const incomplete = readOptionalText(obj.incomplete);
@@ -1194,7 +1353,14 @@ export function parseIndexEnvelope(
     return { ok: true, envelope };
   }
 
-  const parsedCards = readCardArray(obj.upsertCards, mode, cardTokenLimit, tokenizer, batchModules);
+  const parsedCards = readCardArray(
+    obj.upsertCards,
+    mode,
+    cardTokenLimit,
+    tokenizer,
+    batchModules,
+    isKnownPath,
+  );
   if (!parsedCards) return { ok: false, reason: "invalid-upsertCards" };
   if (!Array.isArray(obj.removePaths)) return { ok: false, reason: "invalid-removePaths" };
   const removes: string[] = [];
@@ -1206,6 +1372,8 @@ export function parseIndexEnvelope(
   envelope.cards = parsedCards.cards;
   envelope.emptyCards = parsedCards.empty;
   envelope.overBudgetCards = parsedCards.overBudget;
+  envelope.invalidCards = parsedCards.invalid;
+  envelope.hallucinatedPaths = parsedCards.hallucinatedPaths;
   envelope.droppedCards = parsedCards.dropped;
   envelope.removePaths = [...new Set(removes)].sort(cmp);
   for (const key of ["root", "symbols", "deps", "incomplete"] as const) {
@@ -1682,7 +1850,18 @@ export async function runIndexGeneration(input: {
   const cardBudget = Math.max(0, options.cardOutputBudget ?? INDEX_TOKEN_BUDGETS.cardOutput);
   const outputBudget = Math.max(0, options.enrichBatchOutputTokens ?? ENRICH_BATCH_MAX_OUTPUT_TOKENS);
   const budgetExceeded: IndexBudgetExceeded[] = [];
-  const rootRender = renderStaticRoot(modules, tokenizer, rootBudget);
+  // Paths that actually resolve in this workspace. Used both to rank hubs by
+  // dependency in-degree and to strip hallucinated references from FRAS cards.
+  const knownPaths = new Set<string>([
+    ...docs.map((doc) => normalizeRepoPath(doc.rel)),
+    ...observeDocs.map((doc) => normalizeRepoPath(doc.rel)),
+    INDEX_ROOT_CARD,
+    `${INDEX_DIR}/symbols.md`,
+    `${INDEX_DIR}/deps.md`,
+    `${INDEX_DIR}/manifest.json`,
+  ]);
+  const centralityEdges = resolveCentralityEdges(edges, knownPaths);
+  const rootRender = renderStaticRoot(modules, centralityEdges, tokenizer, rootBudget);
 
   // 4. Static-first safety net. Before ANY model call, every markdown file
   // that belongs to a usable index exists on disk as a static card. Missing
@@ -1725,6 +1904,8 @@ export async function runIndexGeneration(input: {
     cards: new Map(),
     emptyCards: [],
     overBudgetCards: [],
+    invalidCards: [],
+    hallucinatedPaths: [],
     droppedCards: [],
     removePaths: [],
     symbols: null,
@@ -1911,6 +2092,7 @@ export async function runIndexGeneration(input: {
             const parsed = parseIndexEnvelope(result.text, "incremental", {
               cardTokenLimit: cardBudget,
               tokenizer,
+              knownPaths,
             }, batchModules);
             if (!parsed.ok) {
               const why = vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason);
@@ -1970,6 +2152,22 @@ export async function runIndexGeneration(input: {
                     const source = cardToSource.get(rel);
                     if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
                   }
+                }
+                if (parsed.envelope.invalidCards.length > 0) {
+                  degrade(vscode.l10n.t(
+                    "卡片缺少 FRAS 四字段标题，已回退静态骨架：{0}",
+                    parsed.envelope.invalidCards.join(", "),
+                  ));
+                  for (const rel of parsed.envelope.invalidCards) {
+                    const source = cardToSource.get(rel);
+                    if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
+                  }
+                }
+                if (parsed.envelope.hallucinatedPaths.length > 0) {
+                  errors.push(vscode.l10n.t(
+                    "卡片引用路径无法解析，已丢弃该条：{0}",
+                    parsed.envelope.hallucinatedPaths.join(", "),
+                  ));
                 }
                 if (parsed.envelope.overBudgetCards.length > 0) {
                   for (const card of parsed.envelope.overBudgetCards) {
@@ -2202,6 +2400,8 @@ export async function runIndexGeneration(input: {
         }
         merged.emptyCards.push(...env.emptyCards);
         merged.overBudgetCards.push(...env.overBudgetCards);
+        merged.invalidCards.push(...env.invalidCards);
+        merged.hallucinatedPaths.push(...env.hallucinatedPaths);
         merged.droppedCards.push(...env.droppedCards);
       }
     }

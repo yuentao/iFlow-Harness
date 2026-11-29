@@ -28,6 +28,13 @@ import {
   evaluateRootIndexBudget,
   evaluateCardOutputBudget,
   groupEntriesByTopDir,
+  CARD_SECTION_TITLES,
+  computeInDegreeMap,
+  rankPathsByCentrality,
+  topCentralityPaths,
+  hasCentrality,
+  missingCardSections,
+  sanitizeCardPathRefs,
   parseManifest,
   migrateManifest,
   serializeManifest,
@@ -374,5 +381,110 @@ describe("init-index observe scope serialization", () => {
     const before: InitIndexEntry[] = [{ id: "a", path: "a", hash: "h" }];
     const after: InitIndexEntry[] = [{ id: "a", path: "a", hash: "h", scope: "observe" }];
     expect(diffIndexEntries(before, after)).toMatchObject({ changed: ["a"], unchanged: [] });
+  });
+});
+
+describe("init-index centrality ranking (pure)", () => {
+  const edges = [
+    { source: "src/a.ts", target: "src/hub.ts" },
+    { source: "src/b.ts", target: "src/hub.ts" },
+    { source: "src/c.ts", target: "src/util.ts" },
+    { source: "src/hub.ts", target: "src/hub.ts" }, // self-edge must not count
+  ];
+
+  it("counts distinct incoming sources, excluding self and duplicate edges", () => {
+    const degree = computeInDegreeMap([
+      ...edges,
+      { source: "src/a.ts", target: "src/hub.ts" }, // duplicate from same source
+    ]);
+    expect(degree.get("src/hub.ts")).toBe(2);
+    expect(degree.get("src/util.ts")).toBe(1);
+  });
+
+  it("sorts by in-degree desc then path code-point order, independent of input order", () => {
+    const paths = ["src/util.ts", "src/a.ts", "src/hub.ts", "src/z.ts"];
+    const ranked = rankPathsByCentrality(paths, edges);
+    // hub(2) → util(1) → a(0) → z(0), ties broken by path
+    expect(ranked).toEqual(["src/hub.ts", "src/util.ts", "src/a.ts", "src/z.ts"]);
+    expect(rankPathsByCentrality([...paths].reverse(), [...edges].reverse())).toEqual(ranked);
+  });
+
+  it("returns the requested top N, clamped", () => {
+    const paths = ["src/util.ts", "src/a.ts", "src/hub.ts", "src/z.ts"];
+    expect(topCentralityPaths(paths, edges, 2)).toEqual(["src/hub.ts", "src/util.ts"]);
+    expect(topCentralityPaths(paths, edges, 0)).toEqual([]);
+    expect(topCentralityPaths(paths, edges, 99)).toHaveLength(4);
+  });
+
+  it("falls back to pure path order when deps are empty or unusable", () => {
+    const paths = ["src/z.ts", "src/a.ts", "src/b.ts"];
+    expect(hasCentrality(paths, [])).toBe(false);
+    expect(hasCentrality(paths, [{ source: "src/a.ts", target: "src/ghost.ts" }])).toBe(false);
+    expect(rankPathsByCentrality(paths, [])).toEqual(["src/a.ts", "src/b.ts", "src/z.ts"]);
+    expect(topCentralityPaths(paths, [], 2)).toEqual(["src/a.ts", "src/b.ts"]);
+  });
+});
+
+describe("init-index FRAS card contract (pure)", () => {
+  const validCard = [
+    "# 模块 src/a.ts",
+    "",
+    "## Responsibility",
+    "- run does work.",
+    "",
+    "## Coupled files",
+    "- src/b.ts",
+    "",
+    "## Contract",
+    "- run(x): number",
+    "",
+    "## Invariants",
+    "- src/b.ts stays reachable.",
+    "",
+  ].join("\n");
+
+  it("uses one canonical set of four English headings", () => {
+    expect(CARD_SECTION_TITLES).toEqual([
+      "Responsibility",
+      "Coupled files",
+      "Contract",
+      "Invariants",
+    ]);
+    expect(missingCardSections(validCard)).toEqual([]);
+    expect(missingCardSections(validCard.replace("## Invariants", "## Notes"))).toEqual([
+      "Invariants",
+    ]);
+    expect(
+      missingCardSections(validCard.replace("## Coupled files", "### Coupled files")),
+    ).toEqual(["Coupled files"]);
+  });
+
+  it("strips unresolvable path refs but keeps the card and valid refs", () => {
+    const content = validCard.replace("- src/b.ts", "- src/b.ts and ../fake.ts");
+    const known = new Set(["src/b.ts"]);
+    const result = sanitizeCardPathRefs(content, (path) => known.has(path));
+    expect(result.content).toContain("- src/b.ts");
+    expect(result.content).not.toContain("../fake.ts");
+    expect(result.dropped).toContain("../fake.ts");
+    // Unrelated sections are copied verbatim.
+    expect(result.content).toContain("## Contract");
+    expect(result.content).toContain("- run(x): number");
+  });
+
+  it("drops invariants with no path reference and bullets left with none", () => {
+    const content = [
+      "## Invariants",
+      "- Always retries on error.",
+      "- src/b.ts is a stable id source.",
+      "- ghost.ts must exist.",
+      "## Coupled files",
+      "- src/b.ts",
+    ].join("\n");
+    const result = sanitizeCardPathRefs(content, (path) => path === "src/b.ts");
+    expect(result.content).toContain("- src/b.ts is a stable id source.");
+    expect(result.content).not.toContain("Always retries on error.");
+    expect(result.content).not.toContain("ghost.ts");
+    expect(result.dropped.some((entry) => entry.includes("Always retries on error."))).toBe(true);
+    expect(result.dropped.some((entry) => entry.includes("ghost.ts"))).toBe(true);
   });
 });
