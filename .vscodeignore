@@ -5,6 +5,9 @@
 src/**
 test/**
 docs/**
+# Local test/log artifacts must never be packaged.
+coverage/**
+*.log
 # Committed in-repo fork snapshot is source only. The generated vendor/iflow-cli
 # copy (and its node_modules exception below) is what ships in the VSIX.
 vendor/iflow-fork/
