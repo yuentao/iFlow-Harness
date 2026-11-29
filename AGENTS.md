@@ -30,7 +30,7 @@ webview/（用户操作） ── WebviewToHost 消息 ──→ src/panel/panel
 - `src/acp/client.ts`：`AcpClient` spawn CLI，负责握手、文件回调（允许根 = 会话目录 + 已打开工作区根）、权限/提问/Plan 退出回调；`prompt` 默认无超时（0），只由用户 Stop 中断。
 - `src/acp/jsonrpc.ts`：NDJSON 分帧 + JSON-RPC 2.0 路由，零 VSCode 依赖，8MB 帧上限；`errorMessage()` 是面向用户的错误抽取单一入口。
 - `src/panel/store.ts`：节流快照并通过 `blockPatch` 增量下推；`shared/session-state.ts` 是纯 reducer（在宿主侧跑，webview 不跑协议逻辑）。
-- `shared/messages.ts`：Extension Host ↔ WebView 消息协议与 `Block`/`SessionState`/`applyBlockPatch` 等类型（3174 行，类型单一真源）。
+- `shared/messages.ts`：Extension Host ↔ WebView 消息协议与 `Block`/`SessionState`/`applyBlockPatch` 等类型（约 3170 行，类型单一真源）。
 - `prompts/index.ts`：`prompts/*.md` 是模型可见提示词的唯一存放处，构建期以 text 内联进 bundle；`system-prompt`（主会话）与 `system-prompt-child`（子会话）两份模板需落盘，由 `ChatPanel` 写入自身 storage 后经 `IFLOW_SYSTEM_MD` 指向 CLI。模板缺失/占位符未填直接抛错，不降级。
 - l10n：中文为源语言（`l10n/source.en.json` → 生成 `l10n/bundle.l10n.en.json` 与 `webview/src/i18n.ts`，见 §5.3）；manifest 文案走 `%key%` + `package.nls*.json`。
 - vendor CLI：`scripts/vendor-cli.mjs` 将仓库内快照 `vendor/iflow-fork`（已进 git，产物快照，非 Mod 源码仓库）裁剪为 `vendor/iflow-cli`（gitignore，进 VSIX）；`src/acp/cli-locator.ts` 硬解析入口 `vendor/iflow-cli/bundle/entry.js`，无探测/回退。
@@ -131,7 +131,7 @@ CI（`.github/workflows/ci.yml`，仅 `release` 分支 push/PR，ubuntu/windows/
 
 ## 6. 证据缺口
 
-- **根目录原有的 AGENTS.md 在工作区中不存在**（`git ls-files` 与目录列表均无记录），因此本次为**新建**而非覆盖；任务背景提到的「已有用户偏好记忆条目」实际来自会话上下文中注入的全局记忆清单（`~/.iflow/AGENTS.md`）。已逐条核对：其中项目特定的设置持久化纪律与代码完全吻合（见 §5.4），予以保留并强化；其余为跨项目用户偏好/环境事实，原样保留于 §7。
+- **本文件最初由子会话在隔离 worktree 中生成**；合并时主工作区存在一个未跟踪的同名 AGENTS.md 空文件（0 字节、无内容），已删除后由合并提交 `f58fbbd` 引入本文件（其第一父提交 `a2dba7b` 的树中确无此文件），当前 `git ls-files` 已能列出它。任务背景提到的「已有用户偏好记忆条目」实际来自会话上下文中注入的全局记忆清单（`~/.iflow/AGENTS.md`）。已逐条核对：其中项目特定的设置持久化纪律与代码完全吻合（见 §5.4），予以保留并强化；其余为跨项目用户偏好/环境事实，原样保留于 §7。
 - `vendor/iflow-fork` 快照**已进 git**（`git ls-files vendor` 可见其文件，`.gitignore:11-12` 用 `!vendor/iflow-fork/` 显式反忽略），未逐项读取其内容；`vendor/iflow-cli`/`vendor/os-notify`/`vendor/iflow-defaults` 被 `.gitignore:10` 的 `vendor/*` 忽略、为生成产物。vendor 相关结论来自 `scripts/vendor-cli.mjs`、`esbuild.mjs`、README 与 `.gitignore` 行为。
 - `webview/tsconfig.json`、`webview/vite.config.ts` 未逐行读取；webview 用 `Bundler` resolution、noEmit 的结论来自 `tsconfig.test.json`、`knip.json`、README 与 `npm run typecheck:webview` 脚本名。
 - `.iflow/knowledge/index.md` 的「常用命令」节对 `typecheck`/`build` 的描述与 `package.json` 有漂移（漏 `typecheck:test`、漏 `l10n:check`），本文件一律以 `package.json` 为准，未采用索引里的旧描述。
