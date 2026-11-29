@@ -11,6 +11,13 @@ describe("buildAssetGenPrompt", () => {
     expect(prompt).toContain("写文档并校对术语");
   });
 
+  it("follows the requirement language for body and descriptions, keeping structural names verbatim", () => {
+    const prompt = buildAssetGenPrompt("skill", "pdf", "填表");
+    expect(prompt).toContain("same language as the requirement");
+    expect(prompt).toContain("language of the interface you are running in");
+    expect(prompt).toContain("do not translate them");
+  });
+
   it("asks for the file only — no prose, no fences", () => {
     const prompt = buildAssetGenPrompt("skill", "pdf", "填表");
     expect(prompt).toContain("NOTHING else");
