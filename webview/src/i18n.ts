@@ -1760,6 +1760,7 @@ const en: Record<string, string> = {
   "项目索引生成已跳过：设置 iflow.initIndex.enabled 为 false": "Project index generation skipped: setting iflow.initIndex.enabled is false",
   "项目索引生成失败：没有可用的工作区根目录，请先打开文件夹": "Project index generation failed: no workspace root available; open a folder first",
   "项目索引生成失败：{0}": "Project index generation failed: {0}",
+  "命令「{0}」包含 !{cmd} 预执行，当前模式不支持 shell 审批；请改用子会话执行，或改成不含 !{cmd} 的普通脚本后再发送。": "Command \"{0}\" uses !{cmd} pre-execution, which is unavailable in the current mode (shell approval is not supported). Use a child session instead, or rewrite the command as a plain script without !{cmd} and resend.",
 };
 
 export function t(message: string, ...args: Array<string | number>): string {

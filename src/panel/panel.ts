@@ -78,6 +78,7 @@ import {
   loadPrompt,
   renderPrompt,
 } from "../../prompts/index.js";
+import { commandRoots, findCommandPreexec } from "../../shared/command-preexec.js";
 import { canReviewTurn, collectTurnChanges } from "../../shared/turn-changes.js";
 import {
   clearQueue as clearQueueUi,
@@ -10576,6 +10577,13 @@ export class ChatPanel implements vscode.Disposable {
       trimmed, hasContexts, contexts, images, files, imageCaptions,
       internal, hidden, options, laneBusy, claimLane,
     }))) return false;
+    // 自定义命令的 `!{cmd}` 预执行在主会话里必然失败（无 shell 审批）：
+    // 车道已由忙闸门同步申领，这里只读命令文件做识别；命中就释放车道并拒绝
+    // 派发，绝不让 CLI 的底层 shell 错误以「本轮结果」的形式结束回合。
+    if (!internal && !hidden && (await this.refusePreexecCommand(trimmed))) {
+      releaseLane();
+      return false;
+    }
     const { fullText, typedText, promptText, slashFirst, slashRestBlock } =
       await this.buildPromptBlocks({
         trimmed, hasContexts, contexts, files, imageCaptions,
@@ -11212,6 +11220,46 @@ export class ChatPanel implements vscode.Disposable {
     return false;
   }
 
+
+  /**
+   * Custom commands may embed `!{…}` shell snippets that the CLI executes at
+   * template-expansion time. The ACP main session has `run_shell_command`
+   * globally disabled and no approval channel, so letting such a command
+   * through only produces a low-level "Shell tool is globally disabled"
+   * error that ends the turn with no actionable next step. Resolve the
+   * command file under the CLI's roots BEFORE dispatch and refuse with a
+   * clear hint instead. A name we cannot resolve is never blocked.
+   */
+  private async refusePreexecCommand(text: string): Promise<boolean> {
+    if (!text.trimStart().startsWith("/")) return false;
+    try {
+      const found = await findCommandPreexec({
+        text,
+        roots: commandRoots(
+          memoryHome(),
+          this.sessionCwd ?? this.services.workspaceRoot ?? null,
+        ),
+        readFile: (file) => readIfExists(file),
+      });
+      if (!found.hasPreexec) return false;
+      this.log.warn(
+        `refusing command /${found.name ?? "?"}: !{cmd} pre-exec unsupported in ACP main session (${found.file ?? "unknown file"})`,
+      );
+      this.store.sendToast(
+        "warning",
+        vscode.l10n.t(
+          "命令「{0}」包含 !{cmd} 预执行，当前模式不支持 shell 审批；请改用子会话执行，或改成不含 !{cmd} 的普通脚本后再发送。",
+          found.name ?? "",
+        ),
+      );
+      return true;
+    } catch (error) {
+      // Best-effort guard: a broken/unreadable command root must never turn
+      // into a hard failure. The CLI stays authoritative for the dispatch.
+      this.log.warn(`command pre-exec check failed: ${errorMessage(error)}`);
+      return false;
+    }
+  }
 
   /**
    * Resolve a `/skill <name> …` invocation into the text the agent receives:
