@@ -46,5 +46,6 @@ Rules:
 ### Current file tree / controlled file list
 {{tree}}
 
-### Excerpts of changed files
+### Compact outlines of the batch's changed files
+Each block is a bounded outline of ONE source file: import lines, declaration/signature lines, a leading source window and dependency edges. Full file bodies are not included. Only files named in the change set may appear in `upsertCards`.
 {{excerpts}}

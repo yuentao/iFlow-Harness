@@ -49,5 +49,6 @@ Rules:
 ### File tree / controlled file list
 {{tree}}
 
-### Key file excerpts
+### Compact file outlines
+Each block is a bounded outline of ONE source file: import lines, declaration/signature lines, a leading source window and dependency edges. Full file bodies are not included.
 {{excerpts}}

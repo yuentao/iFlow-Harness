@@ -71,6 +71,17 @@ const MAX_UNKNOWN_KEYS = 2;
 const MAX_CARD_CHARS = 50_000;
 const MAX_TOTAL_CARD_CHARS = 300_000;
 
+/** Enrichment batching (arbitrary project sizes). A batch is cut as soon as
+ * EITHER ceiling is reached; both are inclusive. The outline cap keeps a
+ * single huge source file from monopolising a request. */
+export const ENRICH_BATCH_MAX_CHARS = 12_000;
+export const ENRICH_BATCH_MAX_FILES = 8;
+export const ENRICH_FILE_OUTLINE_CHARS = 1_500;
+export const ENRICH_OUTLINE_HEAD_LINES = 60;
+/** Default two requests in flight; three is a hard ceiling. */
+export const ENRICH_DEFAULT_CONCURRENCY = 2;
+export const ENRICH_MAX_CONCURRENCY = 3;
+
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -136,6 +147,32 @@ export interface IndexGenerationOptions {
   indexOutputBudget?: number;
   /** Treat an incremental run as a full rebuild. */
   forceFull?: boolean;
+  /** Max files in one enrichment batch (default 8, any positive integer). */
+  enrichBatchFiles?: number;
+  /** Max `{{excerpts}}` characters in one batch (default 12000). */
+  enrichBatchChars?: number;
+  /** Max characters of a single file outline (default 1500). */
+  enrichOutlineChars?: number;
+  /** Number of leading source lines kept in a file outline (default 60). */
+  enrichHeadLines?: number;
+  /** Requests in flight (default 2, hard ceiling 3). */
+  enrichConcurrency?: number;
+  /** Global output-token budget accumulated across ALL batches. Once the
+   * accepted card text crosses this ceiling, no further batch is dispatched
+   * and the remaining files stay static + `incomplete` (no silent truncation). */
+  enrichmentTokenBudget?: number;
+}
+
+/** Progress record handed to the optional host callback after each batch. */
+export interface EnrichmentBatchProgress {
+  /** 1-based position in the deterministic batch partition. */
+  index: number;
+  total: number;
+  files: string[];
+  status: "ok" | "partial" | "failed" | "budget" | "skipped";
+  durationMs: number;
+  /** Localised, user-visible one-liner suitable for a progress log. */
+  message: string;
 }
 
 export interface IndexGenerationDeps {
@@ -149,6 +186,8 @@ export interface IndexGenerationDeps {
     vars: Record<string, string>,
   ) => string;
   discoverMemoryFiles?: () => Promise<string[]>;
+  /** Optional observability hook; failures here never abort generation. */
+  onBatch?: (progress: EnrichmentBatchProgress) => void | Promise<void>;
 }
 
 export interface IndexGenerationResult {
@@ -173,6 +212,32 @@ export interface IndexGenerationResult {
   /** Memory files whose managed block changed. */
   injectedMemoryFiles: string[];
   errors: string[];
+  /** Number of enrichment batches actually dispatched (0 for zero-diff). */
+  batches: number;
+  /** Batches whose cards were accepted (partial output counts as accepted). */
+  successfulBatches: number;
+  /** Batches rejected because of a parse error, throw, timeout or out-of-batch cards. */
+  failedBatches: number;
+  /** Per-batch wall-clock milliseconds in deterministic batch order. */
+  batchDurationsMs: number[];
+  /** Total wall-clock milliseconds of the enrichment phase. */
+  enrichmentDurationMs: number;
+  /** Source files left with a static card because their batch failed, timed
+   * out, was budget-skipped, or returned an empty card. */
+  staticRetainedFiles: string[];
+}
+
+/** One deterministic enrichment batch: bounded by both excerpt characters and
+ * file count. Exposed for tests and for hosts that want to preview the plan. */
+export interface EnrichmentBatch {
+  /** 1-based batch number. */
+  index: number;
+  /** Repo-relative source paths in code-point order. */
+  files: string[];
+  /** Ready-to-render `{{excerpts}}` block (already capped). */
+  excerpts: string;
+  /** `excerpts.length` — the exact character charge against the batch cap. */
+  chars: number;
 }
 
 /** Production filesystem adapter. Every workspace write goes through
@@ -531,62 +596,97 @@ function renderIncomplete(reason: string): string {
 // Prompt building
 // ---------------------------------------------------------------------------
 
-const PROMPT_KEY_FILE = /^(?:README(?:\.[a-z]+)?|readme(?:\.[a-z]+)?|package\.json|tsconfig\.json|pyproject\.toml|Cargo\.toml|go\.mod|Makefile|vite\.config\.[a-z]+|AGENTS\.md|IFLOW\.md)$/i;
+const OUTLINE_IMPORT_RE = /^\s*(?:import\b|export\s+.*\bfrom\b|.*\brequire\s*\()/;
+const OUTLINE_DECL_RE =
+  /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type|enum)\b/;
 
-function buildExcerpts(
-  docs: readonly SourceDoc[],
-  selected: ReadonlySet<string> | null,
-  maxPerFile: number,
-  maxTotal: number,
+/**
+ * A compact, deterministic per-file outline for `{{excerpts}}`. It carries
+ * only verifiable facts — import lines, exported declarations (signature
+ * lines), a leading window and dependency edges — never the full source text.
+ * The result is always at most `maxChars` characters, so one huge file cannot
+ * blow up a request.
+ */
+export function buildEnrichmentOutline(
+  doc: { rel: string; text: string },
+  maxChars = ENRICH_FILE_OUTLINE_CHARS,
+  headLines = ENRICH_OUTLINE_HEAD_LINES,
 ): string {
-  const wanted = [...docs]
-    .filter((doc) => (selected ? selected.has(doc.rel) : PROMPT_KEY_FILE.test(doc.rel)))
-    .sort((a, b) => cmp(a.rel, b.rel));
-  const chunks: string[] = [];
-  let used = 0;
-  for (const doc of wanted) {
-    if (used >= maxTotal) break;
-    const remaining = Math.min(maxPerFile, maxTotal - used);
-    if (remaining <= 0) break;
-    const clipped = doc.text.slice(0, remaining);
-    chunks.push(`### ${doc.rel}\n${clipped.trim()}`);
-    used += clipped.length;
-  }
-  return chunks.length > 0 ? chunks.join("\n\n") : "(no excerpts)";
+  const sourceLines = doc.text.split("\n");
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  const add = (line: string): void => {
+    const trimmed = line.trim();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    unique.push(trimmed);
+  };
+  for (const line of sourceLines) if (OUTLINE_IMPORT_RE.test(line)) add(line);
+  for (const line of sourceLines) if (OUTLINE_DECL_RE.test(line)) add(line);
+  for (const symbol of extractSymbols(doc)) add(`- ${symbol.kind} ${symbol.name}: ${symbol.signature}`);
+  for (const line of sourceLines.slice(0, headLines)) add(line);
+  for (const edge of extractDependencies(doc)) add(`- import ${edge.target} (${edge.evidence})`);
+  const text = `### ${doc.rel}\n${unique.join("\n")}`;
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, Math.max(0, maxChars - 1))}…`;
 }
 
-function renderGenerationPrompt(
+/**
+ * Partition files into enrichment batches. Ordering is code-point sorted by
+ * repo-relative path and a batch closes as soon as EITHER the excerpt
+ * character cap OR the file-count cap is reached. Same input → same batches,
+ * independent of completion timing or map insertion order.
+ */
+export function partitionEnrichmentBatches(
+  docs: readonly { rel: string; text: string }[],
+  opts: {
+    maxChars?: number;
+    maxFiles?: number;
+    outlineChars?: number;
+    headLines?: number;
+  } = {},
+): EnrichmentBatch[] {
+  const maxChars = Math.max(1, opts.maxChars ?? ENRICH_BATCH_MAX_CHARS);
+  const maxFiles = Math.max(1, opts.maxFiles ?? ENRICH_BATCH_MAX_FILES);
+  const outlineChars = Math.max(1, opts.outlineChars ?? ENRICH_FILE_OUTLINE_CHARS);
+  const headLines = Math.max(1, opts.headLines ?? ENRICH_OUTLINE_HEAD_LINES);
+  const sorted = [...docs].sort((a, b) => cmp(a.rel, b.rel));
+  const batches: EnrichmentBatch[] = [];
+  let files: string[] = [];
+  let chunks: string[] = [];
+  let chars = 0;
+  const flush = (): void => {
+    if (files.length === 0) return;
+    const excerpts = chunks.join("\n\n");
+    batches.push({ index: batches.length + 1, files, excerpts, chars: excerpts.length });
+    files = [];
+    chunks = [];
+    chars = 0;
+  };
+  for (const doc of sorted) {
+    const outline = buildEnrichmentOutline(doc, outlineChars, headLines);
+    const extra = chunks.length === 0 ? outline.length : outline.length + 2;
+    if (files.length >= maxFiles || chars + extra > maxChars) flush();
+    files.push(doc.rel);
+    chunks.push(outline);
+    chars += chunks.length === 1 ? outline.length : outline.length + 2;
+  }
+  flush();
+  return batches;
+}
+
+/** Every batch uses the incremental template: full runs are merely "all files
+ * added", so no separate envelope shape or extra field is introduced. */
+function renderBatchPrompt(
   render: NonNullable<IndexGenerationDeps["render"]>,
-  mode: "full" | "incremental",
-  args: {
-    docs: readonly SourceDoc[];
-    changed: ReadonlySet<string> | null;
-    manifest: string;
-    changes: string;
-    options: IndexGenerationOptions;
-  },
+  args: { manifest: string; batch: EnrichmentBatch; tree: string },
 ): string {
-  const files = args.docs.map((doc) => ({
-    path: doc.rel,
-    rel: doc.rel,
-    size: doc.text.length,
-    mtimeMs: 0,
-  }));
-  const tree = buildWorkspaceTreeSummary(files, args.options.maxFiles ?? 2_000);
-  const excerpts = buildExcerpts(
-    args.docs,
-    args.changed,
-    args.options.maxExcerptChars ?? 8_000,
-    args.options.maxTotalExcerptChars ?? 24_000,
-  );
-  return mode === "full"
-    ? render("init-index", { tree, excerpts })
-    : render("init-index-incremental", {
-        manifest: args.manifest,
-        changes: args.changes,
-        tree,
-        excerpts,
-      });
+  return render("init-index-incremental", {
+    manifest: args.manifest,
+    changes: summarizeChanges(args.batch.files, [], []),
+    tree: args.tree,
+    excerpts: args.batch.excerpts,
+  });
 }
 
 function summarizeChanges(added: readonly string[], changed: readonly string[], removed: readonly string[]): string {
@@ -1109,72 +1209,269 @@ export async function runIndexGeneration(input: {
     ? diff.removed.map((id) => cardIndexPath(id))
     : [];
 
-  // 4. Direct completion in the injected seam only.
+  // 4. Static-first safety net. Before ANY model call, every markdown file
+  // that belongs to a usable index exists on disk as a static card. Missing
+  // files are filled atomically; existing bytes are never clobbered, so a
+  // second full run and a zero-diff incremental run stay byte-silent. The
+  // manifest is committed once at the very end (step 7) with the real stats.
+  const staticFiles = new Map<string, string>();
+  staticFiles.set(INDEX_ROOT_CARD, renderStaticRoot(modules));
+  staticFiles.set(`${INDEX_DIR}/symbols.md`, renderStaticSymbols(symbols));
+  staticFiles.set(`${INDEX_DIR}/deps.md`, renderStaticDeps(edges));
+  for (const module of modules) staticFiles.set(cardIndexPath(module.id), renderStaticCard(module));
+  for (const [rel, content] of staticFiles) {
+    const abs = resolveIndexPath(workspaceRoot, rel);
+    if ((await fs.readFile(abs)) === null) {
+      await atomicWrite(fs, abs, content);
+      written.push(relOf(abs));
+    }
+  }
+
+  // 5. Enrichment targets: full = every source file, incremental =
+  // added/changed only. Zero targets means zero requests.
+  const moduleById = new Map(modules.map((module) => [module.id, module] as const));
+  const cardToSource = new Map(modules.map((module) => [cardIndexPath(module.id), module.path] as const));
+  const targetIds = effectiveMode === "incremental"
+    ? [...upsertIds].sort(cmp)
+    : modules.map((module) => module.id);
+  const targetDocs: SourceDoc[] = [];
+  for (const id of targetIds) {
+    const module = moduleById.get(id);
+    if (!module) continue;
+    for (const doc of module.docs) targetDocs.push(doc);
+  }
+  targetDocs.sort((a, b) => cmp(a.rel, b.rel));
+
+  const batchDurationsMs: number[] = [];
+  const staticRetainedFiles: string[] = [];
+  const merged: ParsedIndexEnvelope = {
+    root: null,
+    cards: new Map(),
+    emptyCards: [],
+    removePaths: [],
+    symbols: null,
+    deps: null,
+    incomplete: null,
+    overrides: new Set(),
+  };
+  let batches = 0;
+  let successfulBatches = 0;
+  let failedBatches = 0;
+  let enrichmentDurationMs = 0;
   let envelope: ParsedIndexEnvelope | null = null;
-  const complete = deps.complete;
-  if (!complete) {
-    degrade(vscode.l10n.t("无可用模型凭据，生成静态索引"));
+
+  if (targetDocs.length === 0) {
+    // Zero-diff incremental: no request and no enrichment state change.
   } else {
-    const changed = new Set<string>([
-      ...(diff?.added ?? []),
-      ...(diff?.changed ?? []),
-    ].map((id) => modules.find((module) => module.id === id)?.docs.map((doc) => doc.rel).join(",") ?? id));
-    const manifestText = hasPrevious ? serializeManifest(previous.manifest) : "";
-    const changes = diff ? summarizeChanges(diff.added, diff.changed, diff.removed) : "";
-    const prompt = renderGenerationPrompt(render, effectiveMode, {
-      docs,
-      changed: effectiveMode === "incremental" ? changed : null,
-      manifest: manifestText.length > 12_000 ? `${manifestText.slice(0, 12_000)}\n… (truncated)` : manifestText,
-      changes,
-      options,
+    const treeFiles = docs.map((doc) => ({
+      path: doc.rel,
+      rel: doc.rel,
+      size: doc.text.length,
+      mtimeMs: 0,
+    }));
+    const tree = buildWorkspaceTreeSummary(treeFiles, options.maxFiles ?? 2_000);
+    const rawManifest = hasPrevious ? serializeManifest(previous.manifest) : "";
+    const manifestText = rawManifest.length > 12_000
+      ? `${rawManifest.slice(0, 12_000)}\n… (truncated)`
+      : rawManifest;
+    const batchesPlan = partitionEnrichmentBatches(targetDocs, {
+      maxChars: options.enrichBatchChars ?? ENRICH_BATCH_MAX_CHARS,
+      maxFiles: options.enrichBatchFiles ?? ENRICH_BATCH_MAX_FILES,
+      outlineChars: options.enrichOutlineChars ?? ENRICH_FILE_OUTLINE_CHARS,
+      headLines: options.enrichHeadLines ?? ENRICH_OUTLINE_HEAD_LINES,
     });
-    try {
-      const result = await complete(prompt, {
-        timeoutMs: options.timeoutMs ?? 90_000,
-        idleMs: options.idleMs ?? 30_000,
-      });
-      calls += 1;
-      if (!result.text.trim() || result.reason === "failed" || result.reason === "cancelled") {
-        degrade(vscode.l10n.t("模型未返回可用结果：{0}", result.reason));
-      } else {
-        const parsed = parseIndexEnvelope(result.text, effectiveMode);
-        if (!parsed.ok) {
-          degrade(vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason));
-        } else {
-          const expected = new Set<string>([
-            INDEX_ROOT_CARD,
-            `${INDEX_DIR}/symbols.md`,
-            `${INDEX_DIR}/deps.md`,
-            ...modules.map((module) => cardIndexPath(module.id)),
-          ]);
-          if (effectiveMode === "full" || parsed.envelope.overrides.has("root")) {
-            const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
-            if (!check.ok) {
-              degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
+    batches = batchesPlan.length;
+    const statuses: Array<EnrichmentBatchProgress["status"] | undefined> =
+      new Array(batchesPlan.length).fill(undefined);
+    const accepted: Array<{ envelope: ParsedIndexEnvelope; partial: boolean } | null> =
+      new Array(batchesPlan.length).fill(null);
+    const reported = new Set<number>();
+    const report = (i: number, status: EnrichmentBatchProgress["status"], message: string): void => {
+      if (reported.has(i)) return;
+      reported.add(i);
+      try {
+        const maybe = deps.onBatch?.({
+          index: i + 1,
+          total: batchesPlan.length,
+          files: batchesPlan[i]?.files ?? [],
+          status,
+          durationMs: batchDurationsMs[i] ?? 0,
+          message,
+        });
+        if (maybe && typeof maybe.catch === "function") maybe.catch(() => {});
+      } catch {
+        // Observability must never abort generation.
+      }
+    };
+
+    const complete = deps.complete;
+    if (!complete) {
+      degrade(vscode.l10n.t("无可用模型凭据，生成静态索引"));
+      for (let i = 0; i < batchesPlan.length; i++) {
+        statuses[i] = "skipped";
+        batchDurationsMs[i] = 0;
+        report(i, "skipped", vscode.l10n.t("索引补全第 {0}/{1} 批跳过（无凭据），保留静态卡片", i + 1, batchesPlan.length));
+      }
+    } else {
+      const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? INDEX_TOKEN_BUDGETS.indexOutput);
+      const concurrency = Math.max(
+        1,
+        Math.min(ENRICH_MAX_CONCURRENCY, options.enrichConcurrency ?? ENRICH_DEFAULT_CONCURRENCY),
+      );
+      let budgetUsed = 0;
+      let budgetStopped = false;
+      let nextBatch = 0;
+      const started = Date.now();
+      const worker = async (): Promise<void> => {
+        while (true) {
+          if (budgetStopped || budgetUsed >= budgetCeiling) break;
+          const i = nextBatch++;
+          const batch = batchesPlan[i];
+          if (!batch) break;
+          const t0 = Date.now();
+          let status: EnrichmentBatchProgress["status"] = "ok";
+          let message = "";
+          try {
+            const result = await complete(
+              renderBatchPrompt(render, { manifest: manifestText, batch, tree }),
+              {
+                timeoutMs: options.timeoutMs ?? 90_000,
+                idleMs: options.idleMs ?? 30_000,
+              },
+            );
+            calls += 1;
+            if (!result.text.trim() || result.reason === "failed" || result.reason === "cancelled") {
+              status = "failed";
+              const why = vscode.l10n.t("模型未返回可用结果：{0}", result.reason);
+              errors.push(why);
+              degrade(why);
+              message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, result.reason);
+            } else {
+              const parsed = parseIndexEnvelope(result.text, "incremental");
+              if (!parsed.ok) {
+                status = "failed";
+                const why = vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason);
+                errors.push(why);
+                degrade(why);
+                message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, parsed.reason);
+              } else {
+                const allowedCards = new Set(batch.files.map((rel) => cardIndexPath(makeModuleId(rel))));
+                const allowedRemoves = new Set(staleCards);
+                const outOfBatch = [
+                  ...[...parsed.envelope.cards.keys()].filter((rel) => !allowedCards.has(rel)),
+                  ...parsed.envelope.removePaths.filter((rel) => !allowedRemoves.has(rel)),
+                ];
+                if (outOfBatch.length > 0) {
+                  status = "failed";
+                  const why = vscode.l10n.t("索引补全批次越界：{0}", outOfBatch.join(", "));
+                  errors.push(why);
+                  degrade(why);
+                  message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, why);
+                } else {
+                  const charge = estimateIndexTokens(
+                    [...parsed.envelope.cards.values()].join("\n"),
+                    tokenizer,
+                  );
+                  if (budgetUsed + charge > budgetCeiling) {
+                    status = "budget";
+                    budgetStopped = true;
+                    const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
+                    errors.push(why);
+                    degrade(why);
+                    message = why;
+                  } else {
+                    budgetUsed += charge;
+                    accepted[i] = { envelope: parsed.envelope, partial: result.reason !== "complete" };
+                    status = result.reason === "complete" ? "ok" : "partial";
+                    message = vscode.l10n.t("索引补全第 {0}/{1} 批完成：{2} 个文件", i + 1, batchesPlan.length, batch.files.length);
+                    if (parsed.envelope.emptyCards.length > 0) {
+                      degrade(vscode.l10n.t("模型返回空卡片，已回退静态骨架：{0}", parsed.envelope.emptyCards.join(", ")));
+                      for (const rel of parsed.envelope.emptyCards) {
+                        const source = cardToSource.get(rel);
+                        if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
+                      }
+                    }
+                    if (result.reason !== "complete") {
+                      degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
+                    }
+                    if (parsed.envelope.overrides.has("root")) {
+                      const expected = new Set([
+                        INDEX_ROOT_CARD,
+                        `${INDEX_DIR}/symbols.md`,
+                        `${INDEX_DIR}/deps.md`,
+                        ...batch.files.map((rel) => cardIndexPath(makeModuleId(rel))),
+                      ]);
+                      const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
+                      if (!check.ok) degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
+                    }
+                  }
+                }
+              }
             }
+          } catch (error) {
+            calls += 1;
+            status = "failed";
+            const detail = errorMessage(error);
+            const why = vscode.l10n.t("索引补全失败：{0}", detail);
+            errors.push(why);
+            degrade(why);
+            message = vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", i + 1, batchesPlan.length, detail);
           }
-          // F4: A parseable envelope is structurally complete — the strict
-          // parser requires root/symbols/deps and validates every card path,
-          // and missing cards already fall back to the static skeleton per
-          // file in assembleIndex(), so partial output is never treated as an
-          // empty-but-complete index. Keeping it while marking `incomplete`
-          // preserves useful work; only a timeout *with* unusable text degrades
-          // to the full static skeleton above.
-          if (!degraded) envelope = parsed.envelope;
-          if (parsed.envelope.emptyCards.length > 0) {
-            degrade(vscode.l10n.t("模型返回空卡片，已回退静态骨架：{0}", parsed.envelope.emptyCards.join(", ")));
-          }
-          if (result.reason !== "complete") {
-            degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
-          }
+          batchDurationsMs[i] = Date.now() - t0;
+          statuses[i] = status;
+          report(i, status, message);
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(concurrency, batchesPlan.length) }, worker),
+      );
+      enrichmentDurationMs = Date.now() - started;
+    }
+
+    // A batch that never got dispatched (budget exhausted before its turn)
+    // is a budget skip: its files stay static and are reported as such.
+    for (let i = 0; i < batchesPlan.length; i++) {
+      if (statuses[i] === undefined) {
+        statuses[i] = "budget";
+        batchDurationsMs[i] = 0;
+        const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batchesPlan[i]!.files.length);
+        errors.push(why);
+        degrade(why);
+        report(i, "budget", why);
+      }
+      if (batchDurationsMs[i] === undefined) batchDurationsMs[i] = 0;
+      const status = statuses[i];
+      if (status === "failed" || status === "budget" || status === "skipped") {
+        for (const rel of batchesPlan[i]!.files) {
+          if (!staticRetainedFiles.includes(rel)) staticRetainedFiles.push(rel);
         }
       }
-    } catch (error) {
-      calls += 1;
-      const message = errorMessage(error);
-      errors.push(vscode.l10n.t("索引补全失败：{0}", message));
-      degrade(message);
     }
+    successfulBatches = statuses.filter((s) => s === "ok" || s === "partial").length;
+    failedBatches = statuses.filter((s) => s === "failed" || s === "budget" || s === "skipped").length;
+
+    // Merge in deterministic BATCH order, never completion order, so bounded
+    // concurrency cannot change the bytes that land on disk.
+    for (let i = 0; i < batchesPlan.length; i++) {
+      const acc = accepted[i];
+      if (!acc) continue;
+      const env = acc.envelope;
+      for (const [rel, content] of env.cards) merged.cards.set(rel, content);
+      merged.removePaths.push(...env.removePaths);
+      for (const key of ["root", "symbols", "deps"] as const) {
+        if (env.overrides.has(key)) {
+          merged[key] = env[key] ?? "";
+          merged.overrides.add(key);
+        }
+      }
+      if (env.overrides.has("incomplete")) {
+        merged.incomplete = env.incomplete;
+        merged.overrides.add("incomplete");
+      }
+      merged.emptyCards.push(...env.emptyCards);
+    }
+    merged.removePaths = [...new Set(merged.removePaths)].sort(cmp);
+    envelope = merged.cards.size > 0 || merged.overrides.size > 0 ? merged : null;
   }
 
   // 5. Manifest draft — `stats.tokens` is filled in step 6 from the final text.
@@ -1341,7 +1638,7 @@ export async function runIndexGeneration(input: {
 
   return {
     mode: effectiveMode,
-    written,
+    written: [...new Set(written)].sort(cmp),
     removed,
     files: [...finalFiles].sort(cmp),
     degraded,
@@ -1352,5 +1649,11 @@ export async function runIndexGeneration(input: {
     cacheHitRate,
     injectedMemoryFiles: injected,
     errors,
+    batches,
+    successfulBatches,
+    failedBatches,
+    batchDurationsMs,
+    enrichmentDurationMs,
+    staticRetainedFiles: [...staticRetainedFiles].sort(cmp),
   };
 }
