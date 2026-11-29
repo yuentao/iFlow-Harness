@@ -249,6 +249,16 @@ export interface IndexGenerationDeps {
     vars: Record<string, string>,
   ) => string;
   discoverMemoryFiles?: () => Promise<string[]>;
+  /**
+   * Per-file gate for the managed-pointer injection (step 8). Called once for
+   * every candidate memory file right before injection; returning `false`
+   * skips that file entirely (no read, no write) because another writer owns
+   * it right now (dirty working tree / running super task). The host records
+   * the skip and re-injects deterministically once the workspace settles —
+   * this service stays pure and does not schedule anything. Omitted → inject
+   * every candidate, i.e. today's behaviour.
+   */
+  canInjectPointer?: (absPath: string) => boolean | Promise<boolean>;
   /** Optional observability hook; failures here never abort generation. */
   onBatch?: (progress: EnrichmentBatchProgress) => void | Promise<void>;
 }
@@ -294,6 +304,12 @@ export interface IndexGenerationResult {
   cacheHitRate: number;
   /** Memory files whose managed block changed. */
   injectedMemoryFiles: string[];
+  /**
+   * Memory files whose injection was skipped by `deps.canInjectPointer`.
+   * Workspace-relative; when no file existed yet the fallback name is used.
+   * The host uses this to schedule a deferred, idempotent re-injection.
+   */
+  skippedInjectionFiles: string[];
   /** Drift detected at the START of this run (four repo-relative path lists). */
   drift: IndexDrift;
   errors: string[];
@@ -2656,8 +2672,30 @@ export async function runIndexGeneration(input: {
   // 8. Managed pointer in every exists && editable project memory file.
   // Reuses the list resolved in step 1 (same paths the self-reference guard
   // excluded from enumeration), so injection and enumeration stay in sync.
+  // Single-writer gate: a memory file that is dirty in the working tree or
+  // currently owned by a running super task must NOT be touched here — the
+  // child session writes the same path in its worktree and the merge would be
+  // skipped on the overlap. `.iflow/index/*` above is already on disk, so the
+  // static-first guarantee is unaffected. The host re-injects when quiet.
   const fallbackName = contextNames[0] ?? "AGENTS.md";
-  const injected = await applyIndexPointers(workspaceRoot, memoryFiles, fs, true, fallbackName);
+  const gated = typeof deps.canInjectPointer === "function";
+  const injectCandidates: string[] = [];
+  for (const file of memoryFiles) {
+    const allowed = deps.canInjectPointer ? await deps.canInjectPointer(file) : true;
+    if (allowed) injectCandidates.push(file);
+  }
+  const deferredTargets = gated && injectCandidates.length === 0
+    ? (memoryFiles.length > 0 ? memoryFiles : [path.join(workspaceRoot, fallbackName)])
+    : gated
+      ? memoryFiles.filter((file) => !injectCandidates.some((c) => pathKey(c) === pathKey(file)))
+      : [];
+  const skippedInjectionFiles = [...new Set(deferredTargets.map(relOf))].sort(cmp);
+  // Without a gate, keep the exact prior behaviour — including creating the
+  // fallback memory file when no candidate exists. Only when a gate filtered
+  // everything out do we skip entirely, so a gated file is never created.
+  const injected = (!gated || injectCandidates.length > 0)
+    ? await applyIndexPointers(workspaceRoot, gated ? injectCandidates : memoryFiles, fs, true, fallbackName)
+    : [];
   written.push(...injected);
 
   // Informational only: summed tokens of ALL on-disk module cards. This is
@@ -2686,6 +2724,7 @@ export async function runIndexGeneration(input: {
     calls,
     cacheHitRate,
     injectedMemoryFiles: injected,
+    skippedInjectionFiles,
     drift,
     errors,
     batches,

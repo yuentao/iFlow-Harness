@@ -38,6 +38,7 @@ import {
 import { readCliSettings, type CliSettingsShape } from "../acp/models-query.js";
 import { createInternalCompletion } from "../acp/internal-completion.js";
 import {
+  applyIndexPointers,
   createVscodeIndexFs,
   runIndexGeneration,
 } from "../memory/init-index.js";
@@ -96,6 +97,7 @@ import { CheckpointService } from "./checkpoint-service.js";
 import { SessionRestoreService, type RestoreOutcome } from "./session-restore.js";
 import { WEBVIEW_ROUTES, type WebviewRouteCtx, type WebviewRouteHandler } from "./panel-routes.js";
 import { SuperAgentHost } from "./super-agent-host.js";
+import { inspectWorkingTree } from "./worktree.js";
 import {
   clampMaxConcurrentSuperSessions,
   clampMaxSuperWorktrees,
@@ -1117,6 +1119,10 @@ export class ChatPanel implements vscode.Disposable {
   private disposed = false;
   /** /init 宿主侧并行索引生成的在途 promise（不阻塞委派，仅用于串行化与测试观察）。 */
   private initIndexTask: Promise<void> | null = null;
+  /** Workspace root whose `/init` pointer injection was deferred by the
+   * single-writer gate; retried deterministically when the workspace settles. */
+  private pendingIndexInjectionRoot: string | null = null;
+  private pendingIndexInjectionBusy = false;
   /** Diagnostics trail visible in the Output panel (helps locate connect issues). */
   private readonly log: vscode.LogOutputChannel;
   /** Status-bar display (text / tooltip / lifecycle), extracted to
@@ -1209,6 +1215,7 @@ export class ChatPanel implements vscode.Disposable {
       // vi.spyOn(panel, ...) (tests override them on the panel instance).
       getSuperAgent: () => this.getSuperAgent(),
       refreshSuperWaitHeartbeat: () => this.refreshSuperWaitHeartbeat(),
+      onSuperWorkSettled: () => { void this.flushPendingIndexInjections(); },
       deliverQqMainIntermediateText: (...args) => this.deliverQqMainIntermediateText(...args),
       forwardQqMainTaskChildQuestion: (...args) => this.forwardQqMainTaskChildQuestion(...args),
       forwardQqTaskQuestion: (...args) => this.forwardQqTaskQuestion(...args),
@@ -4667,6 +4674,19 @@ export class ChatPanel implements vscode.Disposable {
       }
       if (this.disposed) return;
       const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
+      // Single-writer gate: compute the dirty tracked paths lazily, at
+      // injection time (after the enrichment phase, when a child may have been
+      // spawned). Kept behind a cached promise so no extra await is introduced
+      // before runIndexGeneration — its fire-and-forget timing must not change.
+      let dirtyPromise: Promise<Set<string>> | null = null;
+      const dirtyPaths = (): Promise<Set<string>> => {
+        if (!dirtyPromise) {
+          dirtyPromise = inspectWorkingTree(workspaceRoot)
+            .then((tree) => tree.available ? new Set(tree.trackedPaths) : new Set<string>())
+            .catch(() => new Set<string>());
+        }
+        return dirtyPromise;
+      };
       const result = await runIndexGeneration({
         workspaceRoot,
         mode: "full",
@@ -4674,21 +4694,30 @@ export class ChatPanel implements vscode.Disposable {
         deps: {
           fs: createVscodeIndexFs(workspaceRoot),
           complete,
-          discoverMemoryFiles: async () => {
-            const files = await discoverMemoryFiles({
-              cwd: workspaceRoot,
-              workspaceRoots: [workspaceRoot],
-              contextFileName: readCliSettings(path.join(os.homedir(), ".iflow", "settings.json"))?.contextFileName ?? null,
-            });
-            return files
-              .filter((file) => file.scope === "project" && file.exists && file.editable)
-              .map((file) => file.path);
+          discoverMemoryFiles: () => this.discoverIndexMemoryFiles(workspaceRoot),
+          canInjectPointer: async (abs) => {
+            if (this.superHost.hasSuperWork() || this.superMergeRunning) return false;
+            const rel = path.relative(workspaceRoot, abs).replace(/\\/g, "/");
+            return !(await dirtyPaths()).has(rel);
           },
         },
       });
+      // A skipped injection is not a lost one: remember the root and retry
+      // deterministically once no super task is running and the file is clean
+      // (turn end / super-work settle). Idempotent — re-injection is a no-op
+      // when the block is already correct. No eager retry here: the very next
+      // quiet point is guaranteed (the /init turn end, then the hidden report
+      // turn after all children settle).
+      if (!this.disposed && result.injectedMemoryFiles.length === 0) {
+        this.pendingIndexInjectionRoot = workspaceRoot;
+      }
       this.log.info(
         vscode.l10n.t("项目索引生成完成：写入 {0} 个文件，token {1}{2}", result.written.length, result.tokens, result.degraded ? vscode.l10n.t("（已降级）") : ""),
       );
+      const deferred = result.skippedInjectionFiles?.length ?? 0;
+      if (deferred > 0) {
+        this.log.info(`项目索引：${deferred} 个记忆文件因单写入方门控跳过，待工作区安静后补注入`);
+      }
     })();
 
     this.initIndexTask = task;
@@ -4700,6 +4729,76 @@ export class ChatPanel implements vscode.Disposable {
     }).finally(() => {
       if (this.initIndexTask === task) this.initIndexTask = null;
     });
+  }
+
+  /** Discover editable project memory files for a workspace root. Shared by
+   * the `/init` generation and the deferred injection retry so both see the
+   * exact same file set (including a memory file a child session just wrote). */
+  private async discoverIndexMemoryFiles(workspaceRoot: string): Promise<string[]> {
+    const files = await discoverMemoryFiles({
+      cwd: workspaceRoot,
+      workspaceRoots: [workspaceRoot],
+      contextFileName: readCliSettings(path.join(os.homedir(), ".iflow", "settings.json"))?.contextFileName ?? null,
+    });
+    return files
+      .filter((file) => file.scope === "project" && file.exists && file.editable)
+      .map((file) => file.path);
+  }
+
+  /**
+   * Retry a `/init` managed-pointer injection that the single-writer gate
+   * deferred. Called at deterministic quiet points (turn end, super-work
+   * settle). Re-checks the gate, touches ONLY the managed block, and is
+   * idempotent: a second run leaves every byte unchanged. Errors are surfaced
+   * to the user with the real message; the pending state is kept for retry.
+   */
+  private async flushPendingIndexInjections(): Promise<void> {
+    const root = this.pendingIndexInjectionRoot;
+    if (!root || this.disposed || this.pendingIndexInjectionBusy) return;
+    if (this.superHost.hasSuperWork() || this.superMergeRunning) return;
+    this.pendingIndexInjectionBusy = true;
+    try {
+      let dirty = new Set<string>();
+      try {
+        const tree = await inspectWorkingTree(root);
+        if (tree.available) dirty = new Set(tree.trackedPaths);
+      } catch {
+        return; // cannot prove the workspace is clean — keep pending for later
+      }
+      const memoryFiles = await this.discoverIndexMemoryFiles(root);
+      const injectable = memoryFiles.filter(
+        (file) => !dirty.has(path.relative(root, file).replace(/\\/g, "/")),
+      );
+      if (injectable.length === 0) {
+        // No memory file exists yet (or all are still dirty). When none exists
+        // there is nothing a child could have left for us, so drop the pending
+        // marker to avoid a git scan on every future turn; otherwise keep it
+        // for the next quiet point.
+        if (memoryFiles.length === 0) this.pendingIndexInjectionRoot = null;
+        return;
+      }
+      const injected = await applyIndexPointers(
+        root,
+        injectable,
+        createVscodeIndexFs(root),
+        true,
+        "AGENTS.md",
+      );
+      if (injected.length > 0) {
+        this.log.info(`项目索引：工作区安静后补注入托管块 → ${injected.join(", ")}`);
+      }
+      // Idempotent: applyIndexPointers is a no-op when the block is already
+      // correct, so clearing here is safe even if nothing changed.
+      this.pendingIndexInjectionRoot = null;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.log.warn(`项目索引托管块补注入失败：${detail}`);
+      this.store.sendToast("error", vscode.l10n.t("项目索引生成失败：{0}", detail));
+      // Keep pending so the next quiet point retries with the real error
+      // already shown to the user.
+    } finally {
+      this.pendingIndexInjectionBusy = false;
+    }
   }
 
   /** P1-5: enhance the composer draft. Reply: `enhancedPrompt`. */
@@ -5085,6 +5184,10 @@ export class ChatPanel implements vscode.Disposable {
     if (childrenRunning && opts.conversationTasks) {
       this.log.info("turn followup: skipped next-steps/memory while child sessions are still running");
     }
+    // /init 单写入方：回合结束（特别是子会话全部结束后的隐藏汇报回合）是
+    // 工作区安静的确定时机。补注入自己做门控与幂等判断，未安静则留在队列里
+    // 由超流体 settle 回调 / 下一回合继续重试。
+    void this.flushPendingIndexInjections();
 
     const input: FollowupInput = {};
     const tasks: FollowupTaskKind[] = [];
