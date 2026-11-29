@@ -27,6 +27,7 @@ import {
   detectInProgress,
   ensureSuperIsolationIgnored,
   externalSuperWorktreeRoot,
+  findManagedBlockOnlyPaths,
   ghAvailable,
   GH_PROBE_FAILURE_TTL_MS,
   homeSuperWorktreeRoot,
@@ -35,6 +36,7 @@ import {
   isBranchMerged,
   listWorktrees,
   mergeBranch,
+  mergeBranchWithManagedBlock,
   previewMerge,
   probeGitRepo,
   remoteOriginUrl,
@@ -52,6 +54,11 @@ import {
   worktreePathFor,
 } from "../src/panel/worktree.js";
 import { normalizePathKey as sharedNormalizePathKey } from "../shared/path-key.js";
+import {
+  INDEX_MANAGED_START,
+  INDEX_POINTER,
+  setManagedIndexBlock,
+} from "../src/memory/init-index.js";
 
 const roots: string[] = [];
 /** 装着 symlink/junction 的临时父目录（清理时先拆链接，再删目录）。 */
@@ -1412,5 +1419,110 @@ describe("worktree · 自动 abort 失败必须可观测", () => {
     expect(error).toContain("automatic abort failed");
     expect(error).toMatch(/git merge --abort/);
     expect(abortCalls).toHaveLength(1);
+  });
+});
+
+describe("worktree · 托管块仅差异不再阻断合并", () => {
+  /** 带一份已提交 AGENTS.md 的真实 git 仓库；core.autocrlf 关闭避免跨平台换行干扰。 */
+  function makeManagedRepo(): string {
+    const dir = mkdtempSync(path.join(tmpdir(), "iflow-managed-merge-"));
+    roots.push(dir);
+    git(dir, "init");
+    git(dir, "config", "user.name", "test");
+    git(dir, "config", "user.email", "test@example.com");
+    git(dir, "config", "core.autocrlf", "false");
+    writeFileSync(path.join(dir, "AGENTS.md"), "base line\n", "utf8");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-m", "init");
+    return dir;
+  }
+
+  it("① AGENTS.md 仅有托管块差异 + 分支改同一文件：合并成功，内容完整，托管块仍在", async () => {
+    const repo = makeManagedRepo();
+    const agents = path.join(repo, "AGENTS.md");
+    const branch = "iflow/super/managed-only";
+
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(agents, "base line\nbranch addition\n", "utf8");
+    git(repo, "add", "AGENTS.md");
+    git(repo, "commit", "-m", "child change");
+    git(repo, "checkout", "-");
+
+    // 宿主写入托管块后不 stage / commit —— 正是形成自阻断的那份脏改动。
+    const injected = setManagedIndexBlock("base line\n", [INDEX_POINTER]);
+    writeFileSync(agents, injected, "utf8");
+
+    expect(await findManagedBlockOnlyPaths(repo, ["AGENTS.md"])).toEqual(["AGENTS.md"]);
+    const result = await mergeBranchWithManagedBlock({
+      repoRoot: repo,
+      branch,
+      managedOnlyPaths: ["AGENTS.md"],
+    });
+    expect(result.ok).toBe(true);
+
+    // 合并真的发生了：HEAD 与工作区都带上了分支内容。
+    expect(git(repo, "show", "HEAD:AGENTS.md")).toContain("branch addition");
+    const working = readFileSync(agents, "utf8");
+    expect(working).toContain("branch addition");
+    expect(working).toContain(INDEX_MANAGED_START);
+    expect(working).toContain(INDEX_POINTER);
+    // 回注后仍然只剩托管块差异（幂等，没有把托管块提交进分支）。
+    expect(await findManagedBlockOnlyPaths(repo, ["AGENTS.md"])).toEqual(["AGENTS.md"]);
+  });
+
+  it("② AGENTS.md 有用户手写改动 + 分支改同一文件：判定不收录，合并仍被拒绝", async () => {
+    const repo = makeManagedRepo();
+    const agents = path.join(repo, "AGENTS.md");
+    const branch = "iflow/super/user-edit";
+
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(agents, "base line\nbranch addition\n", "utf8");
+    git(repo, "add", "AGENTS.md");
+    git(repo, "commit", "-m", "child change");
+    git(repo, "checkout", "-");
+
+    const withUserEdit = setManagedIndexBlock("base line\nuser handwritten\n", [INDEX_POINTER]);
+    writeFileSync(agents, withUserEdit, "utf8");
+
+    // 剥离托管块后仍与 HEAD 不同 → 用户改动，绝不特殊对待。
+    expect(await findManagedBlockOnlyPaths(repo, ["AGENTS.md"])).toEqual([]);
+    const result = await mergeBranchWithManagedBlock({
+      repoRoot: repo,
+      branch,
+      managedOnlyPaths: [],
+    });
+    expect(result.ok).toBe(false);
+    // 用户原文（含手写行与托管块）逐字节保留。
+    expect(readFileSync(agents, "utf8")).toBe(withUserEdit);
+  });
+
+  it("③ 合并失败时原内容完整恢复，且不残留合并中间态", async () => {
+    const repo = makeManagedRepo();
+    const agents = path.join(repo, "AGENTS.md");
+    const branch = "iflow/super/conflict";
+
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(agents, "branch version\n", "utf8");
+    git(repo, "add", "AGENTS.md");
+    git(repo, "commit", "-m", "child conflict");
+    git(repo, "checkout", "-");
+    writeFileSync(agents, "main version\n", "utf8");
+    git(repo, "add", "AGENTS.md");
+    git(repo, "commit", "-m", "main conflict");
+
+    const original = setManagedIndexBlock("main version\n", [INDEX_POINTER]);
+    writeFileSync(agents, original, "utf8");
+    expect(await findManagedBlockOnlyPaths(repo, ["AGENTS.md"])).toEqual(["AGENTS.md"]);
+
+    const result = await mergeBranchWithManagedBlock({
+      repoRoot: repo,
+      branch,
+      managedOnlyPaths: ["AGENTS.md"],
+    });
+    expect(result.ok).toBe(false);
+
+    // 合并已 abort，但托管块原文也一字不改地写回来了。
+    expect(readFileSync(agents, "utf8")).toBe(original);
+    expect(existsSync(path.join(repo, ".git", "MERGE_HEAD"))).toBe(false);
   });
 });
