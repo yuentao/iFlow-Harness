@@ -38,10 +38,11 @@ webview/ (用户操作)   ──→ WebviewToHost 消息 ──→ src/panel/pan
 | `src/panel/checkpoint-service.ts` / `checkpoints.ts` | 影子 git 检查点（不碰用户 `.git`，非 git 目录可用） |
 | `src/panel/attachments.ts` / `tool-diff-service.ts` / `wire-log.ts` / `terminal.ts` / `status-presenter.ts` / `context-window-overrides.ts` | 附件暂存、工具 diff 合成与回退、wire 环形日志、终端命令记录、状态展示、窗口覆写推送 |
 | `src/panel/qq-host.ts` / `qqbot-host.ts` | QQ 渠道宿主接线 |
-| `src/memory/` | `files.ts` 记忆文件读写与事实增删、`discovery.ts` 层级发现、`service.ts` 面板服务（含知识库注入）、`knowledge.ts` 知识库扫描/提示词/托管块、`extract.ts` 候选解析 |
+| `src/memory/` | `files.ts` 记忆文件读写与事实增删、`discovery.ts` 层级发现、`service.ts` 面板服务（含知识库注入）、`knowledge.ts` 知识库扫描/提示词/托管块、`extract.ts` 候选解析、`init-index.ts` AI 优先项目索引生成与记忆指针注入（见「`/init` 与项目索引」） |
 | `src/assets/` / `src/skills/` / `src/qq/` | 资产文档服务；Skill 根目录扫描；QQ 渠道（`service.ts` 任务派发/汇报/去重、`store.ts` 落盘、`adapter`/`qqbot/` 协议客户端、`config`/`wiring`/`settings-host`/`panel-host`） |
 | `shared/messages.ts` | Host ↔ WebView 消息协议 + `Block` / `SessionState` 类型（两侧共用）+ `applyBlockPatch` + `evictBlockPayloads` |
 | `shared/session-state.ts` | 纯会话 reducer（`applySessionUpdate`、SubAgent 归组、`parseTranscriptJsonl`、块 id 分配/回填、token 估算、MCP diff 合成、`withoutPlanModes`） |
+| `shared/init-index.ts` | `/init` AI 优先索引的纯逻辑（schema 版本、FRAS 四字段卡、预算常量、FNV-1a 哈希、稳定 ID/别名、范围三态、漂移四类、中心性排序、manifest 迁移）；零 VSCode/Node 内建依赖，host 与 webview 均可加载 |
 | `shared/super-*.ts` | 子会话状态机（终态粘性）、委派指令解析、汇报、诊断与失败分类、波次规划、看板聚合、时间线、工具调用解析、白名单策略 |
 | `shared/context-window*.ts` / `mcp-*.ts` / `turn-*.ts` / `notifications.ts` / `queue.ts` / `export.ts` / `hunks.ts` / `skills.ts` / `checkpoints.ts` / `model-metadata.ts` / `provider-presets.ts` / `error-advice.ts` / `session-nav.ts` / `context-source.ts` / `asset-*.ts` / `qq-*.ts` | 窗口与成本解析、MCP catalog/诊断、回合变更与回合末合并提示、通知门控、队列、导出、diff hunk、Skill 调用、检查点索引、模型元数据、Provider 预设、错误建议、会话导航、上下文来源、资产、QQ 纯逻辑 |
 | `webview/src/` | `App.tsx` / `main.tsx` / `store.ts`（zustand + Web Audio 提示音 + `createMockHost`）/ `i18n.ts` / `styles.css` / `components/*`（控件统一收敛到 `ui.tsx`） |
@@ -145,6 +146,16 @@ npm run package        # vendor:cli --force && build && vsce package --no-depend
 - CLI 层级记忆 loader 硬编码 `os.homedir()/.iflow`（不认 `IFLOW_HOME`），面板统一用 `memoryHome()`；`~/.iflow/memory.md` 当前 loader 不读取，只能作遗留文件展示；ACP 下 `/memory add` 不执行，快捷记忆必须由扩展直接写文件；记忆在 `session/new` / `session/load` 时加载，热更新要重启 CLI 并恢复会话。**注意两条路径口径不同**：`save_memory` 写 `Nz() = join(Tn(), contextFileName)`，而 `Tn()` **认 `IFLOW_HOME`**（未设置才回落 `~/.iflow`）；层级 loader 才是不认 `IFLOW_HOME` 的那个。`memory-scope-loader.cjs` 新增可选 `scope`（`global` 默认 / `project` 写 `config.getWorkingDir()`），写入仍委托上游 `performAddMemoryEntry`。
 - 事实追加/删除按 `## iFlow Added Memories` 节处理（`MEMORY_MARKER`），项目记忆文件名遵循 CLI `contextFileName`，不硬编码 `AGENTS.md`。
 - 知识库注入用文末的托管块（`setManagedKnowledgeBlock` 生成 `## 项目知识库` + `@.iflow/knowledge/index.md`，由一对 `iflow-harness:knowledge` 注释标记包裹）；检测/注入/取消必须遍历所有项目记忆文件（陷阱 #30）。**正文里不要内联写那对标记的字面量**——`setManagedKnowledgeBlock` 取第一个匹配，重复出现会把中间段落当成托管块内容替换掉。
+
+### `/init` 与项目索引
+
+- **宿主拦截 + 委派**：`/init` 是唯一被宿主拦截的 slash 命令。原因：主会话被有意裁掉读写/执行工具，而 CLI 内建 `/init` 会先用 Node fs 创建/清空 `AGENTS.md` 再回交一段需要工具的分析 prompt——留在主会话只会写出空文件再 tool-not-found。`parseInitCommand`（`src/panel/panel.ts`，正则 `^\/init(?:\s+[\s\S]*)?$` 大小写不敏感，不误伤 `/initialize`）命中后，在 `handleBusyGate` 的 `/init` 分支直接委派给子会话，原文**不**发往主 CLI、**不**压 `pendingDelegatedUserTurns`；task 用展开后的 `INIT_DELEGATE_TASK` 意图（裸 `/init` 落进 `prompts/super-agent-task.md` 的散文模板不会被当 slash 命令）。idle 与 streaming 都委派，只有 `replaying` / `historySyncBusy` 才拒绝。
+- **并行索引生成**：委派同时 `generateInitIndex()` fire-and-forget 地写 `.iflow/index/`，失败只记日志、绝不弹卡/toast 或回滚委派。开关 `iflow.initIndex.enabled`（默认 true）与 `iflow.initIndex.tokenBudget`（默认 20000）按调用时读取；端点/模型解析与 `completeInternalPrompt` 同源（面板凭据优先 → CLI profile → `readActiveEndpoint`），无凭据时 `complete=null` 降级为静态骨架。这是「三阶段灰度」的阶段一：新索引并行产出，旧 `AGENTS.md` 流程照常，互不破坏。
+- **设计单一来源**：`docs/init-ai-first-index-design.md`（只有「纯逻辑」单元落到 `shared/init-index.ts`，其余是设计约定）。目标是把 `/init` 产物从人读散文升级为「AI 优先、可索引、可增量」的 `.iflow/index/` 文档集（根索引 → 模块卡 → 符号/依赖明细），与 `AGENTS.md`（入口 + 人类约定 + 托管块宿主）、`.iflow/knowledge/`（语义知识/陷阱）三者通过指针互引，结构化事实单点落地，避免双份真源。
+- **纯逻辑（`shared/init-index.ts`，零 VSCode/Node 内建依赖）**：`INIT_INDEX_SCHEMA_VERSION = 2`（FRAS 四字段卡形状变更触发一次干净重建）；`CARD_SECTION_TITLES` = Responsibility / Coupled files / Contract / Invariants（提示词与校验器共用同一套英文标题，缺一即该卡回退静态并计入 incomplete）；预算常量 `INDEX_TOKEN_BUDGETS`（scanRead 20K / llmWrite 8K 每批 / rootIndex 10K / cardOutput 1K / enrichmentTotal 12K，均为软上限、按项降级，不静默截断）；FNV-1a 纯 JS 哈希、路径派生的稳定 ID + 别名映射（改名不换 ID、行号不参与 ID）、码点序排序保证零 diff 幂等。
+- **宿主服务（`src/memory/init-index.ts`，`runIndexGeneration` + `createVscodeIndexFs`）**：依赖全部经 `deps` 注入（文件列表/内容 IO、直连补全、时钟、tokenizer），只有 `createVscodeIndexFs` 碰 `vscode.workspace.fs`（陷阱 #9），补全走 `createInternalCompletion`（陷阱 #26，无 CLI 会话与 ~61K 固定输入，本任务是唯一开启 reasoning salvage 的内部调用）；测试不碰真实磁盘/凭据/网络。静态优先：先原子写完整骨架，只补缺失文件、已有字节不覆盖，manifest 最后只写一次；无凭据/超时保留静态卡并写降级标注。
+- **范围三态与漂移**（设计 §13）：可选 `.iflow/index-scope.json`（`observe` / `exclude` gitignore 风格 glob；绝对路径与 `..` 越界拒绝，非法配置整文件忽略并退化全纳入）。`index` 隐式默认不落盘字段；`observe` 只哈希进 manifest + 漂移报告，不建卡/不送模型；`exclude` 在枚举前丢弃。每次运行写盘前用上一版 manifest 对账出 `missing` / `orphan` / `stale` / `unbaselined` 四类漂移（码点序去重），仅在非空时写漂移文件、消失时删除。读 manifest 时独立窥探原始 `version`，与当前不符即强制全量重建并复用索引目录对账清旧卡（§13.3）。
+- **中心性选卡**（设计 §14）：`computeInDegreeMap` / `rankPathsByCentrality` / `topCentralityPaths` 按「入度降序、同分路径码点升序」确定性排序；根索引超 `rootIndex` 预算时保留最多 16 个枢纽卡指针，其余按顶层目录分组，所有模块卡恰好一条可达路径。`deps` 为空时与纯目录分组逐字节一致。相关回归：`test/init-index*.test.ts`、`test/init-index-scope-drift.test.ts`、`test/panel-init-delegate.test.ts`；设置对账锁 `test/settings-declared.test.ts` 已含两个 `initIndex` 键。
 
 ## 已知陷阱(代码注释里踩过并验证过的,改代码前必读)
 
