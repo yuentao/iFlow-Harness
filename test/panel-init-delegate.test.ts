@@ -7,6 +7,7 @@ import type * as vscodeTypes from "vscode";
 import { ChatPanel } from "../src/panel/panel.js";
 import type { PanelServices } from "../src/panel/panel.js";
 import { resetWorkspaceFoldersStub, setConfigOverrides, setWorkspaceFolders } from "./vscode-stub.js";
+import { rmTempDir } from "./rm-temp-dir.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -158,7 +159,7 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     vi.restoreAllMocks();
     resetWorkspaceFoldersStub();
     await panel.dispose();
-    fs.rmSync(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await rmTempDir(storageDir);
   });
 
   it("① idle 发 /init：原文交主会话 prompt[0]，不 spawn，宿主并行刷新索引", async () => {
@@ -247,7 +248,10 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
   });
 
   it("⑧ initIndex.enabled=false 时不生成索引，但 /init 仍交主会话且明确提示", async () => {
+    // setConfigOverrides is clear-then-assign: restate checkpoints:false so
+    // this case does not spawn a real shadow-git child that holds index.lock.
     setConfigOverrides({
+      checkpoints: false,
       "initIndex.enabled": false,
       "initIndex.tokenBudget": 20000,
     });
@@ -287,6 +291,7 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
 
   it("⑪ tokenBudget 从设置传入索引服务的 indexOutputBudget", async () => {
     setConfigOverrides({
+      checkpoints: false,
       "initIndex.enabled": true,
       "initIndex.tokenBudget": 45678,
     });
