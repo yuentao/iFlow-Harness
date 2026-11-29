@@ -9,6 +9,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   rmdirSync,
   symlinkSync,
@@ -34,8 +35,11 @@ import {
   inspectWorktreeState,
   inspectWorkingTree,
   isBranchMerged,
+  MAX_MERGE_BACKUPS,
+  listUntrackedPaths,
   listWorktrees,
   mergeBranch,
+  mergeBranchWithDirtyBackups,
   mergeBranchWithManagedBlock,
   previewMerge,
   probeGitRepo,
@@ -44,6 +48,7 @@ import {
   resetGhProbeForTests,
   resolveSuperWorktreeRoot,
   sanitizeWorktreeName,
+  setMergeBackupRootForTests,
   setSuperWorktreeRootForTests,
   superBranchName,
   superIsolationDir,
@@ -1524,5 +1529,150 @@ describe("worktree · 托管块仅差异不再阻断合并", () => {
     // 合并已 abort，但托管块原文也一字不改地写回来了。
     expect(readFileSync(agents, "utf8")).toBe(original);
     expect(existsSync(path.join(repo, ".git", "MERGE_HEAD"))).toBe(false);
+  });
+});
+
+describe("worktree · slash 回合任务的脏路径备份合并（真实 git）", () => {
+  let sharedBackupRoot: string;
+
+  beforeAll(() => {
+    sharedBackupRoot = mkdtempSync(path.join(tmpdir(), "iflow-merge-backup-"));
+    roots.push(sharedBackupRoot);
+    setMergeBackupRootForTests(() => sharedBackupRoot);
+  });
+
+  afterAll(() => {
+    setMergeBackupRootForTests(null);
+  });
+
+  /** 造一个「子分支改 a.txt，主工作区又手写了 a.txt」的仓库。 */
+  function makeOverlapRepo(conflictOnB = false): { repo: string; branch: string } {
+    const repo = makeRepo();
+    const branch = superBranchName("slash-overlap");
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(path.join(repo, "a.txt"), "child version\n", "utf8");
+    git(repo, "add", "a.txt");
+    git(repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "child edits a");
+    if (conflictOnB) {
+      writeFileSync(path.join(repo, "b.txt"), "child b\n", "utf8");
+      git(repo, "add", "b.txt");
+      git(repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "child edits b");
+    }
+    git(repo, "checkout", "-");
+    if (conflictOnB) {
+      writeFileSync(path.join(repo, "b.txt"), "main b\n", "utf8");
+      git(repo, "add", "b.txt");
+      git(repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "main edits b");
+    }
+    // 用户手写、未提交的改动，与子分支改动重叠。
+    writeFileSync(path.join(repo, "a.txt"), "user handwritten\n", "utf8");
+    return { repo, branch };
+  }
+
+  it("① slash 标记 + 主工作区重叠改动：备份后合并成功，用户改动可从备份找回", async () => {
+    const { repo, branch } = makeOverlapRepo();
+    const result = await mergeBranchWithDirtyBackups({
+      repoRoot: repo,
+      branch,
+      trackedPaths: ["a.txt"],
+      untrackedPaths: [],
+      managedOnlyPaths: [],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.backedUp).toContain("a.txt");
+    expect(existsSync(result.backupDir)).toBe(true);
+    expect(existsSync(path.join(result.backupDir, "iflow-merge-backup.json"))).toBe(true);
+    // 备份逐字节等于用户的手写原文。
+    expect(readFileSync(path.join(result.backupDir, "a.txt"))).toEqual(
+      Buffer.from("user handwritten\n"),
+    );
+    // 子分支的改动合进工作区；备份在仓库外，主工作区不留脏状态。
+    expect(readText(path.join(repo, "a.txt"))).toBe("child version\n");
+    expect(git(repo, "status", "--porcelain").trim()).toBe("");
+  });
+
+  it("② 合并失败：原内容逐字节恢复，仓库不留 MERGE_HEAD", async () => {
+    const { repo, branch } = makeOverlapRepo(true);
+    const result = await mergeBranchWithDirtyBackups({
+      repoRoot: repo,
+      branch,
+      trackedPaths: ["a.txt"],
+      untrackedPaths: [],
+      managedOnlyPaths: [],
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.restoreFailures).toEqual([]);
+    expect(readFileSync(path.join(repo, "a.txt"))).toEqual(Buffer.from("user handwritten\n"));
+    expect(existsSync(path.join(repo, ".git", "MERGE_HEAD"))).toBe(false);
+    // 备份保留下来供排查（失败也要能找回）。
+    expect(existsSync(path.join(result.backupDir, "a.txt"))).toBe(true);
+  });
+
+  it("③ 未跟踪同名文件也备份：分支新增同名文件不再被 git 拒绝", async () => {
+    const repo = makeRepo();
+    const branch = superBranchName("slash-add");
+    git(repo, "checkout", "-b", branch);
+    writeFileSync(path.join(repo, "new.txt"), "child new\n", "utf8");
+    git(repo, "add", "new.txt");
+    git(repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "child adds new.txt");
+    git(repo, "checkout", "-");
+    writeFileSync(path.join(repo, "new.txt"), "user untracked\n", "utf8");
+    expect(await listUntrackedPaths(repo)).toContain("new.txt");
+
+    const result = await mergeBranchWithDirtyBackups({
+      repoRoot: repo,
+      branch,
+      trackedPaths: [],
+      untrackedPaths: ["new.txt"],
+      managedOnlyPaths: [],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(readFileSync(path.join(result.backupDir, "new.txt"))).toEqual(
+      Buffer.from("user untracked\n"),
+    );
+    expect(readText(path.join(repo, "new.txt"))).toBe("child new\n");
+  });
+
+  it("④ 备份命名确定、清单完整，最多保留 MAX_MERGE_BACKUPS 份", async () => {
+    const repo = makeRepo();
+    const branch = superBranchName("backup-prune");
+    const localRoot = mkdtempSync(path.join(tmpdir(), "iflow-merge-prune-"));
+    roots.push(localRoot);
+    let seq = 0;
+    const deps = {
+      now: () => 1_700_000_000_000 + seq,
+      suffix: () => "fixed",
+      // 不跑真实 merge：只验证备份目录的命名 / 清单 / 清理。
+      merge: async () => ({ ok: true as const }),
+    };
+    for (let i = 0; i < MAX_MERGE_BACKUPS + 2; i++) {
+      seq = i;
+      writeFileSync(path.join(repo, "a.txt"), `user ${i}\n`, "utf8");
+      const result = await mergeBranchWithDirtyBackups({
+        repoRoot: repo,
+        branch,
+        trackedPaths: ["a.txt"],
+        untrackedPaths: [],
+        managedOnlyPaths: [],
+        backupRoot: localRoot,
+        deps,
+      });
+      expect(result.ok).toBe(true);
+      if (i === 0 && result.ok) {
+        expect(result.backupDir).toBe(
+          path.join(
+            localRoot,
+            `${(1_700_000_000_000).toString(36)}-${sanitizeWorktreeName(branch)}-fixed`,
+          ),
+        );
+      }
+    }
+    const kept = readdirSync(localRoot, { withFileTypes: true }).filter(
+      (entry) => entry.isDirectory() && entry.name.includes("backup-prune"),
+    );
+    expect(kept).toHaveLength(MAX_MERGE_BACKUPS);
   });
 });
