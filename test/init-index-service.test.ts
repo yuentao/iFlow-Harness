@@ -35,6 +35,10 @@ import {
   extractSymbols,
 } from "../src/memory/init-index.js";
 import { estimateIndexTokens, hashContent, makeModuleId, parseManifest, type Tokenizer } from "../shared/init-index.js";
+import {
+  INTERNAL_PROMPT_IDLE_MS,
+  INTERNAL_PROMPT_TIMEOUT_MS,
+} from "../shared/panel-constants.js";
 
 const tempDirs: string[] = [];
 let root: string;
@@ -114,6 +118,7 @@ function scene(options: SceneOptions): {
   deps: IndexGenerationDeps;
   memoryFiles: string[];
   prompts: string[];
+  completionOpts: Array<{ timeoutMs: number; idleMs: number }>;
 } {
   const fs = new FakeIndexFs();
   const list: IndexSourceFile[] = [];
@@ -128,6 +133,7 @@ function scene(options: SceneOptions): {
     memoryFiles.push(abs(rel));
   }
   const prompts: string[] = [];
+  const completionOpts: Array<{ timeoutMs: number; idleMs: number }> = [];
   const completion =
     options.complete === undefined
       ? null
@@ -135,6 +141,7 @@ function scene(options: SceneOptions): {
         ? null
         : async (prompt: string, opts: { timeoutMs: number; idleMs: number }) => {
             prompts.push(prompt);
+            completionOpts.push(opts);
             return options.complete!(prompt, opts);
           };
   const deps: IndexGenerationDeps = {
@@ -143,7 +150,7 @@ function scene(options: SceneOptions): {
     now: options.now ?? (() => new Date("2026-01-01T00:00:00.000Z")),
     tokenizer: options.tokenizer,
   };
-  return { fs, deps, memoryFiles, prompts };
+  return { fs, deps, memoryFiles, prompts, completionOpts };
 }
 
 /** A deterministic envelope in the incremental contract used by every batch.
@@ -271,6 +278,35 @@ describe("init-index service: full generation", () => {
     expect(prompt).toContain("Build and test commands go here.");
     expect(prompt).not.toContain("{{tree}}");
     expect(prompt).not.toContain("{{excerpts}}");
+  });
+
+  it("uses the shared 180s/90s internal-prompt defaults for the direct completion", async () => {
+    expect(INTERNAL_PROMPT_TIMEOUT_MS).toBe(180_000);
+    expect(INTERNAL_PROMPT_IDLE_MS).toBe(90_000);
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
+    });
+    await runFull(s);
+    expect(s.completionOpts).toEqual([
+      { timeoutMs: INTERNAL_PROMPT_TIMEOUT_MS, idleMs: INTERNAL_PROMPT_IDLE_MS },
+    ]);
+  });
+
+  it("honors an explicit timeout/idle override over the shared defaults", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
+    });
+    await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, timeoutMs: 5_000, idleMs: 1_000 },
+      deps: s.deps,
+    });
+    expect(s.completionOpts).toEqual([{ timeoutMs: 5_000, idleMs: 1_000 }]);
   });
 });
 
@@ -889,6 +925,51 @@ describe("init-index service: file filtering and token budget", () => {
       .join("\n");
     expect(result.tokens).toBe(estimateIndexTokens(onDisk));
     expect(result.budget.estimate).toBe(result.tokens);
+  });
+
+  it("reports comparable tokens across a no-op incremental run", async () => {
+    const tokenizer = (text: string): number => text.length;
+    const files: Record<string, string> = {
+      "src/a.ts": "export function run(): void {}\n",
+      "src/b.ts": "export class Engine {}\n",
+    };
+    const first = scene({
+      files,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({ text: fullEnvelope(["src/a.ts", "src/b.ts"]), reason: "complete" }),
+      tokenizer,
+    });
+    const full = await runFull(first);
+    expect(full.degraded).toBe(false);
+
+    const second = scene({
+      files,
+      memory: { "AGENTS.md": "# 项目记忆\n" },
+      complete: async () => ({
+        text: JSON.stringify({ upsertCards: [], removePaths: [] }),
+        reason: "complete",
+      }),
+      tokenizer,
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    second.fs.list = Object.entries(files).map(([rel, content]) => ({
+      path: abs(rel),
+      rel,
+      size: content.length,
+      mtimeMs: 2,
+    }));
+
+    const incremental = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: second.memoryFiles },
+      deps: second.deps,
+    });
+    expect(incremental.written).toEqual([]);
+    expect(incremental.tokens).toBe(full.tokens);
+    const diskRels = await second.fs.listIndexFiles();
+    const diskText = diskRels.map((rel) => second.fs.get(abs(rel)) ?? "").join("\n");
+    expect(incremental.tokens).toBe(estimateIndexTokens(diskText, tokenizer));
   });
 
   it("recomputes tokens after a budget overflow discards the LLM assembly", async () => {
