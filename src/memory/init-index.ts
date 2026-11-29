@@ -69,7 +69,12 @@ export const INDEX_DRIFT_REPORT = `${INDEX_DIR}/drift.md`;
 export const INDEX_SCOPE_CONFIG = ".iflow/index-scope.json";
 export const INDEX_MANAGED_START = "<!-- iflow-harness:init-index:start -->";
 export const INDEX_MANAGED_END = "<!-- iflow-harness:init-index:end -->";
-/** The one pointer injected into project memory. */
+/**
+ * The one pointer injected into project memory.
+ * Single source of truth is `INDEX_ROOT_CARD`; this name is its intentional
+ * semantic alias for the memory-pointer contract (same value, distinct role).
+ * @alias INDEX_ROOT_CARD
+ */
 export const INDEX_POINTER = INDEX_ROOT_CARD;
 
 /** Directories / file kinds excluded even before ignore files are read. */
