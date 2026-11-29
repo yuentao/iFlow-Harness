@@ -1745,6 +1745,9 @@ const en: Record<string, string> = {
   "索引补全第 {0}/{1} 批完成：{2} 个文件": "Enrichment batch {0}/{1} complete: {2} files",
   "索引补全批次越界：{0}": "Enrichment batch emitted out-of-range cards: {0}",
   "索引补全预算耗尽，剩余 {0} 个文件保留静态卡片": "Enrichment token budget exhausted; {0} remaining files kept as static cards",
+  "单批输出超出 token 预算：{0} > {1}，该批保留静态卡片": "Batch output exceeds the token budget: {0} > {1}; keeping this batch's static cards",
+  "单卡超出 token 预算，已回退静态骨架：{0}": "Card exceeds the token budget; fell back to the static skeleton: {0}",
+  "单卡超出 token 预算：{0}（{1} > {2}），已回退静态骨架": "Card exceeds the token budget: {0} ({1} > {2}); fell back to the static skeleton",
 };
 
 export function t(message: string, ...args: Array<string | number>): string {

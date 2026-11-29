@@ -14,6 +14,7 @@ import {
   createVscodeIndexFs,
   ENRICH_BATCH_MAX_CHARS,
   ENRICH_BATCH_MAX_FILES,
+  ENRICH_BATCH_MAX_OUTPUT_TOKENS,
   ENRICH_FILE_OUTLINE_CHARS,
   filterIndexFiles,
   parseIndexEnvelope,
@@ -34,7 +35,15 @@ import {
   extractDependencies,
   extractSymbols,
 } from "../src/memory/init-index.js";
-import { estimateIndexTokens, hashContent, makeModuleId, parseManifest, type Tokenizer } from "../shared/init-index.js";
+import {
+  INDEX_TOKEN_BUDGETS,
+  estimateIndexTokens,
+  extractPointers,
+  hashContent,
+  makeModuleId,
+  parseManifest,
+  type Tokenizer,
+} from "../shared/init-index.js";
 
 const tempDirs: string[] = [];
 let root: string;
@@ -876,25 +885,25 @@ describe("init-index service: file filtering and token budget", () => {
     if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
   });
 
-  it("reports tokens for the index text actually written to disk", async () => {
+  it("reports root-injected tokens (cross-round comparable), not the on-disk total", async () => {
     const s = scene({
       files: SOURCE_FILES,
       memory: { "AGENTS.md": "# 项目记忆\n" },
       complete: async () => ({ text: fullEnvelope(FILE_IDS), reason: "complete" }),
     });
     const result = await runFull(s);
-    const onDisk = result.files
-      .filter((rel) => rel.startsWith(`${INDEX_DIR}/`))
-      .map((rel) => s.fs.get(abs(rel)) ?? "")
-      .join("\n");
-    expect(result.tokens).toBe(estimateIndexTokens(onDisk));
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(result.tokens).toBe(estimateIndexTokens(rootText));
+    expect(result.rootTokens).toBe(result.tokens);
     expect(result.budget.estimate).toBe(result.tokens);
+    expect(result.budget.kind).toBe("rootIndex");
+    // On-disk cards are informational and excluded from all budget checks.
+    expect(result.cardTokensTotal).toBeGreaterThan(0);
   });
 
-  it("recomputes tokens after a budget overflow discards the LLM assembly", async () => {
-    // A length-based tokenizer makes the static skeleton (longer than the
-    // short LLM cards) the over-budget outcome; tokens must follow the text
-    // that actually landed on disk, not the discarded LLM assembly.
+  it("recomputes root tokens after a root-budget overflow", async () => {
+    // A length-based tokenizer makes the root exceed a tiny budget; grouping
+    // is the deterministic fallback and `tokens` must follow the final root.
     const tokenizer = (text: string): number => text.length;
     const s = scene({
       files: SOURCE_FILES,
@@ -911,13 +920,12 @@ describe("init-index service: file filtering and token budget", () => {
 
     expect(result.degraded).toBe(true);
     expect(result.budget.withinBudget).toBe(false);
-    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("## 关键导出");
-    const onDisk = result.files
-      .filter((rel) => rel.startsWith(`${INDEX_DIR}/`))
-      .map((rel) => s.fs.get(abs(rel)) ?? "")
-      .join("\n");
-    expect(result.tokens).toBe(estimateIndexTokens(onDisk, tokenizer));
+    // Per-item semantics: root degradation must not discard accepted cards.
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("LLM summary for src/a.ts");
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(result.tokens).toBe(estimateIndexTokens(rootText, tokenizer));
     expect(result.budget.estimate).toBe(result.tokens);
+    expect(result.budgetExceeded.some((reason) => reason.kind === "rootIndex")).toBe(true);
   });
 
   it("exposes a VSCode adapter without touching the filesystem at import time", () => {
@@ -971,6 +979,16 @@ function batchEnvelope(prompt: string): string {
       path: `modules/${id}.md`,
       content: `# 模块 ${id}\n\nLLM summary for ${id}\n`,
     })),
+    removePaths: [],
+  });
+}
+
+/** Compact fake cards so a 500-file scene stays under the separate 12K
+ * cumulative budget — this test targets the removed "sum of all cards" rule. */
+function compactBatchEnvelope(prompt: string): string {
+  const ids = batchIdsFromPrompt(prompt);
+  return JSON.stringify({
+    upsertCards: ids.map((id) => ({ path: `modules/${id}.md`, content: `# ${id}\n` })),
     removePaths: [],
   });
 }
@@ -1050,7 +1068,7 @@ describe("init-index service: arbitrary-size batching", () => {
   });
 
   it("isolates a failed batch: other batches succeed, failed files stay static and no throw", async () => {
-    const files = manyFiles(16);
+    const files = manyFiles(32);
     const s = scene({
       files,
       memory: { "AGENTS.md": "# 记忆\n" },
@@ -1071,14 +1089,14 @@ describe("init-index service: arbitrary-size batching", () => {
     const failedCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`)) ?? "";
     expect(failedCard).toContain("路径: src/f000.ts");
     expect(failedCard).not.toContain("LLM summary");
-    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f015.ts.md`))).toContain(
-      "LLM summary for src/f015.ts",
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f031.ts.md`))).toContain(
+      "LLM summary for src/f031.ts",
     );
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
   });
 
   it("rejects a batch that emits a card outside its own file set", async () => {
-    const files = manyFiles(16);
+    const files = manyFiles(32);
     const s = scene({
       files,
       memory: { "AGENTS.md": "# 记忆\n" },
@@ -1088,7 +1106,7 @@ describe("init-index service: arbitrary-size batching", () => {
           return {
             text: JSON.stringify({
               upsertCards: [
-                { path: "modules/src/f015.ts.md", content: "out of batch" },
+                { path: "modules/src/f031.ts.md", content: "out of batch" },
               ],
               removePaths: [],
             }),
@@ -1103,7 +1121,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.failedBatches).toBe(1);
     expect(result.successfulBatches).toBe(1);
     expect(result.staticRetainedFiles).toContain("src/f000.ts");
-    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f015.ts.md`))).toContain("LLM summary");
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f031.ts.md`))).toContain("LLM summary");
   });
 
   it("sends exactly one request when all files fit in a single batch", async () => {
@@ -1155,7 +1173,7 @@ describe("init-index service: arbitrary-size batching", () => {
   });
 
   it("stops dispatching batches once the accumulated token budget is exhausted", async () => {
-    const files = manyFiles(24);
+    const files = manyFiles(48);
     const s = scene({
       files,
       memory: { "AGENTS.md": "# 记忆\n" },
@@ -1171,7 +1189,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.failedBatches).toBe(3);
     expect(result.degraded).toBe(true);
     expect(result.errors.join("\n")).toContain("预算耗尽");
-    expect(result.staticRetainedFiles.length).toBe(24);
+    expect(result.staticRetainedFiles.length).toBe(48);
     for (const rel of Object.keys(files)) {
       expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("路径: ");
     }
@@ -1214,7 +1232,186 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.files).not.toContain(`${INDEX_DIR}/modules/assets/logo.png.md`);
     expect(result.files).not.toContain(`${INDEX_DIR}/modules/node_modules/pkg/index.ts.md`);
     expect(result.files).not.toContain(`${INDEX_DIR}/modules/debug.log.md`);
-    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
-    if (manifest.ok) expect(manifest.manifest.modules.map((m) => m.id)).toEqual(["src/ok.ts"]);
-  });
-});
+        const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
+        if (manifest.ok) expect(manifest.manifest.modules.map((m) => m.id)).toEqual(["src/ok.ts"]);
+      });
+    });
+    
+    // ---------------------------------------------------------------------------
+    // Token-budget semantics for large repositories (task: 预算口径与批参数)
+    // ---------------------------------------------------------------------------
+    
+    /** 500 modules spread across real-looking top-level directories with long
+     * paths, so a flat root index would exceed the default 10K root budget. */
+    function manyModulesInDirs(count: number): Record<string, string> {
+      const dirs = ["src/core", "src/ui", "docs/guides", "tests/unit", "scripts/tools"];
+      const files: Record<string, string> = {};
+      for (let i = 0; i < count; i++) {
+        const dir = dirs[i % dirs.length]!;
+        const path = `${dir}/module_${String(i).padStart(3, "0")}_with_a_long_descriptive_name.ts`;
+        files[path] = `export function f${i}(): number { return ${i}; }\n`;
+      }
+      return files;
+    }
+    
+    /** Follow every @-pointer from the root; group pointers are expanded, module
+     * cards are collected. Every visited target must exist in the final file set. */
+    function walkRootPointers(
+      rootText: string,
+      read: (rel: string) => string,
+      available: ReadonlySet<string>,
+    ): Set<string> {
+      const seen = new Set<string>();
+      const cards = new Set<string>();
+      const visit = (text: string): void => {
+        for (const pointer of extractPointers(text)) {
+          if (seen.has(pointer)) continue;
+          seen.add(pointer);
+          expect(available.has(pointer)).toBe(true);
+          if (pointer.startsWith(`${INDEX_DIR}/groups/`)) visit(read(pointer));
+          else if (pointer.startsWith(`${INDEX_DIR}/modules/`)) cards.add(pointer);
+        }
+      };
+      visit(rootText);
+      return cards;
+    }
+    
+    describe("init-index service: token budgets for large repositories", () => {
+      it("keeps 500 modules complete: grouped root within budget, bounded batches, all pointers reachable", async () => {
+        const files = manyModulesInDirs(500);
+        const s = scene({
+          files,
+          memory: { "AGENTS.md": "# 记忆\n" },
+                complete: async (prompt) => ({ text: compactBatchEnvelope(prompt), reason: "complete" }),
+              });
+              // Explicitly use the DEFAULT root budget (runBatched otherwise overrides it).
+          
+        const result = await runBatched(s, { indexOutputBudget: INDEX_TOKEN_BUDGETS.rootIndex });
+    
+            // No longer marked incomplete merely because the on-disk cards are huge.
+    
+            expect(result.degradationReason).toBeNull();
+    
+            expect(result.degraded).toBe(false);
+    
+        
+        expect(result.budgetExceeded.filter((r) => r.kind === "rootIndex")).toHaveLength(0);
+        expect(result.cardTokensTotal).toBeGreaterThan(result.rootTokens);
+    
+        const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+        expect(estimateIndexTokens(rootText)).toBeLessThanOrEqual(INDEX_TOKEN_BUDGETS.rootIndex);
+        expect(result.rootTokens).toBe(result.tokens);
+        expect(result.budget.kind).toBe("rootIndex");
+        expect(result.budget.withinBudget).toBe(true);
+    
+        // 500 files with 16-file cap → at most 32 batches (far below old 69).
+        expect(result.batches).toBe(Math.ceil(500 / ENRICH_BATCH_MAX_FILES));
+        expect(result.batches).toBeLessThan(40);
+        expect(result.batchOutputTokens).toBeGreaterThan(0);
+    
+        // Every pointer from the root reaches an existing card.
+        const cards = walkRootPointers(rootText, (rel) => s.fs.get(abs(rel)) ?? "", new Set(result.files));
+        for (const rel of Object.keys(files)) {
+          cards.has(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`) ||
+            expect.unreachable(`unreachable card for ${rel}`);
+        }
+        expect(cards.size).toBe(500);
+    
+        // Partition is deterministic (same input → same batches, byte-identical).
+        const docs = Object.entries(files).map(([rel, text]) => ({ rel, text }));
+        expect(partitionEnrichmentBatches(docs)).toEqual(partitionEnrichmentBatches([...docs].reverse()));
+        for (const batch of partitionEnrichmentBatches(docs)) {
+          expect(batch.files.length).toBeLessThanOrEqual(ENRICH_BATCH_MAX_FILES);
+          expect(batch.chars).toBeLessThanOrEqual(ENRICH_BATCH_MAX_CHARS);
+          expect(batch.estimatedOutputTokens).toBeLessThanOrEqual(ENRICH_BATCH_MAX_OUTPUT_TOKENS);
+        }
+      });
+    
+      it("single over-budget card falls back only that file to static and marks it incomplete", async () => {
+        const s = scene({
+          files: SOURCE_FILES,
+          memory: { "AGENTS.md": "# 记忆\n" },
+          complete: async () => {
+            const body = JSON.parse(fullEnvelope(FILE_IDS)) as {
+              upsertCards: Array<{ path: string; content: string }>;
+            };
+            const target = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
+            if (target) target.content = `# 模块 src/a.ts\n\n${"x".repeat(6_000)}\n`;
+            return { text: JSON.stringify(body), reason: "complete" };
+          },
+        });
+        const result = await runFull(s);
+    
+        expect(result.degraded).toBe(true);
+        expect(result.degradationReason).toContain("卡");
+        const cardReasons = result.budgetExceeded.filter((r) => r.kind === "cardOutput");
+        expect(cardReasons).toHaveLength(1);
+        expect(cardReasons[0]?.path).toBe("src/a.ts");
+        expect(result.staticRetainedFiles).toContain("src/a.ts");
+    
+        const staticCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
+        expect(staticCard).toContain("## 关键导出");
+        expect(staticCard).not.toContain("xxxxx");
+        // Other cards keep their LLM content — the failure did not spread.
+        expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
+        expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+      });
+    
+      it("root over budget degrades to reachable groups with byte-stable output", async () => {
+        const files = manyModulesInDirs(120);
+        const render = async (): Promise<{
+          result: Awaited<ReturnType<typeof runFull>>;
+          root: string;
+          groups: Map<string, string>;
+          fs: FakeIndexFs;
+        }> => {
+          const s = scene({
+            files,
+            memory: { "AGENTS.md": "# 记忆\n" },
+            complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+          });
+          const result = await runBatched(s, { indexOutputBudget: 10 });
+          const root = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+          const groups = new Map<string, string>();
+          for (const rel of result.files) {
+            if (rel.startsWith(`${INDEX_DIR}/groups/`)) groups.set(rel, s.fs.get(abs(rel)) ?? "");
+          }
+          return { result, root, groups, fs: s.fs };
+        };
+    
+        const first = await render();
+        expect(first.result.budget.withinBudget).toBe(false);
+        expect(first.result.budgetExceeded.some((r) => r.kind === "rootIndex")).toBe(true);
+        expect(first.groups.size).toBeGreaterThan(0);
+    
+        const cards = walkRootPointers(
+          first.root,
+          (rel) => first.fs.get(abs(rel)) ?? "",
+          new Set(first.result.files),
+        );
+        for (const rel of Object.keys(files)) {
+          cards.has(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`) ||
+            expect.unreachable(`grouped root lost pointer to ${rel}`);
+        }
+        expect(cards.size).toBe(120);
+    
+        const second = await render();
+        expect(second.root).toBe(first.root);
+        expect([...second.groups.entries()].sort()).toEqual([...first.groups.entries()].sort());
+      });
+    
+      it("records cumulative-budget reasons and keeps batchOutputTokens bounded", async () => {
+        const files = manyFiles(48);
+        const s = scene({
+          files,
+          memory: { "AGENTS.md": "# 记忆\n" },
+          complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+        });
+        const result = await runBatched(s, { enrichConcurrency: 1, enrichmentTokenBudget: 1 });
+    
+        expect(result.failedBatches).toBe(3);
+        expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(true);
+        expect(result.batchOutputTokens).toBe(0);
+      });
+    });
+    
