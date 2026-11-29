@@ -136,19 +136,19 @@ describe("streamChatCompletion: reasoning salvage (opt-in)", () => {
   });
 
   it("reports empty-content when delta.reasoning is plain thinking", async () => {
-    const endpoint = await endpointWith((res) =>
-      stream(res, [senseReasoningDelta("thinking ".repeat(100)), DONE]),
-    );
+    const thinking = "thinking ".repeat(100);
+    const endpoint = await endpointWith((res) => stream(res, [senseReasoningDelta(thinking), DONE]));
     const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", SALVAGE);
-    expect(result).toEqual({ text: "", reason: "empty-content" });
+    expect(result).toEqual({ text: "", reason: "empty-content", reasoningChars: thinking.length });
   });
 
   it("rejects a balanced-but-invalid JSON candidate (caller validation would fail)", async () => {
+    const thinking = "思考 {不是JSON} 结束";
     const endpoint = await endpointWith((res) =>
-      stream(res, [senseReasoningDelta("思考 {不是JSON} 结束"), DONE]),
+      stream(res, [senseReasoningDelta(thinking), DONE]),
     );
     const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", SALVAGE);
-    expect(result).toEqual({ text: "", reason: "empty-content" });
+    expect(result).toEqual({ text: "", reason: "empty-content", reasoningChars: thinking.length });
   });
 
   it("strips thinking blocks from content and keeps only the surviving body", async () => {
@@ -160,7 +160,7 @@ describe("streamChatCompletion: reasoning salvage (opt-in)", () => {
       ]),
     );
     const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", SALVAGE);
-    expect(result).toEqual({ text: "前言正文", reason: "complete" });
+    expect(result).toEqual({ text: "前言正文", reason: "complete", reasoningChars: 8 });
   });
 
   it("accumulates both delta.reasoning and delta.reasoning_content", async () => {
@@ -198,5 +198,29 @@ describe("streamChatCompletion: reasoning salvage (opt-in)", () => {
     expect(buffer.value).toBe("内部思考");
     expect(parseSseLine(contentDelta("正文"), buffer)).toBe("正文");
     expect(buffer.value).toBe("内部思考"); // content never enters the buffer
+  });
+
+  it("reports reasoningChars on a thinking-only timeout for salvage callers", async () => {
+    const thinking = "still thinking ";
+    const endpoint = await endpointWith((res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(`${reasoningDelta(thinking)}\n\n`);
+      // Never end: only the client's ceiling settles this turn.
+    });
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", {
+      timeoutMs: 150,
+      idleMs: 0,
+      salvageFromReasoning: true,
+    });
+    expect(result).toEqual({ text: "", reason: "timeout", reasoningChars: thinking.length });
+  });
+
+  it("leaves reasoningChars off the result for default (no-salvage) callers", async () => {
+    const endpoint = await endpointWith((res) =>
+      stream(res, [reasoningDelta("thinking ".repeat(20)), DONE]),
+    );
+    const result = await streamChatCompletion(endpoint, "flash-lite", "prompt", LEGACY);
+    // Field-by-field identity: the diagnostic never leaks to legacy callers.
+    expect(result).toEqual({ text: "", reason: "empty-content" });
   });
 });

@@ -56,6 +56,7 @@ import {
   INTERNAL_PROMPT_TIMEOUT_MS,
 } from "../../shared/panel-constants.js";
 import type { ActiveEndpoint } from "../acp/models-query.js";
+import { normalizeBaseUrl } from "../../shared/url.js";
 
 // ---------------------------------------------------------------------------
 // Constants & public types
@@ -417,47 +418,82 @@ export function createVscodeIndexFs(workspaceRoot: string): IndexFs {
   };
 }
 
+/** Which disable-thinking request shape answered a completion. */
+export type ThinkingMode = "thinking-disabled" | "chat-template" | "none";
+
 /**
  * Ask OpenAI-compatible gateways to skip the reasoning phase for internal
  * pure-text tasks. Gateway-probed 2026-11-29 against the active endpoint
- * (masked key sk-43b3…bf903 from ~/.iflow/settings.json, model
- * auto/deepseek-v4.1-flash): all five candidate shapes below were accepted
- * (HTTP 200) and streamed a `content` body for "Reply with the single word
- * OK". We pick `chat_template_kwargs.enable_thinking=false` as the single
- * default — it is the shape Qwen/vLLM-style gateways recognise and it was
- * confirmed to return content, not reasoning-only output. The other four
- * probed-and-accepted candidates remain documented here as fallbacks we do
- * NOT send by default (one field per request keeps the body minimal):
- *   enable_thinking=false · thinking.type=disabled · reasoning_effort=none
- *   · reasoning.enabled=false
- * If a gateway rejects even this shape (4xx) or still emits reasoning only
- * (empty-content), the adapter drops the field, retries once, and remembers
- * "this endpoint cannot disable thinking" for the rest of the run.
+ * (model auto/deepseek-v4.1-flash): that gateway answers 200 with ZERO body
+ * to `chat_template_kwargs.enable_thinking=false` (thinking runs as usual),
+ * while `thinking:{type:"disabled"}` is the only shape that returns the body.
+ * So the default is now `thinking.type=disabled`; a 4xx (endpoint does not
+ * know the field) — or a reasoning-only 200 — advances to the vLLM/Qwen
+ * spelling, then to no extra field at all. Whichever shape produces a body
+ * is latched per endpoint+model for the rest of the process.
  */
+const THINKING_DISABLE_SHAPES: ReadonlyArray<{
+  mode: ThinkingMode;
+  extraBody: Record<string, unknown> | null;
+}> = [
+  { mode: "thinking-disabled", extraBody: { thinking: { type: "disabled" } } },
+  { mode: "chat-template", extraBody: { chat_template_kwargs: { enable_thinking: false } } },
+  { mode: "none", extraBody: null },
+];
+
+/** Shape #1 (default): the spelling the SenseTime-style gateway needs. */
+export const THINKING_DISABLED_EXTRA_BODY: Record<string, unknown> = {
+  thinking: { type: "disabled" },
+};
+/** Shape #2 (fallback): kept as a named export for callers/tests that build
+ * the body by hand; the adapter no longer sends it first. */
 export const DISABLE_THINKING_EXTRA_BODY: Record<string, unknown> = {
   chat_template_kwargs: { enable_thinking: false },
 };
 
 /**
+ * Process-wide shape latch: `baseUrl\0model` → the shape that actually
+ * produced a body (or the last one tried if none did). Shared by every
+ * adapter created for the same endpoint, so a large index build never
+ * re-probes a gateway whose accepted shape is already known.
+ */
+const thinkingShapeLatch = new Map<string, ThinkingMode>();
+
+function withThinkingDiagnostics(
+  result: CompletionResult,
+  mode: ThinkingMode,
+): CompletionResult {
+  // "none" means no disable-thinking field was sent; any non-default shape
+  // implies a fallback happened (now, or on an earlier latched call).
+  const fallback = mode !== "thinking-disabled";
+  return {
+    ...result,
+    reasoningDisabled: mode !== "none",
+    reasoningDisableFallback: fallback,
+    thinkingMode: mode,
+    thinkingShapeFallback: fallback,
+  };
+}
+
+/**
  * Production completion adapter: one-shot direct gateway call.
  *
  * `disableThinking` defaults to true (index enrichment is a pure-text task —
- * reasoning only delays/blocks the answer). A single per-adapter latch makes
- * the "unsupported" verdict sticky across all batches of one run: after the
- * first 4xx/empty-content we never re-send the extra field, so a slow gateway
- * is not probed dozens of times during a large index build.
+ * reasoning only delays/blocks the answer). The ordered shape chain below is
+ * walked only until one shape returns a body; the winning shape is latched by
+ * endpoint+model so subsequent batches pay exactly one HTTP request.
  */
 export function createDirectCompletion(
   endpoint: ActiveEndpoint,
   model: string,
   disableThinking = true,
 ): IndexCompletion {
-  let thinkingDisableUnsupported = false;
+  const latchKey = `${normalizeBaseUrl(endpoint.baseUrl)}\u0000${model}`;
   return (prompt, opts) => {
     // Index enrichment always opts into reasoning salvage: a JSON envelope
     // streamed through `delta.reasoning` is a valid answer, not chatter.
-    // The flag is carried on both the extra-body attempt and the retry.
-    if (!disableThinking || thinkingDisableUnsupported) {
+    // Callers that explicitly opt out keep their historical result shape.
+    if (!disableThinking) {
       return streamChatCompletion(endpoint, model, prompt, {
         ...opts,
         salvageFromReasoning: true,
@@ -467,25 +503,35 @@ export function createDirectCompletion(
       }));
     }
     return (async () => {
-      const first = await streamChatCompletion(endpoint, model, prompt, {
-        ...opts,
-        extraBody: DISABLE_THINKING_EXTRA_BODY,
-        salvageFromReasoning: true,
-      });
-      const status = first.httpStatus;
-      const rejected = status !== undefined && status >= 400 && status < 500;
-      const unusable = first.reason === "empty-content";
-      if (!rejected && !unusable) {
-        return { ...first, reasoningDisabled: true };
+      const latched = thinkingShapeLatch.get(latchKey);
+      const found = latched ? THINKING_DISABLE_SHAPES.findIndex((s) => s.mode === latched) : 0;
+      const start = found >= 0 ? found : 0;
+      let last: CompletionResult | undefined;
+      for (let i = start; i < THINKING_DISABLE_SHAPES.length; i++) {
+        const shape = THINKING_DISABLE_SHAPES[i]!;
+        const result = await streamChatCompletion(endpoint, model, prompt, {
+          ...opts,
+          ...(shape.extraBody ? { extraBody: shape.extraBody } : {}),
+          salvageFromReasoning: true,
+        });
+        last = result;
+        const status = result.httpStatus;
+        // A 4xx means "field unknown"; a reasoning-only 200 (empty-content)
+        // means "field understood but useless". Both move to the next shape.
+        // Transport failures / timeouts are inconclusive — keep this shape.
+        const rejected = status !== undefined && status >= 400 && status < 500;
+        const unusable = result.reason === "empty-content";
+        if (!rejected && !unusable) {
+          // Only a real body proves the shape usable; latch that verdict.
+          if (result.text.trim()) thinkingShapeLatch.set(latchKey, shape.mode);
+          return withThinkingDiagnostics(result, shape.mode);
+        }
       }
-      // The endpoint either rejected the field or reasoning swallowed the
-      // answer: latch the verdict and retry once with no extra field at all.
-      thinkingDisableUnsupported = true;
-      const retry = await streamChatCompletion(endpoint, model, prompt, {
-        ...opts,
-        salvageFromReasoning: true,
-      });
-      return { ...retry, reasoningDisabled: false, reasoningDisableFallback: true };
+      // Every shape was rejected or reasoning-only. Latch the last shape so
+      // later batches do not re-walk the chain, and surface the final failure.
+      const finalShape = THINKING_DISABLE_SHAPES[THINKING_DISABLE_SHAPES.length - 1]!;
+      thinkingShapeLatch.set(latchKey, finalShape.mode);
+      return withThinkingDiagnostics(last!, finalShape.mode);
     })();
   };
 }
@@ -2155,21 +2201,32 @@ export async function runIndexGeneration(input: {
           if (unusable || reasonFailed) {
             // A thinking-only stream (SSE data but zero `content`) is a
             // model/config problem, not a slow gateway: splitting the batch
-            // cannot produce a body. Report it in plain words and keep it out
-            // of the retry whitelist below.
+            // cannot produce a body. The same holds for a stall/timeout that
+            // burned the whole window on thinking deltas with zero content:
+            // retrying halves only multiplies real HTTP calls (observed: 7
+            // from a single batch) without ever yielding a body. The new
+            // `reasoningChars` diagnostic is what separates the two cases.
             const emptyContent = result.reason === "empty-content";
+            const reasoningStalled =
+              (result.reason === "stalled" || result.reason === "timeout") &&
+              (result.reasoningChars ?? 0) > 0 &&
+              !result.text.trim();
+            const unsplittable = emptyContent || reasoningStalled;
             const why = emptyContent
               ? vscode.l10n.t("模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式")
-              : vscode.l10n.t("模型未返回可用结果：{0}", result.reason);
-            const message = emptyContent
+              : reasoningStalled
+                ? vscode.l10n.t("模型思考占满输出导致停滞，未返回索引正文；拆分重试无法解决，请更换模型或关闭思考模式")
+                : vscode.l10n.t("模型未返回可用结果：{0}", result.reason);
+            const message = unsplittable
               ? why
               : vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, result.reason);
-            // Only gateway-side transport reasons are worth a split retry.
-            // empty-content / cancelled / parse errors are final.
+            // Only gateway-side transport reasons are worth a split retry,
+            // and only when thinking did NOT swallow the whole output.
             const retryable =
-              result.reason === "timeout" ||
-              result.reason === "stalled" ||
-              result.reason === "failed";
+              !reasoningStalled &&
+              (result.reason === "timeout" ||
+                result.reason === "stalled" ||
+                result.reason === "failed");
             outcome = retryable
               ? { kind: "retryable", reason: why, message }
               : { kind: "failed", reason: why, message };

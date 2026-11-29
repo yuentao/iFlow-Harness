@@ -6,7 +6,11 @@ import {
   streamChatCompletion,
   type CompletionResult,
 } from "../src/acp/complete.js";
-import { createDirectCompletion, DISABLE_THINKING_EXTRA_BODY } from "../src/memory/init-index.js";
+import {
+  createDirectCompletion,
+  DISABLE_THINKING_EXTRA_BODY,
+  THINKING_DISABLED_EXTRA_BODY,
+} from "../src/memory/init-index.js";
 import type { ActiveEndpoint } from "../src/acp/models-query.js";
 
 const openServers: Server[] = [];
@@ -153,20 +157,31 @@ describe("streamChatCompletion: request body", () => {
 });
 
 // ---------------------------------------------------------------------------
-// createDirectCompletion: disable-thinking strategy + fallback
+// createDirectCompletion: ordered shape fallback + endpoint latch
 // ---------------------------------------------------------------------------
 
-describe("createDirectCompletion: disable-thinking", () => {
-  it("sends the disable-thinking field by default and marks the result", async () => {
+describe("createDirectCompletion: disable-thinking shape chain", () => {
+  it("sends thinking.type=disabled first (not chat_template_kwargs) and marks the result", async () => {
     const gw = await fakeGateway((_call, res) => sse(res, [contentDelta("OK"), DONE]));
     const complete = createDirectCompletion(gw.endpoint, "flash-lite");
     const result = await complete("prompt", OPTS);
     expect(gw.bodies).toHaveLength(1);
-    expect(gw.bodies[0]).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
-    expect(result).toEqual({ text: "OK", reason: "complete", reasoningDisabled: true });
+    expect(gw.bodies[0]).toMatchObject({ thinking: { type: "disabled" } });
+    expect(gw.bodies[0]).not.toHaveProperty("chat_template_kwargs");
+    expect(result).toEqual({
+      text: "OK",
+      reason: "complete",
+      reasoningChars: 0,
+      reasoningDisabled: true,
+      reasoningDisableFallback: false,
+      thinkingMode: "thinking-disabled",
+      thinkingShapeFallback: false,
+    });
+    // Both shape constants describe the two known spellings.
+    expect(THINKING_DISABLED_EXTRA_BODY).toEqual({ thinking: { type: "disabled" } });
   });
 
-  it("retries without the field when the gateway rejects it with 4xx, then succeeds", async () => {
+  it("falls back from thinking-disabled to chat-template on a 4xx and latches the winner", async () => {
     const gw = await fakeGateway((call, res) => {
       if (call === 1) {
         res.writeHead(400, { "content-type": "application/json" });
@@ -176,20 +191,56 @@ describe("createDirectCompletion: disable-thinking", () => {
       sse(res, [contentDelta("OK"), DONE]);
     });
     const complete = createDirectCompletion(gw.endpoint, "flash-lite");
-    const result = await complete("prompt", OPTS);
+    const first = await complete("first", OPTS);
     expect(gw.bodies).toHaveLength(2);
-    expect(gw.bodies[0]).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
-    // The retry carries NO extra field at all.
-    expect(Object.keys(gw.bodies[1]!).sort()).toEqual(["messages", "model", "stream"]);
-    expect(result).toEqual({
+    expect(gw.bodies[0]).toMatchObject({ thinking: { type: "disabled" } });
+    expect(gw.bodies[1]).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
+    expect(gw.bodies[1]).not.toHaveProperty("thinking");
+    expect(first).toMatchObject({
       text: "OK",
-      reason: "complete",
-      reasoningDisabled: false,
+      thinkingMode: "chat-template",
+      thinkingShapeFallback: true,
       reasoningDisableFallback: true,
     });
+
+    // LATCH: the second call goes straight to shape #2 — no shape #1 probe.
+    const second = await complete("second", OPTS);
+    expect(gw.bodies).toHaveLength(3);
+    expect(gw.bodies[2]).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
+    expect(gw.bodies[2]).not.toHaveProperty("thinking");
+    expect(second).toMatchObject({ text: "OK", thinkingMode: "chat-template" });
   });
 
-  it("retries without the field on a reasoning-only (empty-content) reply", async () => {
+  it("drops every extra field when both shapes are rejected, then latches the bare body", async () => {
+    const gw = await fakeGateway((call, res) => {
+      if (call <= 2) {
+        res.writeHead(400);
+        res.end();
+        return;
+      }
+      sse(res, [contentDelta("OK"), DONE]);
+    });
+    const complete = createDirectCompletion(gw.endpoint, "flash-lite");
+    const result = await complete("prompt", OPTS);
+    expect(gw.bodies).toHaveLength(3);
+    expect(gw.bodies[0]).toHaveProperty("thinking");
+    expect(gw.bodies[1]).toHaveProperty("chat_template_kwargs");
+    expect(Object.keys(gw.bodies[2]!).sort()).toEqual(["messages", "model", "stream"]);
+    expect(result).toMatchObject({
+      text: "OK",
+      reasoningDisabled: false,
+      reasoningDisableFallback: true,
+      thinkingMode: "none",
+      thinkingShapeFallback: true,
+    });
+
+    // Nothing is re-probed after the chain settled on "none".
+    await complete("again", OPTS);
+    expect(gw.bodies).toHaveLength(4);
+    expect(Object.keys(gw.bodies[3]!).sort()).toEqual(["messages", "model", "stream"]);
+  });
+
+  it("advances to chat-template when thinking.type=disabled yields only reasoning", async () => {
     const gw = await fakeGateway((call, res) => {
       if (call === 1) {
         sse(res, [reasoningDelta("thinking ".repeat(20)), DONE]);
@@ -200,55 +251,28 @@ describe("createDirectCompletion: disable-thinking", () => {
     const complete = createDirectCompletion(gw.endpoint, "flash-lite");
     const result = await complete("prompt", OPTS);
     expect(gw.bodies).toHaveLength(2);
-    expect(gw.bodies[1]).not.toHaveProperty("chat_template_kwargs");
-    expect(result).toEqual({
-      text: "OK",
-      reason: "complete",
-      reasoningDisabled: false,
-      reasoningDisableFallback: true,
-    });
+    expect(gw.bodies[1]).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
+    expect(result).toMatchObject({ text: "OK", thinkingMode: "chat-template" });
   });
 
-  it("never re-sends the field after a fallback within the same run", async () => {
-    const gw = await fakeGateway((call, res) => {
-      if (call === 1) {
-        res.writeHead(400);
-        res.end();
-        return;
-      }
-      sse(res, [contentDelta(`OK${call}`), DONE]);
-    });
-    const complete = createDirectCompletion(gw.endpoint, "flash-lite");
-    // Batch 1: rejected with the field, retried without, succeeded.
-    await complete("first", OPTS);
-    // Batch 2 + 3: the latch remembers "unsupported" — one call each, no field.
-    await complete("second", OPTS);
-    await complete("third", OPTS);
-    expect(gw.bodies).toHaveLength(4);
-    expect(gw.bodies[0]).toHaveProperty("chat_template_kwargs");
-    for (const body of gw.bodies.slice(1)) {
-      expect(body).not.toHaveProperty("chat_template_kwargs");
-    }
-  });
-
-  it("keeps the failed result when the no-field retry also fails", async () => {
+  it("keeps the failed result when no shape produces a body", async () => {
     const gw = await fakeGateway((_call, res) => {
       res.writeHead(400);
       res.end();
     });
     const complete = createDirectCompletion(gw.endpoint, "flash-lite");
     const result: CompletionResult = await complete("prompt", OPTS);
-    expect(gw.bodies).toHaveLength(2);
-    expect(result).toEqual({
+    expect(gw.bodies).toHaveLength(3);
+    expect(result).toMatchObject({
       text: "",
       reason: "failed",
       httpStatus: 400,
-      reasoningDisabled: false,
-      reasoningDisableFallback: true,
+      thinkingMode: "none",
+      thinkingShapeFallback: true,
     });
   });
 
-  it("salvages a JSON envelope from delta.reasoning without a fallback retry", async () => {
+  it("salvages a JSON envelope from delta.reasoning without walking the chain", async () => {
     const json = JSON.stringify({
       root: "# 项目索引\n- @.iflow/index/root.md\n",
       upsertCards: [{ path: "modules/a.md", content: "LLM summary" }],
@@ -261,15 +285,17 @@ describe("createDirectCompletion: disable-thinking", () => {
     );
     const complete = createDirectCompletion(gw.endpoint, "flash-lite");
     const result = await complete("prompt", OPTS);
-    // The salvage produced a usable body, so empty-content was avoided and
-    // the disable-thinking fallback retry was never dispatched.
+    // The salvage produced a usable body, so no fallback was dispatched.
     expect(gw.bodies).toHaveLength(1);
     expect(JSON.parse(result.text)).toEqual(JSON.parse(json));
     expect(result).toMatchObject({
       reason: "complete",
       salvagedFromReasoning: true,
       reasoningDisabled: true,
+      thinkingMode: "thinking-disabled",
+      thinkingShapeFallback: false,
     });
+    expect(result.reasoningChars).toBeGreaterThan(0);
   });
 
   it("skips the disable-thinking field entirely when disabled", async () => {
@@ -278,6 +304,11 @@ describe("createDirectCompletion: disable-thinking", () => {
     const result = await complete("prompt", OPTS);
     expect(gw.bodies).toHaveLength(1);
     expect(Object.keys(gw.bodies[0]!).sort()).toEqual(["messages", "model", "stream"]);
-    expect(result).toEqual({ text: "OK", reason: "complete", reasoningDisabled: false });
+    expect(result).toEqual({
+      text: "OK",
+      reason: "complete",
+      reasoningChars: 0,
+      reasoningDisabled: false,
+    });
   });
 });
