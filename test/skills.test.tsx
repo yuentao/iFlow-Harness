@@ -39,6 +39,12 @@ describe("skill invocation syntax", () => {
       args: "提取表格",
     });
     expect(prompt).toContain("Base directory for this skill:\nC:\\skills\\pdf");
+    // The base directory locates only the skill's own files; project paths
+    // resolve against the current working directory (the worktree root when
+    // delegated), so the model never touches the main workspace copy.
+    expect(prompt).toContain("this base directory locates files bundled with the skill only");
+    expect(prompt).toContain("resolve project files relative to the current working directory");
+    expect(prompt).toContain("the current working directory is the worktree root, not this base directory");
     expect(prompt).toContain("Read the PDF, then answer.");
     expect(prompt).toContain("提取表格");
     // The skill body is transported verbatim — the host never rewrites it.
