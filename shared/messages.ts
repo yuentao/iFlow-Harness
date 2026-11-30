@@ -2582,6 +2582,17 @@ export type HostToWebview =
       message: string;
       progress?: number;
     }
+  /**
+   * `/init` 宿主侧索引进度与「暂时跳过」按钮状态。宿主在索引开始、30s 阈值
+   * 到达、用户跳过、索引结束四个时点各推一次；所有给用户看的字符串都走
+   * 常规的 muted 状态行，这条消息只承载按钮的显隐状态（与另一条正在改
+   * i18n.ts 的线解耦）。
+   *
+   * `active=false` 表示索引已结束，webview 收起整条进度/跳过条。
+   * `canSkip=true` 仅在超阈值且尚未跳过时出现；`skipped=true` 表示用户已
+   * 放行主会话回合，按钮消失、索引仍在后台继续跑完。
+   */
+  | { type: "initIndexProgress"; active: boolean; canSkip: boolean; skipped: boolean }
   /** Right-click "加入 iFlow 上下文": the host pushes the editor selection
    * here so the webview renders a styled, removable code-context card above
    * the composer. Host→Webview only — the card rides back via `sendPrompt`. */
@@ -3004,6 +3015,13 @@ export type WebviewToHost =
    * block's FULL stored output (up to the 512K store cap) to a temp file
    * and opens it in the editor. `blockId` is the stable block id (P4). */
   | { type: "exportToolOutput"; blockId: string }
+  /**
+   * 用户在 /init 索引进度条上点「暂时跳过」：宿主立刻放行主会话回合，但
+   * 索引任务不取消、继续在后台跑完（完成后仍走既有幂等补注入路径）。宿主
+   * 只在「当前确实在等待 /init 索引」时兑现；重复点击 / 索引已完成后点击
+   * 都是 no-op。
+   */
+  | { type: "initIndexSkip" }
   /**
    * QQ 远程任务（Wave2-B）：看板/通知对单条任务的操作。`taskId` 是宿主分配的
    * 任务 id；`text` 只在 `answer` 时携带（用户对提问的自由文本作答）。

@@ -38,6 +38,7 @@ const INDEX_RESULT = {
   budget: { kind: "indexOutput", limit: 20_000, estimate: 0, withinBudget: true },
   calls: 0,
   injectedMemoryFiles: [] as string[],
+  skippedInjectionFiles: [] as string[],
   errors: [] as string[],
 };
 
@@ -83,6 +84,7 @@ type PanelInternals = {
   services: { workspaceRoot?: string };
   initIndexProgressMinIntervalMs: number;
   initIndexTask: Promise<void> | null;
+  postToWebview: (msg: { type: string; [k: string]: unknown }) => void;
   ensureClient: () => Promise<unknown>;
   ensureSuperAgentForDispatch: () => Promise<unknown>;
   promptWithRetry: (client: unknown, sessionId: string, prompt: PromptBlock[]) => Promise<{ stopReason: string }>;
@@ -201,6 +203,7 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
   let storageDir: string;
   let calls: PromptBlock[][];
   let toasts: { level: string; message: string }[];
+  let posted: { type: string; [k: string]: unknown }[];
   let spawn: ReturnType<typeof vi.fn>;
   let ensureDispatch: ReturnType<typeof vi.fn>;
 
@@ -224,6 +227,7 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
     p = panel as unknown as PanelInternals;
     calls = [];
     toasts = [];
+    posted = [];
     const fakeClient = { dispose: () => {} };
     p.client = fakeClient;
     p.ensureClient = async () => fakeClient;
@@ -238,6 +242,9 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
     spawn = vi.fn();
     ensureDispatch = vi.fn(async () => ({ spawn }));
     p.ensureSuperAgentForDispatch = ensureDispatch as unknown as PanelInternals["ensureSuperAgentForDispatch"];
+    vi.spyOn(p, "postToWebview").mockImplementation(((m: { type: string; [k: string]: unknown }) => {
+      posted.push(m);
+    }) as unknown as PanelInternals["postToWebview"]);
     vi.spyOn(p.store, "sendToast").mockImplementation(((level: string, message: string) => {
       toasts.push({ level, message });
       return 0;
@@ -249,6 +256,7 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     resetWorkspaceFoldersStub();
     await panel.dispose();
     await rmTempDir(storageDir);
@@ -698,6 +706,179 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
           expect(systemNotes(p).some((t) => t.includes("index boom"))).toBe(true);
           expect(toasts.some((t) => t.level === "error" && t.message.includes("index boom"))).toBe(true);
+        });
+
+        // ── 索引进度「暂时跳过」按钮：30s 阈值 / 手动放行 / 后台继续跑完 ──
+        it("㉕ 30s 阈值：未满不展示跳过按钮，满 30s 后才可跳过（fake timers）", async () => {
+          vi.useFakeTimers();
+          let release!: (value: typeof INDEX_RESULT) => void;
+          initIndexMock.runIndexGeneration.mockImplementationOnce(
+            () => new Promise((resolve) => { release = resolve as typeof release; }),
+          );
+
+          void p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await vi.advanceTimersByTimeAsync(0);
+
+          expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+          expect(calls).toHaveLength(0);
+          expect(posted.filter((m) => m.type === "initIndexProgress")).toEqual([
+            { type: "initIndexProgress", active: true, canSkip: false, skipped: false },
+          ]);
+
+          await vi.advanceTimersByTimeAsync(29_999);
+          expect(posted.filter((m) => m.type === "initIndexProgress")).toHaveLength(1);
+
+          await vi.advanceTimersByTimeAsync(1);
+          expect(posted.filter((m) => m.type === "initIndexProgress")).toContainEqual({
+            type: "initIndexProgress", active: true, canSkip: true, skipped: false,
+          });
+
+          // 收尾：让索引完成，避免悬挂 promise / 定时器。
+          release({ ...INDEX_RESULT });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(posted.filter((m) => m.type === "initIndexProgress")).toContainEqual({
+            type: "initIndexProgress", active: false, canSkip: false, skipped: false,
+          });
+          expect(p.initIndexTask).toBeNull();
+        });
+
+        it("㉖ 点击跳过：/init 立即放行，索引 promise 仍未 resolve", async () => {
+          let release!: (value: typeof INDEX_RESULT) => void;
+          let indexSettled = false;
+          initIndexMock.runIndexGeneration.mockImplementationOnce(
+            () => new Promise((resolve) => { release = resolve as typeof release; })
+              .then((v) => { indexSettled = true; return v; }),
+          );
+
+          const sending = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await flush();
+          expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+          expect(calls).toHaveLength(0);
+
+          await p.handleWebviewMessage({ type: "initIndexSkip" });
+          await sending;
+
+          expect(calls).toHaveLength(1);
+          expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+          expect(indexSettled).toBe(false);
+          expect(p.initIndexTask).not.toBeNull();
+          expect(posted.filter((m) => m.type === "initIndexProgress")).toContainEqual({
+            type: "initIndexProgress", active: true, canSkip: false, skipped: true,
+          });
+          expect(systemNotes(p)).toContain("已跳过等待，索引将在后台继续完成");
+
+          release({ ...INDEX_RESULT });
+          await flush();
+        });
+
+        it("㉗ 跳过放行后索引完成：deferred 注入走 pending 路径、幂等且块唯一，推送后台完成状态行", async () => {
+          const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-skip-"));
+          const agents = path.join(dir, "AGENTS.md");
+          fs.writeFileSync(agents, "# 项目记忆\n\n- keep me\n", "utf8");
+          try {
+            p.services.workspaceRoot = dir;
+            let release!: (value: typeof INDEX_RESULT) => void;
+            initIndexMock.runIndexGeneration.mockImplementationOnce(
+              () => new Promise((resolve) => { release = resolve as typeof release; }),
+            );
+            initIndexMock.createVscodeIndexFs.mockReturnValue(nodeIndexFs() as never);
+            const actual = await vi.importActual<typeof import("../src/memory/init-index.js")>(
+              "../src/memory/init-index.js",
+            );
+            initIndexMock.applyIndexPointers.mockImplementation(actual.applyIndexPointers);
+            vi.spyOn(
+              p as unknown as { discoverIndexMemoryFiles: (root: string) => Promise<string[]> },
+              "discoverIndexMemoryFiles",
+            ).mockResolvedValue([agents]);
+
+            const sending = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+            await flush();
+            expect(calls).toHaveLength(0);
+
+            await p.handleWebviewMessage({ type: "initIndexSkip" });
+            await sending;
+            expect(calls).toHaveLength(1);
+            expect(p.initIndexTask).not.toBeNull();
+
+            release({
+              ...INDEX_RESULT,
+              files: [".iflow/index/root.md", ".iflow/index/modules/m1.md"],
+              skippedInjectionFiles: ["AGENTS.md"],
+            });
+            await flush();
+            await flush();
+
+            // 跳过不取消索引：后台完成状态行照常推送，注入改走 pending 路径。
+            expect(systemNotes(p).some((t) => t.includes("索引已在后台完成") && t.includes("1 个模块"))).toBe(true);
+            expect(p.pendingIndexInjectionRoot).toBe(dir);
+            expect(p.initIndexTask).toBeNull();
+
+            const flushPending = () =>
+              (p as unknown as { flushPendingIndexInjections: () => Promise<void> })
+                .flushPendingIndexInjections();
+            await flushPending();
+            const once = fs.readFileSync(agents, "utf8");
+            expect(once).toContain("<!-- iflow-harness:init-index:start -->");
+            expect(once).toContain("@.iflow/index/root.md");
+            expect(once).toContain("- keep me");
+            expect(p.pendingIndexInjectionRoot).toBeNull();
+
+            p.pendingIndexInjectionRoot = dir;
+            await flushPending();
+            const again = fs.readFileSync(agents, "utf8");
+            expect(again).toBe(once);
+            expect(again.match(/<!-- iflow-harness:init-index:start -->/g)).toHaveLength(1);
+          } finally {
+            await rmTempDir(dir);
+          }
+        });
+
+        it("㉘ 30s 内完成：不展示按钮、无跳过路径、正常放行（fake timers）", async () => {
+          vi.useFakeTimers();
+          let release!: (value: typeof INDEX_RESULT) => void;
+          initIndexMock.runIndexGeneration.mockImplementationOnce(
+            () => new Promise((resolve) => { release = resolve as typeof release; }),
+          );
+
+          const sending = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(calls).toHaveLength(0);
+
+          // 远早于 30s 阈值就完成。
+          release({ ...INDEX_RESULT });
+          await sending;
+          await vi.advanceTimersByTimeAsync(0);
+
+          const progress = posted.filter((m) => m.type === "initIndexProgress");
+          expect(progress.some((m) => m.canSkip === true)).toBe(false);
+          expect(progress.some((m) => m.skipped === true)).toBe(false);
+          expect(systemNotes(p).some((t) => t.includes("已跳过等待"))).toBe(false);
+          expect(systemNotes(p).some((t) => t.includes("项目索引完成"))).toBe(true);
+          expect(calls).toHaveLength(1);
+          expect(p.initIndexTask).toBeNull();
+        });
+
+        it("㉙ 重复点击跳过不产生第二次放行 / 注入", async () => {
+          let release!: (value: typeof INDEX_RESULT) => void;
+          initIndexMock.runIndexGeneration.mockImplementationOnce(
+            () => new Promise((resolve) => { release = resolve as typeof release; }),
+          );
+
+          const sending = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await flush();
+          await p.handleWebviewMessage({ type: "initIndexSkip" });
+          await p.handleWebviewMessage({ type: "initIndexSkip" });
+          await p.handleWebviewMessage({ type: "initIndexSkip" });
+          await sending;
+
+          expect(calls).toHaveLength(1);
+          expect(posted.filter((m) => m.type === "initIndexProgress" && m.skipped === true)).toHaveLength(1);
+          expect(systemNotes(p).filter((t) => t.includes("已跳过等待"))).toHaveLength(1);
+
+          release({ ...INDEX_RESULT, skippedInjectionFiles: ["AGENTS.md"] });
+          await flush();
+          expect(p.pendingIndexInjectionRoot).toBe(here);
+          expect(initIndexMock.applyIndexPointers).not.toHaveBeenCalled();
         });
       });
       

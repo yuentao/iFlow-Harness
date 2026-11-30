@@ -40,6 +40,15 @@ export const KNOWLEDGE_PROMPT_TIMEOUT_MS = 180_000;
 /** 知识库索引生成的 idle 上限。 */
 export const KNOWLEDGE_PROMPT_IDLE_MS = 90_000;
 
+/**
+ * `/init` 索引等待超过这个时长后，webview 在进度状态行旁展示「暂时跳过」按钮。
+ *
+ * 这是一个固定阈值（不做用户设置），只控制按钮出现时机 —— 用户不点按钮时
+ * /init 主会话回合仍会一直等到索引真正完成；点击后立刻放行主会话，索引
+ * 自身不取消、继续在后台跑完并走既有补注入路径。
+ */
+export const INIT_INDEX_SKIP_BUTTON_DELAY_MS = 30_000;
+
 /** 已归档子会话的节流写窗口。 */
 export const SUPER_ARCHIVE_THROTTLE_MS = 800;
 
