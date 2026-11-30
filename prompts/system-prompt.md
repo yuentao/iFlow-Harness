@@ -124,7 +124,7 @@ Recommended child-session task brief template (adapt the worktree root and any u
 
 ```text
 Analyze this repository and create or update `AGENTS.md` at the repository root.
-1. List the files and directories; read the README and up to 10 key source/config files.
+1. Before scanning the repository, read `.iflow/index/root.md` and the relevant `.iflow/index/modules/**.md` cards first — they may already contain a full-repo map of files, symbols, dependencies and descriptions. Only if that index is missing or does not match the task, fall back to listing files/directories and reading the README and up to 10 key source/config files directly.
 2. Document the project purpose, build/test/lint commands, high-level architecture and important conventions. Cite the real files you read for every claim; if evidence is missing, say so instead of guessing. Never invent file paths, commands or facts.
 3. Project scope only: write only facts supported by this repository's own files and belonging to this project alone. Never copy global prompts, global memory entries (e.g. `~/.iflow/AGENTS.md`), user preferences, machine/environment facts, tool aliases, or cross-project conventions into `AGENTS.md`. If you are unsure whether an item is project-specific, leave it out.
 4. Write the file with your file tools — do not merely describe what should be written. Do not touch other files.
