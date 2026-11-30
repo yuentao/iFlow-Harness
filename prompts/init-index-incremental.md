@@ -17,7 +17,9 @@ The host writes `manifest.json` from runtime data (fixed schema fields ONLY: `ve
 - Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `src/mod16.ts` → `modules/src/mod16.ts.md`, never `modules/src/mod16.md`).
 
 ## What you emit
-Exactly one JSON object, no code fence, with these keys:
+Exactly one JSON object and NOTHING else. Output the raw JSON object directly — do **not** wrap it in a Markdown code fence (no ```), do not prefix it with commentary, reasoning, a greeting or a summary, and do not append any explanation, note or text after the closing `}`. The very first character of your reply MUST be `{` and the very last MUST be `}`.
+
+JSON syntax MUST be strict and valid: use double quotes for every key and string value (never single quotes), never leave a trailing comma before `}` or `]`, escape quotes and newlines inside string values, and make sure every string, array and object you open is closed before you finish. Emit the COMPLETE object — do not stop mid-string or truncate the reply. An unclosed or truncated reply makes the host discard the whole batch.
 
 {
   "upsertCards": [

@@ -49,6 +49,7 @@ import {
   type IndexDrift,
   type IndexRootGroup,
 } from "../../shared/init-index.js";
+import { digObjectDetailed, type JsonRepair } from "../../shared/json-extract.js";
 import { buildWorkspaceTreeSummary } from "./knowledge.js";
 import { isWithin, resolveContextFileNames } from "./files.js";
 import type { CompletionResult } from "../acp/complete.js";
@@ -99,19 +100,30 @@ const MAX_CARD_CHARS = 50_000;
 /**
  * Enrichment batching (arbitrary project sizes). A batch is cut when ANY of
  * three ceilings is reached: model-output estimate (8K, design §7), input
- * `excerpts` characters (24K) or file count (8). All are inclusive. The
+ * `excerpts` characters (48K) or file count (16). All are inclusive. The
  * outline cap keeps a single huge source file from monopolising a request.
- * Small batches matter on slow gateways: one 8-file request often completes
- * where a 16-file request stalls for minutes.
+ *
+ * Sizing evidence (perf/invalid-json task): the output estimate used when
+ * partitioning is `estimateIndexTokens(outline)` — a bounded 1,500-char
+ * outline is ~375 heuristic tokens, so 16 files ≈ 6,000 < the 8,000 output
+ * ceiling. The file count, NOT the output-token ceiling, is the binding
+ * constraint; 16 files therefore stays within the same output budget the old
+ * 8-file batch used while halving the number of LLM round-trips (a 71-batch
+ * full index becomes ~36). The char ceiling is raised to 48K so 16 outlines
+ * actually fit before the count cut fires. Real output is far smaller than
+ * the 1,000-token/card hard cap, so this does not raise truncation risk.
  */
-export const ENRICH_BATCH_MAX_CHARS = 24_000;
-export const ENRICH_BATCH_MAX_FILES = 8;
+export const ENRICH_BATCH_MAX_CHARS = 48_000;
+export const ENRICH_BATCH_MAX_FILES = 16;
 export const ENRICH_BATCH_MAX_OUTPUT_TOKENS = INDEX_TOKEN_BUDGETS.llmWrite;
 export const ENRICH_FILE_OUTLINE_CHARS = 1_500;
 export const ENRICH_OUTLINE_HEAD_LINES = 60;
-/** Requests in flight (default 3, hard ceiling 4). */
-export const ENRICH_DEFAULT_CONCURRENCY = 3;
-export const ENRICH_MAX_CONCURRENCY = 4;
+/** Requests in flight (default 6, hard ceiling 8). Raised from 3/4: each
+ * request is independent and the gateway is the bottleneck; 6 in flight
+ * roughly doubles throughput on a slow gateway. `enrichConcurrency` still
+ * clamps to this ceiling so a caller cannot amplify into a request storm. */
+export const ENRICH_DEFAULT_CONCURRENCY = 6;
+export const ENRICH_MAX_CONCURRENCY = 8;
 
 /** Max hub pointers kept directly in the root when it exceeds its budget. */
 export const ROOT_CENTRALITY_HUB_LIMIT = 16;
@@ -209,9 +221,9 @@ export interface IndexGenerationOptions {
   cardOutputBudget?: number;
   /** Treat an incremental run as a full rebuild. */
   forceFull?: boolean;
-  /** Max files in one enrichment batch (default 8, any positive integer). */
+  /** Max files in one enrichment batch (default 16, any positive integer). */
   enrichBatchFiles?: number;
-  /** Max `{{excerpts}}` characters in one batch (default 24000). */
+  /** Max `{{excerpts}}` characters in one batch (default 48000). */
   enrichBatchChars?: number;
   /** Max estimated output tokens in one batch (default 8000, design §7). */
   enrichBatchOutputTokens?: number;
@@ -219,7 +231,7 @@ export interface IndexGenerationOptions {
   enrichOutlineChars?: number;
   /** Number of leading source lines kept in a file outline (default 60). */
   enrichHeadLines?: number;
-  /** Requests in flight (default 3, hard ceiling 4). */
+  /** Requests in flight (default 6, hard ceiling 8). */
   enrichConcurrency?: number;
   /** Global output-token budget accumulated across ALL batches. Once the
    * accepted card text crosses this ceiling, no further batch is dispatched
@@ -346,6 +358,9 @@ export interface IndexGenerationResult {
   /** Number of half-batch completion attempts dispatched by split retries
    * (included in `calls`). Zero when no batch needed a retry. */
   splitBatches: number;
+  /** Batches whose reply needed at least one JSON repair (fence / prose /
+   * single quotes / trailing comma / truncation) before it would parse. */
+  jsonRepairedBatches: number;
   /** Effective enrichment settings used this run (after option overrides). */
   enrichBatchFiles: number;
   enrichRetryMaxDepth: number;
@@ -965,8 +980,8 @@ export function buildEnrichmentOutline(
 /**
  * Partition files into enrichment batches. Ordering is code-point sorted by
  * repo-relative path and a batch closes as soon as ANY of the three ceilings
- * is reached: estimated output tokens (8K), excerpt characters (24K) or file
- * count (8). Same input → same batches, independent of completion timing or
+ * is reached: estimated output tokens (8K), excerpt characters (48K) or file
+ * count (16). Same input → same batches, independent of completion timing or
  * map insertion order.
  */
 export function partitionEnrichmentBatches(
@@ -1087,8 +1102,8 @@ export interface ParsedIndexEnvelope {
 }
 
 export type EnvelopeParseResult =
-  | { ok: true; envelope: ParsedIndexEnvelope }
-  | { ok: false; reason: string };
+  | { ok: true; envelope: ParsedIndexEnvelope; repairs: JsonRepair[] }
+  | { ok: false; reason: string; repairs: JsonRepair[] };
 
 /** Validate a model-emitted card path (`modules/<id>.md`) and map it to the
  * workspace-relative path under `.iflow/index/`. Rejects `..`, absolute and
@@ -1296,12 +1311,41 @@ function readOptionalText(value: unknown): string | null | undefined {
   return value;
 }
 
+type EnvelopeParseCore =
+  | { ok: true; envelope: ParsedIndexEnvelope }
+  | { ok: false; reason: string };
+
+/**
+ * Parse a model reply into an index envelope. The reply is first run through
+ * `digObjectDetailed`, which repairs the malformed shapes a real gateway
+ * produces (fences, prose, single quotes, trailing commas and — crucially — a
+ * response truncated mid-string). The previous strict parser is kept as a
+ * fallback so every existing rejection reason stays byte-for-byte identical.
+ */
 export function parseIndexEnvelope(
   raw: string,
   mode: IndexMode,
   budget: { cardTokenLimit?: number; tokenizer?: Tokenizer; knownPaths?: ReadonlySet<string> } = {},
   batchModules?: readonly IndexCardModule[],
 ): EnvelopeParseResult {
+  const extracted = digObjectDetailed(raw);
+  const core = parseIndexEnvelopeCore(
+    raw,
+    extracted.ok ? extracted.value : undefined,
+    mode,
+    budget,
+    batchModules,
+  );
+  return { ...core, repairs: extracted.repairs };
+}
+
+function parseIndexEnvelopeCore(
+  raw: string,
+  repaired: Record<string, unknown> | undefined,
+  mode: IndexMode,
+  budget: { cardTokenLimit?: number; tokenizer?: Tokenizer; knownPaths?: ReadonlySet<string> } = {},
+  batchModules?: readonly IndexCardModule[],
+): EnvelopeParseCore {
   const cardTokenLimit = Math.max(0, budget.cardTokenLimit ?? INDEX_TOKEN_BUDGETS.cardOutput);
   const tokenizer = budget.tokenizer;
   const knownPaths = budget.knownPaths;
@@ -1313,10 +1357,14 @@ export function parseIndexEnvelope(
       }
     : undefined;
   let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripJsonFence(raw));
-  } catch {
-    return { ok: false, reason: "invalid-json" };
+  if (repaired) {
+    parsed = repaired;
+  } else {
+    try {
+      parsed = JSON.parse(stripJsonFence(raw));
+    } catch {
+      return { ok: false, reason: "invalid-json" };
+    }
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return { ok: false, reason: "not-an-object" };
@@ -1385,9 +1433,14 @@ export function parseIndexEnvelope(
     isKnownPath,
   );
   if (!parsedCards) return { ok: false, reason: "invalid-upsertCards" };
-  if (!Array.isArray(obj.removePaths)) return { ok: false, reason: "invalid-removePaths" };
+  // A truncated reply (repaired by digObjectDetailed) legitimately loses
+  // trailing keys, and enrichment batches only ever upsert — removals are
+  // gated separately by `staleCards`. Default a MISSING removePaths to empty
+  // instead of voiding the whole batch; only a present non-array is invalid.
+  const rawRemoves = obj.removePaths === undefined ? [] : obj.removePaths;
+  if (!Array.isArray(rawRemoves)) return { ok: false, reason: "invalid-removePaths" };
   const removes: string[] = [];
-  for (const item of obj.removePaths) {
+  for (const item of rawRemoves) {
     const rel = validateIndexCardPath(item);
     if (!rel) return { ok: false, reason: "invalid-removePaths" };
     removes.push(rel);
@@ -1951,6 +2004,7 @@ export async function runIndexGeneration(input: {
   let failedBatches = 0;
   let batchRetries = 0;
   let splitBatches = 0;
+  let jsonRepairedBatches = 0;
   let batchOutputTokens = 0;
   const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? INDEX_TOKEN_BUDGETS.enrichmentTotal);
   const timeBudgetMs = Math.max(0, options.enrichmentTimeBudgetMs ?? ENRICHMENT_TIME_BUDGET_MS);
@@ -2074,6 +2128,7 @@ export async function runIndexGeneration(input: {
       type AttemptOutcome =
         | { kind: "accepted"; envelope: ParsedIndexEnvelope; partial: boolean; message: string }
         | { kind: "retryable"; reason: string; message: string }
+        | { kind: "contract"; reason: string; message: string; repairs: JsonRepair[] }
         | { kind: "failed"; reason: string; message: string }
         | { kind: "budget"; reason: string; message: string };
 
@@ -2151,13 +2206,25 @@ export async function runIndexGeneration(input: {
               knownPaths,
             }, batchModules);
             if (!parsed.ok) {
-              const why = vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason);
+              // A JSON-contract failure used to void the ENTIRE batch (the
+              // repeated `invalid-json` in the wild). Mark it `contract` so
+              // `dispatchBatch` retries each card individually — the cards
+              // that parse are kept, only the truly broken ones stay static.
+              // Fold the attempted repairs into the {0} argument so the reason
+              // is specific (truncation / single-quote / trailing-comma) while
+              // reusing the existing l10n keys — no new UI strings.
+              const detail = parsed.repairs.length > 0
+                ? `${parsed.reason}（JSON 修复尝试：${parsed.repairs.join(", ")}）`
+                : parsed.reason;
+              const why = vscode.l10n.t("模型结果不符合索引契约：{0}", detail);
               outcome = {
-                kind: "failed",
+                kind: "contract",
                 reason: why,
-                message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, parsed.reason),
+                repairs: parsed.repairs,
+                message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, detail),
               };
             } else {
+              if (parsed.repairs.length > 0) jsonRepairedBatches += 1;
               const allowedRemoves = new Set(staleCards);
               // Card paths are resolved to this batch's canonical paths by
               // `parseIndexEnvelope` (see `batchModules`), so an unresolvable
@@ -2296,10 +2363,55 @@ export async function runIndexGeneration(input: {
       };
 
       /**
+       * Per-card degradation for a JSON/contract failure. The old code made
+       * `invalid-json` final, so ONE malformed reply voided all cards in the
+       * batch (the repeated failures in the wild). Retry each card as its own
+       * 1-file completion: cards that parse are kept, only the truly broken
+       * ones fall back to their already-written static skeleton. Bounded by
+       * the wall clock and the global token budget; no recursion.
+       */
+      const retryCardsIndividually = async (
+        batch: EnrichmentBatch,
+        index: number,
+        contract: Extract<AttemptOutcome, { kind: "contract" }>,
+      ): Promise<{ status: EnrichmentBatchProgress["status"]; message: string }> => {
+        let recovered = 0;
+        let partial = false;
+        const failedFiles: string[] = [];
+        for (const rel of batch.files) {
+          if (timeExceeded() || budgetStopped) {
+            failedFiles.push(rel);
+            continue;
+          }
+          const single = makeSubBatch([rel], index);
+          const outcome = await attemptBatch(single, index);
+          if (outcome.kind === "accepted") {
+            accepted[index]!.push({ envelope: outcome.envelope, partial: outcome.partial });
+            recovered += 1;
+            if (outcome.partial) partial = true;
+          } else {
+            failedFiles.push(rel);
+          }
+        }
+        retained[index]!.push(...failedFiles);
+        if (failedFiles.length > 0) recordFailure({ reason: contract.reason });
+        if (recovered === 0) return { status: "failed", message: contract.message };
+        const message = failedFiles.length === 0
+          ? vscode.l10n.t("索引补全第 {0}/{1} 批拆分重试后完成：{2} 个文件", index + 1, batchesPlan.length, batch.files.length)
+          : vscode.l10n.t("索引补全第 {0}/{1} 批拆分重试后仍有失败，保留静态卡片", index + 1, batchesPlan.length);
+        return {
+          status: failedFiles.length === 0 ? (partial ? "partial" : "ok") : "partial",
+          message,
+        };
+      };
+
+      /**
        * Bounded adaptive binary split-retry for slow gateways:
-       *  - only `retryable` outcomes are retried (timeout/stalled/failed or a
-       *    thrown error); parse/contract/budget/cancel/empty-content failures
-       *    are final so we never burn calls on a deterministic error.
+       *  - only `retryable` outcomes are split-retried (timeout/stalled/failed
+       *    or a thrown error); budget/cancel/empty-content failures are final;
+       *  - a `contract` (JSON) failure is degraded per-card — each card is
+       *    retried as a 1-file batch so the parseable cards survive instead of
+       *    one malformed reply voiding the whole batch;
        *  - a retry splits the batch into two deterministic halves (the files
        *    are code-point sorted) and retries EACH half once per level, capped
        *    at INDEX_RETRY_MAX_DEPTH (8 → 4 → 2 → stop; ≤ 15 attempts/batch).
@@ -2327,6 +2439,17 @@ export async function runIndexGeneration(input: {
         if (outcome.kind === "budget") {
           recordFailure(outcome);
           return { status: "budget", message: outcome.message };
+        }
+        if (outcome.kind === "contract") {
+          // A full-batch JSON/contract failure is no longer final: retry each
+          // card on its own so the parseable ones survive. Single-file batches
+          // (and an exhausted clock) fall back to their static card directly.
+          if (batch.files.length < 2 || timeExceeded()) {
+            recordFailure(outcome);
+            retained[index]!.push(...batch.files);
+            return { status: "failed", message: outcome.message };
+          }
+          return retryCardsIndividually(batch, index, outcome);
         }
         if (outcome.kind === "retryable" && timeExceeded()) {
           // The gateway failed AND the budget is gone: stop splitting instead
@@ -2766,6 +2889,7 @@ export async function runIndexGeneration(input: {
     staticRetainedFiles: [...staticRetainedFiles].sort(cmp),
     batchRetries,
     splitBatches,
+    jsonRepairedBatches,
     enrichBatchFiles: Math.max(1, options.enrichBatchFiles ?? ENRICH_BATCH_MAX_FILES),
     enrichRetryMaxDepth: INDEX_RETRY_MAX_DEPTH,
     enrichmentTimeBudgetMs: timeBudgetMs,
