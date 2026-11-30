@@ -402,7 +402,7 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
     expect(input.options?.indexOutputBudget).toBe(45678);
   });
 
-  it("⑫ 系统提示写明 /init 先规划再委派、任务书基于证据且禁止编造、宿主另行刷新索引", () => {
+  it("⑫ 系统提示写明 /init 先规划再委派、任务书基于证据且禁止编造、宿主先串行生成索引再放行", () => {
     const systemPrompt = fs.readFileSync(
       path.join(here, "..", "prompts", "system-prompt.md"),
       "utf8",
@@ -412,7 +412,11 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
     expect(systemPrompt).toContain("self-contained task brief");
     expect(systemPrompt).toContain("Never invent file paths, commands or facts");
     expect(systemPrompt).toContain("Do not pretend to complete");
-    expect(systemPrompt).toContain("The host refreshes `.iflow/index/` in parallel");
+    expect(systemPrompt).toContain(
+      "The host generates `.iflow/index/` first and releases your `/init` turn only after generation finishes",
+    );
+    expect(systemPrompt).toContain("you can rely on `.iflow/index/root.md` already being ready");
+    expect(systemPrompt).not.toContain("The host refreshes `.iflow/index/` in parallel");
     expect(systemPrompt).toContain("Analyze this repository and create or update `AGENTS.md`");
     // 旧的「宿主拦截 /init 直接派发子会话」说法必须消失。
     expect(systemPrompt).not.toContain("the **host intercepts it before the CLI and delegates it directly to a child session**");
