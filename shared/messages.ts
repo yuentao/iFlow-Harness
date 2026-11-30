@@ -2583,16 +2583,25 @@ export type HostToWebview =
       progress?: number;
     }
   /**
-   * `/init` 宿主侧索引进度与「暂时跳过」按钮状态。宿主在索引开始、30s 阈值
-   * 到达、用户跳过、索引结束四个时点各推一次；所有给用户看的字符串都走
-   * 常规的 muted 状态行，这条消息只承载按钮的显隐状态（与另一条正在改
-   * i18n.ts 的线解耦）。
+   * `/init` 宿主侧索引进度与「暂时跳过」按钮状态。宿主在索引开始、每批完成、
+   * 30s 阈值到达、用户跳过、索引结束等时点推送；`completed` 是单调递增的
+   * 已完成批次数（批次并发完成，绝不能用刚完成批次的序号），`total` 是固定的
+   * 总批次数。webview 只渲染一个进度条，不再逐批往对话流刷文本行。
    *
-   * `active=false` 表示索引已结束，webview 收起整条进度/跳过条。
+   * `status=running/success/failed` 表示运行状态：`success` 时 webview 收起
+   * 整条进度条；`failed` 时显示失败态。`active` 保留给跳过按钮显隐门控，
    * `canSkip=true` 仅在超阈值且尚未跳过时出现；`skipped=true` 表示用户已
    * 放行主会话回合，按钮消失、索引仍在后台继续跑完。
    */
-  | { type: "initIndexProgress"; active: boolean; canSkip: boolean; skipped: boolean }
+  | {
+      type: "initIndexProgress";
+      active: boolean;
+      canSkip: boolean;
+      skipped: boolean;
+      completed: number;
+      total: number;
+      status: "running" | "success" | "failed";
+    }
   /** Right-click "加入 iFlow 上下文": the host pushes the editor selection
    * here so the webview renders a styled, removable code-context card above
    * the composer. Host→Webview only — the card rides back via `sendPrompt`. */
