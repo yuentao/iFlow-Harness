@@ -1120,9 +1120,6 @@ export class ChatPanel implements vscode.Disposable {
   private disposed = false;
   /** /init 宿主侧索引生成的在途 promise（串行化时 await，测试亦用于观察）。 */
   private initIndexTask: Promise<void> | null = null;
-  /** Upper bound (ms) for the /init await: a hung/stuck generation must never
-   * pin the command forever. 0 disables the bound. Test hook via cast. */
-  private initIndexAwaitTimeoutMs = 120_000;
   /** Minimum gap (ms) between two init-index progress lines in the
    * conversation; the final batch always emits. Test hook via cast. */
   private initIndexProgressMinIntervalMs = 150;
@@ -4762,13 +4759,10 @@ export class ChatPanel implements vscode.Disposable {
       this.store.sendToast("error", vscode.l10n.t("项目索引生成失败：{0}", detail));
       this.pushInitIndexStatus(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", detail));
     });
-    // Bound the await: a hung generation must not pin the command forever.
-    const timeoutMs = this.initIndexAwaitTimeoutMs;
-    const bounded = timeoutMs > 0
-      ? Promise.race([settled, new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))])
-      : settled;
+    // 无超时：/init 必须等索引真正完成（成功或失败）才放行；不设任何上限，
+    // 也不存在“到时后降级放行”的路径。失败已在上面的 catch 中降级为 resolve。
     try {
-      await bounded;
+      await settled;
     } finally {
       this.serializingInitIndex = false;
       if (this.initIndexTask === task) this.initIndexTask = null;
@@ -10773,7 +10767,7 @@ export class ChatPanel implements vscode.Disposable {
     ) {
       // 串行化：索引先落盘 + 指针先注入，再把 /init 放行给主会话。否则主会话
       // 派子会话写 AGENTS.md 时索引还没生成完，0 字节/空文件被跳过后没人再注入。
-      // generateInitIndex 内部捕获错误并带超时上限，故这里 await 不会卡死回合；
+      // generateInitIndex 内部捕获错误（失败仍放行），但不设超时：/init 必须等到索引真正完成才继续；
       // 其它会话/回合不受影响（此处尚未 claimLane，await 让出事件循环）。
       await this.generateInitIndex();
     }
