@@ -9,7 +9,7 @@
 
 ## 1. 项目定位
 
-- VS Code 扩展 **iFlow Harness**（`package.json`: `name: "iflow-harness"`, `publisher: "yuantao"`, `version: "3.13.0"`, `license: "MIT"`），把 iFlow CLI 的 agent 能力接入编辑器（`README.md` 开头）。
+- VS Code 扩展 **iFlow Harness**（`package.json`: `name: "iflow-harness"`, `publisher: "yuantao"`, `version: "3.14.0"`, `license: "MIT"`），把 iFlow CLI 的 agent 能力接入编辑器（`README.md` 开头）。
 - 通过 [ACP（Agent Client Protocol）](https://agentclientprotocol.com) 驱动**随包分发的内置裁剪 CLI**：NDJSON 分帧的 JSON-RPC 2.0 双向通信，在编辑器标签页完成对话、工具审批、Diff 回退、轮级回滚、会话持久化与恢复（`README.md`「架构」「亮点」）。
 - 前置要求：VS Code `^1.90.0`（`package.json` `engines.vscode`）、可用的 OpenAI 兼容 API 端点（baseUrl + apiKey + modelName）；**无需单独安装 CLI**，内置 CLI 缺失即报错（`README.md`「前置要求」「架构」）。
 - 激活：`"activationEvents": ["onStartupFinished"]`，入口 `"main": "./dist/extension.cjs"`（`package.json`）。
