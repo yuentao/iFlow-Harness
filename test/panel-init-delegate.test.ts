@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type * as vscodeTypes from "vscode";
 import { ChatPanel } from "../src/panel/panel.js";
@@ -16,12 +17,14 @@ const initIndexMock = vi.hoisted(() => ({
   runIndexGeneration: vi.fn(),
   createVscodeIndexFs: vi.fn(() => ({})),
   createDirectCompletion: vi.fn(() => async () => ({ text: "", reason: "complete" })),
+  applyIndexPointers: vi.fn(),
 }));
 
 vi.mock("../src/memory/init-index.js", () => ({
   runIndexGeneration: initIndexMock.runIndexGeneration,
   createVscodeIndexFs: initIndexMock.createVscodeIndexFs,
   createDirectCompletion: initIndexMock.createDirectCompletion,
+  applyIndexPointers: initIndexMock.applyIndexPointers,
 }));
 
 const INDEX_RESULT = {
@@ -100,6 +103,47 @@ type PanelInternals = {
 
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync("git", args, {
+    cwd,
+    windowsHide: true,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+/** 造一个「AGENTS.md 已提交又被改脏」的真实 git 仓库，复现 index 注入被卡死的现场。 */
+function makeDirtyMemoryRepo(): { dir: string; agents: string } {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-dirty-"));
+  git(dir, "init");
+  git(dir, "config", "user.name", "test");
+  git(dir, "config", "user.email", "test@example.com");
+  git(dir, "config", "core.autocrlf", "false");
+  const agents = path.join(dir, "AGENTS.md");
+  fs.writeFileSync(agents, "# 项目记忆\n\n## 约定\n\n- keep me\n", "utf8");
+  git(dir, "add", "AGENTS.md");
+  git(dir, "commit", "-m", "init");
+  fs.appendFileSync(agents, "- user dirty edit\n", "utf8");
+  return { dir, agents };
+}
+
+/** applyIndexPointers 只需要这些 fs 原语；用 node:fs 走真实文件，断言托管块落盘。 */
+function nodeIndexFs() {
+  return {
+    async listFiles() { return []; },
+    async readFile(absPath: string) {
+      return fs.existsSync(absPath) ? fs.readFileSync(absPath, "utf8") : null;
+    },
+    async writeRaw(absPath: string, content: string) {
+      fs.mkdirSync(path.dirname(absPath), { recursive: true });
+      fs.writeFileSync(absPath, content, "utf8");
+    },
+    async rename(from: string, to: string) { fs.renameSync(from, to); },
+    async remove(absPath: string) { fs.rmSync(absPath, { force: true }); },
+    async createDirectory(dir: string) { fs.mkdirSync(dir, { recursive: true }); },
+  };
+}
+
 /**
  * 路由原则：slash 命令先交主会话，由主会话规划并委派具体操作到子会话。
  * 宿主不得把 `/init` 劫持成预置任务的子会话；宿主侧索引生成只是并行的内部服务，
@@ -125,6 +169,8 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     });
     initIndexMock.runIndexGeneration.mockReset();
     initIndexMock.runIndexGeneration.mockResolvedValue({ ...INDEX_RESULT });
+    initIndexMock.applyIndexPointers.mockReset();
+    initIndexMock.applyIndexPointers.mockResolvedValue([]);
     initIndexMock.createVscodeIndexFs.mockClear();
     initIndexMock.createDirectCompletion.mockClear();
     storageDir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-route-"));
@@ -395,5 +441,78 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
       "项目索引：1 个记忆文件因单写入方门控跳过，待工作区安静后补注入",
     );
     expect(p.pendingIndexInjectionRoot).toBe(here);
+  });
+
+  it("⑱ 回归：AGENTS.md 脏时 canInjectPointer 不再拒绝，super 锁仍生效", async () => {
+    const { dir, agents } = makeDirtyMemoryRepo();
+    try {
+      // 前置条件必须真的脏：inspectWorkingTree 的 dirty 判定依赖 git diff HEAD。
+      expect(git(dir, "diff", "--name-only", "HEAD")).toContain("AGENTS.md");
+      p.services.workspaceRoot = dir;
+
+      await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+      await flush();
+
+      expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+      const input = initIndexMock.runIndexGeneration.mock.calls[0]![0] as {
+        deps: { canInjectPointer: (abs: string) => boolean | Promise<boolean> };
+      };
+      // 旧实现在这里因 AGENTS.md 脏而返回 false，导致指针永不写入。
+      expect(await input.deps.canInjectPointer(agents)).toBe(true);
+      // 删除 dirty 门控不得拆掉真正的单写入方保护：super 锁仍拒绝。
+      vi.spyOn(
+        (p as unknown as { superHost: { hasSuperWork: () => boolean } }).superHost,
+        "hasSuperWork",
+      ).mockReturnValue(true);
+      expect(await input.deps.canInjectPointer(agents)).toBe(false);
+    } finally {
+      await rmTempDir(dir);
+    }
+  });
+
+  it("⑲ 回归：flush 补注入不再因 AGENTS.md 脏而跳过，托管块落盘且幂等", async () => {
+    const { dir, agents } = makeDirtyMemoryRepo();
+    try {
+      expect(git(dir, "diff", "--name-only", "HEAD")).toContain("AGENTS.md");
+      // 让补注入走真实写块原语，只有 fs 适配器用 node:fs 替身。
+      const actual = await vi.importActual<typeof import("../src/memory/init-index.js")>(
+        "../src/memory/init-index.js",
+      );
+      initIndexMock.createVscodeIndexFs.mockReturnValue(nodeIndexFs() as never);
+      initIndexMock.applyIndexPointers.mockImplementation(actual.applyIndexPointers);
+      vi.spyOn(
+        p as unknown as { discoverIndexMemoryFiles: (root: string) => Promise<string[]> },
+        "discoverIndexMemoryFiles",
+      ).mockResolvedValue([agents]);
+      p.pendingIndexInjectionRoot = dir;
+
+      await (p as unknown as { flushPendingIndexInjections: () => Promise<void> })
+        .flushPendingIndexInjections();
+
+      // 脏文件没有被过滤：它仍被交给托管块写入函数。
+      expect(initIndexMock.applyIndexPointers).toHaveBeenCalledWith(
+        dir,
+        [agents],
+        expect.anything(),
+        true,
+        "AGENTS.md",
+      );
+      const injected = fs.readFileSync(agents, "utf8");
+      expect(injected).toContain("<!-- iflow-harness:init-index:start -->");
+      expect(injected).toContain("@.iflow/index/root.md");
+      expect(injected).toContain("- keep me");
+      expect(injected).toContain("- user dirty edit");
+      expect(p.pendingIndexInjectionRoot).toBeNull();
+
+      // 二次补注入幂等：块保持唯一，用户内容不丢。
+      p.pendingIndexInjectionRoot = dir;
+      await (p as unknown as { flushPendingIndexInjections: () => Promise<void> })
+        .flushPendingIndexInjections();
+      const again = fs.readFileSync(agents, "utf8");
+      expect(again).toBe(injected);
+      expect(again.match(/<!-- iflow-harness:init-index:start -->/g)).toHaveLength(1);
+    } finally {
+      await rmTempDir(dir);
+    }
   });
 });

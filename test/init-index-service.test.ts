@@ -1116,8 +1116,10 @@ describe("init-index service: never creates placeholder memory files", () => {
 
 // ---------------------------------------------------------------------------
 // Single-writer gate: /init must not inject the managed pointer into a memory
-// file that is dirty or owned by a running super task (the child writes the
-// same path in its worktree; the merge would be skipped on overlap).
+// file owned by a running super task (the child writes the same path in its
+// worktree; the merge would be skipped on overlap). Dirty files are no longer
+// gated — setManagedIndexBlock is idempotent — so this suite exercises the
+// gate seam itself (the super lock) rather than a dirty-file condition.
 // ---------------------------------------------------------------------------
 
 describe("init-index service: single-writer injection gate", () => {
@@ -1158,7 +1160,7 @@ describe("init-index service: single-writer injection gate", () => {
     expect(s.fs.get(abs("AGENTS.md"))).toBe(injected);
   });
 
-  it("skips a dirty memory file but still injects a clean one, preserving all original sections", async () => {
+  it("skips a gated memory file (super lock) but still injects an open one, preserving all original sections", async () => {
     const original = "# 项目记忆\n\n## Key A\n\n- a: 1\n\n## Key B\n\n- b: 2\n";
     const s = scene({
       files: SRC,
@@ -1171,7 +1173,7 @@ describe("init-index service: single-writer injection gate", () => {
     });
     expect(result.injectedMemoryFiles).toEqual(["CLAUDE.md"]);
     expect(result.skippedInjectionFiles).toEqual(["AGENTS.md"]);
-    // The dirty file is byte-for-byte untouched — no key/section lost.
+    // The gated file is byte-for-byte untouched — no key/section lost.
     expect(s.fs.get(abs("AGENTS.md"))).toBe(original);
     expect(s.fs.get(abs("AGENTS.md"))).toContain("## Key A");
     expect(s.fs.get(abs("AGENTS.md"))).toContain("## Key B");
