@@ -95,6 +95,7 @@ import {
   reportForSession,
   retrySuperSession,
   shouldRetrySuperFailure,
+  superSessionVisibleInMain,
   superTaskKey,
   toPersistedSuperSession,
   toSuperBoardSession,
@@ -1124,17 +1125,26 @@ export class SuperAgentManager {
   // --- 对外 API -------------------------------------------------------------
 
   /**
-   * 看板投影：活着的子会话 + 当前主会话的历史子会话。
+   * 看板投影：仍在跑的子会话 + 当前主会话的终态 / 历史子会话。
    *
-   * **活着的子会话一律可见**（不分主会话）：它们是正在跑的进程，用户必须
-   * 能看到并随时中断 —— 按主会话藏起来会让子会话跑到天荒地老也没人管。
+   * **非终态（preparing / running / awaiting_input）一律可见**（不分主会话）：
+   * 它们是正在跑的进程，用户必须能看到并随时中断 —— 按主会话藏起来会让
+   * 子会话跑到天荒地老也没人管。
    *
-   * **历史子会话按主会话归属**：主会话 A 当年派发的子会话属于 A 的那段对话，
-   * 恢复 A 时才回到看板上；恢复 B 时它们不会串到 B 面前。不传 `mainSessionId`
-   * 时不含历史子会话（汇总门槛等「只关心活着的」的场合用）。
+   * **终态子会话（含被中断的）按主会话归属**：cancel 只改状态、不移除记录，
+   * 所以已中断 / 已完成的条目仍留在 live 表里；现在按归属主会话分区，A 的
+   * 已中断条目不会串到 B 的看板上，切回 A 时原样恢复。历史归档同理：只取
+   * `mainSessionId` 名下那一组。不传 `mainSessionId` 时不含历史，且终态
+   * live 记录全保留（汇总门槛 / idle 判定等「只关心是否还有进程」的场合用）。
    */
   list(mainSessionId?: string | null): SuperSessionUi[] {
-    const live = [...this.sessions.values()];
+    // 终态子会话（含被中断的）按归属主会话分区：A 的已中断条目不能在 B 的
+    // 看板上冒出来。非终态子会话一律可见（不分主会话）：它们是仍在跑的进程，
+    // 用户必须能看到并随时中断 —— 藏起来等于放任失控。list() 无参调用是
+    // 「汇总场合」（忙碌态 / 汇报缓冲 / idle 判定），仍看全部 live 记录。
+    const live = [...this.sessions.values()].filter((s) =>
+      superSessionVisibleInMain(s, mainSessionId),
+    );
     const history = mainSessionId ? this.archived.get(mainSessionId) ?? [] : [];
     // 这是**看板投影**，不是记录本身：`superSessions` 属于非 blocks 元数据，
     // 随每次 snapshot / blockPatch 整份重发，而 webview 从不渲染 `task`。

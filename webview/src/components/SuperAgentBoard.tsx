@@ -55,6 +55,7 @@ import {
   summarizeSuperSessions,
   superIntegrationLabel,
   superIsolationLabel,
+  superSessionVisibleInMain,
 } from "../../../shared/super-agent";
 import {
   describeSuperTimelineFacts,
@@ -1132,6 +1133,7 @@ export function SuperAgentBoard({
 }) {
   const sessions = useChat((s) => s.state?.superSessions);
   const activeSessionId = useChat((s) => s.state?.activeSessionId ?? null);
+  const sessionId = useChat((s) => s.state?.sessionId ?? null);
   const send = useChat((s) => s.send);
   const [expanded, setExpanded] = useState(false);
   // 飞入体抵达后看板控件短暂高亮。定时器受组件卸载清理，避免泄漏。
@@ -1378,7 +1380,16 @@ export function SuperAgentBoard({
     [panelRef],
   );
 
-  const list = sessions ?? [];
+  // 看板的唯一数据源：按当前主会话做一次防御性分区。宿主的 list() 已经按
+  // 归属过滤过终态子会话，这里再按同一口径过滤一遍，挡住会话切换途中可能
+  // 到达的旧快照（snapshot 是整份替换，但 A→B 的瞬间仍可能带着 A 的投影）。
+  // 徽标（list.length）、折叠分组、工作目录计数、聚合统计全部派生自这一份
+  // list —— 三数不一致的根因就是它们曾各自从不同口径取数。
+  const currentMainSessionId = activeSessionId ?? sessionId;
+  const list = useMemo(
+    () => (sessions ?? []).filter((s) => superSessionVisibleInMain(s, currentMainSessionId)),
+    [sessions, currentMainSessionId],
+  );
   // Board order + folding: children that still need attention come first,
   // done-and-merged ones are folded away (pure logic, shared/super-agent.ts).
   const { visible, folded } = useMemo(() => groupSuperSessionsForBoard(list), [list]);
