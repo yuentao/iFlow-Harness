@@ -2217,6 +2217,142 @@ describe("init-index service: bounded split-retry", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Contract: retries / per-card degradation / budget backfill never emit extra
+// onBatch progress. One ORIGINAL batch == exactly one callback, total fixed.
+// ---------------------------------------------------------------------------
+
+describe("init-index service: onBatch 每批恰好一次（重试/降级/补报不额外回调）", () => {
+  it("拆半重试不额外回调：进度数等于原始批次数，total 固定为 1", async () => {
+    const files = manyFiles(4);
+    const progress: EnrichmentBatchProgress[] = [];
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        if (attempt === 1) return { text: "", reason: "timeout" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 }, (p) => progress.push(p));
+
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(3); // 1 次超时 + 2 个半批重试
+    expect(progress).toHaveLength(1);
+    expect(progress.length).toBe(result.batches);
+    expect(progress[0]!.index).toBe(1);
+    expect(progress[0]!.total).toBe(1);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(1);
+  });
+
+  it("深度全超时拆分：回调数等于 result.batches（1），不是 calls 或拆分数", async () => {
+    const files = manyFiles(4);
+    const progress: EnrichmentBatchProgress[] = [];
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: "", reason: "timeout" }),
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 }, (p) => progress.push(p));
+
+    expect(result.degraded).toBe(true);
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(7); // 1 次整批 + 2 半批 + 4 四分之一批
+    expect(result.splitBatches).toBe(6);
+    expect(progress).toHaveLength(1);
+    expect(progress.length).toBe(result.batches);
+    expect(progress.length).not.toBe(result.calls);
+    expect(progress.length).not.toBe(result.splitBatches);
+    expect(progress[0]!.total).toBe(1);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(1);
+  });
+
+  it("逐卡降级不额外回调：整批契约失败后逐卡重试，回调仍为 1", async () => {
+    const files = manyFiles(4);
+    const progress: EnrichmentBatchProgress[] = [];
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        // 整批返回坏 JSON，随后每个 1 文件重试返回合法卡片。
+        if (attempt === 1) return { text: "not-json", reason: "complete" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 }, (p) => progress.push(p));
+
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(5); // 1 整批 + 4 逐卡重试
+    expect(result.batchRetries).toBe(0);
+    expect(result.splitBatches).toBe(0);
+    expect(progress).toHaveLength(1);
+    expect(progress.length).toBe(result.batches);
+    expect(progress[0]!.total).toBe(1);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(1);
+  });
+
+  it("混合场景：多批并发 + 部分拆半 + 部分逐卡降级，仍每批恰好回调一次", async () => {
+    const files = manyFiles(32); // 4 批 × 8 文件
+    const progress: EnrichmentBatchProgress[] = [];
+    const timedOut = new Set<string>();
+    const contractFailed = new Set<string>();
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        const first = batchIdsFromPrompt(prompt)[0] ?? "";
+        if (first === makeModuleId("src/f000.ts") && !timedOut.has(first)) {
+          timedOut.add(first);
+          return { text: "", reason: "timeout" };
+        }
+        if (first === makeModuleId("src/f008.ts") && !contractFailed.has(first)) {
+          contractFailed.add(first);
+          return { text: "not-json", reason: "complete" };
+        }
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(
+      s,
+      { enrichConcurrency: 2, enrichBatchFiles: 8 },
+      (p) => progress.push(p),
+    );
+
+    expect(result.batches).toBe(4);
+    expect(result.calls).toBeGreaterThan(result.batches); // 确有拆半 + 逐卡重试
+    expect(progress).toHaveLength(result.batches);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(result.batches);
+    expect(progress.every((p) => p.total === result.batches)).toBe(true);
+  });
+
+  it("预算耗尽补报不重复：worker 已报批次与收尾补报共享 reported Set", async () => {
+    const files = manyFiles(48); // 6 批 × 8 文件，预算只允许发出 1 批
+    const progress: EnrichmentBatchProgress[] = [];
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(
+      s,
+      { enrichConcurrency: 1, enrichBatchFiles: 8, enrichmentTokenBudget: 1 },
+      (p) => progress.push(p),
+    );
+
+    expect(result.batches).toBe(6);
+    expect(result.calls).toBe(1);
+    expect(progress).toHaveLength(result.batches);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(result.batches);
+    expect(progress.every((p) => p.total === result.batches)).toBe(true);
+    // 6 个批次各报一次：1 个由 worker 上报，5 个由收尾补报，无重复。
+    expect(progress.map((p) => p.index).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Regression: slow-gateway batch sizing and global enrichment time budget
 // ---------------------------------------------------------------------------
 
