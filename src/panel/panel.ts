@@ -4774,7 +4774,13 @@ export class ChatPanel implements vscode.Disposable {
             onBatch: (progress) => {
               // 旧轮的进度批次不得覆盖新一代的进度快照。
               if (runId !== this.initIndexRunId) return;
-              const completed = this.initIndexProgressState.completed + 1;
+              // 宿主侧硬钳制：上游「每批恰好回调一次」是契约，但重试/降级/
+              // 补报多报或脏数据都不能让 completed 越过 total（否则 UI 显示
+              // 3/2）。total=0 时 Math.min(1, 0) === 0，无除零、无异常。
+              const completed = Math.min(
+                this.initIndexProgressState.completed + 1,
+                progress.total,
+              );
               this.postInitIndexProgress({ completed, total: progress.total });
               this.log.info(
                 vscode.l10n.t("项目索引进度 {0}/{1}：{2}", completed, progress.total, progress.message),
@@ -4865,7 +4871,7 @@ export class ChatPanel implements vscode.Disposable {
   /**
    * `/init` 索引进度/跳过按钮的宿主出口。以 patch 合并当前快照后整条推送，
    * 保证五个推送点（开始 / 每批完成 / 阈值 / 跳过 / 结束）不会互相抹掉字段；
-   * `completed` 只在 onBatch 里 +1，天然单调递增。
+   * `completed` 只在 onBatch 里 +1 并硬钳制到 total，单调不倒退也不越界。
    */
   private postInitIndexProgress(patch: Partial<InitIndexProgressState>): void {
     if (this.disposed) return;

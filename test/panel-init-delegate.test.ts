@@ -85,6 +85,7 @@ type PanelInternals = {
   initIndexTask: Promise<void> | null;
   initIndexRunId: number;
   initIndexSkipped: boolean;
+  initIndexProgressState: { completed: number; total: number };
   initIndexSkipTimer: ReturnType<typeof setTimeout> | null;
   initIndexSkipResolver: (() => void) | null;
   serializingInitIndex: boolean;
@@ -656,6 +657,38 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           expect(done[0]!.active).toBe(false);
           expect(systemNotes(p).some((t) => t.includes("batch ") || t.includes("项目索引进度"))).toBe(false);
           expect(systemNotes(p).some((t) => t.includes("项目索引完成"))).toBe(true);
+        });
+
+        it("㉒a 上游回调次数超过 total：completed 硬钳制为 total，UI 不显示 3/2", async () => {
+          emittingIndex(3, 2); // 模拟上游多报：3 次回调，但 total 只有 2
+
+          await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await flush();
+
+          const progress = posted.filter((m) => m.type === "initIndexProgress" && m.status === "running");
+          expect(progress.map((m) => m.completed)).toEqual([0, 1, 2, 2]);
+          expect(progress.map((m) => m.total)).toEqual([0, 2, 2, 2]);
+          // 宿主快照本身也不得越界。
+          expect(p.initIndexProgressState.completed).toBe(2);
+          expect(p.initIndexProgressState.total).toBe(2);
+          const done = posted.filter((m) => m.type === "initIndexProgress" && m.status === "success");
+          expect(done).toHaveLength(1);
+          expect(done[0]!.completed).toBe(2);
+          expect(posted.some((m) => m.type === "initIndexProgress" && Number(m.completed) > Number(m.total))).toBe(false);
+          expect(systemNotes(p).some((t) => t.includes("3/2"))).toBe(false);
+        });
+
+        it("㉒b onBatch 收到 total=0 的进度：completed 钳制为 0，不抛异常", async () => {
+          emittingIndex(2, 0); // 脏数据：total=0 却来了 2 次回调
+
+          await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await flush();
+
+          const progress = posted.filter((m) => m.type === "initIndexProgress" && m.status === "running");
+          expect(progress.map((m) => m.completed)).toEqual([0, 0, 0]);
+          expect(progress.every((m) => m.total === 0)).toBe(true);
+          expect(p.initIndexProgressState.completed).toBe(0);
+          expect(posted.some((m) => m.type === "initIndexProgress" && m.status === "failed")).toBe(false);
         });
       
         it("㉓ 0 字节 AGENTS.md 登记 deferred；写入真实内容后幂等注入且块唯一", async () => {
