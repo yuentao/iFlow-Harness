@@ -62,6 +62,7 @@ import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind,
 import { extractCorePrompt, normalizeUserPromptText, splitReportedContextSections, AGENT_ATTACHMENT_HEADER, QQ_LEASE_TAKEOVER_ACTION, QQ_LEASE_WAIT_ACTION } from "../../shared/messages.js";
 import {
   APPROVAL_TIMEOUT_MS,
+  INIT_INDEX_SKIP_BUTTON_DELAY_MS,
   INTERNAL_PROMPT_IDLE_MS,
   INTERNAL_PROMPT_TIMEOUT_MS,
   KNOWLEDGE_PROMPT_IDLE_MS,
@@ -1120,6 +1121,15 @@ export class ChatPanel implements vscode.Disposable {
   private disposed = false;
   /** /init 宿主侧索引生成的在途 promise（串行化时 await，测试亦用于观察）。 */
   private initIndexTask: Promise<void> | null = null;
+  /**
+   * `/init` 索引等待的「暂时跳过」通道。`initIndexSkipTimer` 到点后允许
+   * webview 显示按钮；`initIndexSkipResolver` 存在 == 当前确实在等待 /init
+   * 索引（点击跳过即刻兑现并置空，重复点击 / 索引完成后点击均为 no-op）。
+   * 兑现只放行主会话回合，不取消 `initIndexTask` —— 索引继续后台跑完。
+   */
+  private initIndexSkipTimer: ReturnType<typeof setTimeout> | null = null;
+  private initIndexSkipResolver: (() => void) | null = null;
+  private initIndexSkipped = false;
   /** Minimum gap (ms) between two init-index progress lines in the
    * conversation; the final batch always emits. Test hook via cast. */
   private initIndexProgressMinIntervalMs = 150;
@@ -2283,6 +2293,9 @@ export class ChatPanel implements vscode.Disposable {
     // re-running teardown against an already-destroyed panel.
     if (this.disposed) return;
     this.disposed = true;
+    // /init 索引的「暂时跳过」阈值定时器纯属内存态，会话关闭必须清掉。
+    this.clearInitIndexSkipTimer();
+    this.initIndexSkipResolver = null;
     // QQ 主会话渠道：等空闲的注入立刻放手。否则它会在宿主销毁后继续排空，
     // 往已销毁的 store 写一轮 prompt（服务侧看到 canceled 会自行收尾）。
     for (const controller of this.qqHost.qqInjectAborts.values()) controller.abort();
@@ -3448,6 +3461,9 @@ export class ChatPanel implements vscode.Disposable {
         break;
       case "exportToolOutput":
         await this.exportToolOutput(msg.blockId);
+        break;
+      case "initIndexSkip":
+        this.skipWaitingForInitIndex();
         break;
     }
   }
@@ -4661,7 +4677,19 @@ export class ChatPanel implements vscode.Disposable {
       return;
     }
 
-    const task = (async (): Promise<void> => {
+    // Reset the one-shot skip gate for this run. The webview learns the index
+    // is active immediately, and only gets the button once the threshold
+    // timer fires (clearable on completion / skip / dispose — no dangling
+    // timers or test leaks).
+    this.initIndexSkipped = false;
+    this.postInitIndexProgress({ active: true, canSkip: false, skipped: false });
+    this.initIndexSkipTimer = setTimeout(() => {
+      this.initIndexSkipTimer = null;
+      if (this.disposed || this.initIndexSkipped) return;
+      this.postInitIndexProgress({ active: true, canSkip: true, skipped: false });
+    }, INIT_INDEX_SKIP_BUTTON_DELAY_MS);
+
+    const runIndexTask = async (): Promise<void> => {
       this.serializingInitIndex = true;
       try {
         let model = this.store.getState().currentModelId ?? "";
@@ -4737,7 +4765,13 @@ export class ChatPanel implements vscode.Disposable {
         const moduleCount = result.files.filter(
           (rel) => rel.startsWith(".iflow/index/modules/"),
         ).length;
-        this.pushInitIndexStatus(vscode.l10n.t("项目索引完成，共 {0} 个模块", moduleCount));
+        // A skipped wait does NOT skip the index: it still ran to completion
+        // in the background, so tell the user plainly when it lands.
+        this.pushInitIndexStatus(
+          this.initIndexSkipped
+            ? vscode.l10n.t("索引已在后台完成，共 {0} 个模块", moduleCount)
+            : vscode.l10n.t("项目索引完成，共 {0} 个模块", moduleCount),
+        );
         this.log.info(
           vscode.l10n.t("项目索引生成完成：写入 {0} 个文件，token {1}{2}", result.written.length, result.tokens, result.degraded ? vscode.l10n.t("（已降级）") : ""),
         );
@@ -4746,8 +4780,12 @@ export class ChatPanel implements vscode.Disposable {
         }
       } finally {
         this.serializingInitIndex = false;
+        this.clearInitIndexSkipTimer();
+        this.postInitIndexProgress({ active: false, canSkip: false, skipped: this.initIndexSkipped });
+        if (this.initIndexTask === task) this.initIndexTask = null;
       }
-    })();
+    };
+    const task = runIndexTask();
 
     this.initIndexTask = task;
     // Errors are caught here (not rethrown): a failed index degrades but never
@@ -4759,14 +4797,60 @@ export class ChatPanel implements vscode.Disposable {
       this.store.sendToast("error", vscode.l10n.t("项目索引生成失败：{0}", detail));
       this.pushInitIndexStatus(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", detail));
     });
-    // 无超时：/init 必须等索引真正完成（成功或失败）才放行；不设任何上限，
-    // 也不存在“到时后降级放行”的路径。失败已在上面的 catch 中降级为 resolve。
+    // 无自动超时：默认一直等到索引真正完成（成功或失败）才放行，不存在
+    // “到时后降级放行”的路径。唯一的提前出口是用户显式点「暂时跳过」。
+    // Promise.race 只兑现一次 —— 跳过与索引完成同时发生也不会双重放行；
+    // 索引 promise 本身不取消，继续在后台跑完并走既有补注入路径。
+    let releaseWait!: () => void;
+    const skipped = new Promise<void>((resolve) => { releaseWait = resolve; });
+    this.initIndexSkipResolver = releaseWait;
     try {
-      await settled;
+      await Promise.race([settled, skipped]);
     } finally {
-      this.serializingInitIndex = false;
-      if (this.initIndexTask === task) this.initIndexTask = null;
+      // 无论是完成还是跳过赢下竞速，这个等待都只放行一次。定时器最多活到
+      // 索引任务结束（跳过时任务还在跑，由它自己的 finally 再清一次）。
+      this.clearInitIndexSkipTimer();
+      this.initIndexSkipResolver = null;
     }
+  }
+
+  /**
+   * `/init` 索引进度/跳过按钮的宿主出口。`initIndexProgress` 只承载显隐状态，
+   * 所有给人看的文案仍走常规的 muted 状态行，避免与 i18n 生成线耦合。
+   */
+  private postInitIndexProgress(state: { active: boolean; canSkip: boolean; skipped: boolean }): void {
+    if (this.disposed) return;
+    this.postToWebview({ type: "initIndexProgress", ...state });
+  }
+
+  /** 可清理的 30s 阈值定时器：完成 / 跳过 / 会话关闭都会清掉，杜绝悬挂计时器。 */
+  private clearInitIndexSkipTimer(): void {
+    if (this.initIndexSkipTimer === null) return;
+    clearTimeout(this.initIndexSkipTimer);
+    this.initIndexSkipTimer = null;
+  }
+
+  /**
+   * Webview 「暂时跳过」：立刻放行被 /init 索引挡住的主会话回合，但索引
+   * promise 本身不取消 —— 它继续跑完、完成状态行照常推送，受 super 锁门控
+   * 的托管块补注入走既有 `pendingIndexInjectionRoot` / `flushPendingIndexInjections`
+   * 路径（幂等、 quiet point 才写）。
+   *
+   * 只有 `initIndexSkipResolver` 非空（当前确实在等这一轮 /init 索引）才生效；
+   * 它随即被置空，重复点击 / 索引已完成后点击都是 no-op，不会双重放行。
+   */
+  private skipWaitingForInitIndex(): void {
+    const resolver = this.initIndexSkipResolver;
+    if (!resolver || this.disposed || this.initIndexSkipped) return;
+    this.initIndexSkipped = true;
+    this.initIndexSkipResolver = null;
+    // 放行后主会话可能开始写 AGENTS.md 并派子会话；不能再享受「串行窗口内
+    // 绕过 super 锁直接注入」的待遇，后续注入必须走 deferred → pending 路径。
+    this.serializingInitIndex = false;
+    this.clearInitIndexSkipTimer();
+    this.postInitIndexProgress({ active: true, canSkip: false, skipped: true });
+    this.pushInitIndexStatus(vscode.l10n.t("已跳过等待，索引将在后台继续完成"));
+    resolver();
   }
 
   /** Append a muted host status line to the conversation flow. Observability
