@@ -82,7 +82,6 @@ type PanelInternals = {
   panelVisible: boolean;
   historySyncBusy: boolean;
   services: { workspaceRoot?: string };
-  initIndexProgressMinIntervalMs: number;
   initIndexTask: Promise<void> | null;
   initIndexRunId: number;
   initIndexSkipped: boolean;
@@ -134,11 +133,13 @@ type FakeBatch = {
   message: string;
 };
 
-/** Make the mocked index service emit N fast batches via deps.onBatch. */
-function emittingIndex(batches: number, total: number): void {
+/** Make the mocked index service emit N fast batches via deps.onBatch.
+ * `order` can be an arbitrary completion order to simulate concurrency. */
+function emittingIndex(batches: number, total: number, order?: number[]): void {
+  const seq = order ?? Array.from({ length: batches }, (_, i) => i + 1);
   initIndexMock.runIndexGeneration.mockImplementationOnce(
     async ({ deps }: { deps: { onBatch?: (p: FakeBatch) => void } }) => {
-      for (let i = 1; i <= batches; i++) {
+      for (const i of seq) {
         deps.onBatch?.({
           index: i, total, files: [`f${i}.ts`], status: "ok", durationMs: 1,
           message: `batch ${i}`,
@@ -619,32 +620,41 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
               expect(order).toEqual(["index:start", "prompt:/init"]);
               expect(p.initIndexTask).toBeNull();        });
       
-        it("㉑ onBatch 每批产生进度状态行，收尾消息含模块数", async () => {
-          p.initIndexProgressMinIntervalMs = 0; // 关掉时间节流，逐批断言
+        it("㉑ 每批只推进单调 completed，不再往对话流刷逐批文本行，收尾消息含模块数", async () => {
           emittingIndex(3, 3);
-      
+
           await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
           await flush();
-      
+
+          const progress = posted.filter((m) => m.type === "initIndexProgress" && m.status === "running");
+          expect(progress.map((m) => m.completed)).toEqual([0, 1, 2, 3]);
+          expect(progress.map((m) => m.total)).toEqual([0, 3, 3, 3]);
           const notes = systemNotes(p);
           expect(notes[0]).toBe("正在生成项目索引…");
-          for (let i = 1; i <= 3; i++) {
-            expect(notes.some((t) => t.includes(`batch ${i}`) && t.includes(`${i}/3`))).toBe(true);
-          }
+          expect(notes.some((t) => t.includes("batch "))).toBe(false);
+          expect(notes.some((t) => t.includes("项目索引进度"))).toBe(false);
           expect(notes.some((t) => t.includes("项目索引完成") && t.includes("2 个模块"))).toBe(true);
         });
-      
-        it("㉒ 快速批次被节流：仅首/末批进对话流，收尾仍到达", async () => {
-          p.initIndexProgressMinIntervalMs = 3_600_000; // 1 小时 → 只有首/末批放行
-          emittingIndex(4, 4);
-      
+
+        it("㉒ 乱序完成（3→1→2→5→4）：completed 单调递增不倒退，总数固定，UI 不刷屏", async () => {
+          emittingIndex(5, 5, [3, 1, 2, 5, 4]);
+
           await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
           await flush();
-      
-          const progress = systemNotes(p).filter((t) => t.includes("batch "));
-          expect(progress).toHaveLength(2);
-          expect(progress[0]).toContain("batch 1");
-          expect(progress[1]).toContain("batch 4");
+
+          const progress = posted.filter(
+            (m) => m.type === "initIndexProgress" && m.status === "running" && Number(m.completed) > 0,
+          );
+          // 上报已完成数量而非刚完成批次的序号；乱序完成也必须 1,2,3,4,5。
+          expect(progress.map((m) => m.completed)).toEqual([1, 2, 3, 4, 5]);
+          expect(progress.every((m) => m.total === 5)).toBe(true);
+          expect(progress.at(-1)?.active).toBe(true);
+          // 结束时补一条 success 终态，completed 停在总数上。
+          const done = posted.filter((m) => m.type === "initIndexProgress" && m.status === "success");
+          expect(done).toHaveLength(1);
+          expect(done[0]!.completed).toBe(5);
+          expect(done[0]!.active).toBe(false);
+          expect(systemNotes(p).some((t) => t.includes("batch ") || t.includes("项目索引进度"))).toBe(false);
           expect(systemNotes(p).some((t) => t.includes("项目索引完成"))).toBe(true);
         });
       
@@ -711,6 +721,10 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
           expect(systemNotes(p).some((t) => t.includes("index boom"))).toBe(true);
           expect(toasts.some((t) => t.level === "error" && t.message.includes("index boom"))).toBe(true);
+          const failedProgress = posted.filter((m) => m.type === "initIndexProgress" && m.status === "failed");
+          expect(failedProgress).toHaveLength(1);
+          expect(failedProgress[0]!.active).toBe(true);
+          expect(failedProgress[0]!.canSkip).toBe(false);
         });
 
         // ── 索引进度「暂时跳过」按钮：30s 阈值 / 手动放行 / 后台继续跑完 ──
@@ -727,7 +741,8 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
           expect(calls).toHaveLength(0);
           expect(posted.filter((m) => m.type === "initIndexProgress")).toEqual([
-            { type: "initIndexProgress", active: true, canSkip: false, skipped: false },
+            { type: "initIndexProgress", active: true, canSkip: false, skipped: false,
+              completed: 0, total: 0, status: "running" },
           ]);
 
           await vi.advanceTimersByTimeAsync(29_999);
@@ -736,6 +751,7 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           await vi.advanceTimersByTimeAsync(1);
           expect(posted.filter((m) => m.type === "initIndexProgress")).toContainEqual({
             type: "initIndexProgress", active: true, canSkip: true, skipped: false,
+            completed: 0, total: 0, status: "running",
           });
 
           // 收尾：让索引完成，避免悬挂 promise / 定时器。
@@ -743,6 +759,7 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           await vi.advanceTimersByTimeAsync(0);
           expect(posted.filter((m) => m.type === "initIndexProgress")).toContainEqual({
             type: "initIndexProgress", active: false, canSkip: false, skipped: false,
+            completed: 0, total: 0, status: "success",
           });
           expect(p.initIndexTask).toBeNull();
         });
@@ -769,6 +786,7 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           expect(p.initIndexTask).not.toBeNull();
           expect(posted.filter((m) => m.type === "initIndexProgress")).toContainEqual({
             type: "initIndexProgress", active: true, canSkip: false, skipped: true,
+            completed: 0, total: 0, status: "running",
           });
           expect(systemNotes(p)).toContain("已跳过等待，索引将在后台继续完成");
 
@@ -975,6 +993,7 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           expect(p.initIndexSkipTimer).not.toBeNull();
           expect(posted.filter((m) => m.type === "initIndexProgress").at(-1)).toEqual({
             type: "initIndexProgress", active: true, canSkip: false, skipped: false,
+            completed: 0, total: 0, status: "running",
           });
 
           // A 轮后台完成不得影响 B 轮状态。

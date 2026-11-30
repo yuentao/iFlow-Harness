@@ -1033,6 +1033,16 @@ type PromptTurnOptions = {
   imageCaptions?: string[];
 };
 
+/** `/init` 进度快照：postInitIndexProgress 以 patch 合并，4 个推送点无需各拼全字段。 */
+type InitIndexProgressState = {
+  active: boolean;
+  canSkip: boolean;
+  skipped: boolean;
+  completed: number;
+  total: number;
+  status: "running" | "success" | "failed";
+};
+
 export class ChatPanel implements vscode.Disposable {
   public static readonly viewId = "iflow.chatPanel";
 
@@ -1137,9 +1147,11 @@ export class ChatPanel implements vscode.Disposable {
   private initIndexSkipTimer: ReturnType<typeof setTimeout> | null = null;
   private initIndexSkipResolver: (() => void) | null = null;
   private initIndexSkipped = false;
-  /** Minimum gap (ms) between two init-index progress lines in the
-   * conversation; the final batch always emits. Test hook via cast. */
-  private initIndexProgressMinIntervalMs = 150;
+  /** `/init` 当前进度快照；`postInitIndexProgress` 做 patch 合并后整条推送。 */
+  private initIndexProgressState: InitIndexProgressState = {
+    active: false, canSkip: false, skipped: false,
+    completed: 0, total: 0, status: "running",
+  };
   /** True only while the serialized init-index generation runs; inside this
    * window the super lock is ignored for injection (idempotent block write)
    * so the pointer lands before the main session delegates any child. */
@@ -4699,13 +4711,15 @@ export class ChatPanel implements vscode.Disposable {
     // timer fires (clearable on completion / skip / dispose — no dangling
     // timers or test leaks).
     this.initIndexSkipped = false;
-    this.postInitIndexProgress({ active: true, canSkip: false, skipped: false });
+    this.postInitIndexProgress({
+      active: true, canSkip: false, skipped: false, completed: 0, total: 0, status: "running",
+    });
     this.initIndexSkipTimer = setTimeout(() => {
       // 失配（已被新一轮取代 / 已销毁）的旧定时器一律 no-op，且不得把当前轮
       // 正在计时的定时器引用置空。
       if (runId !== this.initIndexRunId || this.disposed || this.initIndexSkipped) return;
       this.initIndexSkipTimer = null;
-      this.postInitIndexProgress({ active: true, canSkip: true, skipped: false });
+      this.postInitIndexProgress({ canSkip: true });
     }, INIT_INDEX_SKIP_BUTTON_DELAY_MS);
 
     const runIndexTask = async (): Promise<void> => {
@@ -4734,7 +4748,6 @@ export class ChatPanel implements vscode.Disposable {
         const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
         // 立即给出可感知状态：await 期间用户能看到索引正在跑。
         this.pushInitIndexStatus(vscode.l10n.t("正在生成项目索引…"));
-        let lastProgressAt = 0;
         const result = await runIndexGeneration({
           workspaceRoot,
           mode: "full",
@@ -4754,19 +4767,17 @@ export class ChatPanel implements vscode.Disposable {
             canInjectPointer: () => this.serializingInitIndex
               ? true
               : !(this.superHost.hasSuperWork() || this.superMergeRunning),
-            // onBatch is already called at most once per original batch (the
-            // service dedups originals). Add a minimum-interval throttle so a
-            // burst of fast batches cannot flood the conversation; the final
-            // batch always emits so progress visibly terminates.
+            // onBatch 每个原始批次最多回调一次（服务层已去重）。批次并发完成，
+            // progress.index 是「刚完成批次的序号」而非已完成数量，会造成 3→1→2
+            // 的乱序；这里用本地计数器累加，保证 completed 单调递增且终值等于
+            // progress.total。逐批明细只写日志，不再往对话流刷文本行。
             onBatch: (progress) => {
-              // 旧轮的进度批次不再推入会话流，避免干扰新一轮的进度展示。
+              // 旧轮的进度批次不得覆盖新一代的进度快照。
               if (runId !== this.initIndexRunId) return;
-              const now = Date.now();
-              const isLast = progress.index >= progress.total;
-              if (!isLast && now - lastProgressAt < this.initIndexProgressMinIntervalMs) return;
-              lastProgressAt = now;
-              this.pushInitIndexStatus(
-                vscode.l10n.t("项目索引进度 {0}/{1}：{2}", progress.index, progress.total, progress.message),
+              const completed = this.initIndexProgressState.completed + 1;
+              this.postInitIndexProgress({ completed, total: progress.total });
+              this.log.info(
+                vscode.l10n.t("项目索引进度 {0}/{1}：{2}", completed, progress.total, progress.message),
               );
             },
           },
@@ -4809,7 +4820,7 @@ export class ChatPanel implements vscode.Disposable {
         if (runId === this.initIndexRunId) {
           this.serializingInitIndex = false;
           this.clearInitIndexSkipTimer();
-          this.postInitIndexProgress({ active: false, canSkip: false, skipped: this.initIndexSkipped });
+          this.postInitIndexProgress({ active: false, canSkip: false, status: "success" });
         }
         if (this.initIndexTask === task) this.initIndexTask = null;
       }
@@ -4825,6 +4836,11 @@ export class ChatPanel implements vscode.Disposable {
       this.log.warn(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", detail));
       this.store.sendToast("error", vscode.l10n.t("项目索引生成失败：{0}", detail));
       this.pushInitIndexStatus(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", detail));
+      // finally 已把本轮标成 success；失败时改推 failed 终态，让 webview 的
+      // 进度条显示失败态而非直接收起。旧轮失败不得覆盖新一代的进度快照。
+      if (runId === this.initIndexRunId) {
+        this.postInitIndexProgress({ active: true, canSkip: false, status: "failed" });
+      }
     });
     // 无自动超时：默认一直等到索引真正完成（成功或失败）才放行，不存在
     // “到时后降级放行”的路径。唯一的提前出口是用户显式点「暂时跳过」。
@@ -4847,12 +4863,14 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
-   * `/init` 索引进度/跳过按钮的宿主出口。`initIndexProgress` 只承载显隐状态，
-   * 所有给人看的文案仍走常规的 muted 状态行，避免与 i18n 生成线耦合。
+   * `/init` 索引进度/跳过按钮的宿主出口。以 patch 合并当前快照后整条推送，
+   * 保证五个推送点（开始 / 每批完成 / 阈值 / 跳过 / 结束）不会互相抹掉字段；
+   * `completed` 只在 onBatch 里 +1，天然单调递增。
    */
-  private postInitIndexProgress(state: { active: boolean; canSkip: boolean; skipped: boolean }): void {
+  private postInitIndexProgress(patch: Partial<InitIndexProgressState>): void {
     if (this.disposed) return;
-    this.postToWebview({ type: "initIndexProgress", ...state });
+    this.initIndexProgressState = { ...this.initIndexProgressState, ...patch };
+    this.postToWebview({ type: "initIndexProgress", ...this.initIndexProgressState });
   }
 
   /** 可清理的 30s 阈值定时器：完成 / 跳过 / 会话关闭都会清掉，杜绝悬挂计时器。 */
@@ -4880,7 +4898,7 @@ export class ChatPanel implements vscode.Disposable {
     // 绕过 super 锁直接注入」的待遇，后续注入必须走 deferred → pending 路径。
     this.serializingInitIndex = false;
     this.clearInitIndexSkipTimer();
-    this.postInitIndexProgress({ active: true, canSkip: false, skipped: true });
+    this.postInitIndexProgress({ canSkip: false, skipped: true });
     this.pushInitIndexStatus(vscode.l10n.t("已跳过等待，索引将在后台继续完成"));
     resolver();
   }
