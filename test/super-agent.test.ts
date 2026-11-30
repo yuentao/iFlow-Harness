@@ -1072,6 +1072,22 @@ describe("super agent · 汇报", () => {
     expect(text).not.toContain("give the user one complete report");
   });
 
+  it("还有超流体在跑时不再照常催派 follow-up：仅用户明确要求时才再派，否则汇报并停下", () => {
+    const text = buildSuperReportPrompt(
+      [{ session: session({ status: "completed" }), report: { state: "ready", summary: "改完了", at: 1 } }],
+      { pendingCount: 2 },
+    );
+    // 不再无条件 "as usual" 催派 review/follow-up（/init 滚雪球的放大器）。
+    expect(text).not.toContain("as usual");
+    expect(text).not.toContain("dispatch review / follow-up work to child sessions");
+    // 只有用户明确要求时才再派；否则汇报本批结果并停下，不派新任务。
+    expect(text).toContain(
+      "only dispatch further review / follow-up work to child sessions when the user explicitly asked for it",
+    );
+    expect(text).toContain("otherwise report this batch's results to the user and stop");
+    expect(text).toContain("do not dispatch anything new");
+  });
+
   it("缺省 pendingCount 等同于 0（没有超流体在跑）", () => {
     const text = buildSuperReportPrompt([
       { session: session({ status: "completed" }), report: { state: "ready", summary: "改完了", at: 1 } },
