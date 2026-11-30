@@ -26,7 +26,9 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 `root.md` holds only pointers to module cards. Module cards hold pointers to symbols and deps. Detail files carry the facts. Top-level summaries are aggregated from the lower layer — never re-read source to invent a summary that the layer below does not support. Each fact lives in one place; everything else points to it.
 
 ## What you emit
-Exactly one JSON object, no code fence, with these keys:
+Exactly one JSON object and NOTHING else. Output the raw JSON object directly — do **not** wrap it in a Markdown code fence (no ```), do not prefix it with commentary, reasoning, a greeting or a summary, and do not append any explanation, note or text after the closing `}`. The very first character of your reply MUST be `{` and the very last MUST be `}`.
+
+JSON syntax MUST be strict and valid: use double quotes for every key and string value (never single quotes), never leave a trailing comma before `}` or `]`, escape quotes and newlines inside string values, and make sure every string, array and object you open is closed before you finish. Emit the COMPLETE object — do not stop mid-string or truncate the reply. An unclosed or truncated reply makes the host discard the whole batch.
 
 {
   "root": "<full markdown body for root.md>",

@@ -16,6 +16,8 @@ import {
   ENRICH_BATCH_MAX_FILES,
   ENRICH_BATCH_MAX_OUTPUT_TOKENS,
   ENRICH_FILE_OUTLINE_CHARS,
+  ENRICH_DEFAULT_CONCURRENCY,
+  ENRICH_MAX_CONCURRENCY,
   INDEX_RETRY_MAX_DEPTH,
   ENRICHMENT_TIME_BUDGET_MS,
   filterIndexFiles,
@@ -1512,7 +1514,7 @@ describe("init-index service: arbitrary-size batching", () => {
         return { text: batchEnvelope(prompt), reason: "complete" };
       },
     });
-    const result = await runBatched(s, { enrichConcurrency: 1 });
+    const result = await runBatched(s, { enrichConcurrency: 1, enrichBatchFiles: 8 });
 
     expect(result.batches).toBe(4);
     expect(result.failedBatches).toBe(1);
@@ -1550,7 +1552,7 @@ describe("init-index service: arbitrary-size batching", () => {
         return { text: batchEnvelope(prompt), reason: "complete" };
       },
     });
-    const result = await runBatched(s, { enrichConcurrency: 1 });
+    const result = await runBatched(s, { enrichConcurrency: 1, enrichBatchFiles: 8 });
 
     // Previously a single out-of-batch path failed the whole batch. With
     // per-card tolerance only that card is dropped: the batch succeeds and
@@ -1623,6 +1625,7 @@ describe("init-index service: arbitrary-size batching", () => {
     });
     const result = await runBatched(s, {
       enrichConcurrency: 1,
+      enrichBatchFiles: 8,
       enrichmentTokenBudget: 1,
     });
 
@@ -1854,11 +1857,10 @@ describe("init-index service: arbitrary-size batching", () => {
           memory: { "AGENTS.md": "# 记忆\n" },
           complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
         });
-        const result = await runBatched(s, { enrichConcurrency: 1, enrichmentTokenBudget: 1 });
-    
-        expect(result.failedBatches).toBe(6);
-        expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(true);
-        expect(result.batchOutputTokens).toBe(0);
+            const result = await runBatched(s, { enrichConcurrency: 1, enrichBatchFiles: 8, enrichmentTokenBudget: 1 });
+        
+            expect(result.failedBatches).toBe(6);
+            expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(true);        expect(result.batchOutputTokens).toBe(0);
         expect(result.enrichmentStopReason).toBe("enrichmentTokenBudgetExceeded");
       });
     });
@@ -2044,7 +2046,36 @@ describe("init-index service: bounded split-retry", () => {
     expect(result.splitBatches).toBe(0);
   });
 
-  it("does NOT retry a parse error and reports the batch as failed", async () => {
+  it("degrades a whole-batch JSON failure per-card and keeps every card that parses", async () => {
+    const files = manyFiles(4); // all four fit in one batch
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        // Whole batch returns broken JSON; each 1-file retry returns a valid card.
+        if (attempt === 1) return { text: "not-json", reason: "complete" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(5); // 1 whole batch + 4 per-card retries
+    expect(result.batchRetries).toBe(0); // per-card degradation is NOT split-retry
+    expect(result.splitBatches).toBe(0);
+    expect(result.successfulBatches).toBe(1);
+    expect(result.failedBatches).toBe(0);
+    expect(result.degraded).toBe(false);
+    expect(result.staticRetainedFiles).toEqual([]);
+    for (const rel of Object.keys(files)) {
+      const id = makeModuleId(rel);
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${id}.md`))).toContain(`LLM summary for ${id}`);
+    }
+  });
+
+  it("keeps every file static when even per-card JSON retries fail", async () => {
     const s = scene({
       files: manyFiles(4),
       memory: { "AGENTS.md": "# 记忆\n" },
@@ -2052,13 +2083,42 @@ describe("init-index service: bounded split-retry", () => {
     });
     const result = await runBatched(s, { enrichConcurrency: 1 });
 
-    expect(result.calls).toBe(1);
+    expect(result.calls).toBe(5); // 1 whole batch + 4 failed per-card retries
     expect(result.batchRetries).toBe(0);
     expect(result.splitBatches).toBe(0);
     expect(result.failedBatches).toBe(1);
     expect(result.degraded).toBe(true);
     expect(result.errors.join("\n")).toContain("不符合索引契约");
     expect(result.staticRetainedFiles.length).toBe(4);
+  });
+
+  it("salvages a fenced, mid-stream truncated envelope instead of losing the batch", async () => {
+    const files = manyFiles(4);
+    const ids = Object.keys(files).map(makeModuleId).sort();
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        // A fence + prose preamble + a reply cut off mid-string: this used to
+        // be a single `invalid-json` that voided all four cards.
+        const full = JSON.stringify({
+          upsertCards: ids.map((id) => ({ path: `modules/${id}.md`, content: frasCard(id) })),
+          removePaths: [],
+        });
+        const cut = full.slice(0, Math.floor(full.length * 0.55));
+        return { text: "```json\nHere you go:\n" + cut, reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.batches).toBe(1);
+    expect(result.failedBatches).toBe(0); // no whole-batch invalid-json loss
+    // The last partially-streamed card falls back to static (degraded), but
+    // the batch succeeds and every surviving card is kept — never discarded.
+    expect(result.jsonRepairedBatches).toBeGreaterThan(0);
+    const first = s.fs.get(abs(`${INDEX_DIR}/modules/${ids[0]}.md`)) ?? "";
+    expect(first).toContain("LLM summary");
+    expect(result.staticRetainedFiles).not.toContain(ids[0]!);
   });
 
   it("never retries an empty-content batch: static cards, incomplete, plain-language reason", async () => {
@@ -2161,14 +2221,18 @@ describe("init-index service: bounded split-retry", () => {
 // ---------------------------------------------------------------------------
 
 describe("init-index service: enrichment defaults and time budget", () => {
-  it("uses 8-file batches and a 3-level retry depth by default", async () => {
-    expect(ENRICH_BATCH_MAX_FILES).toBe(8);
+  it("uses 16-file batches, 6 in-flight requests and a 3-level retry depth by default", async () => {
+    expect(ENRICH_BATCH_MAX_FILES).toBe(16);
+    expect(ENRICH_BATCH_MAX_CHARS).toBe(48_000);
+    expect(ENRICH_DEFAULT_CONCURRENCY).toBe(6);
+    expect(ENRICH_MAX_CONCURRENCY).toBe(8);
     expect(INDEX_RETRY_MAX_DEPTH).toBe(3);
     expect(ENRICHMENT_TIME_BUDGET_MS).toBe(600_000);
 
     const files = manyFiles(20);
     const docs = Object.entries(files).map(([rel, text]) => ({ rel, text }));
-    expect(partitionEnrichmentBatches(docs).map((batch) => batch.files.length)).toEqual([8, 8, 4]);
+    // 20 files now partition into 16 + 4 (was 8 + 8 + 4).
+    expect(partitionEnrichmentBatches(docs).map((batch) => batch.files.length)).toEqual([16, 4]);
 
     const s = scene({
       files,
@@ -2177,11 +2241,15 @@ describe("init-index service: enrichment defaults and time budget", () => {
     });
     const result = await runBatched(s, { enrichConcurrency: 1 });
 
-    expect(result.batches).toBe(3);
-    expect(result.calls).toBe(3);
+    expect(result.batches).toBe(2);
+    expect(result.calls).toBe(2);
+    // Total card count is unchanged despite the larger batch size.
+    for (const rel of Object.keys(files)) {
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("LLM summary");
+    }
     expect(result.batchRetries).toBe(0);
     expect(result.splitBatches).toBe(0);
-    expect(result.enrichBatchFiles).toBe(8);
+    expect(result.enrichBatchFiles).toBe(16);
     expect(result.enrichRetryMaxDepth).toBe(3);
     expect(result.enrichmentTimeBudgetMs).toBe(600_000);
     expect(result.enrichmentStopReason).toBeNull();
@@ -2229,6 +2297,7 @@ describe("init-index service: enrichment defaults and time budget", () => {
     });
     const result = await runBatched(s, {
       enrichConcurrency: 1,
+      enrichBatchFiles: 8,
       enrichmentTimeBudgetMs: 100_000,
     });
 
