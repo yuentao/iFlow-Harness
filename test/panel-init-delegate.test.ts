@@ -84,6 +84,11 @@ type PanelInternals = {
   services: { workspaceRoot?: string };
   initIndexProgressMinIntervalMs: number;
   initIndexTask: Promise<void> | null;
+  initIndexRunId: number;
+  initIndexSkipped: boolean;
+  initIndexSkipTimer: ReturnType<typeof setTimeout> | null;
+  initIndexSkipResolver: (() => void) | null;
+  serializingInitIndex: boolean;
   postToWebview: (msg: { type: string; [k: string]: unknown }) => void;
   ensureClient: () => Promise<unknown>;
   ensureSuperAgentForDispatch: () => Promise<unknown>;
@@ -879,6 +884,211 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
           await flush();
           expect(p.pendingIndexInjectionRoot).toBe(here);
           expect(initIndexMock.applyIndexPointers).not.toHaveBeenCalled();
+        });
+
+        // ── 多轮 /init 重入：代际标识隔离旧任务的清理动作 ──
+        it("㉚ A 轮在跑时发第二轮 /init：A 轮 finally 不清 B 轮定时器/状态，B 轮 30s 后按钮仍出现（fake timers）", async () => {
+          vi.useFakeTimers();
+          let releaseA!: (value: typeof INDEX_RESULT) => void;
+          let releaseB!: (value: typeof INDEX_RESULT) => void;
+          initIndexMock.runIndexGeneration
+            .mockImplementationOnce(() => new Promise((resolve) => { releaseA = resolve as typeof releaseA; }))
+            .mockImplementationOnce(() => new Promise((resolve) => { releaseB = resolve as typeof releaseB; }));
+
+          const sendingA = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+          expect(p.initIndexRunId).toBe(1);
+          expect(p.serializingInitIndex).toBe(true);
+          expect(p.initIndexSkipTimer).not.toBeNull();
+
+          // A 轮计时到 10s 时发第二轮 /init：B 轮应先清掉 A 的旧定时器再重新计时。
+          await vi.advanceTimersByTimeAsync(10_000);
+          const sendingB = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(2);
+          expect(p.initIndexRunId).toBe(2);
+          expect(p.initIndexSkipped).toBe(false);
+          expect(p.serializingInitIndex).toBe(true);
+          expect(p.initIndexSkipTimer).not.toBeNull();
+          // 旧定时器已被清掉：此时只有 B 轮的一个 30s 定时器在途。
+          expect(vi.getTimerCount()).toBe(1);
+          const timerAfterB = p.initIndexSkipTimer;
+
+          // A 轮先完成（此时 B 是当代）：A 的 finally 不得清掉 B 的定时器/串行
+          // 窗口/resolver，也不得推送 A 的过期完成行。
+          releaseA({ ...INDEX_RESULT, files: [".iflow/index/modules/a.md"] });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(p.initIndexSkipTimer).toBe(timerAfterB);
+          expect(vi.getTimerCount()).toBe(1);
+          expect(p.serializingInitIndex).toBe(true);
+          expect(p.initIndexSkipResolver).not.toBeNull();
+          expect(p.initIndexTask).not.toBeNull();
+          expect(systemNotes(p).some((t) => t.includes("1 个模块"))).toBe(false);
+
+          // B 轮自己的 30s 到点：按钮仍应出现（旧定时器没有留下幽灵触发）。
+          await vi.advanceTimersByTimeAsync(30_000);
+          expect(vi.getTimerCount()).toBe(0);
+          expect(posted.filter((m) => m.type === "initIndexProgress" && m.canSkip === true)).toHaveLength(1);
+
+          // 跳过只放行当前代（B）；A 早已在自身完成时放行。
+          await p.handleWebviewMessage({ type: "initIndexSkip" });
+          await sendingA;
+          await sendingB;
+          expect(calls).toHaveLength(2);
+          expect(p.initIndexSkipped).toBe(true);
+          expect(p.serializingInitIndex).toBe(false);
+
+          releaseB({ ...INDEX_RESULT, files: [".iflow/index/modules/b.md"] });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(p.initIndexTask).toBeNull();
+          expect(p.initIndexSkipTimer).toBeNull();
+          // 回合收尾可能留下非索引层的常规定时器；索引层不得再出现幽灵按钮。
+          await vi.advanceTimersByTimeAsync(60_000);
+          expect(posted.filter((m) => m.type === "initIndexProgress" && m.canSkip === true)).toHaveLength(1);
+        });
+
+        it("㉛ A 轮被跳过后重发 /init：B 轮重置 skipped 并重新计时，30s 后跳过按钮复现（fake timers）", async () => {
+          vi.useFakeTimers();
+          let releaseA!: (value: typeof INDEX_RESULT) => void;
+          let releaseB!: (value: typeof INDEX_RESULT) => void;
+          initIndexMock.runIndexGeneration
+            .mockImplementationOnce(() => new Promise((resolve) => { releaseA = resolve as typeof releaseA; }))
+            .mockImplementationOnce(() => new Promise((resolve) => { releaseB = resolve as typeof releaseB; }));
+
+          const sendingA = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await vi.advanceTimersByTimeAsync(0);
+
+          // A 被跳过并放行，索引仍在后台跑。
+          await p.handleWebviewMessage({ type: "initIndexSkip" });
+          await sendingA;
+          expect(p.initIndexSkipped).toBe(true);
+          expect(calls).toHaveLength(1);
+          expect(p.initIndexTask).not.toBeNull();
+
+          // 再发 /init：新一轮重置 skipped、重新起 30s 计时。
+          const sendingB = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(p.initIndexRunId).toBe(2);
+          expect(p.initIndexSkipped).toBe(false);
+          expect(p.serializingInitIndex).toBe(true);
+          expect(p.initIndexSkipTimer).not.toBeNull();
+          expect(posted.filter((m) => m.type === "initIndexProgress").at(-1)).toEqual({
+            type: "initIndexProgress", active: true, canSkip: false, skipped: false,
+          });
+
+          // A 轮后台完成不得影响 B 轮状态。
+          releaseA({ ...INDEX_RESULT, files: [".iflow/index/modules/a.md"] });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(p.initIndexSkipped).toBe(false);
+          expect(p.serializingInitIndex).toBe(true);
+          expect(p.initIndexSkipTimer).not.toBeNull();
+
+          // B 轮满 30s 后按钮重新出现。
+          await vi.advanceTimersByTimeAsync(29_999);
+          expect(posted.filter((m) => m.type === "initIndexProgress" && m.canSkip === true)).toHaveLength(0);
+          await vi.advanceTimersByTimeAsync(1);
+          expect(posted.filter((m) => m.type === "initIndexProgress" && m.canSkip === true)).toHaveLength(1);
+
+          await p.handleWebviewMessage({ type: "initIndexSkip" });
+          await sendingB;
+          expect(calls).toHaveLength(2);
+          releaseB({ ...INDEX_RESULT, files: [".iflow/index/modules/b.md"] });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(p.initIndexTask).toBeNull();
+          expect(vi.getTimerCount()).toBe(0);
+        });
+
+        it("㉜ A/B 两轮先后完成：两条完成行各自模块数正确，托管块注入幂等且唯一", async () => {
+          const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-reentry-"));
+          const agents = path.join(dir, "AGENTS.md");
+          fs.writeFileSync(agents, "# 项目记忆\n\n- keep me\n", "utf8");
+          try {
+            p.services.workspaceRoot = dir;
+            initIndexMock.createVscodeIndexFs.mockReturnValue(nodeIndexFs() as never);
+            const actual = await vi.importActual<typeof import("../src/memory/init-index.js")>(
+              "../src/memory/init-index.js",
+            );
+            initIndexMock.applyIndexPointers.mockImplementation(actual.applyIndexPointers);
+            vi.spyOn(
+              p as unknown as { discoverIndexMemoryFiles: (root: string) => Promise<string[]> },
+              "discoverIndexMemoryFiles",
+            ).mockResolvedValue([agents]);
+
+            // A 轮：2 个模块 + 需要延迟注入。
+            initIndexMock.runIndexGeneration.mockImplementationOnce(async () => ({
+              ...INDEX_RESULT,
+              files: [".iflow/index/root.md", ".iflow/index/modules/a1.md", ".iflow/index/modules/a2.md"],
+              skippedInjectionFiles: ["AGENTS.md"],
+            }));
+            await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+            await flush();
+
+            // B 轮：1 个模块 + 同样的延迟注入。
+            initIndexMock.runIndexGeneration.mockImplementationOnce(async () => ({
+              ...INDEX_RESULT,
+              files: [".iflow/index/root.md", ".iflow/index/modules/b1.md"],
+              skippedInjectionFiles: ["AGENTS.md"],
+            }));
+            await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+            await flush();
+
+            expect(p.initIndexRunId).toBe(2);
+            const completed = systemNotes(p).filter((t) => t.includes("项目索引完成"));
+            expect(completed).toHaveLength(2);
+            expect(completed[0]).toContain("2 个模块");
+            expect(completed[1]).toContain("1 个模块");
+            expect(p.initIndexTask).toBeNull();
+
+            // 两轮各自登记了同一个 root 的延迟注入；flush 两次仍只有一个托管块。
+            expect(p.pendingIndexInjectionRoot).toBe(dir);
+            const flushPending = () =>
+              (p as unknown as { flushPendingIndexInjections: () => Promise<void> })
+                .flushPendingIndexInjections();
+            await flushPending();
+            const once = fs.readFileSync(agents, "utf8");
+            expect(once).toContain("<!-- iflow-harness:init-index:start -->");
+            expect(once).toContain("- keep me");
+            p.pendingIndexInjectionRoot = dir;
+            await flushPending();
+            const again = fs.readFileSync(agents, "utf8");
+            expect(again).toBe(once);
+            expect(again.match(/<!-- iflow-harness:init-index:start -->/g)).toHaveLength(1);
+          } finally {
+            await rmTempDir(dir);
+          }
+        });
+
+        it("㉝ dispose 时多轮在跑：所有定时器清空、无悬挂、无跳过按钮幽灵复现（fake timers）", async () => {
+          vi.useFakeTimers();
+          let releaseA!: (value: typeof INDEX_RESULT) => void;
+          let releaseB!: (value: typeof INDEX_RESULT) => void;
+          initIndexMock.runIndexGeneration
+            .mockImplementationOnce(() => new Promise((resolve) => { releaseA = resolve as typeof releaseA; }))
+            .mockImplementationOnce(() => new Promise((resolve) => { releaseB = resolve as typeof releaseB; }));
+
+          const sendingA = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await vi.advanceTimersByTimeAsync(0);
+          const sendingB = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(p.initIndexRunId).toBe(2);
+          expect(p.initIndexSkipTimer).not.toBeNull();
+          expect(vi.getTimerCount()).toBeGreaterThanOrEqual(1);
+
+          await panel.dispose();
+          expect(p.initIndexSkipTimer).toBeNull();
+          expect(p.initIndexSkipResolver).toBeNull();
+          expect(vi.getTimerCount()).toBe(0);
+
+          // 再推进足够长时间，销毁后不应有任何 canSkip 状态复现。
+          await vi.advanceTimersByTimeAsync(60_000);
+          expect(posted.filter((m) => m.type === "initIndexProgress" && m.canSkip === true)).toHaveLength(0);
+
+          // 让在途索引 promise 收尾，避免悬挂。
+          releaseA({ ...INDEX_RESULT });
+          releaseB({ ...INDEX_RESULT });
+          await sendingA;
+          await sendingB;
         });
       });
       

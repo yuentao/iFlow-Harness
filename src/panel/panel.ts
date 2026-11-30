@@ -1122,6 +1122,13 @@ export class ChatPanel implements vscode.Disposable {
   /** /init 宿主侧索引生成的在途 promise（串行化时 await，测试亦用于观察）。 */
   private initIndexTask: Promise<void> | null = null;
   /**
+   * `/init` 索引代际标识：每次 `generateInitIndex` 真正启动一轮时 ++。旧轮的
+   * 定时器回调 / onBatch 进度 / 完成状态行 / finally 收尾都只在
+   * `runId === this.initIndexRunId` 时生效，避免 A 轮收尾清掉 B 轮的定时器、
+   * `initIndexSkipped`、`serializingInitIndex`、进度状态位与跳过 resolver。
+   */
+  private initIndexRunId = 0;
+  /**
    * `/init` 索引等待的「暂时跳过」通道。`initIndexSkipTimer` 到点后允许
    * webview 显示按钮；`initIndexSkipResolver` 存在 == 当前确实在等待 /init
    * 索引（点击跳过即刻兑现并置空，重复点击 / 索引完成后点击均为 no-op）。
@@ -2293,6 +2300,9 @@ export class ChatPanel implements vscode.Disposable {
     // re-running teardown against an already-destroyed panel.
     if (this.disposed) return;
     this.disposed = true;
+    // 索引代际自增：让所有在途轮的定时器回调 / onBatch / 完成行 / finally 收尾
+    // 都因代际失配成为 no-op，销毁后无论多少轮在跑都不会再写共享状态。
+    this.initIndexRunId++;
     // /init 索引的「暂时跳过」阈值定时器纯属内存态，会话关闭必须清掉。
     this.clearInitIndexSkipTimer();
     this.initIndexSkipResolver = null;
@@ -4677,6 +4687,13 @@ export class ChatPanel implements vscode.Disposable {
       return;
     }
 
+    // 代际标识：每次真正启动一轮 ++。之后所有共享状态的写入 / 清理都必须先
+    // 校验 runId === this.initIndexRunId，旧轮收尾才不会清掉新一轮的定时器、
+    // 跳过标志、串行窗口与进度状态位。
+    const runId = ++this.initIndexRunId;
+    // 新一轮先清掉上一轮遗留的阈值定时器：否则旧定时器会在新一轮启动后 30s
+    // 再次触发一次 canSkip，造成「暂时跳过」按钮幽灵复现。
+    this.clearInitIndexSkipTimer();
     // Reset the one-shot skip gate for this run. The webview learns the index
     // is active immediately, and only gets the button once the threshold
     // timer fires (clearable on completion / skip / dispose — no dangling
@@ -4684,13 +4701,15 @@ export class ChatPanel implements vscode.Disposable {
     this.initIndexSkipped = false;
     this.postInitIndexProgress({ active: true, canSkip: false, skipped: false });
     this.initIndexSkipTimer = setTimeout(() => {
+      // 失配（已被新一轮取代 / 已销毁）的旧定时器一律 no-op，且不得把当前轮
+      // 正在计时的定时器引用置空。
+      if (runId !== this.initIndexRunId || this.disposed || this.initIndexSkipped) return;
       this.initIndexSkipTimer = null;
-      if (this.disposed || this.initIndexSkipped) return;
       this.postInitIndexProgress({ active: true, canSkip: true, skipped: false });
     }, INIT_INDEX_SKIP_BUTTON_DELAY_MS);
 
     const runIndexTask = async (): Promise<void> => {
-      this.serializingInitIndex = true;
+      if (runId === this.initIndexRunId) this.serializingInitIndex = true;
       try {
         let model = this.store.getState().currentModelId ?? "";
         let complete: ReturnType<typeof createInternalCompletion> | null = null;
@@ -4740,6 +4759,8 @@ export class ChatPanel implements vscode.Disposable {
             // burst of fast batches cannot flood the conversation; the final
             // batch always emits so progress visibly terminates.
             onBatch: (progress) => {
+              // 旧轮的进度批次不再推入会话流，避免干扰新一轮的进度展示。
+              if (runId !== this.initIndexRunId) return;
               const now = Date.now();
               const isLast = progress.index >= progress.total;
               if (!isLast && now - lastProgressAt < this.initIndexProgressMinIntervalMs) return;
@@ -4766,12 +4787,16 @@ export class ChatPanel implements vscode.Disposable {
           (rel) => rel.startsWith(".iflow/index/modules/"),
         ).length;
         // A skipped wait does NOT skip the index: it still ran to completion
-        // in the background, so tell the user plainly when it lands.
-        this.pushInitIndexStatus(
-          this.initIndexSkipped
-            ? vscode.l10n.t("索引已在后台完成，共 {0} 个模块", moduleCount)
-            : vscode.l10n.t("项目索引完成，共 {0} 个模块", moduleCount),
-        );
+        // in the background, so tell the user plainly when it lands. Only the
+        // current generation owns the completion line — a stale run must not
+        // read the skip flag that the newer run has already reset.
+        if (runId === this.initIndexRunId) {
+          this.pushInitIndexStatus(
+            this.initIndexSkipped
+              ? vscode.l10n.t("索引已在后台完成，共 {0} 个模块", moduleCount)
+              : vscode.l10n.t("项目索引完成，共 {0} 个模块", moduleCount),
+          );
+        }
         this.log.info(
           vscode.l10n.t("项目索引生成完成：写入 {0} 个文件，token {1}{2}", result.written.length, result.tokens, result.degraded ? vscode.l10n.t("（已降级）") : ""),
         );
@@ -4779,9 +4804,13 @@ export class ChatPanel implements vscode.Disposable {
           this.log.info(`项目索引：${deferred} 个记忆文件因单写入方门控跳过，待工作区安静后补注入`);
         }
       } finally {
-        this.serializingInitIndex = false;
-        this.clearInitIndexSkipTimer();
-        this.postInitIndexProgress({ active: false, canSkip: false, skipped: this.initIndexSkipped });
+        // 只有当前代才做共享状态清理：旧轮收尾不得清掉新一轮刚起的定时器、
+        // 刚置位的串行窗口、刚重置的跳过标志或刚推送的 active 进度。
+        if (runId === this.initIndexRunId) {
+          this.serializingInitIndex = false;
+          this.clearInitIndexSkipTimer();
+          this.postInitIndexProgress({ active: false, canSkip: false, skipped: this.initIndexSkipped });
+        }
         if (this.initIndexTask === task) this.initIndexTask = null;
       }
     };
@@ -4809,8 +4838,11 @@ export class ChatPanel implements vscode.Disposable {
     } finally {
       // 无论是完成还是跳过赢下竞速，这个等待都只放行一次。定时器最多活到
       // 索引任务结束（跳过时任务还在跑，由它自己的 finally 再清一次）。
-      this.clearInitIndexSkipTimer();
-      this.initIndexSkipResolver = null;
+      // 只有当前代才清理：旧轮的收尾不得清掉新一轮刚装好的 resolver / 定时器。
+      if (runId === this.initIndexRunId) {
+        this.clearInitIndexSkipTimer();
+        this.initIndexSkipResolver = null;
+      }
     }
   }
 
