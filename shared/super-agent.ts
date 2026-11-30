@@ -4807,7 +4807,7 @@ export function buildSuperReportPrompt(
   // 后续完成的孩子会由宿主继续汇报。
   const pendingNote =
     promptPendingCount > 0
-      ? `${promptPendingCount} other child session(s) are still running; the host will keep reporting as they finish — process this batch first (only dispatch further review / follow-up work to child sessions when the user explicitly asked for it; otherwise report this batch's results to the user and stop — do not dispatch anything new), do not wait for them, and do not give the user a final complete report yet.`
+      ? `${promptPendingCount} other child session(s) are still running; the host will keep reporting as they finish — process this batch first (if the user's original request still has genuine unfinished work, keep dispatching the necessary follow-up child sessions yourself — do not ask the user and do not wait for the user to nudge you; do not spin up another round of review / summary child sessions just because this batch ended; if the original request is complete and there is no new work, report this batch's results to the user and stop), do not wait for them, and do not give the user a final complete report yet.`
       : null;
   // 全部是「被中断」时不能照常催它继续：那是用户主动停的（看板中断 / 面板
   // 关闭），自动把任务重跑一遍会像是没听话。
