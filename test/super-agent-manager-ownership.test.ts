@@ -417,6 +417,10 @@ describe("super agent · 归属与归档", () => {
 
     harness.manager.spawn({ title: "A 的活儿", task: "干活" });
     await until(() => harness.sessions[0]?.status === "completed");
+    // 终态子会话现在按归属主会话分区：切到 B 后 A 的已完成任务不再出现在
+    // 看板投影（harness.sessions）里。先在这里存下它 —— 本用例测的是
+    // reportPrompt 的 pendingCount，只需要一个归属 main-A 的会话对象。
+    const aDone = harness.sessions[0]!;
     owner = "main-A";
     harness.manager.spawn({ title: "A 的下一个", task: "干活" });
     await until(() => harness.sessions.filter((s) => s.mainSessionId === "main-A").length >= 2);
@@ -424,10 +428,8 @@ describe("super agent · 归属与归档", () => {
     harness.manager.spawn({ title: "B 的活儿", task: "干活" });
     await until(() => harness.sessions.some((s) => s.mainSessionId === "main-B"));
 
-    const aDone = harness.sessions.find((s) => s.mainSessionId === "main-A" && s.status === "completed");
-    expect(aDone).toBeDefined();
     const prompt = harness.manager.reportPrompt([
-      { session: aDone!, report: { state: "ready", summary: "干完了", at: Date.now() } },
+      { session: aDone, report: { state: "ready", summary: "干完了", at: Date.now() } },
     ]);
     // A 名下只有「A 的下一个」还在跑 → 1；B 的那个不算。
     expect(prompt).toContain("1 other child session(s) are still running");
@@ -505,6 +507,65 @@ describe("super agent · 归属与归档", () => {
 
     await harness.manager.cancel(harness.sessions[0]!.id);
   }, 30000);
+
+  // ── 会话隔离回归 ─────────────────────────────────────────────────────────
+  // 复现：A 派发 3 个 → 全部中断 → 新建会话 B。此前 list() 把 live 表里的
+  // 全部子会话（含 A 的已中断条目）无条件投影给任何主会话，B 的看板/徽标/
+  // 工作目录三处都带着 A 的残留；终态条目必须按归属主会话分区。
+  it("全部中断后切到新会话：B 看板为空（徽标 0），切回 A 三条已中断仍在", async () => {
+    const repo = makeRepo();
+    let owner: string | null = "main-A";
+    const harness = makeManager(repo, "hang", "merge", () => owner);
+    const a1 = harness.manager.spawn({ title: "A1", task: "干活" });
+    const a2 = harness.manager.spawn({ title: "A2", task: "干活" });
+    const a3 = harness.manager.spawn({ title: "A3", task: "干活" });
+    await until(() =>
+      [a1, a2, a3].every((s) => harness.manager.get(s.id)?.status === "running"),
+    );
+
+    // 宿主「全部中断」按当前主会话归属过滤（super-agent-host.ts cancelAll）。
+    const cancelled = await harness.manager.cancelAll("user", { mainSessionId: "main-A" });
+    expect(cancelled).toBe(3);
+    await until(() =>
+      [a1, a2, a3].every((s) => harness.manager.get(s.id)?.status === "cancelled"),
+    );
+
+    // 终态仍在 live 表里（禁止全局清空），A 自己的看板要有这 3 条。
+    const onA = harness.manager.list("main-A");
+    expect(onA).toHaveLength(3);
+    expect(onA.every((s) => s.status === "cancelled")).toBe(true);
+
+    // 切到全新会话 B：没有归属 B 的子会话 → 看板投影为空 → 徽标 = list.length = 0。
+    owner = "main-B";
+    expect(harness.manager.list("main-B")).toHaveLength(0);
+
+    // 切回 A：3 条已中断条目正确恢复（不是被清空，而是按归属重新可见）。
+    owner = "main-A";
+    const backOnA = harness.manager.list("main-A");
+    expect(backOnA).toHaveLength(3);
+    expect(backOnA.every((s) => s.status === "cancelled")).toBe(true);
+  }, 60000);
+
+  it("全部中断只停当前主会话的子会话，不误伤别的会话仍在跑的超流体", async () => {
+    const repo = makeRepo();
+    let owner: string | null = "main-A";
+    const harness = makeManager(repo, "hang", "merge", () => owner);
+    const a1 = harness.manager.spawn({ title: "A1", task: "干活" });
+    await until(() => harness.manager.get(a1.id)?.status === "running");
+
+    owner = "main-B";
+    const b1 = harness.manager.spawn({ title: "B1", task: "干活" });
+    await until(() => harness.manager.get(b1.id)?.status === "running");
+    owner = "main-A";
+
+    // A 的「全部中断」只应停 A 名下的 1 个，B 那个仍在跑。
+    const cancelled = await harness.manager.cancelAll("user", { mainSessionId: "main-A" });
+    expect(cancelled).toBe(1);
+    expect(harness.manager.get(a1.id)?.status).toBe("cancelled");
+    expect(harness.manager.get(b1.id)?.status).toBe("running");
+
+    await harness.manager.cancelAll("user", { mainSessionId: "main-B" });
+  }, 60000);
 
   it("历史超流体不能被重试（没有进程可以重启），但可以查到", () => {
     const repo = makeRepo();

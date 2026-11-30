@@ -4531,7 +4531,11 @@ export class SuperAgentHost {
         break;
       }
       case "cancelAll": {
-        const count = await manager.cancelAll("user");
+        // 与「停止生成」路径（panel.ts cancelLiveChildSessions）同口径：只中断
+        // 当前主会话名下的子会话，绝不把别的会话仍在跑的超流体一起停掉。
+        const count = await manager.cancelAll("user", {
+          mainSessionId: this.currentMainSessionId(),
+        });
         this.store.sendToast("info", vscode.l10n.t("已中断 {0} 个超流体", count));
         break;
       }
