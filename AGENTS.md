@@ -110,3 +110,9 @@ webview/（用户操作） → WebviewToHost 消息 → src/panel/panel.ts 路�
 - **提示词**：`prompts/*.md` 是面向模型的模板唯一落脚点，`prompts/index.ts` 是唯一读取者（`loadPrompt` / `renderPrompt` / `{{占位符}}`），`prompts/md.d.ts` 声明 `*.md` 模块；构建期由 esbuild 内联为文本，已安装的扩展不含可读提示词文件（`prompts/index.ts` 头部注释、`.vscodeignore`）。
 - **项目知识库**：工作区扫描生成 `.iflow/knowledge/index.md` + `manifest.json`，增量刷新只处理增删改；注入走文末托管块 `@.iflow/knowledge/index.md`（`README.md`「记忆与知识库」；本仓库自身也存在 `.iflow/knowledge/`）。
 - **安全边界**：`README.md`「安全与信任边界」明确——执行类工具运行在本机真实 shell，审批卡不是沙箱，超流体免确认同样不提供沙箱；扩展侧 `fs/read_text_file` / `fs/write_text_file` 回调做目录边界校验，但不替代操作系统隔离。API Key 只存 VS Code SecretStorage（`README.md`「模型与配置」）。
+
+## iFlow Added Memories
+- iFlow-Harness 仓库的主干分支是 `master`，不存在 `main` 分支；发布 PR 应合入 `master`。
+- iFlow-Harness 的发布链路约定：`ci.yml` 只在目标分支为 `release` 的 PR 上触发；版本需先合入 `master`，再合入 `release`，由 `release.yml` 打包 VSIX 并创建 GitHub Release。
+- iFlow-Harness 发版时需在 `CHANGELOG.md` 顶部新增 `## [x.y.z] - YYYY-MM-DD` 条目，并同步修改 `package.json` 与 `package-lock.json` 的版本号；`read-changelog.mjs` 可解析版本与发布说明。
+- iFlow-Harness 仓库中，合并或推送到 `release` 分支会同时触发 `Release` 与 `CI` 两个工作流；发布完成需确认两者都成功。

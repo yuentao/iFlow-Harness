@@ -1,0 +1,28 @@
+# Symbols
+- `assertAllWebviewTypesRouted` (const) — `true` or `never` compile-time guard; src/panel/panel-routes.ts
+- `WEBVIEW_ROUTES` (const) — exported route map; src/panel/panel-routes.ts
+- `WEBVIEW_ROUTE_TYPES` (const) — `WebviewToHost["type"][]`; src/panel/panel-routes.ts
+- `WebviewRouteCtx` (interface) — exported route context; src/panel/panel-routes.ts
+- `WebviewRouteHandler` (type) — exported route handler; src/panel/panel-routes.ts
+- `QQ_TASK_PROJECTION_LIMIT` (const) — `100`; src/panel/qq-host.ts
+- `buildClearedQrMessage` (function) — `(now: number): QrLoginMessage`; src/panel/qqbot-host.ts
+- `buildConfirmedQrMessage` (function) — `(): QrLoginMessage`; src/panel/qqbot-host.ts
+- `ManagedStatusMessage` (type) — `Extract<HostToWebview, { type: "qqManagedStatus" }>`; src/panel/qqbot-host.ts
+- `QQBOT_APP_ID_SECRET_KEY` (const) — `"iflow.qq.app-id"`; src/panel/qqbot-host.ts
+- `QrLoginMessage` (type) — `Extract<HostToWebview, { type: "qqLoginQr" }>`; src/panel/qqbot-host.ts
+- `toManagedStatusMessage` (function) — signature truncated in outline; src/panel/qqbot-host.ts
+- `PersistedTranscript` (interface) — exported persisted transcript; src/panel/session-persistence.ts
+- `SessionPersistenceDeps` (interface) — exported persistence deps; src/panel/session-persistence.ts
+- `SessionPersistenceService` (class) — exported persistence service; src/panel/session-persistence.ts
+- `TRANSCRIPT_WRITE_FAILURE_CAP` (const) — `64`; src/panel/session-persistence.ts
+- `TRANSCRIPT_WRITE_FAILURE_TTL_MS` (const) — `30 * 60_000`; src/panel/session-persistence.ts
+- `TranscriptWriteFailureSink` (interface) — exported failure sink; src/panel/session-persistence.ts
+- `TranscriptWriteFailureTracker` (class) — exported failure tracker; src/panel/session-persistence.ts
+- `RestoreOutcome` (type) — `"aborted" | "completed" | "failed"`; src/panel/session-restore.ts
+- `SessionRestoreDeps` (interface) — exported restore deps; src/panel/session-restore.ts
+- `SessionRestoreService` (class) — exported restore service; src/panel/session-restore.ts
+- `SettingsWriteService` (class) — exported settings write service; src/panel/settings-write-service.ts
+- `SettingsWriteServiceDeps` (interface) — exported settings write deps; src/panel/settings-write-service.ts
+- `buildSnapshotMessage` (function) — `(input: SnapshotBuilderInput): SnapshotBuilderResult`; src/panel/snapshot-builder.ts
+- `SnapshotBuilderInput` (interface) — exported snapshot input; src/panel/snapshot-builder.ts
+- `SnapshotBuilderResult` (interface) — exported snapshot result; src/panel/snapshot-builder.ts
