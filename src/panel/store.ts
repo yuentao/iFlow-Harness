@@ -20,6 +20,7 @@ import { buildSnapshotMessage } from "./snapshot-builder.js";
 import {
   appendApprovalResolution,
   appendInjectedContext,
+  appendSystemStatus,
   applySessionUpdate,
   attachSuperActionResult,
   attachSynthesizedDiff,
@@ -456,6 +457,13 @@ export class SessionStore {
 
   approvalResolutionNote(toolName: string, resolution: string): void {
     this.noteMutationIndex(appendApprovalResolution(this.state, toolName, resolution));
+    this.flush();
+  }
+
+  /** Muted host status line in the transcript (init-index progress). Flushes
+   * immediately so each throttled event reaches the conversation flow. */
+  systemStatus(text: string): void {
+    this.noteMutationIndex(appendSystemStatus(this.state, text));
     this.flush();
   }
 

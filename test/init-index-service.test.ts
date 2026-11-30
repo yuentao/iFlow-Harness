@@ -1112,6 +1112,16 @@ describe("init-index service: never creates placeholder memory files", () => {
     expect(second.injectedMemoryFiles).toEqual([]);
     expect(s.fs.get(abs("AGENTS.md"))).toBe("");
   });
+
+  it("reports a pre-existing 0-byte AGENTS.md as deferred so the host can re-inject later", async () => {
+    const s = scene({ files: SOURCE_FILES, complete: null, memory: { "AGENTS.md": "" } });
+    const first = await runFull(s);
+    // The skip was previously silent → pendingIndexInjectionRoot was never
+    // registered → a child's later write never got the managed pointer.
+    expect(first.skippedInjectionFiles).toEqual(["AGENTS.md"]);
+    expect(first.injectedMemoryFiles).toEqual([]);
+    expect(s.fs.get(abs("AGENTS.md"))).toBe("");
+  });
 });
 
 // ---------------------------------------------------------------------------

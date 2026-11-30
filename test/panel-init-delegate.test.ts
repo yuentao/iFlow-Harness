@@ -81,6 +81,9 @@ type PanelInternals = {
   panelVisible: boolean;
   historySyncBusy: boolean;
   services: { workspaceRoot?: string };
+  initIndexAwaitTimeoutMs: number;
+  initIndexProgressMinIntervalMs: number;
+  initIndexTask: Promise<void> | null;
   ensureClient: () => Promise<unknown>;
   ensureSuperAgentForDispatch: () => Promise<unknown>;
   promptWithRetry: (client: unknown, sessionId: string, prompt: PromptBlock[]) => Promise<{ stopReason: string }>;
@@ -93,7 +96,13 @@ type PanelInternals = {
   pendingIndexInjectionRoot: string | null;
   log: { lines: { level: string; message: string }[] };
   store: {
-    getState: () => { status: string; sessionId: string | null; compressing: boolean; replaying?: boolean };
+    getState: () => {
+      status: string;
+      sessionId: string | null;
+      compressing: boolean;
+      replaying?: boolean;
+      blocks: Array<{ kind: string; text?: string; system?: boolean; id?: string }>;
+    };
     sessionStarted: (meta: { sessionId: string }) => void;
     userPrompt: (text: string) => number;
     promptCompleted: (stopReason: string, usage?: unknown) => void;
@@ -102,6 +111,44 @@ type PanelInternals = {
 };
 
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+/** Muted host status lines currently in the transcript (init-index progress). */
+function systemNotes(p: PanelInternals): string[] {
+  return p.store.getState().blocks
+    .filter((b) => b.kind === "text" && b.system)
+    .map((b) => b.text ?? "");
+}
+
+type FakeBatch = {
+  index: number;
+  total: number;
+  files: string[];
+  status: "ok" | "partial" | "failed" | "budget" | "skipped";
+  durationMs: number;
+  message: string;
+};
+
+/** Make the mocked index service emit N fast batches via deps.onBatch. */
+function emittingIndex(batches: number, total: number): void {
+  initIndexMock.runIndexGeneration.mockImplementationOnce(
+    async ({ deps }: { deps: { onBatch?: (p: FakeBatch) => void } }) => {
+      for (let i = 1; i <= batches; i++) {
+        deps.onBatch?.({
+          index: i, total, files: [`f${i}.ts`], status: "ok", durationMs: 1,
+          message: `batch ${i}`,
+        });
+      }
+      return {
+        ...INDEX_RESULT,
+        files: [
+          ".iflow/index/root.md",
+          ".iflow/index/modules/m1.md",
+          ".iflow/index/modules/m2.md",
+        ],
+      };
+    },
+  );
+}
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, {
@@ -149,7 +196,7 @@ function nodeIndexFs() {
  * 宿主不得把 `/init` 劫持成预置任务的子会话；宿主侧索引生成只是并行的内部服务，
  * 不得阻塞或代替主会话规划。这里同时守住 /compress 与通用 slash 的既有归属。
  */
-describe("/init 交主会话 · 宿主只并行刷新索引", () => {
+describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
   let panel: ChatPanel;
   let p: PanelInternals;
   let storageDir: string;
@@ -208,7 +255,7 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     await rmTempDir(storageDir);
   });
 
-  it("① idle 发 /init：原文交主会话 prompt[0]，不 spawn，宿主并行刷新索引", async () => {
+  it("① idle 发 /init：原文交主会话 prompt[0]，不 spawn，宿主串行刷新索引后再放行", async () => {
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
     await flush();
 
@@ -218,7 +265,7 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     expect(ensureDispatch).not.toHaveBeenCalled();
     expect(spawn).not.toHaveBeenCalled();
     expect(p.pendingDelegatedUserTurns).toHaveLength(0);
-    // 宿主内部索引服务照常触发（fire-and-forget）。
+    // 宿主内部索引服务照常触发（串行 await 完成后才放行）。
     expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
   });
 
@@ -324,7 +371,9 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     expect(toasts.some((t) => t.level === "error" && t.message.includes("index boom"))).toBe(true);
   });
 
-  it("⑩ 索引服务挂起不阻塞主会话回合（fire-and-forget）", async () => {
+  it("⑩ 索引服务挂起时由超时上限兜底放行，/init 不卡死", async () => {
+    // 串行化后 await 有上限：挂起的生成不会把命令永久 pin 住。
+    p.initIndexAwaitTimeoutMs = 25;
     initIndexMock.runIndexGeneration.mockImplementationOnce(() => new Promise(() => {}));
 
     await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
@@ -333,6 +382,7 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
     expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
     expect(calls).toHaveLength(1);
     expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+    expect(p.initIndexTask).toBeNull();
   });
 
   it("⑪ tokenBudget 从设置传入索引服务的 indexOutputBudget", async () => {
@@ -508,11 +558,135 @@ describe("/init 交主会话 · 宿主只并行刷新索引", () => {
       p.pendingIndexInjectionRoot = dir;
       await (p as unknown as { flushPendingIndexInjections: () => Promise<void> })
         .flushPendingIndexInjections();
-      const again = fs.readFileSync(agents, "utf8");
-      expect(again).toBe(injected);
-      expect(again.match(/<!-- iflow-harness:init-index:start -->/g)).toHaveLength(1);
-    } finally {
-      await rmTempDir(dir);
-    }
-  });
-});
+            const again = fs.readFileSync(agents, "utf8");
+            expect(again).toBe(injected);
+            expect(again.match(/<!-- iflow-harness:init-index:start -->/g)).toHaveLength(1);
+          } finally {
+            await rmTempDir(dir);
+          }
+        });
+      
+        it("⑳ 顺序断言：索引完成早于 /init 放行给主会话", async () => {
+          const order: string[] = [];
+          let release!: (value: typeof INDEX_RESULT) => void;
+          initIndexMock.runIndexGeneration.mockImplementationOnce(() => {
+            order.push("index:start");
+            return new Promise((resolve) => {
+              release = resolve as typeof release;
+            });
+          });
+          (p.promptWithRetry as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(
+            async (_c: unknown, _s: string, prompt: PromptBlock[]) => {
+              order.push(`prompt:${prompt[0]?.text}`);
+              return { stopReason: "end_turn" };
+            },
+          );
+      
+          const sending = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await flush();
+          // 索引仍在跑：命令尚未放行。
+          expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+          expect(order).toEqual(["index:start"]);
+          expect(calls).toHaveLength(0);
+      
+          release({ ...INDEX_RESULT, files: [".iflow/index/root.md"] });
+          await sending;
+              // 索引完成后才进主会话。
+              expect(order).toEqual(["index:start", "prompt:/init"]);
+              expect(p.initIndexTask).toBeNull();        });
+      
+        it("㉑ onBatch 每批产生进度状态行，收尾消息含模块数", async () => {
+          p.initIndexProgressMinIntervalMs = 0; // 关掉时间节流，逐批断言
+          emittingIndex(3, 3);
+      
+          await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await flush();
+      
+          const notes = systemNotes(p);
+          expect(notes[0]).toBe("正在生成项目索引…");
+          for (let i = 1; i <= 3; i++) {
+            expect(notes.some((t) => t.includes(`batch ${i}`) && t.includes(`${i}/3`))).toBe(true);
+          }
+          expect(notes.some((t) => t.includes("项目索引完成") && t.includes("2 个模块"))).toBe(true);
+        });
+      
+        it("㉒ 快速批次被节流：仅首/末批进对话流，收尾仍到达", async () => {
+          p.initIndexProgressMinIntervalMs = 3_600_000; // 1 小时 → 只有首/末批放行
+          emittingIndex(4, 4);
+      
+          await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await flush();
+      
+          const progress = systemNotes(p).filter((t) => t.includes("batch "));
+          expect(progress).toHaveLength(2);
+          expect(progress[0]).toContain("batch 1");
+          expect(progress[1]).toContain("batch 4");
+          expect(systemNotes(p).some((t) => t.includes("项目索引完成"))).toBe(true);
+        });
+      
+        it("㉓ 0 字节 AGENTS.md 登记 deferred；写入真实内容后幂等注入且块唯一", async () => {
+          const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-init-empty-"));
+          const agents = path.join(dir, "AGENTS.md");
+          fs.writeFileSync(agents, "", "utf8");
+          try {
+            p.services.workspaceRoot = dir;
+            initIndexMock.runIndexGeneration.mockResolvedValueOnce({
+              ...INDEX_RESULT,
+              skippedInjectionFiles: ["AGENTS.md"],
+            });
+            initIndexMock.createVscodeIndexFs.mockReturnValue(nodeIndexFs() as never);
+            const actual = await vi.importActual<typeof import("../src/memory/init-index.js")>(
+              "../src/memory/init-index.js",
+            );
+            initIndexMock.applyIndexPointers.mockImplementation(actual.applyIndexPointers);
+            vi.spyOn(
+              p as unknown as { discoverIndexMemoryFiles: (root: string) => Promise<string[]> },
+              "discoverIndexMemoryFiles",
+            ).mockResolvedValue([agents]);
+      
+            await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+            await flush();
+            expect(p.pendingIndexInjectionRoot).toBe(dir);
+            expect(fs.readFileSync(agents, "utf8")).toBe("");
+      
+            const flushPending = () =>
+              (p as unknown as { flushPendingIndexInjections: () => Promise<void> })
+                .flushPendingIndexInjections();
+      
+            // 仍为 0 字节：保留 pending，不误清。
+            await flushPending();
+            expect(p.pendingIndexInjectionRoot).toBe(dir);
+            expect(fs.readFileSync(agents, "utf8")).toBe("");
+      
+            // 子会话写入真实内容后，安静点注入且幂等。
+            fs.writeFileSync(agents, "# 项目记忆\n\n- keep me\n", "utf8");
+            await flushPending();
+            const once = fs.readFileSync(agents, "utf8");
+            expect(once).toContain("<!-- iflow-harness:init-index:start -->");
+            expect(once).toContain("@.iflow/index/root.md");
+            expect(once).toContain("- keep me");
+            expect(p.pendingIndexInjectionRoot).toBeNull();
+      
+            p.pendingIndexInjectionRoot = dir;
+            await flushPending();
+            const again = fs.readFileSync(agents, "utf8");
+            expect(again).toBe(once);
+            expect(again.match(/<!-- iflow-harness:init-index:start -->/g)).toHaveLength(1);
+          } finally {
+            await rmTempDir(dir);
+          }
+        });
+      
+        it("㉔ 索引失败：/init 仍放行且对话流收到失败状态行", async () => {
+          initIndexMock.runIndexGeneration.mockRejectedValueOnce(new Error("index boom"));
+      
+          await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+          await flush();
+      
+          expect(calls).toHaveLength(1);
+          expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
+          expect(systemNotes(p).some((t) => t.includes("index boom"))).toBe(true);
+          expect(toasts.some((t) => t.level === "error" && t.message.includes("index boom"))).toBe(true);
+        });
+      });
+      

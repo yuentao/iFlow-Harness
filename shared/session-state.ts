@@ -3120,6 +3120,24 @@ export function appendApprovalResolution(state: SessionState, toolName: string, 
   return state.blocks.length - 1;
 }
 
+// --- host-authored muted status lines ---------------------------------------
+/**
+ * Append a host status line (init-index progress / completion / failure) as a
+ * `system: true` TextBlock. The webview already renders these as muted notes
+ * without avatar or copy/regenerate actions (the compression-chatter path),
+ * so progress rides the normal blockPatch tail channel — no new wire message,
+ * no new webview component. Callers throttle: one line per emitted event.
+ */
+export function appendSystemStatus(state: SessionState, text: string): number {
+  state.blocks.push({
+    kind: "text",
+    id: nextBlockId(),
+    text,
+    system: true,
+  });
+  return state.blocks.length - 1;
+}
+
 // --- session-update drop guard (pure; unit-tested) ---------------------------
 
 /**

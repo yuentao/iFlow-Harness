@@ -2696,16 +2696,29 @@ export async function runIndexGeneration(input: {
   const fallbackName = contextNames[0] ?? "AGENTS.md";
   const gated = typeof deps.canInjectPointer === "function";
   const injectCandidates: string[] = [];
+  const deferredTargets: string[] = [];
   for (const file of memoryFiles) {
     const allowed = deps.canInjectPointer ? await deps.canInjectPointer(file) : true;
-    if (allowed) injectCandidates.push(file);
+    if (!allowed) {
+      // Only real, on-disk files count as skipped: a missing memory file must
+      // not be reported under the fallback name — there is nothing to
+      // re-inject until a real file appears (applyIndexPointers still never
+      // fabricates one).
+      if ((await fs.readFile(file)) !== null) deferredTargets.push(file);
+      continue;
+    }
+    const content = await fs.readFile(file);
+    // A 0-byte file is historical residue: applyIndexPointers deliberately
+    // leaves it byte-for-byte untouched, but the host MUST still register it
+    // as deferred so that once a child writes real content the quiet-point
+    // flush re-injects the managed pointer. Without this the skip was silent
+    // and the pointer never arrived.
+    if (content !== null && content.length === 0) {
+      deferredTargets.push(file);
+      continue;
+    }
+    injectCandidates.push(file);
   }
-  // Only real, on-disk files count as skipped: a missing memory file must not
-  // be reported under the fallback name — there is nothing to re-inject until
-  // a real file appears (applyIndexPointers still never fabricates one).
-  const deferredTargets = gated
-    ? memoryFiles.filter((file) => !injectCandidates.some((c) => pathKey(c) === pathKey(file)))
-    : [];
   const skippedInjectionFiles = [...new Set(deferredTargets.map(relOf))].sort(cmp);
   // applyIndexPointers NEVER fabricates a memory file: with no existing
   // non-empty memory file it is a no-op and only the .iflow/index/* files are
