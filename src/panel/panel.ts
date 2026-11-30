@@ -98,7 +98,6 @@ import { CheckpointService } from "./checkpoint-service.js";
 import { SessionRestoreService, type RestoreOutcome } from "./session-restore.js";
 import { WEBVIEW_ROUTES, type WebviewRouteCtx, type WebviewRouteHandler } from "./panel-routes.js";
 import { SuperAgentHost } from "./super-agent-host.js";
-import { inspectWorkingTree } from "./worktree.js";
 import {
   clampMaxConcurrentSuperSessions,
   clampMaxSuperWorktrees,
@@ -4676,19 +4675,6 @@ export class ChatPanel implements vscode.Disposable {
       }
       if (this.disposed) return;
       const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
-      // Single-writer gate: compute the dirty tracked paths lazily, at
-      // injection time (after the enrichment phase, when a child may have been
-      // spawned). Kept behind a cached promise so no extra await is introduced
-      // before runIndexGeneration — its fire-and-forget timing must not change.
-      let dirtyPromise: Promise<Set<string>> | null = null;
-      const dirtyPaths = (): Promise<Set<string>> => {
-        if (!dirtyPromise) {
-          dirtyPromise = inspectWorkingTree(workspaceRoot)
-            .then((tree) => tree.available ? new Set(tree.trackedPaths) : new Set<string>())
-            .catch(() => new Set<string>());
-        }
-        return dirtyPromise;
-      };
       const result = await runIndexGeneration({
         workspaceRoot,
         mode: "full",
@@ -4697,22 +4683,23 @@ export class ChatPanel implements vscode.Disposable {
           fs: createVscodeIndexFs(workspaceRoot),
           complete,
           discoverMemoryFiles: () => this.discoverIndexMemoryFiles(workspaceRoot),
-          canInjectPointer: async (abs) => {
-            if (this.superHost.hasSuperWork() || this.superMergeRunning) return false;
-            const rel = path.relative(workspaceRoot, abs).replace(/\\/g, "/");
-            return !(await dirtyPaths()).has(rel);
-          },
+          // Single-writer gate: only a running/settling super task may defer
+          // injection. A dirty AGENTS.md must NOT block it — setManagedIndexBlock
+          // only replaces its own marker block, and the super lock already
+          // covers the real conflict (a child writing the same path in its
+          // own worktree would be lost at merge).
+          canInjectPointer: () => !(this.superHost.hasSuperWork() || this.superMergeRunning),
         },
       });
       const deferred = result.skippedInjectionFiles?.length ?? 0;
       // A skipped injection is not a lost one: remember the root and retry
-      // deterministically once no super task is running and the file is clean
-      // (turn end / super-work settle). Idempotent — re-injection is a no-op
-      // when the block is already correct. No eager retry here: the very next
-      // quiet point is guaranteed (the /init turn end, then the hidden report
-      // turn after all children settle). Only a REAL skipped file triggers
-      // this: with none (e.g. a project with no memory file at all) there is
-      // nothing to re-inject, so no pending marker and no misleading log.
+      // deterministically once no super task is running (turn end / super-work
+      // settle). Idempotent — re-injection is a no-op when the block is already
+      // correct. No eager retry here: the very next quiet point is guaranteed
+      // (the /init turn end, then the hidden report turn after all children
+      // settle). Only a REAL skipped file triggers this: with none (e.g. a
+      // project with no memory file at all) there is nothing to re-inject, so
+      // no pending marker and no misleading log.
       if (!this.disposed && deferred > 0) {
         this.pendingIndexInjectionRoot = workspaceRoot;
       }
@@ -4762,28 +4749,19 @@ export class ChatPanel implements vscode.Disposable {
     if (this.superHost.hasSuperWork() || this.superMergeRunning) return;
     this.pendingIndexInjectionBusy = true;
     try {
-      let dirty = new Set<string>();
-      try {
-        const tree = await inspectWorkingTree(root);
-        if (tree.available) dirty = new Set(tree.trackedPaths);
-      } catch {
-        return; // cannot prove the workspace is clean — keep pending for later
-      }
       const memoryFiles = await this.discoverIndexMemoryFiles(root);
-      const injectable = memoryFiles.filter(
-        (file) => !dirty.has(path.relative(root, file).replace(/\\/g, "/")),
-      );
-      if (injectable.length === 0) {
-        // No memory file exists yet (or all are still dirty). When none exists
-        // there is nothing a child could have left for us, so drop the pending
-        // marker to avoid a git scan on every future turn; otherwise keep it
-        // for the next quiet point.
-        if (memoryFiles.length === 0) this.pendingIndexInjectionRoot = null;
+      if (memoryFiles.length === 0) {
+        // No memory file exists yet: there is nothing a child could have left
+        // for us, so drop the pending marker to avoid a discovery scan on
+        // every future turn. Dirty files are deliberately NOT excluded — the
+        // managed block is idempotent and the super lock above is the only
+        // real single-writer guard.
+        this.pendingIndexInjectionRoot = null;
         return;
       }
       const injected = await applyIndexPointers(
         root,
-        injectable,
+        memoryFiles,
         createVscodeIndexFs(root),
         true,
         "AGENTS.md",
