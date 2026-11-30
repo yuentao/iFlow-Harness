@@ -81,7 +81,6 @@ type PanelInternals = {
   panelVisible: boolean;
   historySyncBusy: boolean;
   services: { workspaceRoot?: string };
-  initIndexAwaitTimeoutMs: number;
   initIndexProgressMinIntervalMs: number;
   initIndexTask: Promise<void> | null;
   ensureClient: () => Promise<unknown>;
@@ -371,15 +370,23 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
     expect(toasts.some((t) => t.level === "error" && t.message.includes("index boom"))).toBe(true);
   });
 
-  it("⑩ 索引服务挂起时由超时上限兜底放行，/init 不卡死", async () => {
-    // 串行化后 await 有上限：挂起的生成不会把命令永久 pin 住。
-    p.initIndexAwaitTimeoutMs = 25;
-    initIndexMock.runIndexGeneration.mockImplementationOnce(() => new Promise(() => {}));
+  it("⑩ 无超时：索引未完成前不放行，完成后才放行（不注入任何超时字段）", async () => {
+    // 直接驱动索引 Promise 完成；无超时兜底，Promise 挂起时 /init 永不放行。
+    let release!: (value: typeof INDEX_RESULT) => void;
+    initIndexMock.runIndexGeneration.mockImplementationOnce(
+      () => new Promise((resolve) => { release = resolve as typeof release; }),
+    );
 
-    await p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
+    const sending = p.handleWebviewMessage({ type: "sendPrompt", text: "/init" });
     await flush();
 
     expect(initIndexMock.runIndexGeneration).toHaveBeenCalledTimes(1);
+    // 索引尚未完成：主会话回合还没有放行。
+    expect(calls).toHaveLength(0);
+
+    release({ ...INDEX_RESULT });
+    await sending;
+
     expect(calls).toHaveLength(1);
     expect(calls[0]![0]).toEqual({ type: "text", text: "/init" });
     expect(p.initIndexTask).toBeNull();
