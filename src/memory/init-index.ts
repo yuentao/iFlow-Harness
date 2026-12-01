@@ -25,12 +25,13 @@ import {
   type InitIndexEntry,
   type InitIndexManifest,
   type Tokenizer,
-  checkManagedPointers,
   checkPointerReachability,
+  checkIndexReferences,
   computeIndexDrift,
   diffIndexEntries,
   emptyIndexDrift,
   estimateIndexTokens,
+  extractIndexReferences,
   extractPointers,
   groupEntriesByTopDir,
   hasCentrality,
@@ -44,7 +45,7 @@ import {
   parseIndexScopeConfig,
   parseManifest,
   rankPathsByCentrality,
-  relativeIndexPointer,
+  renderIndexReference,
   resolveIndexPointer,
   sanitizeCardPathRefs,
   serializeManifest,
@@ -1110,8 +1111,8 @@ function renderStaticCard(module: ModuleView): string {
     "- 静态骨架仅含可验证事实；细节见符号与依赖索引。",
     `- \`${module.path}\` 的模块 ID 由仓库相对路径确定，行号不参与。`,
     "",
-    `@${relativeIndexPointer(cardRel, `${INDEX_DIR}/symbols.md`)}`,
-    `@${relativeIndexPointer(cardRel, `${INDEX_DIR}/deps.md`)}`,
+    renderIndexReference(cardRel, `${INDEX_DIR}/symbols.md`),
+    renderIndexReference(cardRel, `${INDEX_DIR}/deps.md`),
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -1133,7 +1134,7 @@ function renderFlatStaticRoot(modules: readonly ModuleView[]): string {
   ];
   for (const module of modules) {
     lines.push(`- ${module.path} — ${module.symbols.length} symbols`);
-    lines.push(`@${relativeIndexPointer(INDEX_ROOT_CARD, cardIndexPath(module.id))}`);
+    lines.push(renderIndexReference(INDEX_ROOT_CARD, cardIndexPath(module.id)));
     lines.push("");
   }
   return `${lines.join("\n").trimEnd()}\n`;
@@ -1217,8 +1218,8 @@ function renderDegradedRoot(
     ...(hubs.length > 0 ? [`- 中心性枢纽: ${hubs.length}`] : []),
     "",
     hubs.length > 0
-      ? "> 根索引超出 token 预算，已保留高中心性模块指针，其余按顶层目录分组；所有模块指针可达。"
-      : "> 根索引超出 token 预算，已按顶层目录分组；所有模块指针经分组文件可达。",
+      ? "> 根索引超出 token 预算，已保留高中心性模块引用，其余按顶层目录分组；所有模块引用可达。"
+      : "> 根索引超出 token 预算，已按顶层目录分组；所有模块引用经分组文件可达。",
     "",
   ];
   if (hubs.length > 0) {
@@ -1226,7 +1227,7 @@ function renderDegradedRoot(
     for (const path of hubs) {
       const module = modules.find((candidate) => candidate.path === path);
       lines.push(`- ${path} — ${module?.symbols.length ?? 0} symbols`);
-      lines.push(`@${relativeIndexPointer(INDEX_ROOT_CARD, cardIndexPath(makeModuleId(path)))}`);
+      lines.push(renderIndexReference(INDEX_ROOT_CARD, cardIndexPath(makeModuleId(path))));
       lines.push("");
     }
   }
@@ -1235,7 +1236,7 @@ function renderDegradedRoot(
   for (const group of activeGroups) {
     const rel = rootGroupIndexPath(group.dir);
     lines.push(`- ${group.dir} — ${group.paths.length} 个模块`);
-    lines.push(`@${relativeIndexPointer(INDEX_ROOT_CARD, rel)}`);
+    lines.push(renderIndexReference(INDEX_ROOT_CARD, rel));
     lines.push("");
     const body = [
       `# 分组 ${group.dir}`,
@@ -1247,7 +1248,7 @@ function renderDegradedRoot(
     ];
     for (const path of group.paths) {
       body.push(`- ${path}`);
-      body.push(`@${relativeIndexPointer(rel, cardIndexPath(makeModuleId(path)))}`);
+      body.push(renderIndexReference(rel, cardIndexPath(makeModuleId(path))));
       body.push("");
     }
     groupFiles.set(rel, `${body.join("\n").trimEnd()}\n`);
@@ -2238,20 +2239,21 @@ interface AssembledIndex {
 const ROOT_COVERAGE_MIN_RATIO = 0.8;
 
 /** True when the root keeps the whole module set reachable: either it points
- * at every group file of this run (root -> group -> card stays intact), or it
+ * at every group file of this run (root → group → card stays intact), or it
  * reaches enough module cards directly / through the group files it points at.
+ * References are v4 backtick plain-text paths (see `renderIndexReference`).
  * Used only as an adoption guard; it never rewrites the model's bytes. */
 function rootCoversModules(
-  pointers: readonly string[],
+  references: readonly string[],
   availableFiles: ReadonlySet<string>,
   groupFiles: ReadonlyMap<string, string>,
 ): boolean {
   const cardPrefix = `${INDEX_DIR}/modules/`;
   const groupPrefix = `${INDEX_DIR}/groups/`;
-  // Root pointers are relative to root.md's directory (`.iflow/index/`), not
-  // the workspace root. Resolve them the same way the CLI does before
+  // Root references are relative to root.md's directory (`.iflow/index/`), not
+  // the workspace root. Resolve them the same way the CLI would before
   // comparing with the canonical workspace-relative file set.
-  const resolved = pointers.map((p) => resolveIndexPointer(INDEX_ROOT_CARD, p));
+  const resolved = references.map((p) => resolveIndexPointer(INDEX_ROOT_CARD, p));
   // Compare on folded keys: card/group files are emitted with lowercase ids
   // (`makeModuleId`), while a model root may keep the original CamelCase path.
   const expectedCards = new Set(
@@ -2277,9 +2279,9 @@ function rootCoversModules(
     }
     const entry = groupBodies.get(key);
     if (!entry) continue;
-    // Inner pointers live in a group file (`.iflow/index/groups/`), so they
+    // Inner references live in a group file (`.iflow/index/groups/`), so they
     // are relative to THAT file's directory, not root.md's.
-    for (const inner of extractPointers(entry.body)) {
+    for (const inner of extractIndexReferences(entry.body)) {
       const innerKey = resolveIndexPointer(entry.rel, inner).toLowerCase();
       if (expectedCards.has(innerKey)) covered.add(innerKey);
     }
@@ -2292,8 +2294,11 @@ function rootCoversModules(
  * of the repository, so its `root` is a partial summary, not a repo-wide index
  * root. Adopt it only when it still looks like a real index root:
  *   - it contains at least one `## ` section,
- *   - it carries at least one `@.iflow/index/(modules|groups)` pointer and
- *     every such pointer resolves to a file that exists after this run, and
+ *   - it contains NO `@`-prefixed index import (an `@` in root.md would be
+ *     recursively inlined by the CLI and blow the context — reject outright),
+ *   - it carries at least one backtick index reference to a module card or
+ *     group file, and every such reference resolves to a file that exists
+ *     after this run, and
  *   - it covers the whole module set (every group file, or enough module cards).
  * Otherwise fall back to the deterministic static root, which always covers
  * the full module set. Applied in both full and incremental modes.
@@ -2306,24 +2311,31 @@ function resolveIndexRoot(
 ): string {
   if (llmRoot) {
     const hasSection = /^##[ \t]+\S/m.test(llmRoot);
-    // Accept both the new root-relative forms and the legacy workspace-relative
-    // forms: the latter are resolved to a doubled `.iflow/index/.iflow/index/`
-    // path below and reported missing, so a future regression is never green.
-    const scopedPointers = extractPointers(llmRoot).filter(
+    // Safety: any `@` index import in the root would be recursively inlined by
+    // the CLI (root.md → groups → every card). Reject such a root outright.
+    const hasAtImport = extractPointers(llmRoot).some(
       (pointer) =>
         pointer.startsWith("modules/") ||
         pointer.startsWith("groups/") ||
         pointer.startsWith(`${INDEX_DIR}/modules/`) ||
-        pointer.startsWith(`${INDEX_DIR}/groups/`),
+        pointer.startsWith(`${INDEX_DIR}/groups/`) ||
+        pointer === "symbols.md" ||
+        pointer === "deps.md",
     );
-    // root.md lives in `.iflow/index/`; resolve its pointers relative to that
+    // v4 references are backtick plain-text paths relative to root.md's
+    // directory; only those targeting the card/group tree count for coverage.
+    const scopedReferences = extractIndexReferences(llmRoot).filter(
+      (reference) => reference.startsWith("modules/") || reference.startsWith("groups/"),
+    );
+    // root.md lives in `.iflow/index/`; resolve references relative to that
     // directory (CLI sfr semantics), not the workspace root.
-    const check = checkPointerReachability(scopedPointers, [...availableFiles], INDEX_ROOT_CARD);
+    const check = checkPointerReachability(scopedReferences, [...availableFiles], INDEX_ROOT_CARD);
     if (
       hasSection &&
-      scopedPointers.length > 0 &&
+      !hasAtImport &&
+      scopedReferences.length > 0 &&
       check.ok &&
-      rootCoversModules(scopedPointers, availableFiles, groupFiles)
+      rootCoversModules(scopedReferences, availableFiles, groupFiles)
     ) {
       return llmRoot;
     }
@@ -2998,7 +3010,7 @@ export async function runIndexGeneration(input: {
                   degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
                 }
                 if (parsed.envelope.overrides.has("root")) {
-                  // Reachability only: a root may point at any card/group that
+                  // Reachability only: a root may reference any card/group that
                   // will exist after this run, not just this batch's cards.
                   // Coverage (no partial root) is enforced later by
                   // `resolveIndexRoot` when the root is assembled.
@@ -3009,7 +3021,7 @@ export async function runIndexGeneration(input: {
                     ...rootRender.groupFiles.keys(),
                     ...modules.map((module) => cardIndexPath(module.id)),
                   ]);
-                  const check = checkManagedPointers(
+                  const check = checkIndexReferences(
                     parsed.envelope.root ?? "",
                     [...expected],
                     INDEX_ROOT_CARD,

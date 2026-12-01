@@ -33,5 +33,5 @@
 - 静态骨架仅含可验证事实；细节见符号与依赖索引。
 - `webview/src/store/slices/settings.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
 
-@../../../../../symbols.md
-@../../../../../deps.md
+`../../../../../symbols.md`
+`../../../../../deps.md`

@@ -3,7 +3,7 @@ import { loadPrompt } from "../prompts/index.js";
 
 const INIT_PROMPTS = ["init-index", "init-index-incremental"] as const;
 
-describe("init-index prompt contract: root structure & index pointers", () => {
+describe("init-index prompt contract: root structure & index references", () => {
   it.each(INIT_PROMPTS)("%s requires the # 项目索引 heading and ## sections", (name) => {
     const prompt = loadPrompt(name);
     expect(prompt).toContain("# 项目索引");
@@ -12,22 +12,40 @@ describe("init-index prompt contract: root structure & index pointers", () => {
     expect(prompt).toMatch(/second-level heading/);
   });
 
-  it.each(INIT_PROMPTS)("%s requires root-relative @ pointer forms and forbids bare source paths", (name) => {
+  it.each(INIT_PROMPTS)(
+    "%s requires backticked plain-text index references and forbids `@` imports inside the index",
+    (name) => {
+      const prompt = loadPrompt(name);
+      // The reference forms are backticked plain-text paths, NOT `@` pointers.
+      expect(prompt).toContain("`modules/<id>.md`");
+      expect(prompt).toContain("`groups/<dir>.md`");
+      expect(prompt).toContain("`symbols.md`");
+      expect(prompt).toContain("`deps.md`");
+      // Must explain that references are relative to the containing file's
+      // directory.
+      expect(prompt).toMatch(/relative to the directory of the file/);
+      // Must state the `@` import is forbidden inside the index and explain
+      // why (recursive inlining blows the context).
+      expect(prompt).toMatch(/recursively inline/i);
+      expect(prompt).toMatch(/blow the context window/i);
+      // The one remaining `@` import is the AGENTS.md entry.
+      expect(prompt).toContain("@.iflow/index/root.md");
+      expect(prompt).toMatch(/the ONLY `@` import|the one `@` import/i);
+      expect(prompt).toMatch(/bare source path/i);
+      expect(prompt).toContain("Correct example");
+      expect(prompt).toContain("Counter-example");
+      expect(prompt).toContain("FORBIDDEN");
+    },
+  );
+
+  it.each(INIT_PROMPTS)("%s no longer advertises the legacy @ pointer forms as correct", (name) => {
     const prompt = loadPrompt(name);
-    expect(prompt).toContain("@modules/<id>.md");
-    expect(prompt).toContain("@groups/<dir>.md");
-    expect(prompt).toContain("@symbols.md");
-    expect(prompt).toContain("@deps.md");
-    // Must explicitly explain that pointers are relative to the containing
-    // file's directory, and forbid the old workspace-relative form.
-    expect(prompt).toMatch(/relative to the directory of the file/);
-    expect(prompt).toMatch(/@\.iflow\/index\/(modules|groups)\/x\.md/);
-    expect(prompt).toMatch(/\.iflow\/index\/\.iflow\/index\//);
-    expect(prompt).toContain("never emit that form here");
-    expect(prompt).toMatch(/bare source path/i);
-    expect(prompt).toContain("Correct example");
-    expect(prompt).toContain("Counter-example");
-    expect(prompt).toContain("FORBIDDEN");
+    // The old `@modules/<id>.md` / `@groups/<dir>.md` reference forms must be
+    // gone (they now trigger CLI recursive inlining).
+    expect(prompt).not.toContain("`@modules/<id>.md`");
+    expect(prompt).not.toContain("`@groups/<dir>.md`");
+    expect(prompt).not.toContain("`@symbols.md`");
+    expect(prompt).not.toContain("`@deps.md`");
   });
 });
 

@@ -22,6 +22,9 @@ import {
   checkManagedPointers,
   relativeIndexPointer,
   resolveIndexPointer,
+  renderIndexReference,
+  extractIndexReferences,
+  checkIndexReferences,
   heuristicIndexTokens,
   estimateIndexTokens,
   estimateEntryTokens,
@@ -292,6 +295,57 @@ describe("init-index pointer reachability", () => {
       checkPointerReachability(["../modules/a.ts.md"], [".iflow/index/modules/a.ts.md"], ".iflow/index/groups/src.md")
         .ok,
     ).toBe(true);
+  });
+});
+
+describe("init-index backtick index references (v4)", () => {
+  it("renders a backticked plain-text path with no @ prefix", () => {
+    expect(renderIndexReference(".iflow/index/root.md", ".iflow/index/modules/src/a.ts.md")).toBe(
+      "`modules/src/a.ts.md`",
+    );
+    expect(renderIndexReference(".iflow/index/groups/src.md", ".iflow/index/modules/a.ts.md")).toBe(
+      "`../modules/a.ts.md`",
+    );
+    expect(renderIndexReference(".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md")).toBe(
+      "`../../symbols.md`",
+    );
+    // The rendered reference must never carry an `@` (that would inline).
+    expect(renderIndexReference("AGENTS.md", ".iflow/index/root.md")).not.toContain("@");
+  });
+
+  it("extracts only backticked index paths, never repo source paths or @ tokens", () => {
+    const content = [
+      "- shared/messages.ts — 3 symbols",
+      "`modules/shared/messages.ts.md`",
+      "- asset helper cites `prompts/asset-gen.md` (a repo source path, NOT an index ref)",
+      "@modules/should-not-count.md",
+      "`symbols.md` `deps.md`",
+    ].join("\n");
+    expect(extractIndexReferences(content)).toEqual([
+      "deps.md",
+      "modules/shared/messages.ts.md",
+      "symbols.md",
+    ]);
+    // The `@` line is a pointer token, not a backtick reference — it is never
+    // read as an index reference.
+    expect(extractIndexReferences(content)).not.toContain("modules/should-not-count.md");
+    // A pure v4 body (only backticked refs) yields no `@` pointers at all.
+    expect(extractPointers("`modules/shared/messages.ts.md`\n`symbols.md`")).toEqual([]);
+  });
+
+  it("resolves backtick references relative to the containing file and reports missing", () => {
+    const files = [".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md"];
+    const root = ["`modules/src/a.ts.md`", "`symbols.md`"].join("\n");
+    expect(checkIndexReferences(root, files, ".iflow/index/root.md").ok).toBe(true);
+    // A group file resolves `../modules/...` relative to its own directory.
+    expect(
+      checkIndexReferences("`../modules/a.ts.md`", [".iflow/index/modules/a.ts.md"], ".iflow/index/groups/src.md")
+        .ok,
+    ).toBe(true);
+    // A workspace-relative path written inside root.md doubles and is missing.
+    const doubled = checkIndexReferences("`.iflow/index/modules/a.ts.md`", files, ".iflow/index/root.md");
+    expect(doubled.ok).toBe(false);
+    expect(doubled.missing).toEqual([".iflow/index/modules/a.ts.md"]);
   });
 });
 

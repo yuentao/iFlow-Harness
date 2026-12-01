@@ -19,14 +19,16 @@ The host writes `manifest.json` from runtime data (fixed schema fields ONLY: `ve
 ## Root index structure (mandatory when `root` is emitted)
 When the module set changes and you emit `root`, its value is the complete body of `root.md`; it is machine-parsed. It MUST begin with the exact line `# 项目索引` and MUST contain a second-level heading: `## 模块` for a flat root or `## 分组` for a grouped root (`## 中心性枢纽` allowed only as an extra heading when hubs are present). No other level-two headings; never emit a bare flat list with no `##` section.
 
-Every pointer MUST be an `@`-prefixed path **relative to the directory of the file that contains it**. `root` is the body of `.iflow/index/root.md`, which lives in `.iflow/index/`, so its pointers are relative to `.iflow/index/` (no `.iflow/index/` prefix, no leading `./`, no absolute path):
-- module card: `@modules/<id>.md`
-- group file: `@groups/<dir>.md`
-- detail files: `@symbols.md`, `@deps.md`
+Every reference MUST be a **backtick-wrapped plain-text path relative to the directory of the file that contains it** — NEVER an `@`-prefixed pointer. `root` is the body of `.iflow/index/root.md`, which lives in `.iflow/index/`, so its references are relative to `.iflow/index/` (no `.iflow/index/` prefix, no leading `./`, no absolute path):
+- module card: `` `modules/<id>.md` ``
+- group file: `` `groups/<dir>.md` ``
+- detail files: `` `symbols.md` ``, `` `deps.md` ``
 
-The CLI resolves each pointer as `path.dirname(currentFile) + pointer`. A workspace-relative pointer such as `@.iflow/index/groups/x.md` written inside `root.md` would resolve as `.iflow/index/.iflow/index/groups/x.md` and fail — never emit that form here. The `@.iflow/index/root.md` injected into AGENTS.md is the one exception because AGENTS.md lives at the workspace root.
+Each reference resolves as `path.dirname(currentFile) + reference`. A workspace-relative path such as `.iflow/index/groups/x.md` written inside `root.md` would resolve as `.iflow/index/.iflow/index/groups/x.md` and fail — never emit that form here.
 
-A bare source path (`src/a.ts`, `shared/util.ts`, `webview/src/x.ts`) is a label, not a pointer — put it in the bullet text and the managed index file on its own `@` line. Never use a bare source path, an absolute path or a `..` traversal as a pointer.
+Do NOT use `@` anywhere inside `root.md` (or any card/group file): the CLI recursively inlines every `@` import (up to depth 5), so an `@` inside the index would pull `root.md` → `groups/*.md` → every `modules/*.md` card into the prompt at once and blow the context window. The `@.iflow/index/root.md` import injected into AGENTS.md is the ONLY `@` import in the whole index, and it lives in AGENTS.md (workspace root), never here.
+
+A bare source path (`src/a.ts`, `shared/util.ts`, `webview/src/x.ts`) is a label, not a reference — put it in the bullet text and the index file path on its own line inside backticks. Never use a bare source path, an absolute path or a `..` traversal as the reference.
 
 Correct example:
 
@@ -38,21 +40,21 @@ Correct example:
 ## 分组
 
 - src — 2 个模块
-@groups/src.md
+`groups/src.md`
 
 - shared — 1 个模块
-@groups/shared.md
+`groups/shared.md`
 
-@symbols.md
-@deps.md
+`symbols.md`
+`deps.md`
 ```
 
-Counter-example (FORBIDDEN — no `##` section, bare paths as pointers):
+Counter-example (FORBIDDEN — `@` imports inside root.md, or no `##` section with bare paths):
 
 ```markdown
 # 项目索引
+@groups/src.md
 - src/a.ts
-- shared/util.ts
 ```
 
 ## `symbols.md` and `deps.md` are host-generated — never emit `symbols`/`deps` keys
@@ -74,7 +76,7 @@ JSON syntax MUST be strict and valid: use double quotes for every key and string
 
 Rules:
 - Each `upsertCards[]` item covers exactly one source file; its `path` is `modules/<id>.md` where `<id>` comes from that file's repo-relative path, and each entry in `removePaths` is the card path of one deleted FILE. Do not emit directory-level or aggregate cards.
-- `root.md` holds pointers only (at most two sentences per module summary) and MUST follow the mandatory structure and pointer format above (`# 项目索引`, `## 模块` or `## 分组`, `@.iflow/index/` pointers only, never bare source paths). A module card uses the four FRAS headings with at most 120 characters of prose per section. `symbols.md` and `deps.md` are host-generated and stable-sorted; never emit their keys.
+- `root.md` holds backticked plain-text references only (at most two sentences per module summary) and MUST follow the mandatory structure and reference format above (`# 项目索引`, `## 模块` or `## 分组`, backticked paths relative to the containing file's directory, never bare source paths, never `@` imports). A module card uses the four FRAS headings with at most 120 characters of prose per section. `symbols.md` and `deps.md` are host-generated and stable-sorted; never emit their keys.
 - One fact per short sentence. No pronouns, no long causal chains, no rhetoric.
 - Write prose in the language of the repository's key documentation in the inputs; keep all identifiers, paths, commands and symbol names verbatim.
 - If an added/modified module cannot be fully summarised from the excerpts, emit its card with the facts you do have and mark it in `incomplete` — never fabricate missing facts.

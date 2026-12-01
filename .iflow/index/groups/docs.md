@@ -5,4 +5,4 @@
 ## 模块
 
 - docs/init-ai-first-index-design.md
-@../modules/docs/init-ai-first-index-design.md.md
+`../modules/docs/init-ai-first-index-design.md.md`
