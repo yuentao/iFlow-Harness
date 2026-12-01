@@ -196,6 +196,10 @@ describe("ChatPanel profile-switch session choice (custom modal)", () => {
     seedLiveSession();
     await seedProfile();
     const blocksBefore = p.store.getState().blocks;
+    // Stub the live /models probe: reloadSessionUnderCreds calls queryLiveModels,
+    // which would otherwise hit the fake endpoint over real HTTPS and eat the
+    // 10s socket timeout. This test only cares about the in-place reload.
+    p.queryLiveModels = async () => [];
     const switching = p.activateProfile("B");
     const id = await openDialog("B");
     // Nothing happens while the dialog is open — the switch waits for the user.
@@ -348,6 +352,9 @@ describe("ChatPanel profile-switch session choice (custom modal)", () => {
   it("a second switch while a dialog is open cancels the first (no orphaned promise)", async () => {
     seedLiveSession();
     await seedProfile();
+    // The winning switch runs the new-session flow, which probes live models;
+    // stub it so no real HTTPS request stalls the test for the socket timeout.
+    p.queryLiveModels = async () => [];
     const firstSwitch = p.activateProfile("B");
     const firstId = await openDialog("B");
 
