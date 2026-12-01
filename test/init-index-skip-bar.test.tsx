@@ -110,7 +110,7 @@ describe("initIndexProgress 统一卡片渲染", () => {
     post(progress({ completed: 2, canSkip: true }));
     const button = container.querySelector("button");
     expect(button).not.toBeNull();
-    expect(button!.textContent).toContain("暂时跳过");
+    expect(button!.textContent).toContain("最小化到后台");
     expect(bar()).not.toBeNull();
     expect(container.textContent).toContain("50% 2/4");
 

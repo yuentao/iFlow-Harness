@@ -6,8 +6,8 @@ import { InitIndexCard } from "../webview/src/components/InitIndexCard";
 import type { StoreMock } from "./helpers/store-mock";
 
 /**
- * 统一 init 卡片的生命周期：完成态短暂停留后自动消失、失败态常驻、
- * 新一轮与新会话才重新出现。用真实 host-message-bus 投递 initIndexProgress。
+ * 统一 init 卡片的生命周期：卡片是转录的一部分，完成态常驻、不再定时消失；
+ * 失败态同样常驻。新会话按现有状态重置逻辑正常消失，新一轮 init 正常出现。
  */
 const storeMock = vi.hoisted(() => ({ current: null as unknown as StoreMock }));
 vi.mock("../webview/src/store", async () => {
@@ -25,7 +25,6 @@ beforeEach(() => {
   storeMock.current.actions.send.mockReset();
   storeMock.current.store.state!.blocks = [];
   storeMock.current.store.state!.sessionId = "s1";
-  storeMock.current.store.promptSeq = 0;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -71,50 +70,55 @@ function setStatus(text: string): void {
 const card = (): Element | null => container.querySelector('[data-testid="init-index-card"]');
 
 describe("init 卡片生命周期", () => {
-  it("完成态短暂停留后自动消失，新一轮初始化重新出现", async () => {
+  it("完成态常驻显示：长时间等待、重复投递完成消息、新一轮输入都不让它消失", async () => {
     vi.useFakeTimers();
     await render();
     post(progress());
     setStatus("项目索引完成，共 562 个模块");
     post(progress({ active: false, status: "success", completed: 4 }));
     expect(card()).not.toBeNull();
+    expect(container.textContent).toContain("项目索引完成");
 
+    // 不再有 4 秒定时器：无论等多久，完成的卡片仍留在转录里。
     await act(async () => {
-      vi.advanceTimersByTime(3_999);
+      vi.advanceTimersByTime(30_000);
     });
     expect(card()).not.toBeNull();
-    await act(async () => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(card()).toBeNull();
 
-    // 同一完成消息重复投递不得让已收起的卡片复活。
+    // 同一完成消息重复投递也不影响常驻。
     post(progress({ active: false, status: "success", completed: 4 }));
-    expect(card()).toBeNull();
-
-    // 新一轮（active/running）才让卡片重新出现。
-    post(progress({ active: true, status: "running", completed: 0 }));
     expect(card()).not.toBeNull();
+
+    // promptSeq 跃迁（用户开始下一轮对话）不再触发收起。
+    storeMock.current.store.promptSeq = 5;
+    await act(async () => {
+      root.render(<InitIndexCard />);
+    });
+    expect(card()).not.toBeNull();
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
+    expect(container.querySelector("button")).toBeNull();
   });
 
-  it("新会话且未跑 init 时不显示卡片", async () => {
-    vi.useFakeTimers();
+  it("新会话且未跑 init 时不显示卡片；新一轮 init 正常出现", async () => {
     await render();
     post(progress());
     setStatus("项目索引完成，共 562 个模块");
     post(progress({ active: false, status: "success", completed: 4 }));
-    await act(async () => {
-      vi.advanceTimersByTime(4_000);
-    });
-    expect(card()).toBeNull();
+    expect(card()).not.toBeNull();
 
-    // 切到没有 init 状态块的新会话：本地进度门与新会话一起重置。
+    // 切到没有 init 状态块的新会话：本地进度与跳过门随会话一起重置。
     await act(async () => {
       storeMock.current.store.state!.sessionId = "s2";
       storeMock.current.store.state!.blocks = [];
       root.render(<InitIndexCard />);
     });
     expect(card()).toBeNull();
+
+    // 新一轮 init 的状态行与进度到达后，卡片按现有逻辑正常出现。
+    setStatus("正在生成项目索引…");
+    post(progress({ completed: 1 }));
+    expect(card()).not.toBeNull();
+    expect(container.textContent).toContain("1/4");
   });
 
   it("失败态常驻，不自动消失", async () => {
