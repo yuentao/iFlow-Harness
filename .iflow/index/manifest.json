@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "generatedAt": "2026-12-01T23:04:11.031Z",
   "model": "agy-cli/gemini-4-hydrogen",
   "inputFingerprint": "455f1472",

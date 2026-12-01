@@ -32,8 +32,18 @@
  * workspace-relative. In incremental mode `root.md` and unchanged cards are
  * not re-emitted on a no-op run, so a version bump is what guarantees a legacy
  * index with old `@.iflow/index/...` pointers is fully rebuilt and corrected
- * rather than silently kept broken. */
-export const INIT_INDEX_SCHEMA_VERSION = 3 as const;
+ * rather than silently kept broken.
+ * Bumped to 4 because intra-index `@` imports are fatal: the vendored CLI's
+ * `sfr()` recursively inlines every `@<path>` token (maxDepth 5) relative to
+ * the containing file, so a v3 index (`root.md` → `@groups/*.md` →
+ * `@../modules/*.md`) pulls the entire module-card tree — hundreds of cards,
+ * ~1M chars — straight into the prompt and blows the context window. v4 makes
+ * every intra-index cross-reference a backtick-wrapped plain-text path (the
+ * CLI's `Wmi()` skips codespans and `Hmi()` only collects `@` tokens, so the
+ * reference is readable by the model but never expanded). Only the single
+ * `AGENTS.md` entry `@.iflow/index/root.md` stays an `@` import. The bump is
+ * what forces an existing v3 index to be fully rebuilt instead of kept. */
+export const INIT_INDEX_SCHEMA_VERSION = 4 as const;
 
 /**
  * The one canonical set of second-level headings every module card carries
@@ -736,7 +746,14 @@ export function sortAndDedupEntries(entries: readonly InitIndexEntry[]): InitInd
   return out;
 }
 
-// ---------- Relative `@` pointers (CLI-compatible) ----------
+// ---------- Relative index paths (CLI-compatible) ----------
+//
+// `relativeIndexPointer` / `resolveIndexPointer` compute and resolve a path
+// relative to the DIRECTORY of the containing file, mirroring the vendored
+// CLI's `path.resolve(path.dirname(currentFile), rawPointer)`. They back both
+// the backtick plain-text references used inside the index tree (v4 contract,
+// see `renderIndexReference`) and the one remaining `@` import injected into
+// AGENTS.md (`@.iflow/index/root.md`, resolved from the workspace root).
 
 /** Split a workspace-relative posix path into normalized segments, resolving
  * `.` and `..` lexically. Pure JS with no filesystem access so this module
@@ -763,13 +780,14 @@ function posixDirname(relPath: string): string {
 }
 
 /**
- * The `@`-pointer text to embed in the file at `fromRelPath` so that the
- * embedded CLI resolves it to `toRelPath`. `sfr()` in the vendored CLI bundle
- * resolves every pointer with `path.resolve(path.dirname(currentFile),
- * rawPointer)` — i.e. relative to the DIRECTORY of the containing file, never
- * the workspace root. This is the pure-JS equivalent of
- * `path.posix.relative(path.posix.dirname(fromRelPath), toRelPath)`.
- * Both arguments are normalized workspace-relative posix paths.
+ * The directory-relative path from `fromRelPath` to `toRelPath`, mirroring the
+ * vendored CLI's `path.resolve(path.dirname(currentFile), rawPointer)` — i.e.
+ * relative to the DIRECTORY of the containing file, never the workspace root.
+ * This is the pure-JS equivalent of
+ * `path.posix.relative(path.posix.dirname(fromRelPath), toRelPath)`. Callers
+ * wrap the result in backticks for an index reference (`renderIndexReference`)
+ * or prefix it with `@` for the single AGENTS.md entry. Both arguments are
+ * normalized workspace-relative posix paths.
  */
 export function relativeIndexPointer(fromRelPath: string, toRelPath: string): string {
   const from = posixSegments(posixDirname(fromRelPath));
@@ -857,6 +875,80 @@ export function checkManagedPointers(
   fromRelPath = "",
 ): PointerCheck {
   return checkPointerReachability(extractPointers(content), files, fromRelPath);
+}
+
+// ---------- Backtick plain-text index references (v4 contract) ----------
+//
+// The vendored CLI's `sfr()` recursively inlines every `@<path>` token it finds
+// in a file (maxDepth 5, resolved against `path.dirname(currentFile)`). If the
+// index tree used `@` imports for its internal cross-references, starting from
+// the single `@.iflow/index/root.md` entry injected into AGENTS.md would pull
+// `root.md` → `groups/*.md` → every `modules/*.md` card into the prompt — an
+// entire repository's worth of cards (≈1M chars here) that blows the context
+// window. So the v4 contract is: intra-index cross-references are plain-text
+// paths wrapped in backticks (e.g. `modules/x.md`, `../modules/x.md`,
+// `../../symbols.md`). The CLI's `Hmi()` only collects `@` tokens and its
+// `Wmi()` skips codespan ranges, so a backticked path is readable by the model
+// (which can open it on demand) but is NEVER expanded. The one `@` import that
+// remains is the `@.iflow/index/root.md` entry injected into AGENTS.md, which
+// lives at the workspace root so it resolves correctly.
+
+/**
+ * The reference text to embed in the file at `fromRelPath` so a reader can find
+ * `toRelPath`: the directory-relative path wrapped in backticks, with NO `@`
+ * prefix. This is the v4 replacement for the old `@`-pointer rendering.
+ */
+export function renderIndexReference(fromRelPath: string, toRelPath: string): string {
+  return `\`${relativeIndexPointer(fromRelPath, toRelPath)}\``;
+}
+
+/**
+ * True when a codespan's path targets the index tree rather than an ordinary
+ * repo source file. Index references are always relative to the containing
+ * file's directory, so they start with `..`, `./`, `.iflow/`, `modules/` or
+ * `groups/`, or are one of the bare detail/root filenames. A repo source path
+ * such as `prompts/asset-gen.md` (backticked inside a card's `Coupled files`)
+ * starts with an ordinary top-level segment and is therefore NOT an index
+ * reference — this keeps reachability checks from misreading card prose.
+ */
+function looksLikeIndexReference(raw: string): boolean {
+  const norm = normalizeRepoPath(raw);
+  if (!norm) return false;
+  if (norm.startsWith("..")) return true;
+  if (norm.startsWith(".iflow/")) return true;
+  if (norm.startsWith("modules/") || norm.startsWith("groups/")) return true;
+  return norm === "symbols.md" || norm === "deps.md" || norm === "root.md";
+}
+
+/**
+ * Extract backtick-wrapped index references from a file body. Only single-line
+ * codespans that look like index paths are collected; duplicates collapse and
+ * output is sorted. This is the read side of `renderIndexReference`.
+ */
+export function extractIndexReferences(content: string): string[] {
+  const found = new Set<string>();
+  const re = /`([^`\r\n]+)`/g;
+  for (const match of content.matchAll(re)) {
+    const raw = (match[1] ?? "").trim();
+    if (!raw || /[\s<>|]/.test(raw)) continue;
+    if (!looksLikeIndexReference(raw)) continue;
+    const norm = normalizeRepoPath(raw);
+    if (norm) found.add(norm);
+  }
+  return [...found].sort(cmp);
+}
+
+/**
+ * Validate every backtick index reference in `content` relative to
+ * `fromRelPath`'s directory (see `checkPointerReachability`). Used by the root
+ * adoption guard and the reachability warnings in place of `@`-pointer checks.
+ */
+export function checkIndexReferences(
+  content: string,
+  files: readonly string[],
+  fromRelPath = "",
+): PointerCheck {
+  return checkPointerReachability(extractIndexReferences(content), files, fromRelPath);
 }
 
 // ---------- Token estimation & budget ----------
