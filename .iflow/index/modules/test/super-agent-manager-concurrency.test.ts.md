@@ -1,10 +1,8 @@
 ## Responsibility
-覆盖 SuperAgentManager 并发上限与清理门控。覆盖 commit-gated dispose 场景。
-
+覆盖并发上限、排队、cleanup 门控与 commit-gated dispose 行为。
 ## Coupled files
-
+src/panel/super-agent.js；src/panel/worktree.js；shared/super-agent.js；shared/messages.js。
 ## Contract
-验证超过并发上限的 spawn 排队。验证 cleanup 在提交前拒绝。验证 hang 会话不阻塞第二会话。
-
+用 FakeClient 与临时 git 仓库验证并发上限、排队和 cleanup。
 ## Invariants
-DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS 限制同时运行数。cleanup 返回拒绝原因。临时 worktree 根由测试注入。
+超过上限的 spawn 排队；commit 未完成时 cleanup 拒绝；清理后 worktree 移除。

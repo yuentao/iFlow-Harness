@@ -1,10 +1,11 @@
 ## Responsibility
-提供 Windows 临时目录删除重试工具 rmTempDir。
+Provides rmTempDir helper with retry and backoff for Windows temp-dir deletion races.
 
 ## Coupled files
+No repo-local coupled files.
 
 ## Contract
-导出 async function rmTempDir(dir: string): Promise<void>；对 EBUSY/EPERM/ENOTEMPTY/EEXIST 指数退避重试。
+Exports rmTempDir(dir) that retries EBUSY/EPERM/ENOTEMPTY/EEXIST up to 8s.
 
 ## Invariants
-超时后抛最后错误；不静默吞真实失败；退避上限 500ms。
+Throws last error after deadline. Never silently swallows real failures.

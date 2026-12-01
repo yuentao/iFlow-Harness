@@ -1,8 +1,8 @@
 ## Responsibility
-配置切换选择对话框：停留在当前会话、开启新会话、取消；替代原生警告框，采用居中模态。
+配置切换选择对话框。替换原生 showWarningMessage；提供停留当前会话、开启新会话、取消三种出口。
 ## Coupled files
-依赖 `shared/messages` 的 `PendingProfileSwitchUi`。
+依赖 shared messages 与同目录 ui、i18n、store。
 ## Contract
-导出 `ProfileSwitchCard`；接收 `PendingProfileSwitchUi`；发送 `respondProfileSwitch`，`keepSession` 为布尔或 `null`。
+接收 PendingProfileSwitchUi；导出 ProfileSwitchCard；点击后发送 respondProfileSwitch，带 id 与 keepSession。
 ## Invariants
-首次点击后锁定按钮；取消时调用 `clearPending()`；X/Escape/背景不关闭，仅两个选项与取消可退出。
+首次点击后加乐观锁并禁用按钮；取消时调用 clearPending；无倒计时，等待用户决定。

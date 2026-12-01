@@ -1,11 +1,8 @@
 ## Responsibility
-聚合 Super 看板；统计会话、用量、波次、分组、诊断与失败时间线。
-
+Aggregates super sessions into board counts, usage, waves, groups, and diagnostics.
 ## Coupled files
-依赖 `shared/super-agent.ts` 的 `SuperSessionUi`。
-
+- `shared/super-agent.ts`
 ## Contract
-导出 `SUPER_BOARD_DEFAULT_RUN_ID`、`countSuperBoardSessions`、`sumSuperBoardUsage`、`buildSuperBoardAggregate`。
-
+Exports SuperBoardSession, defaults, failure kind, predicates, count/sum helpers, wave/group aggregation.
 ## Invariants
-默认 run 为 `default`；默认 wave 为 0；失败类型含 `retryable`/`terminal`/`blocked`/`interrupted`。
+Default run id is `default`. Default wave is 0. Failure kinds are retryable, terminal, blocked, interrupted.

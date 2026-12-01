@@ -1,8 +1,8 @@
 ## Responsibility
-解析 `/qq <子命令>` 远程任务命令，只产出意图不执行。
+解析 `/qq` 远程任务命令为意图；生成帮助文本与确认文案。
 ## Coupled files
-`shared/qq-task.ts` 共用 `/qq` 命令命名。
+`shared/qq-task.ts` 的任务摘要提示复用同一命令命名空间。
 ## Contract
-导出 `parseQqCommand`、`buildQqHelpText`、`formatAck`、`normalizeCommandText`；失败返回 `{ ok:false, code, message }`。
+导出 `parseQqCommand`、`normalizeCommandText`、`buildQqHelpText`、`formatAck` 及意图/错误类型。
 ## Invariants
-不 import vscode、不读文件、不访问网络；解析错误不抛异常。
+只解析不执行；不依赖 vscode、文件或网络；失败以返回码表达而不抛错。

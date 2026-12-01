@@ -1,11 +1,11 @@
 ## Responsibility
-将 transcript 导出为 Markdown 或 JSON 的纯函数。
+Exports pure transcript serializers for Markdown, JSON, and whole-file unified diff.
 
 ## Coupled files
-依赖 `shared/messages.js` 类型与 `shared/redact.ts`。
+None confirmed from excerpt.
 
 ## Contract
-导出 `unifiedFromOldNew`、`transcriptToMarkdown`、`transcriptToJson`。
+Exports `unifiedFromOldNew`, `transcriptToMarkdown`, `transcriptToJson`; imports `./messages.js`, `./redact.js`.
 
 ## Invariants
-导出前对文本做 apiKey 形态脱敏；Markdown 代码围栏会加宽。
+Redaction before disk output; fences widen for embedded backticks; diff uses coarse prefix/suffix trim.

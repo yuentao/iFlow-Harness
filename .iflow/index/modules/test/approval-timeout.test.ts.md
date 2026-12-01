@@ -1,8 +1,11 @@
 ## Responsibility
-Tests approval and user-question timeout behavior in ChatPanel.
+ChatPanel 审批与用户问题超时测试。
+
 ## Coupled files
-No coupled repository files confirmed from excerpt.
+摘要未确认可引用的其它仓库相对耦合路径。
+
 ## Contract
-Exercises requestPermissionFromUser and userQuestionsFromAgent with mocked PanelServices.
+覆盖 `requestPermissionFromUser`、`userQuestionsFromAgent` 与超时常量。
+
 ## Invariants
-Approval timeout is 5 minutes; post-rejection idle window is 120 seconds.
+审批超时 5 分钟；拒绝后空闲 120 秒；使用 fake timers。

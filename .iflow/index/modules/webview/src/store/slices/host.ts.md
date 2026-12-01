@@ -1,10 +1,10 @@
 ## Responsibility
-Transport/dispatcher slice contract for host messages and outgoing WebView sends.
+定义 HostSlice 传输/调度契约，暴露 applyHostMessage 与 send。
 
 ## Coupled files
 
 ## Contract
-Exports `HostSlice` with `applyHostMessage` and `send`. Implementation stays in the root store.
+applyHostMessage 接收 HostToWebview；send 接收 WebviewToHost；实现留在根 store。
 
 ## Invariants
-`send` debounces sends. `applyHostMessage` is the single ingress dispatcher. Handlers close over `vscode` API.
+send 防抖；applyHostMessage 是唯一入口调度器。

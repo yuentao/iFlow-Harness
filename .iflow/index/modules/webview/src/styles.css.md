@@ -1,8 +1,8 @@
 ## Responsibility
-定义 WebView 全局样式与固定暗色设计系统，包含 Tailwind 导入、主题变量和组件规则。
+Defines WebView Tailwind theme and CSS variables for the fixed iFlow Harness dark design system.
 ## Coupled files
-webview/vite.config.ts
+Imports tailwindcss; no local file imports confirmed in excerpt.
 ## Contract
-通过 @import 引入 tailwindcss，并用 @theme inline 暴露颜色、字体、圆角等 CSS 变量。
+Exposes @theme inline color, font, and radius tokens plus :root radius and shadow variables.
 ## Invariants
-颜色使用 oklch；圆角层级为 inner、control、card、overlay、bubble。
+All colors use oklch; radius scale is inner/control/card/overlay/bubble; theme is fixed.

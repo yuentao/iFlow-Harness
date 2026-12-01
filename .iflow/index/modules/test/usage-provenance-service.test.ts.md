@@ -1,8 +1,11 @@
 ## Responsibility
-Direct unit tests for UsageProvenanceService using fake read-only dependencies, no ChatPanel/VSCode/disk.
+Unit tests for UsageProvenanceService with fake read-only panel dependencies.
+
 ## Coupled files
-Imports src/panel/usage-provenance-service.js, shared/model-metadata.js, src/acp/cli-tokens-limit.js.
+src/panel/usage-provenance-service.ts, shared/model-metadata.ts, src/acp/cli-tokens-limit.ts
+
 ## Contract
-Asserts shared AI stamp map, explicit settings-cache invalidation, read-only deps, metadata resolution.
+Harness counts setting/kernel/model reads; resolves usage context; checks AI metadata stamp map and cache invalidation.
+
 ## Invariants
-Service never writes settings; cache invalidated by config-change path, not elapsed time.
+Deps expose no write surface; settings cache invalidates explicitly; service avoids ChatPanel, VSCode, and disk.

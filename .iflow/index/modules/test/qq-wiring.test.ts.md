@@ -1,8 +1,9 @@
 ## Responsibility
-验证 QQ 配置接线辅助函数；终态判断、配置变更重启判断、工作区变更计划。
+验证 QQ 工作区切换与配置补丁重启判定。
 ## Coupled files
-src/qq/config.js、src/qq/wiring.js。
+src/qq/config.js
+src/qq/wiring.js
 ## Contract
-导入 isTerminalSuperStatus、planQqWorkspaceChange、qqWorkspaceRootsChanged、shouldRestartOnPatch；使用完整 QqConfig 基准。
+调用 isTerminalSuperStatus、planQqWorkspaceChange、qqWorkspaceRootsChanged、shouldRestartOnPatch。
 ## Invariants
-大小写/空白不敏感；运行态/未知值非终态；enabled 同值不重启。
+终态别名大小写/空白不敏感；仅连接类字段 enabled 变化触发重启。

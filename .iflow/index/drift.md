@@ -9,11 +9,9 @@
 - (none)
 
 ## 哈希不一致 (stale)
-- docs/init-ai-first-index-design.md
 - shared/init-index.ts
 - src/memory/init-index.ts
 - test/init-index-service.test.ts
-- test/init-index.test.ts
 
 ## 未纳入基线 (unbaselined)
 - (none)

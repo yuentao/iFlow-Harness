@@ -1,12 +1,8 @@
 ## Responsibility
-Vitest 用例覆盖 QQ 任务投影（Wave2-B）的会话态 reducer。
-
+验证 QQ 任务投影 reducer 的初始值、整表替换、追加与移除。
 ## Coupled files
-shared/messages.ts
-shared/session-state.ts
-
+shared/messages；shared/session-state。
 ## Contract
-initialSessionState / newSessionState 均带 qqTasks。setQqTasks 整表替换并返回行数。upsertQqTask 返回投影下标。
-
+覆盖 initialSessionState、newSessionState、setQqTasks、upsertQqTask、removeQqTask。
 ## Invariants
-会话切换不清空 qqTasks，与 superSessions 同语义。新任务恒从尾部追加，顺序稳定。
+会话切换不清空 qqTasks；新任务从尾部追加且顺序稳定。

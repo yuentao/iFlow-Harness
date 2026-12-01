@@ -1,11 +1,12 @@
 ## Responsibility
-Pure UI effects: editor theme, aurora intensity, sound cues, and host `/init` running flag.
+处理 UI 效果消息：主题与 aurora 强度、声音提示、/init 运行标志。
 
 ## Coupled files
-- `webview/src/store/runtime.ts`
+- webview/src/store/runtime.ts
+- webview/src/store/handlers/context.ts
 
 ## Contract
-Exports `handleUiMessage: HostMessageHandler`. Handles `initIndexProgress`, `theme`, and `playSound`.
+导出 handleUiMessage；initIndexProgress 仅在 active && running && !skipped 时置 initIndexRunning。
 
 ## Invariants
-`initIndexRunning` true only when active, running, not skipped. Failed/skipped unlock. Aurora opacity clamped 0–100.
+失败或跳过状态立即解锁；theme 设置 editorTheme 与 --aurora-opacity；playSound 调用 playCue。

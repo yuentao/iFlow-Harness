@@ -1,6 +1,6 @@
 # 分组 test
 
-- 模块数: 318
+- 模块数: 317
 
 ## 模块
 
@@ -159,9 +159,6 @@
 
 - test/followup-title-language.test.ts
 @.iflow/index/modules/test/followup-title-language.test.ts.md
-
-- test/helpers/store-mock.ts
-@.iflow/index/modules/test/helpers/store-mock.ts.md
 
 - test/helpers/temp-dir.ts
 @.iflow/index/modules/test/helpers/temp-dir.ts.md

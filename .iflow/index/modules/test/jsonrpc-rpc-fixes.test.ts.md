@@ -1,11 +1,11 @@
 ## Responsibility
-Regression tests for JSON-RPC inbound reply write-failure fallback and frame limits.
+Regression tests for JsonRpcPeer inbound request tracking and NdjsonParser frame limits.
 
 ## Coupled files
-`src/acp/jsonrpc.js`
+src/acp/jsonrpc.js
 
 ## Contract
-Covers pendingInboundCount, write-throw rejection, 8 MB frame limit, UTF-8 byte size.
+Covers pendingInboundCount, inbound request handlers, a failing reply write, and the 8 MiB frame cap.
 
 ## Invariants
-Write failure rejects pending outbound; inbound cleared after successful reply.
+A successful reply clears inbound tracking. A thrown write rejects pending outbound requests instead of hanging.

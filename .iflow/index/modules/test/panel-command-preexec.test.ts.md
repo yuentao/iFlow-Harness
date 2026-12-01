@@ -1,11 +1,11 @@
 ## Responsibility
-Tests slash-command preexec lookup and command-name parsing in ChatPanel.
+Tests slash-command pre-exec lookup and panel integration.
 
 ## Coupled files
-Imports ChatPanel, shared/command-preexec, vscode-stub.
+src/panel/panel.js, shared/command-preexec.js, test/vscode-stub.js.
 
 ## Contract
-Vitest suite; uses temp command roots and fake readFile.
+Writes global and project command files. Calls findCommandPreexec and panel prompt paths.
 
 ## Invariants
-Miss returns null; unclosed text is handled; global/project roots differ.
+Global and project roots resolve. Missing and unclosed commands are handled.

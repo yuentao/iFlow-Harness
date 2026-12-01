@@ -1,11 +1,11 @@
 ## Responsibility
-模型上下文窗口与价格的查表、覆写解析及带来源的权威解析。
+模型上下文窗口与价格的查表、覆写解析及来源判定。
 
 ## Coupled files
-- shared/messages.ts — ModelMetadataSource、SessionUsageUi 类型来源。
+`shared/messages.ts`
 
 ## Contract
-导出 resolveContextWindow、resolveContextWindowAuthority、resolveCost、estimateCost 与 normalizeModelId。
+导出 `DEFAULT_CONTEXT_WINDOW`、`CONTEXT_WINDOW_TABLE`、`COST_TABLE`、`normalizeModelId`、`resolveContextWindow`、`resolveCost`、`estimateCost`、`resolveContextWindowWithSource`、`resolveContextWindowAuthority`、`resolveCostWithSource`。
 
 ## Invariants
-未命中时回退 32768；覆写优先于内置表；权威来源顺序为 user、profile、settings、builtin-table。
+默认窗口 32768；模型名去掉最后一个 `/` 前缀并小写；用户覆写优先于内置表。

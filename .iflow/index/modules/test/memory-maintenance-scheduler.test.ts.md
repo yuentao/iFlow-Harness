@@ -1,8 +1,8 @@
 ## Responsibility
-测试 MaintenanceScheduler 的定时、状态持久化、失败计数与并发 runNow。
+测试 MaintenanceScheduler 的调度、状态持久化、空闲触发与并发运行。
 ## Coupled files
-src/memory/maintenance-scheduler.js; src/memory/maintenance.js
+耦合 MaintenanceScheduler、MaintenanceDeps；使用 vitest、node:fs、node:os、node:path。
 ## Contract
-覆盖 loadState、saveState、MAX_CONSECUTIVE_FAILURES、手动运行与空闲触发。
+覆盖 runNow、getState、loadState、saveState、MAX_CONSECUTIVE_FAILURES。
 ## Invariants
-使用临时 home 和假定时器；断言 statePath 持久化与并发保护。
+临时目录清理；CLOCK 固定为 2026-11-24T00:00:00.000Z；失败重试上限。

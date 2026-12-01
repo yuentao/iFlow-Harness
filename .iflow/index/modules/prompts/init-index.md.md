@@ -1,8 +1,8 @@
 ## Responsibility
-Prompt for building the initial project index from repository inputs.
+Prompt for building the initial machine-first `.iflow/index/` project map with module cards and root index.
 ## Coupled files
-prompts/index.ts
+prompts/index.ts imports this template.
 ## Contract
-Defines output contract, FRAS card headings, stable ID rules, and root index structure.
+Requires one JSON object; host writes manifest, symbols and deps; model emits cards, root and incomplete.
 ## Invariants
-One card per source file. symbols and deps are host-generated.
+One card per source file; FRAS headings; no invented paths, symbols or dependencies.

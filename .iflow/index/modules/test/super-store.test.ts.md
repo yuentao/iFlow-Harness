@@ -1,8 +1,11 @@
+# test/super-store.test.ts
+
 ## Responsibility
-Tests super archive persistence, recovery, sanitization and fingerprints.
+覆盖超流体归档的读写、去重、指纹、诊断裁剪与恢复分类。
+
 ## Coupled files
-src/panel/super-store.js, shared/super-agent.js
+
 ## Contract
-Covers read/write/delete/list, versioned file, tmp cleanup, legacy load, diagnostics caps, fingerprint stability.
+覆盖 readSuperSessionArchive、writeSuperSessionArchive、sanitizeSuperArchiveRecord、classifySuperRecovery 与指纹函数。
+
 ## Invariants
-Archive has version+sessions; diagnostics truncated to caps; tmp files cleaned; legacy records load; fingerprints stable.

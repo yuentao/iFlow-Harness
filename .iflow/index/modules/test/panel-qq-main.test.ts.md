@@ -1,8 +1,8 @@
 ## Responsibility
-测试 QQ 主回合注入、问题转发、报告捕获与 super 报告提示词。
+Tests QQ main turn injection, user questions, report turn capture, and super report prompt overrides.
 ## Coupled files
-ChatPanel、QqTask、SuperSessionUi、SuperReport、buildSuperReportPrompt。
+`src/panel/panel.js`
 ## Contract
-覆盖 injectQqMainTurn、userQuestionsFromAgent、captureQqReportTurnText 与报告提示词。
+Exercises `injectQqMainTurn`, `userQuestionsFromAgent`, `captureQqReportTurnText`, and `buildSuperReportPrompt` with fakes.
 ## Invariants
-QQ 门控与锚点存储隔离回合；子问题转发不在本地重复。
+Uses temp storage and iflow home dirs; preserves report anchors; gates readonly tasks.

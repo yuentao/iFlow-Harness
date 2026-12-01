@@ -1,8 +1,9 @@
 ## Responsibility
-Tests webview mount of the QQ bot settings tab.
+挂载 QQ 机器人设置页签，验证快照消费与设置改动消息。
+
 ## Coupled files
-Imports webview store, SettingsModal, shared/messages; uses React and Vitest jsdom.
+
 ## Contract
-Covers qqSettings snapshot, qqStatus, qqPendingUsers and qqSettingsPatch for ordinary changes.
+消费 `qqSettings` 快照、显示连接状态与待审核用户；普通改动走 `qqSettingsPatch`，凭据只由扫码写入。
+
 ## Invariants
-Credentials are written only by QR login; no credential input fields; store messages not overwritten by snapshot.

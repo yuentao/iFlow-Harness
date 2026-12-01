@@ -1,8 +1,11 @@
 ## Responsibility
-验证 TerminalRecorder 记录 shell 执行输出、截断与报告生成。
+覆盖 TerminalRecorder 的 start/end 事件、异步输出流消费、快照上限，以及 openInTerminal 与终端报告。
+
 ## Coupled files
-src/panel/terminal.js、shared/session-state.js、shared/context-source.js、test/vscode-stub.js
+src/panel/terminal.ts、shared/session-state.ts、shared/context-source.ts、test/vscode-stub.ts
+
 ## Contract
-覆盖异步输出流、快照、输出上限、openInTerminal、单例与报告构建。
+用可控 AsyncIterable 假执行对象；断言 TERMINAL_RECORD_MAX、TERMINAL_OUTPUT_MAX_CHARS 截断与 buildTerminalReport 的输入截断。
+
 ## Invariants
-输出超限保留头部并标记截断；记录数受 TERMINAL_RECORD_MAX 限制；报告含可重跑命令。
+每例前重置 recorder 与 stub terminals；`extractRerunnableCommand`、`MAX_TOOL_INPUT_DISPLAY_CHARS` 取自 shared/session-state.ts。

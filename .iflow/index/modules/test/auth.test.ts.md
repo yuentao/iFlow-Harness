@@ -1,8 +1,8 @@
 ## Responsibility
-Tests credential storage, profile storage, active profile selection, masking, and form validation.
+Tests credential storage, profile persistence, active-profile selection, masking, and form validation.
 ## Coupled files
-`src/acp/auth`; `shared/messages`; `test/auth.test.ts`.
+Depends on auth helpers, shared form validation, and vitest.
 ## Contract
-Uses an in-memory `SecretStore`; asserts save/load/clear, malformed payload rejection, and credential trimming.
+Uses an in-memory SecretStore and checks malformed payload handling plus trimming and URL normalization.
 ## Invariants
-Empty credentials return null. Malformed JSON returns null. Base URLs lose trailing slashes; keys and names are trimmed.
+Empty stores return null; malformed JSON returns null; baseUrl loses trailing slashes.

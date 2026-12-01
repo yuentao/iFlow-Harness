@@ -1,8 +1,10 @@
 ## Responsibility
-QQ 设置宿主适配；读取/合并设置、应用 patch、管理 secret storage。
+QQ 设置的宿主侧读写：作用域优先级选择、值强制转换、密钥存取与桥接密钥补全。
+
 ## Coupled files
-src/qq/service.ts（服务消费设置）。
+
 ## Contract
 导出 QQ_SETTING_KEYS、QqSettingKey、pickQqSettingValue、readEffectiveQqSettings、findShadowedWorkspaceKeys、createShadowedOverrideNotice、readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo。
+
 ## Invariants
-仅识别 QQ_SETTING_KEYS；枚举与范围校验；workspace 覆盖产生提示；secret 缺失时生成随机值。
+远端策略限 readonly/supervised/trusted，结果详略限 summary/standard/full。patch 只应用 QQ_SETTING_KEYS 内键，其余进 ignored。

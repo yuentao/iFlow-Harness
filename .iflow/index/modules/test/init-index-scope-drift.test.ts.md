@@ -1,8 +1,12 @@
+# test/init-index-scope-drift.test.ts
+
 ## Responsibility
-测试 init-index 作用域与漂移：全量/增量生成、配置变更、drift report、旧 schema 迁移。
+用 FakeIndexFs 覆盖 runIndexGeneration 的 scope 配置漂移与 manifest schema 迁移场景。
+
 ## Coupled files
-src/memory/init-index.js；shared/init-index.js；test/init-index-scope-drift.test.ts。
+
 ## Contract
-FakeIndexFs 模拟文件；runIndexGeneration 跑全量/增量；读取 manifest、drift report 与 schema 版本。
+依赖注入 IndexGenerationDeps，包含 listFiles、listIndexFiles、读写与 completion 回调。
+
 ## Invariants
-临时目录 afterAll 清理；hashContent 参与模块条目；scope 配置变化触发漂移。
+临时目录在 afterAll 递归删除；旧或未来 schema 版本按 INIT_INDEX_SCHEMA_VERSION 处理。

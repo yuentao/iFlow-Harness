@@ -1,8 +1,8 @@
 ## Responsibility
-本地 MCP broker，聚合 stdio/http/sse/websocket 上游并转发工具列表与请求。
+Brokers MCP servers over stdio, HTTP, SSE, and WebSocket for ACP sessions.
 ## Coupled files
-src/acp/protocol.ts
+No coupled files confirmed in excerpt.
 ## Contract
-导出 McpBroker、normalizeBrokerServers、buildStdioSpawn、MCP_BROKER_TOKEN_HEADER 及配置/状态类型。
+Exports McpBroker, normalizeBrokerServers, buildStdioSpawn, MCP_BROKER_TOKEN_HEADER.
 ## Invariants
-请求体上限 8 MiB；Windows stdio 经 cmd.exe 解析；server 关闭超时 5s。
+Enforces request/body/frame size limits and upstream request timeout.

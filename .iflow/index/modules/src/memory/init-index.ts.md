@@ -1,10 +1,11 @@
 ## Responsibility
-生成索引：忽略规则过滤、符号与依赖抽取、卡片路径校验、富化分批。
+Index generation/enrichment: ignore rules, symbol/dependency extraction, batching, envelope validation, managed pointers.
 
 ## Coupled files
+None confirmed in excerpt.
 
 ## Contract
-导出 INDEX_DIR、INDEX_MANIFEST、filterIndexFiles、extractSymbols、extractDependencies、parseIndexEnvelope。
+Exports INDEX_* constants, index types, filterIndexFiles, symbol/dependency extractors, card path and batch helpers.
 
 ## Invariants
-卡片路径须经 validateIndexCardPath 校验。默认忽略 node_modules、.git、.iflow、dist、vendor、coverage。
+Index paths stay under .iflow/index. Managed pointers use host markers. Card paths are validated before write.

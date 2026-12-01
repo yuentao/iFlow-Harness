@@ -1,12 +1,8 @@
 ## Responsibility
-校验 shared/messages 的 pickQqSettingsUi 默认值、枚举回退与数字裁剪。
-
+验证 pickQqSettingsUi 的默认值、非法枚举回退、枚举裁剪与数字范围裁剪。
 ## Coupled files
-shared/messages.ts
-src/qq/config.ts
-
+shared/messages.js；src/qq/config.ts。
 ## Contract
-空或非对象输入返回默认值。非法枚举回退 supervised / standard。数字先取整再裁剪到 RANGES 范围。
-
+覆盖空输入、非对象输入、非法枚举、合法枚举原样保留、数字取整并裁剪。
 ## Invariants
-默认值与 src/qq/config.ts 的 DEFAULTS 一致。qqConfigAction 与 qqBindCode 不在 HostToWebview。qqSecretsWrite 不在 WebviewToHost。
+默认值含 hasAppSecret=false；remotePolicy 默认 supervised；resultDetail 默认 standard；数字范围与 src/qq/config.ts 同口径。

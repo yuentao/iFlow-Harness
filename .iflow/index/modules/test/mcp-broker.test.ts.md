@@ -1,13 +1,11 @@
-# test/mcp-broker.test.ts
-
 ## Responsibility
-End-to-end broker tests: starts `McpBroker`, drives JSON-RPC through the proxy and checks spawn logs and dispose.
+End-to-end tests for MCP broker startup, remote proxy sessions, and disposal.
 
 ## Coupled files
-`src/acp/mcp-broker.ts` (`McpBroker`); fake upstream server from `test/fixtures/fake-mcp-server.mjs`.
+`src/acp/mcp-broker.js`, `test/fixtures/fake-mcp-server.mjs`
 
 ## Contract
-Covers stdio spawn, token auth, JSON-RPC tools/list and tools/call, dispose by PID, and HTTP/SSE upstream sessions.
+Uses the fake MCP server; covers stdio, HTTP, websocket normalization, token auth, and tool calls.
 
 ## Invariants
-Temp dirs under `os.tmpdir()` are cleaned up via a `cleanups` stack. `waitFor` polls up to 15s instead of fixed sleeps.
+Remote proxies expose `MCP_BROKER_TOKEN_HEADER`; dispose path uses spawned child pids.

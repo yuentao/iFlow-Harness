@@ -1,11 +1,11 @@
 ## Responsibility
-Tests skill invocation parsing, prompt building, session skill state, and Composer slash-menu UI.
+覆盖 /skill 语法、技能提示构造、Composer 斜杠弹窗与会话技能元数据。
 
 ## Coupled files
-Uses shared skills, session-state, messages, skills service, and Composer modules.
+`shared/skills`、`shared/session-state`、`shared/messages`、`src/skills/service`、`webview/src/components/Composer`。
 
 ## Contract
-Renders Composer in jsdom; asserts /skill entries, prompt payload, and state updates.
+断言 parseSkillInvocation、buildSkillPrompt、setMeta 与 Composer 渲染。
 
 ## Invariants
-Skill body is verbatim; base directory locates only bundled files; project paths use cwd.
+技能正文原样传输；基础目录只定位技能自带文件。

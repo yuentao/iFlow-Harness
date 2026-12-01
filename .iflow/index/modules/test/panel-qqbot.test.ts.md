@@ -1,11 +1,8 @@
 ## Responsibility
-QQBot 官方路线在面板侧的行为锚点：扫码成功后启动官方 service，stop 收干净，并钉住编排顺序。
-
+QQBot 官方路线在面板侧的行为锚点；钉住扫码成功启动官方 service 与 stop 收尾顺序。
 ## Coupled files
-依赖 `src/panel/panel.js` 的 ChatPanel、`src/qq/qqbot/bind.js` 的 QqBotQrProtocolLike 与 QqBotCredentials、`src/qq/adapter/types.js`、`src/qq/config.js`、`shared/messages.js`。
-
+使用 ChatPanel、QqSettingsIo、QqBot 协议/凭据类型、HostToWebview/WebviewToHost 与 vscode 桩。
 ## Contract
-断言 qqLoginQr 消息与登录成功消息的先后顺序；校验 QQBOT_APP_ID_SECRET_KEY 与 QQBOT_USER_OPENID_SECRET_KEY 的凭据写入。
-
+仅测试文件；Vitest；协议、adapter、QR 帧全部注入。
 ## Invariants
-协议不联网、adapter 不建连、QR 用固定 PNG 帧；全程注入，等待 qqStarting 与 bind 落定后再断言。
+不联网、adapter 不建连；QR 使用固定 PNG；扫码后先确认再 loggedIn。

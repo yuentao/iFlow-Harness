@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 M5/M6 加固的 RPC 回复链、会话恢复与孤儿清理。
+Vitest coverage for inbound JSON-RPC reply chain and session restore hardening.
 
 ## Coupled files
-src/acp/jsonrpc.js、src/panel/session-restore.js、src/panel/store.js、src/panel/super-store.js。
+src/acp/jsonrpc.js, src/panel/session-restore.js, src/panel/store.js.
 
 ## Contract
-使用 JsonRpcPeer、SessionRestoreService、SessionStore；mock fs 与 super-store 接缝。
+Mocks fs rm/readdir and super-store seams; exercises JsonRpcPeer, SessionRestoreService, SessionStore.
 
 ## Invariants
-孤儿清理的 rm 调用确定性失败；只走 transcript 孤儿循环；日志与持久化依赖被 mock。
+Uses vi.hoisted mocks; virtual paths; no real filesystem for orphan cleanup; M5/M6 cases.

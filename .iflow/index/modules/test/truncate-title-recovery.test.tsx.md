@@ -1,8 +1,11 @@
 ## Responsibility
-回归截断文本 title 提示与工具输出恢复出口。
+钉住截断文本必配 title，且工具输出被裁剪后仍有「复制全部 / 查看完整输出」恢复出口。
+
 ## Coupled files
-webview/src/components/ApprovalCard、webview/src/components/Composer、webview/src/components/MemoryCard、webview/src/components/MessageList
+webview/src/components/Composer.tsx、webview/src/components/ApprovalCard.tsx、webview/src/components/MemoryCard.tsx、webview/src/components/MessageList.tsx、shared/messages.ts
+
 ## Contract
-覆盖 Composer/ApprovalCard/MemoryCard 截断文本带 title；子代理工具输出走 OutputDetails；evicted 工具卡保留查看完整输出。
+jsdom 渲染 Composer、ApprovalCard、MemoryCard、BlockView；mock webview/src/store 与 i18n；断言发送消息类型与 aria 关联。
+
 ## Invariants
-truncate 与 title 成对出现；只读子代理条目不再裸 pre；载荷释放后仍可复制全部/查看完整输出。
+使用 jsdom 环境；每例创建并卸载 React root；载荷被释放的工具卡仍保留恢复出口。

@@ -1,11 +1,8 @@
 ## Responsibility
-Kimi 模型请求覆盖默认配置：按 pattern 匹配模型 id 并设置采样参数。
-
+Default request overrides for Kimi K3 model ids.
 ## Coupled files
-输入未确认读取该文件的代码路径。
-
+No coupled files confirmed by inputs.
 ## Contract
-结构含 version、requestOverrides 数组；每条含 pattern、set、delete、setIfMissing；当前匹配 ^kimi-k3(?:$|[-.:])。
-
+Pattern ^kimi-k3(?:$|[-.:]) sets temperature 1, top_p 0.95, zero presence/frequency penalties; deletes thinking.
 ## Invariants
-匹配后 temperature=1、top_p=0.95、presence_penalty=0、frequency_penalty=0；删除 thinking；缺失时补 reasoning_effort=max。
+version 1.0.0; requestOverrides is an array; reasoning_effort max is set if missing; only matching ids are affected.

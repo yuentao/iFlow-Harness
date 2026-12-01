@@ -1,11 +1,11 @@
 ## Responsibility
-super-agent 宿主：派发、残留确认与清理、归档指纹、重试与自动回合优先级。
+Super Agent 宿主回调、派发结果、残留确认与归档恢复协调。
 
 ## Coupled files
-回调面由 SuperAgentHostCallbacks 注入；摘录未给出批次内其他文件的仓库路径。
+无直接文件耦合记录。
 
 ## Contract
-导出 SuperAgentHost、SuperAgentHostCallbacks、SuperDispatchResult、SuperMergeDispatchResult、dispatchOutcome。
+导出 `SuperAgentHost`、`SuperAgentHostCallbacks`、`dispatchOutcome`。
 
 ## Invariants
-归档报告上限 480 字符；spawn 实时模型超时 4 秒；计划复用窗口 60 秒。
+派发结果映射为 `dispatched` 或 `failed`；残留操作需用户确认；归档指纹用于紧急刷新。

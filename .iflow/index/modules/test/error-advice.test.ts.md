@@ -1,8 +1,8 @@
 ## Responsibility
-Unit tests for classifyErrorAdvice error-to-settings guidance.
+测试 `shared/error-advice` 的错误分类与设置页跳转建议。
 ## Coupled files
-Covers the shared error-advice classifier.
+`shared/error-advice`。
 ## Contract
-Feeds CLI, auth, model, network, overflow, and rate-limit messages; asserts kind and settings tab.
+classifyErrorAdvice 返回 cli、auth、model、network、rateLimit、overflow 或 null。
 ## Invariants
-rateLimit and overflow rank above generic buckets; unrecognized messages return null.
+无法识别时返回 null，不猜测；overflow/rateLimit 优先于通用分类。

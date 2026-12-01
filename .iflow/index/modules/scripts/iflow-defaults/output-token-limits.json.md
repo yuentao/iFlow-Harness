@@ -1,11 +1,11 @@
 ## Responsibility
-定义输出 token 上限的默认配置模板。
+按模型名正则给出输出 token 上限，mode 为 floor。
 
 ## Coupled files
-scripts/vendor-cli.mjs 负责同步该默认配置。
+- scripts/vendor-cli.mjs 将 scripts/iflow-defaults 同步到 vendor/iflow-defaults。
 
 ## Contract
-含 mode、defaultLimit、modelLimits；mode 为 floor，defaultLimit 为 65536。
+键：version、mode、defaultLimit、modelLimits；modelLimits 每项为 { pattern, limit }。
 
 ## Invariants
-version 为 1.0.0；qwen3 限 65536，qwen2.5 限 32768。
+defaultLimit 为 65536；^qwen3 上限 65536；^qwen2\.5 上限 32768。

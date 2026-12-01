@@ -1,7 +1,11 @@
 ## Responsibility
-覆盖子会话汇报归属、当前主会话统计与用户回合优先投递。
+验证子会话汇报归属、等待提示统计、用户回合优先级和委派扫描缓冲有界。
+
 ## Coupled files
+src/panel/panel.js, test/vscode-stub.js, shared/super-agent.js, shared/messages.js
+
 ## Contract
-断言汇报不跨会话串台；等待提示与 pendingCount 只统计当前主会话；汇报回合排在用户回合后；扫描缓冲有界且不切半截载荷。
+汇报只投递到所属主会话；等待提示与 pendingCount 仅统计当前主会话。
+
 ## Invariants
-`MAX_SUPER_SCAN_BUFFER_CHARS` 限制缓冲；未收口委派块不得被裁剪。
+汇报不跨会话串台；汇报回合排在用户回合之后；缓冲裁剪不切半截载荷。

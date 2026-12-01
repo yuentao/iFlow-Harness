@@ -1,13 +1,11 @@
-# test/markdown-throttle.test.tsx
-
 ## Responsibility
-Guards Markdown streaming throttle: the final chunk must render when the stream stops before its timer fires.
+Pins Markdown streaming throttle so the final chunk is never swallowed.
 
 ## Coupled files
-`webview/src/components/Markdown.tsx` under test; `webview/src/store.ts` mocked with `useChat`.
+`webview/src/components/Markdown`, `webview/src/store`
 
 ## Contract
-Fake timers drive ~3000-char text through the 200ms tier; asserts final text appears after the last update.
+Uses fake timers and ~3000-char text to exercise the 200ms throttle tier.
 
 ## Invariants
-React 19 act environment flag set. Root unmounted and container removed in `afterEach`.
+The final text renders when the stream stops before a trailing timer fires.

@@ -1,11 +1,11 @@
 ## Responsibility
-验证 webview host message bus 的订阅失败隔离与退订行为。
+jsdom tests for webview host-message-bus subscriber isolation and unsubscribe.
 
 ## Coupled files
-webview/src/host-message-bus、shared/messages。
+webview/src/host-message-bus, shared/messages.
 
 ## Contract
-每个用例重置模块；订阅 toast 消息；失败订阅记录 console.error。
+Resets modules per case; collects disposers; asserts throwing subscriber does not block next; logs console.error.
 
 ## Invariants
-一个订阅抛错不阻断下一个；同消息按注册顺序投递；退订后不再调用。
+Module-level subscriber map and single window listener; afterEach disposes; console.error spied.

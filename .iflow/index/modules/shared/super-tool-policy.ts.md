@@ -1,11 +1,11 @@
 ## Responsibility
-归一化子会话工具与 MCP 白名单，构造 settings 和进程级 MCP 过滤名。
+子会话工具与 MCP 白名单的纯逻辑；归一化并构造 `SessionSettings`。
 
 ## Coupled files
-无直接运行时文件依赖；仅引用 SessionSettings 类型。
+导入 `src/acp/protocol.js` 的 `SessionSettings` 类型。
 
 ## Contract
-导出 normalizeAllowlist、buildChildSessionSettings、effectiveMcpServerNames 及 ForTrust 变体。
+导出 `normalizeAllowlist`、`buildChildSessionSettings`、`effectiveMcpServerNames` 及 Trust 变体。
 
 ## Invariants
-两个白名单都空时返回 undefined；MCP 过滤走进程级参数；白名单 trim、去空串、去重并保持首次顺序。
+两白名单均空时返回 `undefined`；MCP 过滤走进程级参数；交集为空返回 `[]`。

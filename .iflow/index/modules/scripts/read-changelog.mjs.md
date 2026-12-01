@@ -1,11 +1,11 @@
 ## Responsibility
-读取 CHANGELOG.md 顶部版本段并输出 GitHub Actions outputs。
+读取 CHANGELOG.md 最顶部版本小节，并写出 GitHub Actions 输出。
 
 ## Coupled files
-CHANGELOG.md 提供版本标题与发布摘要。
+- CHANGELOG.md 为解析输入。
 
 ## Contract
-输出 version 与 notes；无版本条目或摘要时以非零码退出。
+读取环境变量 GITHUB_OUTPUT；输出 version 与 notes（CHANGELOG_NOTES_EOF heredoc）；无版本条目时 process.exit(1)。
 
 ## Invariants
-只取首个版本标题段；诊断写 stderr，GITHUB_OUTPUT 写 key/heredoc。
+诊断信息写 stderr，避免污染 GITHUB_OUTPUT；用索引切片而非多行 lookahead，防止多行摘要被截断。

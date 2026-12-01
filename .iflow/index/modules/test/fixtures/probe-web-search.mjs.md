@@ -1,11 +1,11 @@
 ## Responsibility
-Probe: IFLOW_WS_ENGINES=bing yields 'Searched web' returnDisplay without auth rejection; IFLOW_WEB_SEARCH=0 reverts.
+端到端探针：验证 IFLOW_WS_ENGINES=bing 走抓取链，工具输出含 Searched web 标记且无 90402 鉴权拒绝文本。
 
 ## Coupled files
-Imports node:child_process and node:readline; references test/fixtures/probe-usage-report.mjs for credential assumptions.
+test/fixtures/probe-usage-report.mjs
 
 ## Contract
-Spawns CLI via IFLOW_CLI_ENTRY, collects session/update text, asserts search marker and absence of '90402'.
+IFLOW_CLI_ENTRY 指定入口；硬超时 240s；需要 ~/.iflow/settings.json 凭据；agent→client 请求一律回 cancelled。
 
 ## Invariants
-Hard timeout 240s. Requires ~/.iflow/settings.json credentials; engine list set by IFLOW_WS_ENGINES.
+IFLOW_WEB_SEARCH=0 时回退上游路径，仅记录不断言；session/update 只携带 returnDisplay 文本。

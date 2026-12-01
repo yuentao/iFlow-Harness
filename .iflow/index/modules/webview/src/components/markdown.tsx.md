@@ -1,11 +1,8 @@
 ## Responsibility
-Markdown 渲染组件。使用 `marked` 解析、`DOMPurify` 清洗、代码高亮、Mermaid 渲染与复制按钮。
-
+渲染 Markdown；负责代码块复制、Mermaid 懒加载与 HTML 清洗。
 ## Coupled files
-摘录未显示同批文件引用。
-
+- webview/src/components/MessageList.tsx
 ## Contract
-导出 `Markdown` 与 `copyText`。`MarkdownProps` 含 `text` 和 `streamCaret`。解析结果缓存并节流。Mermaid 懒加载。
-
+导出 `copyText`、`MarkdownProps`、`Markdown`；`Markdown` 接收 `text` 与可选 `streamCaret`。
 ## Invariants
-输出经 `DOMPurify` 清洗。解析缓存版本 `md-v1`。解析缓存上限 32 条。Mermaid 缓存上限 32 条。
+解析结果按文本与版本缓存；Mermaid 按主题与源码缓存，上限 32 项。

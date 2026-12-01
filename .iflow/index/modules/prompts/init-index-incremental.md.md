@@ -1,8 +1,8 @@
 ## Responsibility
-Prompt for maintaining the project index incrementally from change sets.
+Prompt for incrementally updating `.iflow/index/` from previous manifest, change set, tree and excerpts.
 ## Coupled files
-prompts/index.ts
+prompts/index.ts imports this template.
 ## Contract
-Defines incremental rules, FRAS card headings, and output JSON fields.
+Requires one JSON object with upsertCards and removePaths; optional root and incomplete; no symbols or deps keys.
 ## Invariants
-Only changed files are re-summarised. symbols and deps are host-generated.
+Only changed or added files get cards; unchanged cards stay byte-for-byte; cited paths must exist in inputs.

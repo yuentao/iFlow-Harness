@@ -1,11 +1,11 @@
 ## Responsibility
-iflow.* 设置读写与待写暂存的完整生命周期：探测、暂存、重放、单键写入。
+`iflow.*` 设置读写、待写入暂存与窗口重载后重放。
 
 ## Coupled files
-导入 vscode 与 ../acp/jsonrpc.js 的 errorMessage；摘录未给出其他仓库路径。
+无直接文件耦合记录；配置与 globalState 通过依赖注入读取。
 
 ## Contract
-导出 SettingsWriteService 与 SettingsWriteServiceDeps；globalState 键为 iflow.pendingSettingsWrites。
+导出 `SettingsWriteService`、`SettingsWriteServiceDeps`；配置更新走 `getConfiguration` 的单键 `update`。
 
 ## Invariants
-只用 update(key,value,Global) 单键写入；失败 toast 保留真实原因；读取时暂存优先且用 hasOwnProperty。
+仅单键写入；失败 toast 保留真实原因；未注册键暂存于 globalState。

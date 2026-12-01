@@ -1,8 +1,12 @@
+# test/init-index.test.ts
+
 ## Responsibility
-单元测试 shared/init-index 工具：manifest 解析/迁移、别名、hash、diff、预算、分组、漂移、中心性与路径清洗。
+对 shared/init-index.js 纯函数做单元测试：id 生成、manifest、diff、预算、drift 与卡片校验。
+
 ## Coupled files
-shared/init-index.js；test/init-index.test.ts。
+
 ## Contract
-导入常量与函数；sampleManifest 往返；断言 schema 版本、指针可达、token 预算与 sanitizeCardPathRefs。
+覆盖 makeModuleId、makeSymbolId、parseManifest、migrateManifest、diffIndexEntries、checkManagedPointers。
+
 ## Invariants
-未来 schema 版本被拒绝；空 diff 无变化；非法路径引用被清洗。
+卡片章节缺失由 missingCardSections 判定；sanitizeCardPathRefs 只保留已知路径。

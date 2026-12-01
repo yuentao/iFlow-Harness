@@ -1,8 +1,8 @@
 ## Responsibility
-测试 runMaintenance 的记忆整理、去重、备份、事件日志与冲突处理。
+测试 runMaintenance 的去重、备份、事件日志、冲突与令牌预算。
 ## Coupled files
-shared/memory-curate.js; shared/messages.js; src/memory/files.js; src/memory/maintenance.js
+耦合 runMaintenance、MaintenanceConflictError、estimateMarkdownTokens、sha256；使用 vitest 与 node:fs。
 ## Contract
-覆盖 MaintenanceConflictError、estimateMarkdownTokens、sha256 与备份/事件记录。
+覆盖 MaintenanceDeps、MemoryScope、写入哈希校验与 memory-backups/events.ndjson。
 ## Invariants
-使用 Fake deps 和临时 home；断言写入哈希、重复事实去重、事件 NDJSON。
+固定 now 2026-11-24T00:00:00.000Z；临时目录清理；重复事实归一化去重。

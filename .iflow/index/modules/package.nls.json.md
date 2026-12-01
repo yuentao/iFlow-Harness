@@ -1,8 +1,12 @@
 ## Responsibility
-Provides English localization strings for iflow-harness commands and settings.
+扩展的英文默认本地化表，为 package.json 中的 %key% 占位符提供取值。
+
 ## Coupled files
-package.json, package.nls.zh-cn.json
+package.json
+package.nls.zh-cn.json
+
 ## Contract
-Maps %iflow.* and %command.* keys to English display text.
+键名对应占位符，例如 iflow.displayName、command.openPanel.title、iflow.configuration.theme.description。
+
 ## Invariants
-Keys mirror package.nls.zh-cn.json and are referenced from package.json.
+保持纯 JSON 对象；键集合与 package.nls.zh-cn.json 对齐。

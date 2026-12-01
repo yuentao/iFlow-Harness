@@ -1,8 +1,8 @@
 ## Responsibility
-Regression tests for ChatPanel context usage warnings, toasts, and dismissals.
+验证 ChatPanel 的上下文占用告警、toast 与 dismissToast 行为。
 ## Coupled files
-Covers ChatPanel, SessionUsageUi, and the test VS Code stub.
+`src/panel/panel.js`、`shared/messages.js`、`test/vscode-stub.js`。
 ## Contract
-Builds an extension context with in-memory state and drives panel usage snapshots.
+覆盖 evaluateContextWarning、postToWebview、store.getState 与 SessionUsageUi 输入。
 ## Invariants
-Assertions check toast and dismissToast messages and persisted warning state.
+告警读取 usage.inputTokens；测试使用临时 storageDir，不依赖真实扩展状态。

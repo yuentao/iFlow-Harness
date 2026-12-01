@@ -1,11 +1,8 @@
 ## Responsibility
-构建技能调用提示词；复用 skill-scan 的调用语法与解析。
-
+Builds the prompt for a deterministic skill invocation and re-exports skill parsing.
 ## Coupled files
-依赖 `shared/skill-scan.ts`；重新导出 `SKILL_COMMAND`、`parseSkillInvocation`、`SkillInvocation`。
-
+- `shared/skill-scan.ts`
 ## Contract
-导出 `buildSkillPrompt`；输入 `baseDirectory`、`content`、`args`。
-
+Exports buildSkillPrompt. Re-exports SKILL_COMMAND and parseSkillInvocation. Prompt contains base directory, body, and args.
 ## Invariants
-提示词依次包含技能基目录、技能正文、用户指令；正文原样传递；项目文件按当前工作目录解析。
+Skill body is passed verbatim. Base directory locates bundled skill files only. Project files resolve against cwd.

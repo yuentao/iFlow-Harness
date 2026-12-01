@@ -1,8 +1,8 @@
 ## Responsibility
-Tests `AssetsService` scanning, reading, saving, creating, and deleting commands, agents, and skills.
+Exercises AssetsService scanning, read/save/create/delete, and path rejection across command/agent/skill scopes.
 ## Coupled files
-`src/assets/service.js`; `shared/messages.js`; `test/assets.test.ts`.
+Depends on the assets service, shared message types, Node filesystem helpers, and vitest.
 ## Contract
-Uses temp home and workspace dirs; captures `HostToWebview` messages; asserts state, content, save, and delete replies.
+Uses temp home and cwd, captures HostToWebview messages, and checks asset state/content/saved/deleted replies.
 ## Invariants
-Commands recurse; agents top-level; skills use SKILL.md. Invalid, missing-cwd, and outside paths are refused.
+Commands scan recursively; agents are top-level; skills require per-directory manifests; outside paths are refused.

@@ -1,8 +1,8 @@
 ## Responsibility
-回归测试：面板设置写入 efficiencyMode 与 memoryMaintenanceEnabled 不因未注册 schema 失败。
+锁定 `iflow.efficiencyMode` 与 `iflow.memoryMaintenanceEnabled` 两个面板设置写入的回归行为。
 ## Coupled files
-src/panel/panel.js, test/vscode-stub.js, package.json
+使用 `src/panel/panel.ts` 的 ChatPanel、`test/vscode-stub.js` 的配置键辅助函数，并读取 `package.json` 的配置 schema。
 ## Contract
-模拟 VSCode 配置校验；断言写入 Global、每个键在 package.json 声明、失败分支不触发。
+断言面板写出的每个键都在 `package.json` 声明；两个键写入用户设置成功且不走失败分支。
 ## Invariants
-未声明键拒绝写入；成功写入用户设置；失败提示仅在环境错误出现。
+未注册键的 `update()` 应完全不调用；环境侧失败只弹失败提示。

@@ -1,11 +1,10 @@
 ## Responsibility
-覆盖子会话管理动作 super-agent-actions 的宿主侧行为：未执行动作留警告，执行结果以 hidden prompt 回注主会话。
+宿主侧 `super-agent-actions` 行为测试：动作块未执行时回合收尾必须留 warn 日志；执行结果以一次 hidden prompt 回注主会话。
 
 ## Coupled files
-ChatPanel、PanelServices、SuperCancelOutcome、SuperReport、SuperSessionUi、vscode-stub。
+`src/panel/panel.js`、`src/panel/super-agent.js`、`shared/super-agent.js`、`shared/messages.js`、`test/vscode-stub.js`
 
 ## Contract
-回合收尾复核动作并记录 warn；动作回执通过 hidden prompt 回注；cancel 结果含 ok/reason。
+用 `makeContext` 造临时 storageDir 与 `PanelServices`；断言 `sendPrompt` 调用、`cancel` 回执与 toast 文案，`setConfigOverrides` 注入配置。
 
 ## Invariants
-未执行动作不可静默；回执只发一次；toast 与日志可观测。

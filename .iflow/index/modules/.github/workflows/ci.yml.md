@@ -1,30 +1,8 @@
-# 模块 .github/workflows/ci.yml
-
-- 路径: .github/workflows/ci.yml
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `.github/workflows/ci.yml` 静态提取生成；语义摘要待 LLM 补全。
-
+Release-branch CI quality gate for install, i18n check, typecheck, dependency lint/audit, coverage tests, build.
 ## Coupled files
-
-- .github/workflows/ci.yml
-
+package.json, vitest.config.ts.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
-
+Runs on ubuntu-latest, windows-latest, macos-latest with Node 22; uploads coverage/lcov.info.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `.github/workflows/ci.yml` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Triggers only on pushes and PRs targeting release; test coverage step uses --testTimeout=20000.

@@ -1,8 +1,8 @@
 ## Responsibility
-回归测试：主会话与子会话的 CLI spawn env 门控及 MCP allowlist argv。
+测试主会话与子会话的 CLI spawn env 门控及 MCP server allowlist 参数。
 ## Coupled files
-src/panel/panel.js, src/acp/cli-locator.js, test/mock-acp-agent.mjs, test/fixtures/fake-mcp-server.mjs
+使用 `src/panel/panel.ts`、`src/acp/cli-locator.js` 与 `prompts/index.js` 的导出。
 ## Contract
-覆盖 createSuperClient、MCP_SERVER_ALLOWLIST_FLAG、IFLOW_SUPER_TOOL；用 mock ACP agent 导出真实 env 与 argv。
+通过真实 `test/mock-acp-agent.mjs` 转储 `process.env`，断言宿主实际交给子进程的环境与 argv。
 ## Invariants
-子会话不得继承 IFLOW_SUPER_TOOL；主会话注入 allowlist；子会话按配置移除 MCP 服务器。
+`IFLOW_SUPER_TOOL=1` 只给主会话；子会话不得继承该键，避免再派子会话。

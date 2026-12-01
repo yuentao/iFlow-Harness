@@ -1,11 +1,11 @@
 ## Responsibility
-DOM tests for merging streaming notices and toasts in MessageList.
+验证运行中回合仅显示一个指示器，倒计时并入生成中 pill。
 
 ## Coupled files
-Uses React DOM, jsdom, MessageList, session state and toast types.
+无直接耦合文件；渲染 MessageList 并模拟 store 与 i18n。
 
 ## Contract
-Pins pickStreamingNotice and verifies countdown toast placement while streaming versus idle.
+覆盖 pickStreamingNotice、MessageList、ToastItem、initialSessionState。
 
 ## Invariants
-Only one indicator describes a running turn. Rate-limit countdown rides the streaming pill.
+流式时倒计时提示只出现在 pill；空闲时出现在底部 toast 栈；操作按钮可触发 toastAction。

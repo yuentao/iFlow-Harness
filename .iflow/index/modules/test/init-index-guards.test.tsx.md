@@ -1,8 +1,12 @@
+# test/init-index-guards.test.tsx
+
 ## Responsibility
-验证 initIndexRunning 时禁用新会话、切换会话和发送消息，结束后恢复。
+验证 /init 进行中（initIndexRunning=true）时新建会话、切换会话与发送消息全部禁用，结束后恢复。
+
 ## Coupled files
-webview/src/App；webview/src/components/Composer；webview/src/store/handlers/ui；webview/src/store/handlers/context；shared/messages；test/helpers/store-mock。
+
 ## Contract
-mock store、i18n 与 ui；投递 initIndexProgress；断言按钮与回车禁用及恢复。
+handleUiMessage 处理 initIndexProgress 投影 initIndexRunning；按钮与 Alt+←/→/N、回车均被禁用。
+
 ## Invariants
-使用 jsdom；initIndexRunning 由宿主进度投影；Alt 快捷键路径也覆盖。
+mock webview/src/components/ui 的 Dropdown 与 fuzzyScore；每个用例前重置 store 状态。

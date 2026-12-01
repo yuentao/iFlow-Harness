@@ -1,8 +1,11 @@
 ## Responsibility
-Tests the API config isolation loader against on-disk settings, env isolation, and malformed JSON.
+API 配置隔离 loader 的行为测试。
+
 ## Coupled files
-No coupled repository files confirmed from excerpt.
+摘要未确认可引用的其它仓库相对耦合路径。
+
 ## Contract
-Loads api-config-isolation-loader.cjs and exercises intercept with SavePayload and STRIP_KEYS.
+覆盖 `loader.intercept`、`STRIP_KEYS` 与设置持久化。
+
 ## Invariants
-Uses temporary home directories and restores USERPROFILE, HOME, IFLOW_HARNESS, and IFLOW_API_ISOLATION.
+设置 USERPROFILE/HOME 到临时 home；IFLOW_HARNESS=1；恢复环境并清理临时目录。

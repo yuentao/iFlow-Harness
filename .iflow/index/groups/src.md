@@ -22,6 +22,9 @@
 - src/acp/internal-completion.ts
 @.iflow/index/modules/src/acp/internal-completion.ts.md
 
+- src/acp/jsonrpc.ts
+@.iflow/index/modules/src/acp/jsonrpc.ts.md
+
 - src/acp/mcp-broker.ts
 @.iflow/index/modules/src/acp/mcp-broker.ts.md
 
@@ -135,9 +138,6 @@
 
 - src/panel/workspace-roots.ts
 @.iflow/index/modules/src/panel/workspace-roots.ts.md
-
-- src/panel/worktree.ts
-@.iflow/index/modules/src/panel/worktree.ts.md
 
 - src/qq/adapter/types.ts
 @.iflow/index/modules/src/qq/adapter/types.ts.md

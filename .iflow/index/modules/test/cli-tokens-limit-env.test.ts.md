@@ -1,12 +1,11 @@
 ## Responsibility
-Verifies the five-tier tokens-limit authority chain and the IFLOW_TOKENS_LIMIT env produced for the CLI.
+验证 CLI tokens limit 五档解析与 IFLOW_TOKENS_LIMIT 环境变量产出。
 
 ## Coupled files
-- src/acp/cli-tokens-limit.ts (resolvers and env builders)
-- shared/context-window.ts (parseContextWindowOverrides)
+依赖 vitest 与 node 内置模块；覆盖上下文窗口解析和 CLI tokens limit 模块。
 
 ## Contract
-Covers resolveCliTokensLimit, resolveSuperCliTokensLimit, tokensLimitEnvFromSettings, cliTokensLimitEnv, lookup-key resolution.
+覆盖 parseContextWindowOverrides、resolveCliTokensLimit、resolveSuperCliTokensLimit、tokensLimitEnvFromSettings。
 
 ## Invariants
-IFLOW_HOME points at a temp dir in beforeAll and is restored after. Every case passes an explicit settingsPath.
+使用显式 settingsPath 与临时 IFLOW_HOME；不依赖开发机 ~/.iflow/settings.json；用户 override 优先。

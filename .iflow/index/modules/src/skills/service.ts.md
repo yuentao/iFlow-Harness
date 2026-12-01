@@ -1,8 +1,11 @@
 ## Responsibility
-Host-side skill scanning and resolution over global and project skill roots.
+扫描技能根目录并解析技能条目。
+
 ## Coupled files
-shared/skill-scan.ts
+摘要仅确认文件系统与技能扫描依赖，未列出仓库相对路径。
+
 ## Contract
-Exports scanSkills and resolveSkill; re-exports skillRoots, SkillEntry, and SkillRoot.
+导出 `scanSkills`、`resolveSkill`、`skillRoots` 及 `SkillEntry`/`SkillRoot` 类型。
+
 ## Invariants
-Global skill shadows a project skill with the same frontmatter name; missing names are skipped.
+全局技能按 frontmatter name 遮蔽同名项目技能；根缺失视为无技能；单层目录扫描。

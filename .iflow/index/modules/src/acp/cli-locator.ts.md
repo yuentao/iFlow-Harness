@@ -1,8 +1,11 @@
 ## Responsibility
-定位 iflow CLI/Node，构建 ACP 命令并准备 vendor 运行时。
+Locates iFlow CLI runtime, vendored entry, Node executable, and persists locator cache.
+
 ## Coupled files
-无确认的仓库内依赖。
+None confirmed from the provided excerpt.
+
 ## Contract
-导出 IflowCommand、LocatorPaths、buildAcpCommand、locateNodeExecutable、concealNodeExecutable、resolveVendoredEntry。
+Exports locator persistence, buildAcpCommand, config/executable helpers, MCP allowlist constants, and command/path types.
+
 ## Invariants
-Node 最低主版本 20；MCP allowlist 使用 --allowed-mcp-server-names 与 sentinel。
+Node probe requires major >= 20; MCP allowlist uses sentinel flag; cache hydration/persistence is optional.

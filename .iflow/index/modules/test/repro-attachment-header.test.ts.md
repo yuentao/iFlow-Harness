@@ -1,10 +1,11 @@
 ## Responsibility
-复现附件头生产者与消费者不一致：英文附件头未被旧中文正则识别。
+Reproducer for attachment header producer/consumer mismatch in CLI history matching.
 
 ## Coupled files
+shared/session-state.ts, src/panel/panel.ts.
 
 ## Contract
-断言英文附件头与旧中文附件头分别调用 findCliHistoryCut 的结果。
+Exercises findCliHistoryCut against English and Chinese attachment headers.
 
 ## Invariants
-测试不启动 CLI；只验证纯函数匹配行为。
+Producer writes English header. Consumer matches legacy Chinese header.

@@ -1,8 +1,11 @@
 ## Responsibility
-Documents frontmatter contracts for command, agent and skill assets.
+定义 command、agent、skill 三类资产的前置元数据字段契约。
+
 ## Coupled files
-No coupled file is confirmed by the provided excerpts.
+prompts/asset-gen-nouns.md
+
 ## Contract
-Specifies required frontmatter keys for command, agent and skill files.
+command 用 description；agent 用 name、description、allowed-tools；skill 用 name、description；正文为提示词，参数用 {{args}}。
+
 ## Invariants
-Command uses description; agent and skill require name and description; agent also allowed-tools.
+agent 与 skill 的 name 必须与给定名称完全一致。

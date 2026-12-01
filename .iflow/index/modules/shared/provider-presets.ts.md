@@ -1,8 +1,8 @@
 ## Responsibility
-OpenAI 兼容端点的 onboarding 预设数据与 baseUrl 匹配。
+提供 OpenAI 兼容端点的 onboarding 预设与端点匹配。
 ## Coupled files
-`shared/url.js`（导入 `normalizeBaseUrl`）。
+依赖同目录模块的 `normalizeBaseUrl`。
 ## Contract
-导出 `ProviderPreset`、`PROVIDER_PRESETS`、`matchProviderPreset(baseUrl)`。
+导出 `ProviderPreset`、`PROVIDER_PRESETS`、`matchProviderPreset`。
 ## Invariants
-纯数据、无 vscode 依赖；预设只是快捷填充，不是白名单；匹配前归一化端点。
+预设仅预填 base URL、密钥页、文档页与模型名；不是白名单；匹配基于归一化端点。

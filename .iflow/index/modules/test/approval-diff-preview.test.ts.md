@@ -1,8 +1,11 @@
 ## Responsibility
-Tests approval diff preview behavior in ChatPanel, including location handling and oversized previews.
+ChatPanel 审批差异预览测试。
+
 ## Coupled files
-No coupled repository files confirmed from excerpt.
+摘要未确认可引用的其它仓库相对耦合路径。
+
 ## Contract
-Builds ChatPanel with mock PanelServices and asserts pendingApproval UI for permission requests.
+覆盖 `shownApproval`、`permissionRequest` 与待处理审批 UI。
+
 ## Invariants
-Uses a 256 KiB oversized preview case and temporary storage directories.
+使用临时 storageDir；mock vscode context/watchers；拒绝超大 diff。

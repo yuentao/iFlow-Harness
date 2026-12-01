@@ -1,15 +1,8 @@
 ## Responsibility
-验证 remoteTakeover=true 时底部 Composer 以 CSS 过渡收缩为仅剩「关闭接续」按钮。
-
+验证 remoteTakeover=true 时 Composer 用 CSS 过渡收缩为仅“关闭接续”按钮。
 ## Coupled files
-webview/src/components/Composer
-webview/src/store
-webview/src/i18n
-webview/src/components/ui
-shared/messages.ts
-
+webview/src/components/Composer；webview/src/store；webview/src/i18n；webview/src/components/ui；shared/messages。
 ## Contract
-收缩靠 max-height 与 opacity 过渡，不卸载 DOM。解冻出口为「关闭接续」按钮。
-
+mock useChat、i18n 与 ui，渲染 Composer，断言 max-height/opacity 类、textarea 与按钮状态。
 ## Invariants
-收缩后建议栏与发送按钮不可见（.max-w-0.opacity-0）。useChat 由 vi.mock 注入 state 与 remoteTakeover。
+收缩不卸载 DOM；只保留关闭接续出口；审批/提问卡冻结由其它测试覆盖。

@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 `curate-llm` 的合并提示词构建、响应解析、动作转换与分块常量。
+校验 `src/memory/curate-llm` 的合并提示词构建、响应解析与动作映射。
 
 ## Coupled files
-`src/memory/curate-llm.js`、`prompts/memory-curate.md`。
+`prompts/memory-curate.md`。
 
 ## Contract
-`buildMergePrompt` 插入编号事实；`parseMergeResponse` 容错解析并拒绝非法合并。
+事实按 1..N 编号插入 `{{facts}}`；缺占位符抛错；空列表填 `(none)`。
 
 ## Invariants
-模板必须含 `{{facts}}`；事实中的 `$&`、`$1` 按字面量保留；`MAX_MERGE_FACTS` 控制分块。
+`$&`、`$1` 不被当作替换模式；纯字符串 fixture，不调真实模型。

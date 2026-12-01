@@ -1,8 +1,8 @@
 ## Responsibility
-提问卡主体：按 `header` 渲染单选/多选选项、自由文本「其他」，并上报答案表。
+题目与选项渲染。主会话提问卡与子会话看板共用；支持单选/多选、选项副文案与自由文本。
 ## Coupled files
-被 `webview/src/components/QuestionCard.tsx` 与 `webview/src/components/SuperAgentBoard.tsx` 复用。
+`webview/src/components/QuestionCard.tsx`。另依赖 shared messages、i18n、ui。
 ## Contract
-导出 `QuestionBody`、`QuestionAnswerMap`；接收 `questions`、`disabled`、`onAnswersChange`、`onSubmit`；答案键为 `header`。
+导出 QuestionBody、QuestionAnswerMap；按 question.header 生成 wire 答案表；onAnswersChange 上报；onSubmit 处理 Ctrl/Cmd+Enter。
 ## Invariants
-自由文本优先于勾选；选项副文案超过 30 字符时改为单列；单选/多选使用 `OptionGroup` 的 radiogroup/checkboxgroup 语义。
+自由文本优先于勾选；长副文案切单列；上报走事件回调而非 effect，避免回环。

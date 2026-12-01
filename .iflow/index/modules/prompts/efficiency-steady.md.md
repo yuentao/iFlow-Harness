@@ -1,11 +1,8 @@
 ## Responsibility
-Restores the default workflow after turbo mode ends and re-enables full exploration, verification and self-checks.
-
+Defines the prompt that restores default workflow after turbo mode exits.
 ## Coupled files
-prompts/efficiency-turbo.md is the mode this text exits.
-
+No verified coupled files.
 ## Contract
-Single bracketed notice line followed by the default-workflow instruction. No template placeholders.
-
+Instructs restoring full exploration, verification, and self-checks; confirms before proceeding when uncertain.
 ## Invariants
-Default rules require confirming before proceeding when anything is uncertain.
+Applies after turbo mode; default rules are restored; uncertainty triggers confirmation.

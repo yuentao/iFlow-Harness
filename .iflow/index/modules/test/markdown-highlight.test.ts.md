@@ -1,13 +1,11 @@
-# test/markdown-highlight.test.ts
-
 ## Responsibility
-Pins `renderCodeBlock` output for known, unknown and malformed languages; checks fenced-block CSS rules.
+Tests fenced code block highlighting for known, unknown, and injection-risk languages.
 
 ## Coupled files
-`webview/src/highlight.ts` (renderCodeBlock), `webview/src/components/Markdown.tsx`, mocked `webview/src/store.ts`.
+`webview/src/highlight`, `webview/src/components/Markdown`, `webview/src/styles.css`
 
 ## Contract
-Asserts `hljs language-<lang>` class and token spans for json/ts; unknown languages stay escaped and span-free.
+Asserts hljs token spans and escaped output; checks `.md pre` CSS rules.
 
 ## Invariants
-Fence body and infostring must not inject raw HTML. jsdom act environment flag set; `useChat` stubbed.
+Raw fence content and infostring never inject HTML.

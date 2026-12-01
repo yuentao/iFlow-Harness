@@ -1,8 +1,8 @@
 ## Responsibility
-共享 Base-URL 规范化、https 补全与幂等路径后缀拼接。
+提供无 Node/VSCode 依赖的 URL 规范化纯函数。
 ## Coupled files
-无仓库内依赖；纯字符串，无 Node/VSCode 导入。
+未提供仓库内导入依赖。
 ## Contract
-导出 normalizeBaseUrl、ensureHttpScheme、withPathSuffix。
+导出 `normalizeBaseUrl`、`ensureHttpScheme`、`withPathSuffix`。
 ## Invariants
-normalizeBaseUrl 去空白并去尾斜杠；ensureHttpScheme 不用于 preset 匹配。
+`normalizeBaseUrl` 去空白与尾斜杠；`ensureHttpScheme` 仅补 https；`withPathSuffix` 幂等。

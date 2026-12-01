@@ -1,11 +1,11 @@
 ## Responsibility
-Unit tests for shared model-metadata query, prompt, parser and planning helpers.
+验证模型元数据查询、提示词、解析与合并逻辑。
 
 ## Coupled files
-Uses the shared model-metadata module and Vitest.
+无直接耦合文件；通过导入的模型元数据函数交互。
 
 ## Contract
-Asserts query shapes, prompt truncation, JSON extraction, price and context validation, and add-plan rules.
+覆盖 buildMetadataQueries、buildModelMetadataPrompt、parseModelMetadata、planMetadataAdditions 及上限常量。
 
 ## Invariants
-Model ID, entry and query caps are enforced. Invalid or ambiguous metadata is rejected.
+查询按模型去重并含市场查询；解析截断到上限；价格与上下文窗口经校验。

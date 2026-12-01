@@ -1,8 +1,11 @@
 ## Responsibility
-Store-level tests for appearance presets: CSS variable application and setHostSettings wire send.
+Store-level tests for appearance presets and host settings application without mocking the store.
+
 ## Coupled files
-Imports shared/messages and dynamically imports webview/src/store.
+shared/messages.ts, webview/src/store.ts
+
 ## Contract
-Builds HostSettingsUi fixture; mocks acquireVsCodeApi.postMessage; asserts CSS vars and sent messages.
+Imports real store after acquiring VS Code API; verifies CSS variable updates and setHostSettings postMessage payload.
+
 ## Invariants
-Runs under jsdom; uses real store, not mocked SettingsModal.
+Defaults cover settings fields; postMessage calls match hostSettings wire shape; store state is real.

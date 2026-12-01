@@ -1,11 +1,8 @@
 ## Responsibility
-配置 Knip 的入口、项目文件与忽略依赖，用于检测未使用导出和依赖。
-
+配置 knip 的入口、项目文件范围、忽略导出与依赖检查。
 ## Coupled files
-package.json、webview/vite.config.ts。
-
+webview/src/main.tsx, webview/vite.config.ts
 ## Contract
-入口为 webview/src/main.tsx 与 scripts 下 mjs；项目覆盖 src、shared、prompts、webview/src。
-
+workspaces 根目录；entry 与 project 为 glob；ignoreExportsUsedInFile 为 true。
 ## Invariants
-忽略依赖 node-notifier；ignoreExportsUsedInFile 为 true；vite 配置指向 webview/vite.config.ts。
+使用 knip@6 schema；ignoreDependencies 含 node-notifier；vite 配置指向 webview/vite.config.ts。

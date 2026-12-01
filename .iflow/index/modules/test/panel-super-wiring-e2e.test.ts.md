@@ -1,11 +1,12 @@
 ## Responsibility
-覆盖 SuperAgentManager 与 SuperAgentHost 的失败、看门狗、残留清理及设置接线。
+端到端接线回归：失败归一（内核退出/抛错）、重试上限与并发重试、SuperAgentHost 汇报缓冲与残留项丢弃、两档看门狗、活动快照与手动判定卡死。
 
 ## Coupled files
-依赖 SuperAgentManager、SuperAgentHost、SuperReportBuffer、SuperResidueItem 等符号。
+- src/panel/super-agent.ts
+- shared/super-agent.ts
 
 ## Contract
-用 FailureFakeClient 与内存桩驱动 spawn、重试、卡死判定和残留丢弃。
+FailureFakeClient、TierFakeClient、SettingsProbeClient 三种假客户端；settle 与 pollUntil 轮询断言投影状态与诊断。
 
 ## Invariants
-失败诊断含 kind；自动重试受上限约束；残留丢弃幂等。
+残留项丢弃幂等；重试不超过 maxAttempts；子会话设置原样透传。

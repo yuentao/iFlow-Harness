@@ -1,8 +1,8 @@
 ## Responsibility
-Tests keyboard shortcuts and focus behavior for approval, question, and pending cards.
+Tests keyboard shortcuts, focus, IME handling, and capped layouts for approval and question cards.
 ## Coupled files
-`webview/src/components/PendingCards`; `shared/messages`; `test/cards-shortcuts.test.tsx`.
+Depends on ApprovalCard, PendingCards, QuestionCard, React DOM, store/i18n mocks, and vitest.
 ## Contract
-Uses React DOM, jsdom, vitest store/i18n mocks; dispatches keydown events and inspects rendered buttons.
+Renders ApprovalCard, PendingCards, and QuestionCard in jsdom with mocked store and i18n.
 ## Invariants
-Escape respects handled events and IME input. Cards cap body height and expose action rows. Autofocus targets exist.
+Escape key events are handled; handled and IME keys are ignored; autofocus targets remain pinned.

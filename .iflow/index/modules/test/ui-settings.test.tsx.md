@@ -1,8 +1,11 @@
 ## Responsibility
-jsdom UI tests for SettingsModal tabs, toggles, auth rows, context-window overrides, memory maintenance, super-agent UI.
+UI tests for SettingsModal tabs, auth rows, context-window overrides, and memory maintenance controls.
+
 ## Coupled files
-Exercises webview/src/components/SettingsModal.tsx and related webview/src settings components.
+webview/src/components/SettingsModal.tsx, shared/messages.ts
+
 ## Contract
-Covers tablist keyboard navigation, switches, auth inputs, context overrides, memory maintenance, super-agent status.
+Renders tabs with mocked host settings; asserts aria-selected, settings-panel, switches, radios, inputs, and overflow menu.
+
 ## Invariants
-Uses jsdom, React act, ResizeObserver stub; resets root/container per test.
+Active tab stays selected; auth rows open external links; overrides send setContextWindowOverrides; labels remain stable.

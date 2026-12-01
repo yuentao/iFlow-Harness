@@ -1,11 +1,11 @@
 ## Responsibility
-共享 webview store mock 工厂；按真实 ChatStore 完整表面生成默认 mock。
+Shared webview store mock factory for tests.
 
 ## Coupled files
-test/init-index-card-in-flow.test.tsx 使用该工厂。
+test/init-index-card-in-flow.test.tsx consumes it.
 
 ## Contract
-导出 createStoreMock、DEFAULT_HOST_SETTINGS 与相关类型；返回 useChat、getState、store、actions。
+Exports createStoreMock, DEFAULT_HOST_SETTINGS, StoreMock, StoreMockState; overrides deep-merge hostSettings/state.
 
 ## Invariants
-action 均为 vi.fn()；hostSettings/state 支持深合并；vi.mock 工厂须动态 import。
+Actions default to vi.fn; views mirror real store first frame; typecheck catches ChatStore drift.

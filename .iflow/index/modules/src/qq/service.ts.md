@@ -1,8 +1,10 @@
 ## Responsibility
-QQ 服务编排；任务分发、审批/回答、投递、主会话注入、限流与去重。
+QQ 服务编排层：任务分发、结果投递与去重、远程提问、主会话注入，并集中定义超时与限额常量。
+
 ## Coupled files
-src/qq/settings-host.ts（设置读写）。
+
 ## Contract
-导出 QqServiceDispatchInput/Result、QqServiceTaskOutcome、QqDeliveryOutcome、QqRemoteQuestion、formatQqQuestionNotice、QqMainInjectInput/Result、QqServiceHost、QqServiceOptions、QqTaskAction 及超时常量。
+导出 formatQqQuestionNotice、buildQqMainPrompt、qqDetailProfile、QQ_READONLY_DISALLOWED_TOOLS、QqServiceHost、QqServiceOptions、QqTaskAction 及超时/限额常量。
+
 ## Invariants
-审批/回答超时由 QQ_APPROVAL_TIMEOUT_MS/QQ_ANSWER_TIMEOUT_MS；投递最多 3 次、重试 400ms；去重窗口 15s、相似阈值 0.4；保留 30 天。
+审批与回答超时各 30 分钟、最多 3 次尝试；解绑确认超时 5 分钟。投递尝试 3 次、间隔 400ms。

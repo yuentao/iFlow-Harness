@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-01T17:36:21.851Z",
+  "generatedAt": "2026-12-01T19:39:28.696Z",
   "model": "auto/deepseek-v4.1-flash",
-  "inputFingerprint": "5f130b1a",
+  "inputFingerprint": "50e384f3",
   "modules": [
     {
       "id": ".gitattributes",
@@ -352,7 +352,7 @@
     {
       "id": "shared/init-index.ts",
       "path": "shared/init-index.ts",
-      "hash": "44c4d0cd"
+      "hash": "9120a90f"
     },
     {
       "id": "shared/json-extract.ts",
@@ -637,7 +637,7 @@
     {
       "id": "src/memory/init-index.ts",
       "path": "src/memory/init-index.ts",
-      "hash": "1c942367"
+      "hash": "cb7e369f"
     },
     {
       "id": "src/memory/knowledge.ts",
@@ -1192,7 +1192,7 @@
     {
       "id": "test/init-index-service.test.ts",
       "path": "test/init-index-service.test.ts",
-      "hash": "4213c44f"
+      "hash": "8a0d4d09"
     },
     {
       "id": "test/init-index-skip-bar.test.tsx",
@@ -3405,21 +3405,28 @@
     "webview/vite.config.ts": "webview/vite.config.ts"
   },
   "stats": {
-    "tokens": 622,
-    "calls": 77,
+    "tokens": 629,
+    "calls": 86,
     "cacheHitRate": 0,
     "incomplete": true,
     "stopReason": null,
     "batches": 75,
-    "completedBatches": 74,
-    "partialBatches": [],
+    "completedBatches": 73,
+    "partialBatches": [
+      {
+        "index": 68,
+        "reason": "索引补全第 68/75 批完成：8 个文件"
+      }
+    ],
     "degradedReasons": [
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/panel/super-store.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/init-index.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/acp/cli-locator.ts.md",
       "模型结果不符合索引契约：卡片内容与文件导出符号不一致，逐卡重试后仍保留静态卡片",
       "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/test/qq-login-messages.test.ts.md",
-      "索引指针不可达：.iflow/index/modules/webview/src/components/ComposerMentionMenu.tsx.md, .iflow/index/modules/webview/src/components/ComposerSlashMenu.tsx.md, .iflow/index/modules/webview/src/components/ComposerSuggestions.tsx.md, .iflow/index/modules/webview/src/components/ComposerToolbar.tsx.md, .iflow/index/modules/webview/src/components/ComposerUsageChip.tsx.md, .iflow/index/modules/webview/src/components/ComposerWorkspaceRoots.tsx.md, .iflow/index/modules/webview/src/components/DiffView.tsx.md, .iflow/index/modules/webview/src/components/ErrorBoundary.tsx.md",
-      "索引指针不可达：.iflow/index/modules/webview/src/components/InitIndexCard.tsx.md, .iflow/index/modules/webview/src/components/Markdown.tsx.md, .iflow/index/modules/webview/src/components/McpCard.tsx.md, .iflow/index/modules/webview/src/components/MemoryCard.tsx.md, .iflow/index/modules/webview/src/components/MemoryQuickAdd.tsx.md, .iflow/index/modules/webview/src/components/MemoryReviewDialog.tsx.md, .iflow/index/modules/webview/src/components/MessageList.tsx.md, .iflow/index/modules/webview/src/components/OnboardingWizard.tsx.md",
-      "索引指针不可达：.iflow/index/modules/webview/src/components/PendingCards.tsx.md, .iflow/index/modules/webview/src/components/ProfileSwitchCard.tsx.md, .iflow/index/modules/webview/src/components/QqSettings.tsx.md, .iflow/index/modules/webview/src/components/QuestionBody.tsx.md, .iflow/index/modules/webview/src/components/QuestionCard.tsx.md, .iflow/index/modules/webview/src/components/SettingsModal.tsx.md, .iflow/index/modules/webview/src/components/SuperAgentBoard.tsx.md"
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/components/composermentionmenu.tsx.md, .iflow/index/modules/webview/src/components/composerslashmenu.tsx.md, .iflow/index/modules/webview/src/components/composersuggestions.tsx.md, .iflow/index/modules/webview/src/components/composertoolbar.tsx.md, .iflow/index/modules/webview/src/components/composerworkspaceroots.tsx.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/components/composerslashmenu.tsx.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/components/pendingcards.tsx.md, .iflow/index/modules/webview/src/components/questioncard.tsx.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/store/slices/ui.ts.md"
     ]
   }
 }

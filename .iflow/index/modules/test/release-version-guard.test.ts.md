@@ -1,12 +1,11 @@
 ## Responsibility
-校验 package.json.version 与 CHANGELOG.md 顶部版本一致，防止发布 manifest 版本滞后。
+Guards release version consistency: package.json.version must equal top CHANGELOG.md version.
 
 ## Coupled files
-- CHANGELOG.md
-- package.json
+package.json, CHANGELOG.md, scripts/read-changelog.mjs.
 
 ## Contract
-使用 vitest 的 describe/expect/it；断言 package.json.version 等于 CHANGELOG.md 顶部版本标题中的 x.y.z。
+Reads top x.y.z heading and compares with package.json.version.
 
 ## Invariants
-CHANGELOG.md 顶部必须存在版本标题；缺失时抛出错误。
+Throws when CHANGELOG.md lacks a top version heading. Test fails on mismatch.

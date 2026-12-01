@@ -1,8 +1,8 @@
 ## Responsibility
-Plain-text prompt for completing analysis tasks in one reply without tools.
+Defines the plain-text follow-up analysis prompt that requests one JSON object with configured keys and sections.
 ## Coupled files
-prompts/index.ts
+prompts/index.ts imports this template.
 ## Contract
-Provides template placeholders {{keys}} and {{sections}} for task output.
+Placeholders `{{keys}}` and `{{sections}}`; output must be one JSON object.
 ## Invariants
-Response is exactly one JSON object; no fences, numbering, explanation, or tool calls.
+No tool calls, file reads, conversation continuation, markdown fences or explanations.

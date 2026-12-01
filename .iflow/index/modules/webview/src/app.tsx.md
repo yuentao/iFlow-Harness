@@ -1,8 +1,8 @@
 ## Responsibility
-根组件，组织聊天状态、会话列表、错误横幅、设置/引导入口与主题同步。
+Renders the main webview chat shell, session list, header, errors, settings, onboarding, and memory review.
 ## Coupled files
-未在摘录中确认直接耦合的已变更文件。
+No repo-relative coupled paths confirmed in the bounded outline.
 ## Contract
-导出 App；从 useChat 读取状态；渲染主界面并处理会话重命名/删除等交互。
+Exports App; no other public exports confirmed.
 ## Invariants
-不直接修改宿主状态；主题跟随 editorTheme 与 hostSettings.theme。
+File remains at webview/src/App.tsx.

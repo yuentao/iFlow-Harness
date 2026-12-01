@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 `discoverMemoryFiles` 的全局、项目祖先、递归匹配与 legacy 文件发现顺序。
+覆盖 `src/memory/discovery` 的记忆文件发现顺序与 role 标注。
 
 ## Coupled files
-`src/memory/discovery.js`。
+仅用 `node:fs`、`node:os`、`node:path` 创建临时目录。
 
 ## Contract
-返回项区分 `scope`、`role`、`injected`、`editable`；全局顺序为 AGENTS.md、IFLOW.md、memory.md。
+顺序为全局、项目祖先、递归匹配、legacy；`maxRecursiveFiles` 限制递归数量。
 
 ## Invariants
-项目祖先按根到 cwd 排序；递归匹配受 `maxRecursiveFiles` 限制。
+`afterEach` 清理临时目录；隐藏目录与 worktree 被跳过。

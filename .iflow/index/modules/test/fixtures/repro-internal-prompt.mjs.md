@@ -1,11 +1,11 @@
 ## Responsibility
-Repro for enhance-prompt internal timeout; calls streamChatCompletion directly with profile resolution and enhance template.
+复现脚本：内部提示词超时问题，绕过 CLI 直接用 streamChatCompletion 调用 OpenAI 兼容端点。
 
 ## Coupled files
-Imports dist/src/acp/complete.js, node:fs, node:os, node:path, node:url.
+无已验证的同批依赖。
 
 ## Contract
-Reads ~/.iflow/settings.json apiProfiles; supports --plain/--profile; streamChatCompletion with timeoutMs 180000, idleMs 90000.
+--plain 切换纯文本草稿；--profile=<名称> 选择 apiProfile；TIMEOUT_MS 180000、IDLE_MS 90000；缺 baseUrl/apiKey 时退出码 2。
 
 ## Invariants
-Exits 2 if profile lacks baseUrl/apiKey. Salvages when reason is complete, timeout or stalled.
+复用 panel 的 stripFileMentions 语义；reason 为 complete/timeout/stalled 且文本非空即可挽救。

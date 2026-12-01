@@ -1,11 +1,13 @@
+# webview/src/store/handlers/qq.ts
+
 ## Responsibility
-Handles QQ remote-task host messages for the webview store.
+处理 QQ 远程任务域的宿主消息。
 
 ## Coupled files
-webview/src/store/handlers/context.ts.
+webview/src/store/handlers/context
 
 ## Contract
-Exports handleQqMessage. Handles QQ settings, status, takeover, pending users, login QR, managed status.
+handleQqMessage 处理 qqSettings、qqStatus、qqTakeoverState、qqPendingUsers、qqLoginQr、qqManagedStatus；匹配时写 store 并返回 true。
 
 ## Invariants
-Channels avoid snapshot and blockPatch. Messages replace fields. Takeover state is host-authoritative and memory-only.
+这些消息走独立通道、不参与快照投影，一律直接替换；其他类型返回 false。

@@ -1,11 +1,11 @@
 ## Responsibility
-轮次级 checkpoint 的纯 reducer 与磁盘索引的序列化、解析与保留规划。
+回合级检查点的纯 reducer 与索引序列化/解析逻辑。
 
 ## Coupled files
-- shared/messages.ts — CheckpointUi 类型与 normalizeUserPromptText。
+`shared/messages.ts`
 
 ## Contract
-导出 upsertCheckpoint、pruneCheckpointsForBlocks、reanchorCheckpoints、planCheckpointRetention 及索引序列化/解析。
+导出 `CHECKPOINT_LABEL_MAX_CHARS`、`checkpointLabelFromText`、`upsertCheckpoint`、`pruneCheckpointsForBlocks`、`reanchorCheckpoints`、`serializeCheckpointIndex`、`parseCheckpointIndex`、`planCheckpointRetention`。
 
 ## Invariants
-每轮一个 checkpoint，以用户块 id 为锚；reducer 不可变，返回新数组；标签取首行并截断到 30 字符。
+以用户块 `userBlockId` 为锚点；操作不可变并返回新数组；标签取首行并截断至 30 字符。

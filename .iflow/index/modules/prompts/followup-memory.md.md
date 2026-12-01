@@ -1,11 +1,8 @@
 ## Responsibility
-Extracts stable, reusable long-term memory facts from a recent conversation for later coding tasks.
-
+Defines the long-term memory extraction prompt for stable, reusable cross-session facts.
 ## Coupled files
-prompts/followup-keys.md defines the facts object shape returned by this prompt.
-
+No verified coupled files.
 ## Contract
-Placeholders {{existing}} and {{conversation}}. Returns a facts array; returns an empty array when nothing is worth remembering.
-
+Uses {{existing}} and {{conversation}}; extracts preferences, conventions, decisions, gotchas; empty facts if none.
 ## Invariants
-Exclude one-off task details, code bodies, secrets, temporary paths and unconfirmed guesses. Each fact uses the conversation language.
+Excludes one-off details, code bodies, secrets, temporary paths, unconfirmed guesses; facts use conversation language.

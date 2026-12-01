@@ -1,8 +1,11 @@
 ## Responsibility
-渲染回合结束建议：加载 pill 与候选词 chips；点击填入输入框。
+Renders turn-end next-step suggestions as a loading pill and candidate-word chips; click inserts at caret.
+
 ## Coupled files
-无已确认的同批文件耦合；依赖由导入声明给出。
+Imports i18n and ui helpers; uses lucide-react icons.
+
 ## Contract
-导出 ComposerSuggestionsProps、ComposerSuggestions；props 含 suggestions、suggestionsLoading、onApply。
+Exports ComposerSuggestions and its props type; props: suggestions, loading, hidden, remoteTakeover, onDismiss, onApply.
+
 ## Invariants
-suggestionsLoading 且无候选时显示加载 pill；remoteTakeover 时隐藏；关闭按钮才收起。
+Loading pill shows when loading and no suggestions; chips show when suggestions exist; remoteTakeover collapses row.

@@ -1,13 +1,11 @@
-# test/mcp-catalog.test.ts
-
 ## Responsibility
-Checks `MCP_CATALOG` templates and `buildCatalogConfig` arg assembly, required fields and unknown-key rejection.
+Tests the shared MCP catalog templates and config builder.
 
 ## Coupled files
-`shared/mcp-catalog.ts` exports `MCP_CATALOG`, `buildCatalogConfig`, `catalogFieldLabel` and the `McpCatalogEntry` type.
+`shared/mcp-catalog`
 
 ## Contract
-Six npx stdio templates; filesystem appends a trimmed directory; field-less templates keep base args; url transport builds.
+Asserts six npx stdio templates, filesystem directory arg, missing fields, and unknown keys ignored.
 
 ## Invariants
-Unknown form keys are ignored, never spliced into args. Missing required fields are reported in `missing`.
+Catalog IDs are exactly `filesystem`, `playwright`, `chrome-devtools`, `memory`, `time`, `sequential-thinking`.

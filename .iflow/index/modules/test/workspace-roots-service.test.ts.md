@@ -1,11 +1,11 @@
 ## Responsibility
-直接测试 WorkspaceRootsService 的根目录选择、投影三态与 panel.ts 接线锁。
+Direct tests for `WorkspaceRootsService`; source-level wiring lock on `panel.ts`.
 
 ## Coupled files
-导入 shared/messages.js、src/panel/workspace-roots-service.js；读取 src/panel/panel.ts。
+Reads `src/panel/panel.ts`; imports `src/panel/workspace-roots-service.js`.
 
 ## Contract
-使用 fake deps 构造服务；锁定首个 VSCode 根为 index 0、applied 三态与 add_dirs cwd 规则。
+Constructs service with fake deps. Pins cwd anchor, applied three-state, add_dirs cwd, empty-selection normalization.
 
 ## Invariants
-首个工作区根保持在索引 0；空选择归一为完整根；服务不得导入 src/panel/panel.ts。
+First VSCode root stays index 0. Panel must delegate to service. Service must not import panel.

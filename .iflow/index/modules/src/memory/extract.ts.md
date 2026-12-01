@@ -1,11 +1,8 @@
 ## Responsibility
-从对话块构建记忆提取输入，并解析、去重、过滤模型候选。
-
+Builds transcript excerpts for memory extraction and parses model candidates into MemoryCandidateUi.
 ## Coupled files
-`shared/messages.js`、`shared/memory-format.js`、`src/memory/files.js`。
-
+Import outline references messages, memory-format, and memory file helpers.
 ## Contract
-导出 ExtractLimits、buildExtractionConversation、ParseCandidateOptions、parseCandidates、normalizeFact。
-
+Exports ExtractLimits, buildExtractionConversation, ParseCandidateOptions, parseCandidates, and re-exports normalizeFact.
 ## Invariants
-默认最多 5 条、置信度阈值 0.6；失败降级为空数组。
+Input clips to 6000 chars. maxFacts=5. minConfidence=0.6. Invalid JSON yields empty. Dedupe uses normalized text.

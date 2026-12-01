@@ -1,8 +1,8 @@
 ## Responsibility
-Unit tests for transcript export redaction, unified diff conversion, Markdown, and JSON output.
+测试 `shared/export.js` 的导出、脱敏与 unified diff 生成。
 ## Coupled files
-Covers shared export helpers and shared messages block types.
+`shared/export.js`、`shared/messages.js`。
 ## Contract
-Asserts secret redaction, old/new diff trimming, and transcript serialization across block kinds.
+覆盖 redactSecrets、unifiedFromOldNew、transcriptToMarkdown、transcriptToJson。
 ## Invariants
-sk- shaped keys are redacted; short tokens remain; JSON output parses and preserves session metadata.
+sk-/sk-ant- 密钥替换为 «redacted»；短 token 与普通代码不变；Markdown/JSON 含会话元数据与各 block 类型。

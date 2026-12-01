@@ -1,11 +1,11 @@
 ## Responsibility
-End-to-end test for ChatPanel attachment flow: sends prompts, records blocks, checks regenerate.
+End-to-end tests for panel attachment blocks and regenerate handling.
 
 ## Coupled files
-Imports panel, shared/messages, and vscode-stub per outline.
+src/panel/panel.js, shared/messages.js, test/vscode-stub.js.
 
 ## Contract
-Uses vitest; creates temp storage; asserts recorded prompt blocks.
+Builds a ChatPanel with temp storage and watcher doubles. Sends user turns and inspects recorded prompts.
 
 ## Invariants
-No line numbers; mocks watchers; flushes microtasks.
+Attachment header appears in recorded prompts. Regenerate keeps user blocks and image captions.

@@ -1,8 +1,11 @@
 ## Responsibility
-Pure QQ panel wiring logic for restart decisions, workspace-root changes, polling, and status checks.
+QQ 面板接线的纯逻辑与重启判定。
+
 ## Coupled files
-shared/super-status.ts
+摘要仅确认文件系统与技能扫描依赖，未列出仓库相对路径。
+
 ## Contract
-Exports QQ_SETTLE_POLL_MS, QQ_CONNECTION_FIELDS, restart/workspace planners, and super-status predicates.
+导出轮询常量、连接字段、重启/工作区判定与终态判定函数。
+
 ## Invariants
-Only enabled connection-field changes require service restart; other config fields hot-update.
+仅 `enabled` 改动需要重启；轮询间隔 1500ms；零 vscode 依赖。

@@ -1,8 +1,8 @@
 ## Responsibility
-回归委派围栏收栏解析的分片无关性。在每字符切分下验证派发任务数、标题与顺序稳定。
+回归委派/动作围栏的收栏解析，验证任意分片下 end 不越过合法围栏。
 ## Coupled files
-依赖 shared/super-agent.js 的 extractSuperDirectives、extractSuperActions、splitSuperDirectiveSegments。
+`shared/super-agent.js`
 ## Contract
-按 panel.ts 扫描器方式逐 chunk 追加文本并用返回 end 更新消费偏移。
+逐字符、两路、三路切分驱动 extractSuperDirectives/extractSuperActions/splitSuperDirectiveSegments。
 ## Invariants
-end 不能越过未解析合法围栏。任意切片结果与一次性喂入一致。同一块不派发两次。
+同一段文本任意切片结果与一次性喂入一致；同一块不派发两次；end 不越过未解析合法围栏。

@@ -1,11 +1,11 @@
 ## Responsibility
-验证 per-hunk keep/revert 的 hunk 计算与重放。
+Unit tests for per-hunk keep/revert diff model in shared/hunks.
 
 ## Coupled files
-shared/hunks.js、shared/messages.js。
+shared/hunks.js, shared/messages.js.
 
 ## Contract
-使用 computeHunks、diffRows、replayHunks、HUNK_MAX；以独立 oracle 比对重放结果。
+Covers computeHunks, diffRows, replayHunks, HUNK_MAX; independent oracle validates hunk containment.
 
 ## Invariants
-无变化返回空 hunk；远距离改动可独立决定；CRLF 与 HUNK_MAX 边界受约束。
+Empty diff yields no hunks; distant changes are independent; CRLF and 220-hunk cap cases.

@@ -1,11 +1,9 @@
 ## Responsibility
-记忆设置卡片。展示全局与项目记忆文件及知识文档。支持编辑、保存、整理、生成知识。
-
+记忆设置分区；管理全局/项目记忆文件、事实与知识文档。
 ## Coupled files
-摘录未显示同批文件引用。
-
+- webview/src/components/MemoryQuickAdd.tsx
+- webview/src/components/MemoryReviewDialog.tsx
 ## Contract
-导出 `MemorySection`。接收 `onHeader`。使用 `useChat` 发送记忆读写消息。保存冲突时显示冲突状态。
-
+导出 `MemorySection`；接收 `onHeader` 等设置头回调。
 ## Invariants
-事实超过 3 条可折叠。保存需携带 hash。知识生成状态来自 host。编辑路径与 hash 参与校验。
+事实超过 3 条可折叠；编辑保存携带 hash 以检测冲突。

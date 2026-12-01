@@ -1,11 +1,11 @@
 ## Responsibility
-TypeScript 编译配置，面向 ES2022/Node16 并输出 dist。
+TypeScript compiler config for `src`, `shared`, and `prompts`.
 
 ## Coupled files
-包含 src、shared、prompts 目录。
+`tsconfig.test.json` extends this file.
 
 ## Contract
-启用 strict、noUncheckedIndexedAccess、noUnusedLocals、declaration 与 sourceMap。
+Target ES2022, module Node16, strict, noUncheckedIndexedAccess, noUnusedLocals, declaration, sourceMap, skipLibCheck.
 
 ## Invariants
-rootDir 为 .；outDir 为 dist；types 仅 node。
+Include `src`, `shared`, `prompts`. OutDir `dist`. RootDir `.`. Types `node`.

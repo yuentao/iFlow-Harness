@@ -1,11 +1,8 @@
 ## Responsibility
-验证 SuperAgentManager 的重试、合并、队列与 worktree 回收流程。
-
+覆盖 SuperAgentManager 的自动集成、worktree 回收、重试与队列行为。
 ## Coupled files
-耦合路径未在输入中完整确认。
-
+依赖 SuperAgentManager、AcpClient、SuperSessionUi、SuperReport；具体路径未在摘录中确认。
 ## Contract
-覆盖 spawn、排队、自动合并、附件与失败重试等用例。
-
+使用 FakeClient 与真实 git 仓库驱动 spawn、自动合并、失败重试与附件落盘。
 ## Invariants
-测试使用真实 git 仓库与临时目录；超时上限 15 秒。
+合并失败进入 needMerges；并发上限为 1 时第二任务排队；worktree 根由 superWorktreeRoot 决定。

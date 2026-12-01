@@ -1,8 +1,8 @@
 ## Responsibility
-验证 SuperDirectiveCard 对委派围栏的解析与渲染。覆盖任务卡、折叠展开、代码块与非法块提示。
+回归 SuperDirectiveCard 的委派围栏渲染、任务卡、折叠展开、非法与未闭合块、Markdown 子块。
 ## Coupled files
-依赖 SuperDirectiveCard 组件与 splitSuperDirectiveSegments 解析函数。
+摘录未给出导入路径；涉及 SuperDirectiveCard、splitSuperDirectiveSegments、ToolBlock。
 ## Contract
-围栏内 JSON 解析为任务卡。任务书正文支持折叠预览与展开。非法或漏收栏显示提示。
+渲染 directive/thought/segment；断言任务卡、data-testid、折叠预览、代码与列表子块。
 ## Invariants
-漏收栏不能吞后续代码。折叠按字符预算截断。未知语言不当作委派围栏。
+未闭合或非法围栏不丢内容；合法块正常解析；折叠态按字符预算截断。

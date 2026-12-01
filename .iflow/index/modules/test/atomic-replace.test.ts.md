@@ -1,8 +1,8 @@
 ## Responsibility
-Tests `writeAtomic` replacement behavior, retry delays, temp naming, and concurrent writes.
+Tests writeAtomic replacement, retry delays, temp naming, and concurrent writes on Windows and POSIX.
 ## Coupled files
-`src/memory/files`; `src/acp/models-query`; `test/atomic-replace.test.ts`.
+Depends on writeAtomic, retry-delay constants, Node filesystem/process APIs, and vitest.
 ## Contract
-Uses vitest, child process file holds, and a pass-through `node:fs/promises` mock to observe temp paths.
+Mocks node:fs/promises to observe temp paths and spawns child processes to hold files open.
 ## Invariants
-Temp paths contain `iflow-harness-tmp`. Retries use `ATOMIC_REPLACE_RETRY_DELAYS_MS`. Failed writes leave no leftovers.
+Temp names include a harness marker; retries use ATOMIC_REPLACE_RETRY_DELAYS_MS; failures leave no temp leftovers.

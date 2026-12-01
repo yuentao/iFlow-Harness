@@ -1,11 +1,11 @@
 ## Responsibility
-Unit tests for OS notification policy and gating.
+验证 OS 通知策略、用户注视判断与通知门控节流。
 
 ## Coupled files
-Uses shared notifications helpers and Vitest.
+无直接耦合文件；直接测试通知模块导出。
 
 ## Contract
-Covers osNotifyAllowed, isUserWatching, initOsNotifyGate and gateOsNotification.
+覆盖 osNotifyAllowed、isUserWatching、gateOsNotification、initOsNotifyGate、isDuplicateNotificationBlock 及节流常量。
 
 ## Invariants
-Unknown settings fail closed. Duplicate and cooldown limits are enforced.
+off 阻止所有事件；approvals 仅放行审批与问题；未知设置失败关闭；面板可见且窗口聚焦时不通知。

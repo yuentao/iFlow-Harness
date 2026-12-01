@@ -1,11 +1,11 @@
 ## Responsibility
-Probes whether session/new and session/load can run concurrently on one ACP client without corrupting the session registry.
+探针脚本：在同一 ACP 客户端上比较串行与并发执行 session/new 和 session/load 的耗时与安全性。
 
 ## Coupled files
-Imports node:child_process, node:readline, node:fs, node:os, node:path, node:url; no repo source imports.
+无已验证的同批依赖；仅依赖 node 内置模块。
 
 ## Contract
-Compares serial vs concurrent timing; asserts session id, second load, prompt reply, and no cross-session update crosstalk.
+IFLOW_CLI_ENTRY 指定 CLI bundle；IFLOW_PROBE_CWD 指定工作目录；IFLOW_PROBE_SKIP_PROMPT=1 跳过模型调用；失败计数非零。
 
 ## Invariants
-Exits 2 when IFLOW_CLI_ENTRY bundle/entry.js is missing. IFLOW_PROBE_SKIP_PROMPT=1 skips the model call.
+加载会话必须回报自身 sessionId；二次 load 仍可用；并发阶段 session/update 不得串到其它会话。

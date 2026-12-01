@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 `knowledge` 的托管导入块、工作区摘要、知识提示词、增量差异与清单解析。
+覆盖 `src/memory/knowledge` 的托管知识块、摘要、增量提示词与 manifest。
 
 ## Coupled files
-`src/memory/knowledge.js`。
+无外部文件耦合；摘要输入为内联文件列表。
 
 ## Contract
-`setManagedKnowledgeBlock` 仅替换 `MANAGED_START`/`MANAGED_END` 间内容；`readManagedKnowledgeImports` 去重导入。
+`setManagedKnowledgeBlock` 仅增删改托管区块；`sanitizeGeneratedMarkdown` 去围栏并限长。
 
 ## Invariants
-重复设置不产生多个托管块；非导入行被忽略；生成 Markdown 去除代码围栏并限制长度。
+托管块内导入去重；`MANAGED_START` 在结果中最多出现一次。

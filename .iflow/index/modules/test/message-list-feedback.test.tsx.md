@@ -1,8 +1,8 @@
 ## Responsibility
-测试 MessageList 复制回执与转录底部初始化 pill 文案。
+测试 MessageList 的复制回执与转录底部初始化提示。
 ## Coupled files
-webview/src/components/MessageList; shared/messages
+耦合 MessageList、initialSessionState、SessionState；使用 vitest 与 jsdom。
 ## Contract
-覆盖复制成功 Check 图标、失败 toast、initializingReason 对应 pill 文案。
+覆盖复制按钮 aria-label="复制"、Check 图标复位、错误 toast、initializingReason 提示。
 ## Invariants
-使用 jsdom 与 mock store；断言复制按钮和编辑消息 textarea 的 aria-label。
+2s 复位；失败发错误 toast；初始化提示按原因显示。

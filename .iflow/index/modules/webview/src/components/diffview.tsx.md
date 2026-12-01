@@ -1,8 +1,11 @@
 ## Responsibility
-渲染工具差异视图；支持行虚拟化、上下文折叠、hunk 保留/回退与编辑操作。
+工具 diff 视图：对齐旧/新文本、折叠上下文、窗口化渲染，并支持 hunk 保留或回退。
+
 ## Coupled files
-无已确认的同批文件耦合；依赖由导入声明给出。
+摘录未列出跨文件导入；依赖 `ToolDiffUi` 与 `DiffHunkUi` 类型。
+
 ## Contract
-导出 DiffView；内部缓存 DiffAlignment，限制 DIFF_CACHE_LIMIT，并计算 rows/windows。
+`DiffView` 接收 diff、`hunkActions`、`chrome`；可编辑时计算 hunks，`keep` 控制保留/回退。
+
 ## Invariants
-仅 oldText/newText 均存在时可编辑；初始渲染 INITIAL_RENDER_ROWS；DOM 行上限 MAX_DOM_ROWS。
+初始渲染 800 行；DOM 行上限 1200；diff 对齐缓存上限 16；无 hunk 时窗口化渲染。

@@ -1,11 +1,11 @@
 ## Responsibility
-管理 Git worktree 的创建、依赖预置、提交、合并、状态检查与清理。
+Git worktree 生命周期：创建、提交、检查、移除，以及 super 隔离根解析。
 
 ## Coupled files
-输入未列出可确认的耦合文件路径。
+未从大纲确认导入文件；导出供 panel 层调用。
 
 ## Contract
-导出 WORKTREE_CREATE_TIMEOUT_MS、SUPER_BRANCH_PREFIX、createWorktree、commitWorktree、inspectWorktreeState 等。
+导出 createWorktree、commitWorktree、inspectWorktreeState、resolveSuperWorktreeRoot 等函数与超时常量。
 
 ## Invariants
-创建超时为 120000 ms；分支名前缀为 iflow/super/；名称经 sanitizeWorktreeName 处理。
+创建超时 120000ms；super 分支前缀 "iflow/super/"；依赖目录 "node_modules"。

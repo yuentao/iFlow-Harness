@@ -1,8 +1,8 @@
 ## Responsibility
-Tests attachment session directory naming and stale temporary directory sweeping.
+Tests attachment temp-dir naming and stale-directory sweeping under the OS temp root.
 ## Coupled files
-`src/panel/attachments.js`; `test/attachments.test.ts`.
+Depends on attachment helpers, Node filesystem/time helpers, and vitest.
 ## Contract
-Uses vitest, temp dirs, mtime backdating, and symlinks; asserts removed counts and skipped logs.
+Backdates session directories and checks removal, preservation, symlink skipping, and missing-root tolerance.
 ## Invariants
-Sanitized ids cannot escape `ATTACHMENT_TMP_ROOT`. Sweep removes dirs past `ATTACHMENT_TMP_MAX_AGE_MS` and never throws.
+Session ids are sanitized so separators and controls cannot escape the root; sweep never throws.

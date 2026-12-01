@@ -1,11 +1,11 @@
 ## Responsibility
-新建会话前 Super Agent 残留清空的二次确认框。
+Confirms clearing Super Agent residue before creating a new session.
 
 ## Coupled files
-`webview/src/components/ui` 提供 `ConfirmDialog`。
+No confirmed coupled file.
 
 ## Contract
-导出 `SuperResidueConfirmDialog`；从 `useChat` 读取 `superResidueConfirm`，回答走 `respondSuperResidueConfirm`。
+Exports SuperResidueConfirmDialog component.
 
 ## Invariants
-宿主下发 title/message/按钮文案原样渲染；同一请求只回答一次。
+Renders host-provided title, message, and labels unchanged. No new i18n keys. One answer per request via store.

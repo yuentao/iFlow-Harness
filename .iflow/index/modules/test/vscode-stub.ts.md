@@ -1,11 +1,8 @@
 ## Responsibility
-vscode 模块的测试替身：提供 l10n、Uri、workspace/window/env/commands 与配置读写记录。
-
+Shared VS Code API stub used by tests.
 ## Coupled files
-test/ 下的单测导入本 stub 以替代 vscode 运行时。
-
+No coupled files shown in outline.
 ## Contract
-导出 setConfigScopeValues、setConfigOverrides、enableConfigUpdateRecording、getConfigUpdates、setUnregisteredConfigKeys、setWorkspaceFolders、fireWorkspaceFoldersChanged、resetStubTerminals 等。
-
+Exports stubs for l10n, workspace, window, env, commands, diagnostics and terminals.
 ## Invariants
-配置 key 自动补 iflow. 前缀；取值优先级 folder > workspace > global；reset* 清空记录状态。
+Config keys normalize with `iflow.` prefix; reset helpers clear recorded state.

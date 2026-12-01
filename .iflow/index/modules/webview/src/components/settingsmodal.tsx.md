@@ -1,8 +1,8 @@
 ## Responsibility
-设置模态框：分组标签页、QQ 设置区、Super Agent 配置、聊天/外观/运行时等设置行。
+设置模态框。按 api/chat/appearance/mcp/memory/assets/super/qq/runtime 分组；包含 QQ 与 Super Agent 设置。
 ## Coupled files
-使用 `webview/src/store` 的 `useChat`；读取 `shared/messages` 的设置类型。
+依赖 shared messages、i18n、ui、store；使用 SettingRow、ToggleRow、ChoiceRow 等行组件。
 ## Contract
-导出 `SettingsModal`、`SettingsTab`；标签页含 `api`、`chat`、`appearance`、`mcp`、`memory`、`assets`、`super`、`qq`、`runtime`。
+导出 SettingsTab、SettingsModal；维护 sectionHeader、tabRefs、contentRef；提供上下文窗口覆盖、JSON 规则与范围行。
 ## Invariants
-标签键盘导航由 `tabRefs` 管理；QQ 区读取 `qqSettings`/`qqStatus`/`qqLoginQr`；Super Agent 依赖 `superAgentProfile`/`superAgentModel`。
+标签页由 TAB_GROUPS 定义；QQ 与 Super Agent 设置通过 useChat 读写；上下文窗口草稿需校验。

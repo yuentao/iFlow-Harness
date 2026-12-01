@@ -1,11 +1,15 @@
 ## Responsibility
-QQBot 宿主编排纯逻辑锚点测试：分流、setEventCallback 接缝、扫码回调映射、凭据落盘与 QR PNG 渲染。
+QQBot 宿主编排纯逻辑单测：适配器分流、setEventCallback 接缝、扫码回调映射、凭据存取、内联 QR PNG 渲染。
 
 ## Coupled files
-shared/messages.js、src/panel/qqbot-host.js、src/qq/adapter/types.js、src/qq/config.js、src/qq/qqbot/bind.js
+shared/messages.ts
+src/panel/qqbot-host.ts
+src/qq/config.ts
+src/qq/adapter/types.ts
+src/qq/qqbot/bind.ts
 
 ## Contract
-断言 config.adapter 为 legacy 时仍构造官方 adapter 并接 setEventCallback；覆盖 QR 消息构造、凭据读写与 renderQrPng 输出。
+不触网、不 spawn、不 import vscode；断言 config.adapter 为 legacy 时仍构造官方 adapter。
 
 ## Invariants
-不联网、不 spawn、不 import vscode；假 PNG 用 QR_DATA_URL_PREFIX 拼 base64。
+QR 载荷须带 QR_DATA_URL_PREFIX；javascript: 载荷经 sanitizeQrLoginMessage 被拒。

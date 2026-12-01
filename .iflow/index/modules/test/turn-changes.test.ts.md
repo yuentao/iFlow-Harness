@@ -1,8 +1,11 @@
 ## Responsibility
-Unit tests for shared/turn-changes.js: record collection, aggregation, undo eligibility, latest-turn review.
+Unit tests for shared turn-change collectors, reviewability, latest-turn, and turns-with-changes helpers.
+
 ## Coupled files
-Imports shared/turn-changes.js and shared/messages.js.
+shared/turn-changes.ts, shared/messages.ts
+
 ## Contract
-Covers collectTurnChanges, collectTurnToolBlocks, canReviewTurn, isLatestTurn, turnsWithChanges.
+Covers nested records, repeated files, next-user boundary, chained diffs, same-basename splitting, undo safety.
+
 ## Invariants
-Preserves nested record order; keeps repeated files; stops at next top-level user; handles basename-only paths.
+Records preserve order/status/flags; missing user block yields empty; basename-only identity stays undoable when safe.

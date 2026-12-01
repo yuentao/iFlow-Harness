@@ -1,11 +1,11 @@
 ## Responsibility
-测试临时目录清理；有界重试并清除只读位。
+Test helper removes temp dirs with bounded retries and read-only bit clearing.
 
 ## Coupled files
-src/panel/worktree.ts 的 removeDirectoryWithRetry 为口径参考。
+src/panel/worktree.ts shares retry semantics.
 
 ## Contract
-导出 removeTempDir；对 EPERM、EBUSY、ENOTEMPTY 退避重试。
+Exports removeTempDir(target); retries EPERM, EBUSY, ENOTEMPTY with bounded delays; throws final error.
 
 ## Invariants
-删除后用 lstat 复核；ENOENT 视为已删除；重试耗尽抛真实错误。
+lstat confirms deletion; clears read-only recursively; does not follow symlinks; never swallows failures.

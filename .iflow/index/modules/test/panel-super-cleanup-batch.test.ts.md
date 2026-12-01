@@ -1,11 +1,10 @@
 ## Responsibility
-覆盖批量清理 cleanupBatch 的宿主侧回执：串行清理、整批一条汇总 toast、单个 cleanup 回执不变。
+`cleanupBatch` 宿主侧回执测试：串行清理、整批只发一条按真实聚合结果措辞的汇总 toast、单个 `cleanup` 回执保持不变。
 
 ## Coupled files
-ChatPanel、PanelServices、CleanupResult、vscode-stub、cleanup/cleanupBatch 消息。
+`src/panel/panel.js`、`test/vscode-stub.js`
 
 ## Contract
-cleanupBatch 串行执行；按聚合结果措辞（全部成功/部分失败/分支保留）；失败不谎报成功。
+以 `CleanupResult` 桩注入 `cleanup`，断言 toast 级别与文案，并以 `superAgent` 类型消息触发批量动作。
 
 ## Invariants
-单个 cleanup 回执保持原样；整批只发一条汇总 toast；串行避免 worktree/git 抢锁。

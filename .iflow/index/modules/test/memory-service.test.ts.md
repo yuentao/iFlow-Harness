@@ -1,8 +1,8 @@
 ## Responsibility
-测试 MemoryService 的记忆状态、保存、冲突、注入上下文与备份恢复。
+测试 MemoryService 的状态推送、文件编辑、冲突、注入上下文与提取流程。
 ## Coupled files
-shared/messages.js; src/memory/service.js; src/memory/backup.js; src/memory/files.js
+耦合 MemoryService、MemoryConflictError、createBackup、MEMORY_MARKER；使用 vitest 与 shared/messages。
 ## Contract
-覆盖 MemoryConflictError、MemoryServiceOptions、injectedContextItems、rewriteFacts、archiveFacts。
+覆盖 memoryState、memorySaved、injectedContextItems、buildExtractionInput、rewriteFacts、archiveFacts、restoreFromBackup。
 ## Invariants
-使用临时 home/root；断言 memoryState/memorySaved 消息；校验备份与恢复。
+临时目录清理；冲突返回错误；备份路径可恢复。

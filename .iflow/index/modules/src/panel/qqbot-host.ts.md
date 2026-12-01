@@ -1,11 +1,11 @@
 ## Responsibility
-QQ 机器人通道：托管状态与二维码消息、凭据存取、适配器派发、绑定运行时。
+QQ Bot 托管状态、二维码登录消息、凭据存储与通道分发适配。
 
 ## Coupled files
-摘录未给出批次内其他文件的引用边；消息类型来自 HostToWebview。
+无直接文件耦合记录。
 
 ## Contract
-导出 toManagedStatusMessage、storeQqBotCredentials、readQqBotCredentials、createQqChannelDispatch、createQqBotBindRuntime、renderQrPng。
+导出 `toManagedStatusMessage`、`createQqChannelDispatch`、`createQqBotBindRuntime`、`renderQrPng` 等。
 
 ## Invariants
-状态消息中托管 token 被 redact；二维码携带 expiresAt；密钥键为 iflow.qq.app-id 与 iflow.qq.user-openid。
+凭据键为 `iflow.qq.app-id` 与 `iflow.qq.user-openid`；二维码消息需脱敏。

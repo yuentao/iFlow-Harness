@@ -1,11 +1,13 @@
 ## Responsibility
-QR/PNG 编码器搬迁回归锁：断言 encodeQrPng 与搬迁前内联实现逐字节一致。
+QR/PNG 编码器回归锁：比对 encodeQrPng 与搬迁前内联实现的 sha256、长度与首尾片段。
 
 ## Coupled files
-shared/messages.js、src/qq/qqbot/qr-png.js、src/panel/qqbot-host.js
+src/qq/qqbot/qr-png.ts
+src/panel/qqbot-host.ts
+shared/messages.ts
 
 ## Contract
-对三组固定输入校验 sha256、字节长度、base64 长度、首尾片段与 IHDR 宽度；校验 isQrDataUrl 与 QR_DATA_URL_PREFIX。
+golden 值在搬迁前实跑固化；断言 data URL 以 QR_DATA_URL_PREFIX 开头，宽度从 IHDR 读出。
 
 ## Invariants
-golden 值在搬迁前由旧 renderQrPng 实跑固化；宿主薄包装 renderQrPng 走同一实现。
+固定输入的 sha256 必须与 golden 一致；宿主薄包装走同一 encodeQrPng 实现。

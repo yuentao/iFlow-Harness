@@ -1,8 +1,11 @@
 ## Responsibility
-Defines the iFlow logo as a 160×160 SVG path.
+iFlow 品牌图标的 SVG 资源，viewBox 0 0 160 160，填充色 #675cff。
+
 ## Coupled files
-No coupled file is confirmed by the provided excerpts.
+media/icon.png
+
 ## Contract
-Exports an SVG document with viewBox 0 0 160 160 and fill #675cff.
+单条 path 元素，fill-rule="evenodd"，fill 与 stroke 均为 #675cff。
+
 ## Invariants
-Width and height remain 160; the single path keeps its fill.
+纯静态矢量图，无脚本与外部引用。

@@ -1,8 +1,8 @@
 ## Responsibility
-纯函数提示队列 reducer，操作 `QueuedPromptUi[]` 投影。
+Prompt 队列的纯 reducer：入队、删除、移动、查看队首、出队与清空。
 ## Coupled files
-无已确认的仓库路径；完整载荷由宿主侧并行 map 保存。
+类型来自 `QueuedPromptUi`；无其他已确认仓库路径。
 ## Contract
 导出 `QUEUE_MAX`、`enqueuePrompt`、`removeQueued`、`moveQueued`、`peekQueued`、`shiftQueued`、`clearQueue`。
 ## Invariants
-所有 helper 返回新数组；未知 id 为 no-op；入队超过 `QUEUE_MAX` 失败。
+队列上限 10；helper 返回新数组；完整图片/文件负载留在宿主侧平行映射，不随快照传输。

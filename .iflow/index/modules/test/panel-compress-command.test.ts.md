@@ -1,11 +1,11 @@
 ## Responsibility
-Tests compress command behavior in ChatPanel, including cancel and prompt flow.
+Tests the /compress command flow and compression state.
 
 ## Coupled files
-Imports ChatPanel, shared/messages, vscode-stub.
+src/panel/panel.js, shared/messages.js, test/vscode-stub.js.
 
 ## Contract
-Vitest suite; captures prompt calls and toasts.
+Stubs promptWithRetry and dispatch. Sends compress commands and inspects prompt blocks and toasts.
 
 ## Invariants
-Compressing flag observed; promptWithRetry mocked; dispatch spawn mocked.
+Compression sets compressing state. Context refs and cancel paths are preserved.

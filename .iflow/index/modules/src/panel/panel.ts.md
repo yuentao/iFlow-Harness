@@ -1,13 +1,8 @@
 ## Responsibility
-主 ChatPanel 宿主控制器。负责会话、模型、记忆维护、webview 消息与面板服务。
-
+ChatPanel 主实现：Webview 生命周期、会话/审批/模型/记忆/QQ 等宿主编排。
 ## Coupled files
-- src/panel/checkpoint-service.ts
-- src/panel/panel-routes.ts
-- src/panel/qq-host.ts
-
+src/panel/attachments.ts、src/panel/checkpoint-service.ts、src/panel/panel-routes.ts、src/panel/qq-host.ts。
 ## Contract
-导出 ChatPanel、MAIN_SESSION_MODE、mainSessionSettings、stripFileMentions 与 PanelServices。
-
+导出 mainSessionSettings、stripFileMentions、ChatPanel 及 MAIN_SESSION_* 常量。
 ## Invariants
-面板拆分保持既有 webview 消息 switch 与扩展入口契约。CheckpointService 不反向依赖 ChatPanel 模块。
+ChatPanel 保持既有 webview 消息契约；checkpoint 逻辑委托给 src/panel/checkpoint-service.ts。

@@ -1,8 +1,8 @@
 ## Responsibility
-解析 CLI token limit，合并 profile/settings/overrides 并生成环境变量。
+解析 CLI token limit 来源、缓存与 env 映射。
 ## Coupled files
-src/acp/models-query.ts
+`src/acp/models-query.ts`
 ## Contract
-导出 token limit 类型、resolveTokensLimitLookupKey、cliTokensLimitEnv、readKernelTokensLimits、resolveCliTokensLimit。
+导出 `resolveCliTokensLimit`、`resolveSuperCliTokensLimit`、`tokensLimitEnvFromSettings` 与缓存失效函数。
 ## Invariants
-kernel limits 缓存按 mtime/size 失效；仅正数 token limit 被采用。
+缓存按 settings 文件 mtime/size 失效；profile 限制优先于全局设置。

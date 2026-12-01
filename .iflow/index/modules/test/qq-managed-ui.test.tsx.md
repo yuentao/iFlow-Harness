@@ -1,8 +1,9 @@
 ## Responsibility
-Tests webview wiring for QQ managed login QR and managed status in settings modal.
+在 jsdom 挂载真实 store 与 SettingsModal，验证 QQ 扫码登录的 UI 接线。
+
 ## Coupled files
-Imports webview store, SettingsModal, shared/messages; uses React and Vitest jsdom.
+
 ## Contract
-Asserts qqLoginQr and qqManagedStatus receipts survive snapshots; buttons post correct messages; QR image guarded.
+`qqLoginQr`/`qqManagedStatus` 回执被 store 收下且不被快照覆盖；按钮 post 正确消息；二维码过 `isQrDataUrl` 才渲染 `<img>`。
+
 ## Invariants
-Only isQrDataUrl-approved PNG data URLs reach img src; forbidden SVG data URL never renders.

@@ -1,11 +1,11 @@
 ## Responsibility
-Regression tests for shared text rules: fences, fact normalization, URL helpers, redaction, error advice.
+回归共享文本规则：围栏解析、事实归一化、URL/模型/凭据/脱敏/错误分类。
 
 ## Coupled files
-Exercises shared memory/url/provider/redact/export/json/error modules plus src memory and ACP helpers.
+`shared/memory-format.js`、`shared/memory-curate.js`、`src/memory/backup.js`、`src/memory/service.js`。
 
 ## Contract
-Mocks backup failure; uses temp dirs; asserts canonical parsing, redaction, and error classification.
+覆盖 advanceFence、appendArchivedSection、normalizeFact、createBackup、MemoryService 消息。
 
 ## Invariants
-Fence closers must match marker length; managed facts stay canonical; backup failure is reported.
+短围栏不能关闭长围栏；备份失败路径可控；临时目录测试后清理。

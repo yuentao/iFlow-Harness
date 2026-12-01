@@ -1,8 +1,8 @@
 ## Responsibility
-Prompt for generating a project knowledge index for later sessions.
+Prompt for generating the project knowledge index from a repository digest.
 ## Coupled files
-prompts/index.ts
+prompts/index.ts imports this template.
 ## Contract
-Fixed Markdown structure with five sections; uses {{digest}} placeholder.
+Outputs Markdown with fixed headings from Overview through Common Commands.
 ## Invariants
-Keep 1500-2500 tokens. Write body in user's language. Mark unconfirmed facts.
+Use only provided tree and excerpts; mark unconfirmed facts as not confirmed from files.

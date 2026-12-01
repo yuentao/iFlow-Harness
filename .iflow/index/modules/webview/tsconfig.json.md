@@ -1,10 +1,8 @@
 ## Responsibility
-配置 webview TypeScript 编译选项，覆盖 src、shared 与 prompts 类型声明。
+Configures TypeScript for WebView with ES2022, ESNext, Bundler resolution, React JSX, strict, and noEmit.
 ## Coupled files
-webview/src
-shared
-prompts/md.d.ts
+webview/src; shared; prompts/md.d.ts
 ## Contract
-启用 ES2022、ESNext、Bundler、react-jsx、strict、noEmit 与 vite/client、node 类型。
+Sets ES2022 target, ESNext module, Bundler resolution, DOM lib, react-jsx, strict, noEmit, skipLibCheck.
 ## Invariants
-include 覆盖 src、shared 与 prompts/md.d.ts；skipLibCheck 为 true。
+Includes webview/src, shared, prompts/md.d.ts; types are vite/client and node.

@@ -1,8 +1,8 @@
 ## Responsibility
-跨平台 OS 通知投递，调用 terminal-notifier/SnoreToast 或 osascript 回退。
+Delivers OS notifications via terminal-notifier, SnoreToast, or osascript fallback.
 ## Coupled files
-shared/notifications.ts
+No coupled files confirmed in excerpt.
 ## Contract
-导出 sendOsNotification、sanitizeNotifyText、buildTerminalNotifierArgs、buildSnoreToastArgs、OS_NOTIFY_OPEN_URI。
+Exports sendOsNotification, sanitizeNotifyText, buildTerminalNotifierArgs, buildSnoreToastArgs, OS_NOTIFY_OPEN_URI.
 ## Invariants
-通知文本去 ANSI 并压空白，最长 180 字符；spawn 有 5s 保护；缺失二进制时回退。
+Notification text is sanitized and capped at MAX_NOTIFY_CHARS.

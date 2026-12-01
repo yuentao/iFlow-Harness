@@ -1,11 +1,14 @@
 ## Responsibility
-验证超流体提交契约在 `system-prompt`、`super-agent-task`、子会话提示与 `buildTaskPrompt` 中逐字对齐。
+SA-3 提交契约三处对齐：系统提示、子会话提示与任务书逐字一致。
 
 ## Coupled files
-读取 `prompts` 下相关提示文件与 `src/panel/super-agent`；导入 `prompts/index` 与 `vitest`。
+- prompts/system-prompt.md
+- prompts/super-agent-task.md
+- prompts/system-prompt-child.md
+- src/panel/super-agent.ts
 
 ## Contract
-覆盖 `loadPrompt`、worktree/repo/directory 任务书、提交短句与子会话提示裁剪。
+`loadPrompt` 返回文本与磁盘文件逐字相同；`buildTaskPrompt` 的 worktree/repo/directory 档包含统一提交短句。
 
 ## Invariants
-关键短句逐字存在；子会话提示移除主会话编排段但保留动态 token。
+子会话提示裁掉主会话编排段，保留角色锚点与全部动态 token。

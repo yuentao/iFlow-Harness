@@ -1,8 +1,8 @@
 ## Responsibility
-测试 ChatPanel 的模式同步与移除计划退出处理。
+Tests ChatPanel mode synchronization, removed plan exit handling, and client `setMode`/`cancel` calls.
 ## Coupled files
-ChatPanel、PanelServices、vscode-stub、vitest。
+`src/panel/panel.js`, `test/vscode-stub.js`
 ## Contract
-检查 setMode、cancel 调用与 handleRemovedPlanExit 状态更新。
+Builds fake `PanelServices`; calls `handleRemovedPlanExit`; inspects store state and call order.
 ## Invariants
-模式变更按预期顺序调用；计划退出更新会话状态。
+Uses temp storage dir; mocked watchers; mode changes preserve expected order.

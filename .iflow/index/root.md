@@ -20,23 +20,23 @@
 - test/vscode-stub.ts — 35 symbols
 @.iflow/index/modules/test/vscode-stub.ts.md
 
+- webview/src/components/ui.tsx — 72 symbols
+@.iflow/index/modules/webview/src/components/ui.tsx.md
+
 - src/acp/protocol.ts — 54 symbols
 @.iflow/index/modules/src/acp/protocol.ts.md
 
 - webview/src/i18n.ts — 3 symbols
 @.iflow/index/modules/webview/src/i18n.ts.md
 
-- webview/src/components/ui.tsx — 72 symbols
-@.iflow/index/modules/webview/src/components/ui.tsx.md
+- webview/src/store.ts — 2 symbols
+@.iflow/index/modules/webview/src/store.ts.md
 
 - shared/session-state.ts — 76 symbols
 @.iflow/index/modules/shared/session-state.ts.md
 
 - src/panel/super-agent.ts — 45 symbols
 @.iflow/index/modules/src/panel/super-agent.ts.md
-
-- webview/src/store.ts — 2 symbols
-@.iflow/index/modules/webview/src/store.ts.md
 
 - shared/qq-task.ts — 45 symbols
 @.iflow/index/modules/shared/qq-task.ts.md
@@ -50,11 +50,11 @@
 - src/qq/service.ts — 55 symbols
 @.iflow/index/modules/src/qq/service.ts.md
 
-- prompts/index.ts — 8 symbols
-@.iflow/index/modules/prompts/index.ts.md
+- src/panel/worktree.ts — 81 symbols
+@.iflow/index/modules/src/panel/worktree.ts.md
 
-- src/acp/jsonrpc.ts — 18 symbols
-@.iflow/index/modules/src/acp/jsonrpc.ts.md
+- test/helpers/store-mock.ts — 12 symbols
+@.iflow/index/modules/test/helpers/store-mock.ts.md
 
 ## 分组
 
@@ -76,7 +76,7 @@
 - media — 2 个模块
 @.iflow/index/groups/media.md
 
-- prompts — 22 个模块
+- prompts — 23 个模块
 @.iflow/index/groups/prompts.md
 
 - scripts — 12 个模块
@@ -88,7 +88,7 @@
 - src — 60 个模块
 @.iflow/index/groups/src.md
 
-- test — 318 个模块
+- test — 317 个模块
 @.iflow/index/groups/test.md
 
 - webview — 68 个模块

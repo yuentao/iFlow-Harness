@@ -1,11 +1,11 @@
 ## Responsibility
-Guards l10n single-source generation against drift in committed artifacts.
+Drift guard: regenerated l10n artifacts must match the committed files byte-for-byte.
 
 ## Coupled files
-`scripts/gen-l10n.mjs`, `l10n/bundle.l10n.en.json`, `webview/src/i18n.ts`
+scripts/gen-l10n.mjs, l10n/bundle.l10n.en.json, webview/src/i18n.ts
 
 ## Contract
-buildArtifacts/readSource regenerate bundle and i18n.ts byte-for-byte.
+Uses buildArtifacts and readSource from scripts/gen-l10n.mjs; parses the inline webview en dictionary.
 
 ## Invariants
-Five historical conflicts resolve to agreed English; per-target keys may differ.
+Five historical conflicts resolve to agreed English. Host/webview English differs only for declared per-target keys.

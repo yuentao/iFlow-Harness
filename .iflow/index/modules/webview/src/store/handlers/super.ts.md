@@ -1,11 +1,13 @@
+# webview/src/store/handlers/super.ts
+
 ## Responsibility
-Handles Super Agent child transcripts, residue cleanup and profile-model host messages.
+处理 Super Agent 子会话转录、残留清理握手与配置模型列表回包。
 
 ## Coupled files
-shared/messages; webview/src/store/handlers/context.ts.
+shared/messages、webview/src/store/handlers/context
 
 ## Contract
-Exports handleSuperMessage. Handles superTranscript, superResidueConfirm, superResidueList, superProfileModels.
+handleSuperMessage 处理 superTranscript、superResidueConfirm、superResidueList、superProfileModels；命中即返回 true。
 
 ## Invariants
-Missed patches request full transcript. Stale replies are ignored but claimed. Transcripts are sanitized and capped.
+过期 requestId 回包被认领但丢弃；转录经 sanitizeTranscriptBlocks 规范化并按 EVICT_KEEP_BLOCKS 截断。

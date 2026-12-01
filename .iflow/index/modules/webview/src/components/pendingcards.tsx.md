@@ -1,8 +1,11 @@
 ## Responsibility
-待处理动作浮层：单卡底部锚定；多卡堆叠，最新卡完整显示，其余露出 8px 边缘，计数胶囊展开为列表。
+Pending approval/question overlay. Shows one card, stacked 8px edges for multiple, and expands to a scrollable list.
+
 ## Coupled files
-依赖 `webview/src/components/QuestionCard.tsx`。
+Imports React, lucide-react, shared/messages types, i18n, ui, ApprovalCard, and QuestionCard.
+
 ## Contract
-导出 `PendingCards`；输入 `pendingApproval`、`pendingQuestions`；内部维护 `expanded`、到达顺序戳与堆叠布局。
+Exports PendingCards. Reads pendingApproval and pendingQuestions. Renders ApprovalCard or QuestionCard by kind.
+
 ## Invariants
-卡片不得因堆叠被卸载；顺序用 flex `order`；埋入卡不响应 ESC（`active` 由父级控制）。
+Keeps one stable wrapper per pending kind; visual order uses flex order; at most 3 edges.

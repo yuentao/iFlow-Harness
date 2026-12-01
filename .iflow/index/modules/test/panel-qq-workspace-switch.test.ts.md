@@ -1,11 +1,8 @@
 ## Responsibility
-QQ 通道工作区切换回归：根变化时重建通道，旧连接 close、新连接按新工作区重解析配置。
-
+QQ 通道工作区切换回归测试；验证根变化重建连接、按新工作区重读配置、根不变不重建。
 ## Coupled files
-依赖 `src/panel/panel.js` 的 ChatPanel 与 PanelServices、`src/panel/qqbot-host.js` 的 QQBOT_APP_ID_SECRET_KEY、`src/qq/config.js` 的 QQ_SECRET_KEYS、`test/vscode-stub.js` 的文件夹事件钩子。
-
+使用 ChatPanel、PanelServices、QqSettingsIo、QQBot 凭据键与 vscode 工作区事件桩。
 ## Contract
-用 setWorkspaceFolders 与 fireWorkspaceFoldersChanged 驱动文件夹变化，经 qqbotDeps.adapterFactory 记录 adapter 建连与 close 次数。
-
+仅测试文件；Vitest；adapter 由 qqbotDeps.adapterFactory 注入并记录。
 ## Invariants
-根未变时不重建连接；未启用时打开文件夹按新工作区读设置并自动启动；旧根与新根取自 test 目录。
+不联网、不 spawn；根变化旧连接 close、新连接建立恰好一次；未运行时打开文件夹自动启动。

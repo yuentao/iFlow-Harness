@@ -1,8 +1,8 @@
 ## Responsibility
-模型元数据采集：生成查询与提示、解析响应、规划增量合并。
+构建模型元数据查询与提示词，解析并校验模型元数据，规划元数据增量。
 ## Coupled files
-`shared/json-extract.js`（导入 `digObject`）。
+`shared/json-extract.ts` 的 `digObject` 用于解析原始 JSON。
 ## Contract
-导出 `buildMetadataQueries`、`buildModelMetadataPrompt`、`parseModelMetadata`、`planMetadataAdditions` 与上限常量。
+导出 `ModelMetadataEntry`、`buildMetadataQueries`、`buildModelMetadataPrompt`、`parseModelMetadata`。
 ## Invariants
-上限 80 条、60 个模型 ID、30 个查询；上下文窗口 1,000–10,000,000；价格 ≤1,000；条目须有来源佐证。
+条目上限 80、模型 ID 60、查询 30；上下文窗口 1,000–10,000,000；价格上限 1,000；条目需来源接地。

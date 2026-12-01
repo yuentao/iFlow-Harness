@@ -1,11 +1,8 @@
 ## Responsibility
-子会话系统提示词：定义心流 CLI 子会话角色，只完成被委派任务，实现、验证并在自有分支提交后返回结论。
-
+System prompt for an iFlow CLI child session executing one delegated task.
 ## Coupled files
-prompts/super-agent-task.md（同一子会话提示词链路）；其余引用未在输入中确认。
-
+Companion to prompts/super-agent-task.md.
 ## Contract
-遵守仓库既有约定；文件工具先用项目根拼接绝对路径；报告前实际运行测试、构建并如实说明输出。
-
+Restricts work to the delegated task and requires verification before reporting completion.
 ## Invariants
-项目记忆文件只写本仓库有证据的项目事实；不得声称测试通过而输出为失败；无法验证时必须明说。
+Child sessions cannot dispatch child sessions or operate the main board; project memory holds repo-specific facts only.

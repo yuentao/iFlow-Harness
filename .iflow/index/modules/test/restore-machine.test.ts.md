@@ -1,10 +1,11 @@
 ## Responsibility
-纯逻辑回归恢复状态机，验证 (state,event) → (state,next)。
+Pure logic regression for restore state machine transitions.
 
 ## Coupled files
+shared/restore-machine.js.
 
 ## Contract
-覆盖正常流程 Preparing→Probing→Loading→Rebuilding→Indexing→Committing→Settled 及异常事件。
+Drives createRestoreMachine and step through restore events. Asserts phase and next.
 
 ## Invariants
-终态粘性；过期 abort 不放弃后续恢复；特定阶段 abort 被忽略。
+Terminal state is sticky. Stale abort before RESTORE_REQUEST is ignored. Abort during committing is ignored.

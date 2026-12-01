@@ -1,8 +1,8 @@
 ## Responsibility
-校验 ModalShell 与 ConfirmDialog 的宽度层级及 CSS 变量契约。
+验证模态框宽度层级、CSS 变量与宽屏提升契约。
 ## Coupled files
-webview/src/components/ui.tsx; webview/src/styles.css; webview/src/components/SettingsModal.tsx
+耦合 ui、styles.css、SettingsModal、OnboardingWizard、MemoryReviewDialog、SuperAgentBoard、MemoryQuickAdd、ProfileSwitchCard。
 ## Contract
-覆盖 --modal-w 400px、--modal-w-wide 560px、--modal-w-settings 680px 与视口 clamp。
+覆盖 --modal-w、--modal-w-wide、--modal-w-settings；ModalShell、ConfirmDialog。
 ## Invariants
-jsdom 挂载 ModalShell/ConfirmDialog；断言宽屏对话框升级到 settings 层。
+每层保留 16px 视口夹紧；宽对话框在宽面板提升到 settings 层；窄对话框保持 400px。

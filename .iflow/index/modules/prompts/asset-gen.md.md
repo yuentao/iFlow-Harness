@@ -1,11 +1,8 @@
 ## Responsibility
-Generation template that makes the model output one complete iFlow CLI {{noun}} file and nothing else.
-
+Defines the asset-generation prompt template for iFlow CLI {{noun}} files.
 ## Coupled files
-Sibling templates under prompts/, e.g. prompts/enhance.md and prompts/followup-title.md, share the same plain-text template style.
-
+No verified coupled files.
 ## Contract
-Placeholders: {{noun}}, {{contract}}, {{nameLine}}, {{requirement}}. Output starts at the opening `---`; no preamble, no code fences.
-
+Requires complete file output only, with YAML frontmatter and body; honors {{contract}}, {{nameLine}}, {{requirement}}.
 ## Invariants
-Frontmatter keys, `name`, tool and command names, paths and JSON keys stay verbatim. Body language follows the requirement language.
+Starts with `---`; body language follows requirement; frontmatter keys and identifiers stay verbatim.

@@ -1,11 +1,8 @@
 ## Responsibility
-记忆文件备份：创建、列出、修剪与读取备份。
-
+Best-effort backups for memory files under memory-backups. Supports create, list, prune, and read.
 ## Coupled files
-`src/memory/files.js` 提供 readIfExists 与 writeAtomic。
-
+Import outline references memory file helpers; uses Node fs/promises and path.
 ## Contract
-导出 BACKUP_DIR、BackupEntry、CreateBackupResult、backupDir、createBackup、listBackups、pruneBackups、readBackup。
-
+Exports BACKUP_DIR, BackupEntry, CreateBackupResult, backupDir, createBackup, listBackups, pruneBackups, readBackup.
 ## Invariants
-备份目录为 `<memoryHome>/memory-backups`；文件名时间戳去掉冒号；失败返回错误不抛。
+Backup stamps strip colons for Windows. createBackup reports failure instead of throwing. pruneBackups removes only backup copies.

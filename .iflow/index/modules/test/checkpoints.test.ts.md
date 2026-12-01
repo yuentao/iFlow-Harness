@@ -1,12 +1,11 @@
 ## Responsibility
-Vitest suite for checkpoint UI helpers and CheckpointManager: labels, upsert, prune, reanchor, retention, git capture.
+验证 checkpoint UI 纯函数与 CheckpointManager 的快照、重锚和保留行为。
 
 ## Coupled files
-- src/panel/checkpoints.ts (CheckpointManager under test)
-- shared/messages.ts (CheckpointUi type)
+依赖 vitest 与 node 内置模块；覆盖 CheckpointManager 与 CheckpointUi 契约。
 
 ## Contract
-Covers checkpoint UI helpers plus CheckpointManager capture, prune, size and root-resolution APIs.
+覆盖 upsertCheckpoint、pruneCheckpointsForBlocks、reanchorCheckpoints、序列化与保留计划。
 
 ## Invariants
-Git-dependent cases skip when git is absent. Timeout is 30s. Temp dirs are removed after use.
+同一 userBlockId/turnIndex 的 checkpoint 更新不重复；缺失 block 的 checkpoint 被裁剪。

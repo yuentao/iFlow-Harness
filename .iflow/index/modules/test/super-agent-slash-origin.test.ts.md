@@ -1,11 +1,8 @@
 ## Responsibility
-验证 slash 回合来源标记由宿主唯一设置。
-
+验证 slash 回合来源标记仅由宿主设置。
 ## Coupled files
-耦合路径未在输入中完整确认。
-
+依赖 SuperAgentHost 与 SuperAgentHostCallbacks；具体路径未在摘录中确认。
 ## Contract
-覆盖 prepareSuperSpec 在 currentTurnOriginSlashCommand 为 true/false 时对 originSlashCommand 的处理。
-
+prepareSuperSpec 在 currentTurnOriginSlashCommand 为真时写入 originSlashCommand。
 ## Invariants
-模型载荷中的 originSlashCommand 必须被丢弃。
+模型载荷中的 originSlashCommand 被丢弃；非 slash 回合不带标记。

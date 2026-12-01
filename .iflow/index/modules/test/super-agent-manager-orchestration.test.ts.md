@@ -1,10 +1,8 @@
 ## Responsibility
-覆盖 SuperAgentManager 编排、权限回调、计划退出与用户问答。覆盖取消、队列与 dispose。
-
+覆盖编排、权限/计划模式/用户问答回调、取消、队列与用量统计。
 ## Coupled files
-
+src/panel/super-agent.js；shared/super-agent.js；shared/messages.js；src/acp/client.js。
 ## Contract
-验证 onRequestPermission 与 onExitPlanMode 回调。验证 onUserQuestions 与 respond。验证 cancel 与并发队列。
-
+FakeClient 回调驱动权限、计划、问答、取消与 dispose 流程。
 ## Invariants
-cancel 对未知 id 返回失败。respond 只接受待答会话。dispose 清理临时 worktree。
+问答响应经 respond 回填；重复 cancel 幂等；超过并发上限的 spawn 排队；tokens 记录 usage。

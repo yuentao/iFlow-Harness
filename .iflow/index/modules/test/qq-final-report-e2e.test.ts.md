@@ -1,8 +1,9 @@
 ## Responsibility
-End-to-end regression for QQ full final report through inbound, delegation injection, progress and summary.
+端到端判别 QQ 入站 → 注入委派 → 中间进度 → 完整汇报的投递链路。
+
 ## Coupled files
-Imports QqService, store fakes and Vitest.
+
 ## Contract
-Asserts final delivered text contains the complete report and is not suppressed by similarity dedupe.
+断言最终 delivered 含完整汇报正文，回归 84e0501 的相似去重误吞问题。
+
 ## Invariants
-Full report must survive final delivery; regression tied to commit 84e0501.

@@ -1,8 +1,8 @@
 ## Responsibility
-Tests `buildAssetGenPrompt` and `normalizeGeneratedAsset` from the asset generator.
+Tests buildAssetGenPrompt and normalizeGeneratedAsset for kind-specific contracts, fencing, and frontmatter repair.
 ## Coupled files
-`shared/asset-gen`; `test/asset-gen.test.ts`.
+Depends on shared asset-generation helpers and vitest.
 ## Contract
-Uses vitest `describe`, `it`, `expect`; asserts prompt text and normalized frontmatter.
+Covers command, skill, and agent prompt text plus normalization of bare prose and wrapped fences.
 ## Invariants
-Prompt states kind contract, name, requirement, language rules. Normalizer strips fences and injects agent/skill names.
+Prompt includes kind contract and name; normalization preserves frontmatter and injects missing name.

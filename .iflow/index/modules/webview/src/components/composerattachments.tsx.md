@@ -1,8 +1,8 @@
 ## Responsibility
-展示非图片附件与暂存占位，以及图片附件预览和说明输入。
+Presentation row for non-image attachment chips and staging placeholders.
 ## Coupled files
-未在摘录中确认直接耦合的已变更文件。
+webview/src/components/Composer.tsx
 ## Contract
-导出 ComposerAttachments、ComposerImagePreviews 与 ImageAttachment 接口。
+Exports ComposerAttachments, ComposerImagePreviews, ImageAttachment, and prop interfaces.
 ## Invariants
-纯展示组件；状态和回调由 Composer 提供。
+File remains at webview/src/components/ComposerAttachments.tsx.

@@ -1,11 +1,11 @@
 ## Responsibility
-将 `initializing` 忙碌状态的原因映射为本地化文案。
+把 initializing 忙信号的原因映射为对应的本地化提示文案。
 
 ## Coupled files
-`webview/src/i18n.ts`、`shared/messages`。
+webview/src/i18n.ts
 
 ## Contract
-导出 `initializingLabel(reason)`；覆盖 `deleteSession`、`deleteMessage`、`rollback`、`restore`，默认返回新建会话文案。
+导出 initializingLabel(reason)；deleteSession、deleteMessage、rollback、restore 各有专属文案，其余回退「正在创建新会话…」。
 
 ## Invariants
-默认分支对应新建会话；App 保留自己的本地副本，本次不改动该文件。
+映射独立于 App.tsx，供转录区浮动提示复用同一份文案。

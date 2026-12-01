@@ -1,11 +1,8 @@
 ## Responsibility
-自动提取记忆候选的审核对话框。用户勾选并调整作用域后保存。关闭时未应用则发送 dismiss。
-
+自动提取记忆候选的复核对话框；用户保存前不写入。
 ## Coupled files
-摘录未显示同批文件引用。
-
+- webview/src/components/MemoryCard.tsx
 ## Contract
-导出 `MemoryReviewDialog`。接收 `sessionId`、`candidates`、`onClose`。发送 `applyMemoryCandidates` 或 `dismissMemoryCandidates`。
-
+导出 `MemoryReviewDialog`；接收 `sessionId`、`candidates`、`onClose`。
 ## Invariants
-默认全选。选中数为 0 时不可保存。作用域可逐行修改。保存后标记已应用。
+每行可取消或改 scope；关闭且未应用时发送 `dismissMemoryCandidates`。

@@ -1,8 +1,10 @@
 ## Responsibility
-QQBot OpenAPI 协议构造与事件归一；生成鉴权、发送消息、上传富媒体请求。
+QQBot OpenAPI 协议层：access token 请求与解析、事件归一为 InboundMessage、发送与富媒体上传请求构造。
+
 ## Coupled files
-src/qq/qqbot/ws-transport.ts（transport 发送请求）。
+
 ## Contract
-导出 normalizeQqBotEvent、cleanQqBotContent、buildAuthHeaders、buildAccessTokenRequest、parseAccessTokenResponse、buildSendPrivateMsg、buildSendGroupMsg、buildUploadRequest、buildSendWithFileInfo 及端点常量。
+导出 QQBOT_ACCESS_TOKEN_ENDPOINT、QQBOT_OPENAPI_BASE、DEFAULT_QQBOT_GATEWAY_URL、cleanQqBotContent、normalizeQqBotEvent、buildAuthHeaders、buildAccessTokenRequest、parseAccessTokenResponse、buildSendPrivateMsg、buildSendGroupMsg、buildUploadRequest、parseUploadResponse、guessQqBotContentType、buildSendWithFileInfo。
+
 ## Invariants
-附件按 content_type 判定 image/file；内容清洗去除 mention markup；上传使用 multipart boundary；不直接发网络。
+normalizeQqBotEvent 只返回 InboundMessage 或 null。附件 content_type 以 image/ 开头判为 image，其余为 file。上传边界固定 ----iflow-qqbot-upload-boundary。

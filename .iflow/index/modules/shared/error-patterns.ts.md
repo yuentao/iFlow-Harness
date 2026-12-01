@@ -1,11 +1,11 @@
 ## Responsibility
-网关错误文本模式的唯一来源，导出上下文溢出与限流正则。
+Defines shared regexes for gateway context-overflow and rate-limit error text.
 
 ## Coupled files
-被 `src/acp/jsonrpc.ts` 与 `shared/error-advice.ts` 使用；无 import。
+`src/acp/jsonrpc.ts`, `shared/error-advice.ts`.
 
 ## Contract
-导出 `CONTEXT_OVERFLOW_RE`、`RATE_LIMIT_RE`，均为不区分大小写 `RegExp`。
+Exports `CONTEXT_OVERFLOW_RE` and `RATE_LIMIT_RE` as `RegExp`; no imports.
 
 ## Invariants
-模块不引入 Node `util`，可在 webview bundle 复用。
+Patterns cover English and Chinese gateway phrasings; plain `RegExp` construction only.

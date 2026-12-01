@@ -1,11 +1,12 @@
 ## Responsibility
-Pins locale → prompt constraint → post-generation validation → retry/fallback chain for AI session title language.
+钉住 locale → 标题提示词约束 → 生成后校验 → 一次重试或回退 的会话标题语言链路。
 
 ## Coupled files
-Imports prompts/index.js, shared/session-state.js, shared/turn-followup.js, and vitest.
+shared/turn-followup.ts
+shared/session-state.ts
 
 ## Contract
-Checks template language constraint, locale pinning, CJK vs word rules, buildTitleRetryPrompt, resolveFollowupTitle fallback.
+覆盖 zh-cn、zh-CN、zh-tw、ja、ko、ru、ar、en、fr 与缺省 locale；断言 8-20 字符或 6-10 词约束。
 
 ## Invariants
-zh-cn→Simplified Chinese (8–20 chars); en→English (6–10 words); failed generation retries once then falls back.
+标题语言只读 locale，不从请求文本推断；语言不符时重试一次再回退 clampSessionLabel。

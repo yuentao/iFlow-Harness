@@ -1,11 +1,12 @@
 ## Responsibility
-Super/child session transcripts, residue confirmation and list, and profile model requests.
+管理子会话转录、Super 残留确认/清单与 profile 模型请求状态。
 
 ## Coupled files
-- `webview/src/store/runtime.ts`
+- webview/src/store/runtime.ts
+- webview/src/store/types.ts
 
 ## Contract
-Exports `SuperSlice`, `createSuperSlice`. Provides residue and profile-model request actions.
+导出 SuperSlice 与 createSuperSlice；提供 respondSuperResidueConfirm、requestSuperResidueList、handleSuperResidueAction、requestSuperProfileModels。
 
 ## Invariants
-Child transcripts use `superTranscript`, not `blocks`. Confirmation clears before send. Request IDs pair responses.
+superTranscripts 走独立 superTranscript 通道；请求 id 配对回包；确认前同步清空避免重复应答。

@@ -1,11 +1,12 @@
 ## Responsibility
-node 侧真实 QQBot transport 单测：WebSocket 连接、HTTP POST、multipart 上传与错误路径。
+node 侧 QQBot transport 单测：WebSocket 注入、HTTP 本机临时 server、超时、响应体上限、multipart 上传。
 
 ## Coupled files
-src/qq/qqbot/ws-transport.js、src/qq/qqbot/adapter.js
+src/qq/qqbot/ws-transport.ts
+src/qq/qqbot/adapter.ts
 
 ## Contract
-覆盖 createNodeQqBotTransport 的 connect/post、超时与 maxResponseBytes、createNodeQqBotMultipartPoster 与 DEFAULT_QQBOT_HTTP_TIMEOUT_MS。
+WebSocket 用注入的假实现，HTTP 走本机临时 server；access token 只作断言值，不打印日志。
 
 ## Invariants
-不起真实网关、不依赖 ws 是否安装；WebSocket 用注入假实现，HTTP 用本机临时 server；access token 不打印。
+超过 maxResponseBytes 的响应体须报错；连接超时须以错误结束 pending。

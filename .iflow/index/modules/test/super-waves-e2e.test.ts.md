@@ -1,11 +1,10 @@
 ## Responsibility
-Super Agent 委派波次端到端解析：依赖链、batch 字段、悬空依赖错误。
+端到端测试委派载荷解析与波次规划。
 
 ## Coupled files
-被测 super-agent 共享模块与 vitest。
 
 ## Contract
-parseSuperDelegationPayload 解析任务；planSuperWaves 按依赖或批次分波。
+覆盖依赖链两波、`batch` 分波、悬空依赖块级错误。
 
 ## Invariants
-依赖链分两波；batch 8 晚于 batch 3；悬空依赖返回块级错误且无可派发任务。
+`parseSuperDelegationPayload` 拒绝缺失依赖；`planSuperWaves` 返回 `mode`、`waves`、`taskWave`、`issues`。

@@ -1,11 +1,8 @@
 ## Responsibility
-QQ 宿主集成。负责 QQ 运行时、健康检查、任务投影、报告回退、租约与设置生命周期。
-
+QQ 宿主桥：管理 QQBot 生命周期、配置校验、任务投影裁剪与最终报告兜底。
 ## Coupled files
-- src/panel/panel.ts
-
+由 src/panel/panel.ts 使用；无其他已确认仓库耦合。
 ## Contract
-导出 QqHost、QqRuntime、QqHostCallbacks、QQ_TASK_PROJECTION_LIMIT、健康/任务/报告辅助函数、SuperMergeDispatchResult。
-
+导出 QqHost、QqRuntime、QqHostCallbacks、QQ_TASK_PROJECTION_LIMIT 及健康/裁剪/报告辅助函数。
 ## Invariants
-任务投影上限 100。健康重启限制 1 次。最终救援硬超时 600000 ms。
+任务投影上限为 QQ_TASK_PROJECTION_LIMIT；健康检查识别失败标记；报告兜底裁剪到上限。

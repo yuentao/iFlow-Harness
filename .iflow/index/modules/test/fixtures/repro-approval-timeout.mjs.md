@@ -1,11 +1,11 @@
 ## Responsibility
-Repro: a delayed cancelled permission response (approval timeout) still settles session/prompt; watchdog reports non-settlement.
+复现脚本：延迟后返回 cancelled 权限结果（模拟审批超时），观察 session/prompt 是否仍能收敛。
 
 ## Coupled files
-Imports dist/src/acp/client.js, dist/src/acp/cli-locator.js, node:path, node:url.
+无已验证的同批依赖。
 
 ## Contract
-AcpClient with promptTimeoutMs 0; onRequestPermission delays RESPONSE_DELAY_MS then returns cancelled; WATCHDOG_MS guards settlement.
+REPRO_DELAY_MS 默认 8000；REPRO_WATCHDOG_MS 默认 120000；IFLOW_CLI_ENTRY 覆盖入口；promptTimeoutMs 设为 0。
 
 ## Invariants
-Exits 2 when resolveVendoredEntry throws (missing CLI). REPRO_DELAY_MS defaults 8000, REPRO_WATCHDOG_MS defaults 120000.
+看门狗到期前必须报告 prompt 是否 settle；缺少 vendored CLI 时以退出码 2 结束。

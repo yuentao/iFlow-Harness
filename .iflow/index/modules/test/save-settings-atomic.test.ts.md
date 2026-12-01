@@ -1,10 +1,11 @@
 ## Responsibility
-守卫 vendored CLI 的 saveSettings 原子写：bundle 接线与 helper 行为。
+Root-cause guard for vendored CLI non-atomic saveSettings write.
 
 ## Coupled files
+vendor/iflow-fork/bundle/iflow.js, vendor/iflow-fork/bundle/atomic-settings-write.cjs.
 
 ## Contract
-检查 bundle 中 function BMi 委托 helper 且旧 writeFileSync 消失；验证 helper 唯一 tmp、rename 替换与失败清理。
+Verifies bundle BMi anchor delegates to helper. Tests writeAtomicSync, uniqueTmpPath, isRetryable.
 
 ## Invariants
-目标文件不被 unlink；tmp 位于目标目录；仅 EPERM/EACCES/EBUSY 重试并抛原错。
+Unique tmp in target directory. Rename-based replace. Retry only EPERM/EACCES/EBUSY. Original error rethrown.

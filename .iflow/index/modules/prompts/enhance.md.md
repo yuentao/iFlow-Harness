@@ -1,11 +1,8 @@
 ## Responsibility
-Rewrites the user's request into a clearer, more specific and structured prompt while keeping the original meaning.
-
+Defines the prompt-rewriting template that clarifies user requests without executing them.
 ## Coupled files
-Standalone template; its text references no repository path.
-
+No verified coupled files.
 ## Contract
-Placeholder {{request}} holds the original request. Output is the rewritten request only, without explanation or quotation marks.
-
+Rewrites {{request}} only; preserves meaning and language; outputs only the rewritten text.
 ## Invariants
-Language is preserved. Paths inside the request stay plain text and are not opened. No tools are called and no actions are executed.
+Pure text rewrite; no tools, file reads, searches, or execution; file paths in the request stay plain text.

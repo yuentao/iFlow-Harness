@@ -1,13 +1,11 @@
 ## Responsibility
-Locks the composer compress button: one button, one compressNow message per click, and full disabled-state coverage.
+锁定底部压缩上下文按钮的 UI 契约。
 
 ## Coupled files
-- webview/src/components/Composer.tsx (Composer under test)
-- shared/messages.ts (Block, SessionState, initialSessionState)
-- test/helpers/store-mock.ts (store mock factory)
+依赖 vitest、react、react-dom/client；覆盖 Composer、store、i18n 与 ui。
 
 ## Contract
-Asserts a single click sends exactly one compressNow message after the local 1.5s debounce.
+单击只发一条 compressNow；本地 1.5s 防抖；禁用态覆盖未就绪、生成、停止、压缩中、无内容。
 
 ## Invariants
-Disabled when session not ready, generating, stopping, compressing or empty. Icon is svg.lucide-chevrons-down-up.
+页面只有一个压缩按钮；禁用时点击不发消息；图标为 chevrons-down-up。

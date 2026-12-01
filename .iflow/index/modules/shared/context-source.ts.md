@@ -1,11 +1,11 @@
 ## Responsibility
-把各类上下文来源（文件、文件夹、诊断、终端、git、网页）格式化为提示段落。
+把上下文引用、诊断、终端、git 与网页内容格式化为提示词片段。
 
 ## Coupled files
-- shared/messages.ts — ContextRefUi 类型来源。
+`shared/messages.ts`
 
 ## Contract
-导出 formatContextSection、assembleContextSections、buildFolderListing 与各来源报告构建函数。
+导出 `CONTEXT_CHAR_LIMITS`、`truncateChars`、`formatContextSection`、`assembleContextSections`、`buildFolderListing`、`formatDiagnosticsReport`、`buildTerminalReport`、`formatGitStatus`、`buildGitReport`、`extractHtmlText`、`decodeResponseText`。
 
 ## Invariants
-正文按 kind 限额截断；围栏长度随正文反引号自适应；文件夹列表上限 200 项。
+按 `kind` 截断内容；代码围栏反引号数量随正文自适应；文件夹列表上限 `FOLDER_LISTING_MAX=200`。

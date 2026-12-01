@@ -1,11 +1,13 @@
+# webview/src/store/handlers/session.ts
+
 ## Responsibility
-Handles session snapshot and blockPatch host messages, including transcript eviction and super transcript pruning.
+处理 snapshot 与 blockPatch，并维护待确认切换逻辑与子会话转录清理。
 
 ## Coupled files
-shared/messages; shared/super-agent; webview/src/store/handlers/context.ts; ../../i18n.
+shared/messages、shared/super-agent、webview/src/i18n、webview/src/store/handlers/context
 
 ## Contract
-Exports handleSessionMessage. Uses sanitizeTranscriptBlocks, applyBlockPatch, evictBlockPayloads, EVICT_KEEP_BLOCKS.
+handleSessionMessage 应用 sanitizeTranscriptBlocks 与 evictBlockPayloads；pruneSuperTranscripts 只保留仍存在的子会话转录。
 
 ## Invariants
-Eviction memo is WeakMap keyed by blocks. Super transcripts keep existing sessions. Pending-switch confirmation stays.
+evictMemo 为以 blocks 数组为键的 WeakMap；evict 在无变化时返回原 state 或原 blocks，保持引用稳定。

@@ -1,11 +1,11 @@
 ## Responsibility
-MCP 服务器配置与可编辑行之间的转换、比较工具。
+Converts MCP server maps to editable rows and compares submitted payloads.
 
 ## Coupled files
-无仓库内耦合文件。
+No confirmed coupled file.
 
 ## Contract
-导出 `McpEntry`、`serversToEntries`、`entriesToServers`、`sameMcpServers`。
+Exports McpEntry, serversToEntries, entriesToServers, sameMcpServers.
 
 ## Invariants
-`entriesToServers` 拒绝空名/重名；`sameMcpServers` 用 canonical JSON 结构比较。
+Own keys only, including __proto__. Empty or duplicate names throw. Comparison canonicalizes object key order.

@@ -1,8 +1,9 @@
 ## Responsibility
-Exercises QQ config defaults, normalization, validation, startup gate and workspace compatibility.
+校验 `src/qq/config.js` 的默认值、归一化与启动门禁。
+
 ## Coupled files
-Imports QQ config module; uses Vitest.
+
 ## Contract
-Asserts normalizeQqConfig, validateQqConfig, checkQqStartupGate and isWorkspaceCompatible behavior.
+测试内独立复写 DEFAULTS，防止实现悄悄改默认值；断言 warnings 与 issue code。
+
 ## Invariants
-Defaults match authoritative values; removed keys are ignored; workspace checks reject outside roots.

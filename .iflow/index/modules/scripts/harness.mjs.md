@@ -1,11 +1,8 @@
 ## Responsibility
-M0 联调脚本：通过 ACP 驱动真实 iFlow CLI，走 initialize、可选 authenticate、newSession、prompt 并打印流式更新。
-
+M0 harness that drives the real iFlow CLI over ACP for handshake, session, and prompt checks.
 ## Coupled files
-test/fixtures（--record 写出 acp-wire-*.ndjson）；凭据可由 --credentials 指定的 JSON 文件提供。
-
+Uses ACP client, CLI locator, and wire-log modules; records wire logs under test/fixtures.
 ## Contract
-支持 --record、--probe、--prompt、--credentials；凭据优先级为 --credentials 文件高于 IFLOW_HARNESS_* 环境变量；仅支持 openai-compatible。
-
+Supports --record, --probe, --prompt, --credentials; credentials come from a file or IFLOW_HARNESS_* env vars.
 ## Invariants
-不允许工具调用，权限请求一律拒绝，不修改工作区；错误与线路日志用 redactSecrets 脱敏 apiKey。
+No tool calls are allowed; permission requests are denied; credentials are redacted from wire logs and errors.

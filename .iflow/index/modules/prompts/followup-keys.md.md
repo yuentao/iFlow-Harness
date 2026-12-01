@@ -1,11 +1,8 @@
 ## Responsibility
-Declares the JSON shape of follow-up output fields: title, nextSteps and memory facts.
-
+Defines JSON field descriptions for follow-up session title, next steps, and memory candidates.
 ## Coupled files
-prompts/followup-title.md, prompts/followup-next-steps.md and prompts/followup-memory.md fill the fields described here.
-
+No verified coupled files.
 ## Contract
-Keys: "title" string, "nextSteps" string array, "facts" array of {"text","scope","category","confidence"} objects.
-
+Documents `title`, `nextSteps`, and `memory.facts` with string, string array, and object array shapes.
 ## Invariants
-scope is global|project. category is preference|convention|decision|gotcha|other. confidence is a 0.0 float.
+`memory.facts` entries carry `text`, `scope`, `category`, and `confidence`; `scope` is `global|project`.

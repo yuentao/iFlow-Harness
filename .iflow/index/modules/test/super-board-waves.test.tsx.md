@@ -1,11 +1,8 @@
 ## Responsibility
-jsdom 回归：看板「按波次」与「诊断」视图的运行组、组级汇总、波次分层与诊断事件渲染。
-
+jsdom 回归：看板「按波次 / 诊断」视图。
 ## Coupled files
-webview/src/components/SuperAgentBoard.tsx；shared/super-board.ts；test/super-board-ux.test.tsx
-
+shared/super-board.ts；webview/src/components/SuperAgentBoard
 ## Contract
-与 super-board-ux.test.tsx 共用 mock 与 render/expand 工具；断言范围显式限定到面板与当前视图。
-
+切换视图见运行组、组级汇总、波次分层、跨子会话诊断；行显示波次、尝试次数、失败分类。
 ## Invariants
-旧数据（无 runId/wave/attempts/lastError/diagnostics）不崩溃；不出现 undefined、NaN、「第 0 波」文案。
+旧数据无 runId/wave/attempts/lastError/diagnostics 不崩溃；无 undefined/NaN/第 0 波/尝试 1/1。

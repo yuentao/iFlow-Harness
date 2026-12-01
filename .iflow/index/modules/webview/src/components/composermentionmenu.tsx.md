@@ -1,8 +1,11 @@
 ## Responsibility
-渲染 @ 提及弹窗：源动作行与文件/文件夹命中列表；无查询返回 null。
+`@` 提及弹层组件。先渲染 source-action 行（problems/git/terminal/url），再渲染文件或文件夹命中项。
+
 ## Coupled files
-无已确认的同批文件耦合；依赖由导入声明给出。
+依赖 `../../../shared/messages` 的 `FileHitUi` 类型、`../i18n` 的 `t`、`lucide-react` 图标与 `react`。
+
 ## Contract
-导出 MentionSourceAction、ComposerMentionMenuProps、ComposerMentionMenu；props 含 mentionQuery、mentionHits。
+导出 `MentionSourceAction`、`ComposerMentionMenuProps`、`ComposerMentionMenu`。`mentionQuery` 为 `null` 时返回 `null`。
+
 ## Invariants
-mentionQuery 为 null 返回 null；mentionIndex 高亮行；mentionActiveRef 供父级滚动。
+`mentionActiveRef` 仅挂到 `mentionIndex` 对应行。source 行 `onMouseDown` 先 `preventDefault` 再调用 `onSource`，不插入文本。

@@ -1,11 +1,11 @@
 ## Responsibility
-Markdown 围栏代码块高亮，使用 highlight.js `common` 子集。
+围栏代码块语法高亮：基于 highlight.js common 子集产出 marked 的 code 渲染结果。
 
 ## Coupled files
-依赖 `highlight.js/lib/common`；输出随 marked 解析一起经 DOMPurify 清洗。
+本批次摘录未确认引用方文件。
 
 ## Contract
-导出 `escapeHtml` 与 `renderCodeBlock`；未知语言仍输出转义内容并保留 `language-xxx` 类。
+导出 escapeHtml 与 renderCodeBlock(text, lang)；未知语言回退为转义文本并保留 language-xxx class；高亮抛错时返回 false。
 
 ## Invariants
-高亮抛错时返回 `false`，交回 marked 默认渲染器；配色取自 `--syn-*` 设计令牌。
+输出随 markdown 一同经 DOMPurify 净化；配色来自 --syn-* 设计令牌，不引入 hljs 主题 CSS。

@@ -1,11 +1,8 @@
 ## Responsibility
-验证 Super Agent 看板的实时操作弹窗与转录渲染。
-
+覆盖 Super Agent 看板与实时操作弹窗的渲染交互。
 ## Coupled files
-耦合路径未在输入中完整确认。
-
+依赖 SuperAgentBoard、BlockView、Block、SuperSessionUi；具体路径未在摘录中确认。
 ## Contract
-覆盖 SuperAgentBoard、BlockView、工具卡片、恢复/驱逐块与合并确认对话框。
-
+渲染会话行、工具卡片、恢复或驱逐状态、合并确认与多会话列表。
 ## Invariants
-弹窗内工具块可展开；未合并会话显示提示；关闭按钮可关闭。
+关闭弹窗、展开工具卡、确认合并等交互保持可访问名称；长任务截断可展开。

@@ -1,11 +1,11 @@
 ## Responsibility
-看板「按波次」视图：运行组 → 波次 → 子会话行，两级展开。
+Renders the board "by wave" view: run groups, waves, and session rows.
 
 ## Coupled files
-`shared/super-board.ts` 提供聚合数据与类型。
+No confirmed coupled file.
 
 ## Contract
-导出 `SuperBatchGroups`；使用 `SuperBoardCounts`、`SuperBoardGroup` 等类型。
+Exports SuperBatchGroups component.
 
 ## Invariants
-组可折叠，波次仅分层标题；窄屏 chip 用 `shrink-0` 或隐藏。
+Groups collapse; waves are headers; rows single-open. Chips stay visible on narrow screens. Missing data degrades.

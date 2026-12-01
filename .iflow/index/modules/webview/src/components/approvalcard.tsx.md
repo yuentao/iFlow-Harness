@@ -1,8 +1,8 @@
 ## Responsibility
-渲染工具执行权限审批卡片，按选项类型排序并显示风险分级按钮。
+Tool-execution approval card for pending permission requests.
 ## Coupled files
-未在摘录中确认直接耦合的已变更文件。
+No repo-relative coupled paths confirmed in the bounded outline.
 ## Contract
-导出 ApprovalCard；接收 PendingApprovalUi；通过 send 回答权限选项。
+Exports ApprovalCard; sorts permission options and maps option kinds to button variants and labels.
 ## Invariants
-allow_once 为主操作；allow_always 使用描边并带锁标识。
+File remains at webview/src/components/ApprovalCard.tsx.

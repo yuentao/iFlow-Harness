@@ -1,8 +1,8 @@
 ## Responsibility
-按 turn 聚合工具 diff，生成 TurnChangeUi 并判断可审查性。
+汇总单个回合内工具变更，生成可审阅的变更记录。
 ## Coupled files
-shared/hunks.ts, shared/messages.ts
+`shared/hunks.ts`、`shared/messages.ts`
 ## Contract
-导出 turnChangeKey、turnsWithChanges、collectTurnChanges、isLatestTurn、canReviewTurn 及 collectTurnToolBlocks。
+导出 `turnChangeKey`、`turnsWithChanges`、`collectTurnToolBlocks`、`collectTurnChanges`、`isLatestTurn`、`canReviewTurn`。
 ## Invariants
-diffPath 优先匹配 tool location basename；行数按 diffRows 的 +/- 统计。
+仅统计含 `diff` 或 `hadDiff` 的工具块；文件身份优先按 location basename 匹配。

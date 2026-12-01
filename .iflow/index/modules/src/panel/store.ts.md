@@ -1,11 +1,11 @@
 ## Responsibility
-宿主会话存储：持有 SessionState，应用协议事件与 shared reducer，节流推送快照。
+宿主侧 `SessionState` 存储、协议事件归约与节流快照推送。
 
 ## Coupled files
-src/panel/snapshot-builder.ts（buildSnapshotMessage）；shared/messages.js、shared/session-state.js、shared/error-advice.js。
+`src/panel/snapshot-builder.ts` 构建快照与增量补丁。
 
 ## Contract
-导出 SessionStore；负责 prompt、审批、diff、super 结果与 toast 的状态变更入口。
+导出 `SessionStore`；处理用户提示、审批、工具结果与 super 动作。
 
 ## Invariants
-状态只经 shared reducer 变更；快照按节流推送；toastId 单调递增。
+状态经共享 reducer 更新；快照经节流推送；块版本用于增量补丁。

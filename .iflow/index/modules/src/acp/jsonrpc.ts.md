@@ -1,8 +1,8 @@
 ## Responsibility
-ACP 使用的 JSON-RPC peer 与 NDJSON 解析器，提供请求/通知处理、错误分类和 wire tap。
+Implements JSON-RPC peer transport, NDJSON framing, error classifiers, and wire tap for ACP.
 ## Coupled files
-src/acp/client.ts, src/acp/complete.ts
+src/acp/client.ts, src/acp/complete.ts.
 ## Contract
-导出 JsonRpcPeer、NdjsonParser、JsonRpcErrorCode、errorMessage 及 isContextOverflowError 等错误判定。
+Exports JsonRpcPeer, NdjsonParser, errorMessage, error classifiers, JsonRpcErrorCode.
 ## Invariants
-请求 id 递增；pending 请求按 id 结算；NDJSON 帧按换行切分；错误 banner 截断到 600 字符。
+Classifies context overflow, request timeout, rate limit, thinking unsupported, transient stream errors.

@@ -1,8 +1,11 @@
 ## Responsibility
-React 渲染错误边界；显示页面或内联回退，并支持自动/手动重试。
+渲染错误边界：捕获 render/commit 异常，显示回退 UI，并在 `resetKey` 变化时自动重试。
+
 ## Coupled files
-无已确认的同批文件耦合；依赖由导入声明给出。
+引用 `webview/src/components/ui` 与 i18n；使用 `lucide-react` 图标。
+
 ## Contract
-导出 ErrorBoundary 类；Props 含 children、resetKey、variant；State 保存 error。
+导出 `ErrorBoundary`；props 含 `children`、`resetKey`、`variant`；`getDerivedStateFromError` 写入 `error`。
+
 ## Invariants
-同错误重试/日志按 RETRY_COOLDOWN_MS 与 LOG_THROTTLE_MS 节流；resetKey 变化触发自愈。
+同错误重试与日志按 1500ms 节流；`resetKey` 变化触发一次重试；`variant` 支持 page/inline。

@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 super worktree 落点选择与 AGENTS.md/IFLOW.md 记忆文件防双份注入。
+验证 super worktree 落点解析：外部兄弟目录优先，不安全时回退全局目录 per-repo 子树，且祖先链不含记忆文件以免双份注入。
 
 ## Coupled files
-依赖 resolveSuperWorktreeRoot、externalSuperWorktreeRoot、homeSuperWorktreeRoot 等符号。
+- src/panel/worktree.ts
 
 ## Contract
-纯路径计算与 probe 桩验证外部落点、回退落点及祖先链检查。
+纯路径计算加 exists 探针桩，覆盖 resolveSuperWorktreeRoot、homeSuperWorktreeRoot、superWorktreeRoots、probeGitRepo 等导出。
 
 ## Invariants
-外部落点不安全时回退全局 per-repo 子树且不在主仓内；祖先链检查到全局目录即终止。
+回退落点不在主仓内；CLI 遍历到全局目录即终止，终止点以上文件不参与判定。

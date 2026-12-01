@@ -1,8 +1,8 @@
 ## Responsibility
-E2E 探针：验证 session/new 写入 IFLOW_HARNESS_CONTEXT_FILE，并检查 systemPrompt 与 IFLOW_ACP_CONTEXT_REPORT=0 行为。
+E2E probe for the ACP context report written on `session/new`.
 ## Coupled files
-无仓库内耦合；依赖外部 CLI bundle。
+`vendor/iflow-cli/bundle/entry.js`
 ## Contract
-启动 --experimental-acp --stream；initialize 后 session/new；读取 JSON 报告；IFLOW_ACP_CONTEXT_REPORT=0 抑制文件。
+Starts CLI with `IFLOW_HARNESS_CONTEXT_FILE`. Verifies full `systemPrompt`. `IFLOW_ACP_CONTEXT_REPORT=0` suppresses the file.
 ## Invariants
-报告含完整 systemPrompt；session/new 触发 startChat；不发送 prompt；硬超时 120s 后 kill 子进程。
+No prompt is sent. Paths resolve from fixture directory. Hard timeout is 120s.

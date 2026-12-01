@@ -1,8 +1,11 @@
+# test/super-task-text.test.ts
+
 ## Responsibility
-Parser tests for super task text blocks and inline formatting.
+钉住任务书正文解析与折叠预览规则，避免模型写的 (1)(2)(3) 挤成一行墙。
+
 ## Coupled files
-webview/src/components/super-task-text
+
 ## Contract
-Covers parseSuperTaskText, splitSuperTaskInlines and previewSuperTaskBlocks.
+用例覆盖 parseSuperTaskText、splitSuperTaskInlines、previewSuperTaskBlocks 的块类型、行内枚举切分与截断。
+
 ## Invariants
-Blank lines split paragraphs; bullets/numbered/code parse; inline enumerations split; URLs safe; preview cuts by block.

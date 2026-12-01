@@ -1,8 +1,11 @@
+# test/super-tool-call.test.ts
+
 ## Responsibility
-Tests structured tool-call fallback parsing.
+验证结构化工具调用兜底的纯逻辑：名字归一、载荷合成、复用现有协议解析器。
+
 ## Coupled files
-shared/super-tool-call.js, shared/super-agent.js
+
 ## Contract
-Covers classifySuperToolName, parseSuperToolCall, synthesizeSuperToolCallBlock, parseSuperDelegationTasks and kind resolution.
+覆盖 classifySuperToolName、parseSuperToolCall、synthesizeSuperToolCallBlock、parseSuperDelegationTasks。
+
 ## Invariants
-Names normalized whole-string; namespaced prefixes accepted; args object or JSON string; invalid/scalar null; fence reuses existing parser.

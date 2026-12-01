@@ -1,11 +1,11 @@
 ## Responsibility
-QQBot 协议客户端与绑定会话单测：扫码协议、密钥加密、HTTP 传输与上传请求构造。
+QqBotQrProtocol 单测：创建与轮询绑定任务、二维码渲染回调、retcode 错误分支、密钥加解密。
 
 ## Coupled files
-摘要仅显示 vitest 导入；被测源模块路径未在摘要中给出，未确认。
+src/qq/qqbot/bind.ts
 
 ## Contract
-覆盖 QqBotQrProtocol 轮询、AES-256-GCM 密钥加密、createNodeHttp 响应上限、QqBotBindSession 与 buildUploadRequest。
+注入 http/crypto/renderQr；超时、响应体上限、上传请求构造均在测试内断言，不打真实网关。
 
 ## Invariants
-错误信息须脱敏 appSecret；上传文件名中的引号与 CRLF 不得注入请求头。
+错误信息中的 appSecret 值须被脱敏；上传文件名中的引号与 CRLF 须被转义。

@@ -1,11 +1,8 @@
 ## Responsibility
-QQ 通道面板接线单测：停止流程、配置动作、健康判断、任务投影截断与设置变更同步。
-
+QQ 通道的面板接线单测；覆盖停止、任务动作、配置测试、解绑、入站消息与设置同步。
 ## Coupled files
-依赖 `src/panel/panel.js` 的 ChatPanel、capQqTaskProjection、isQqHealthHealthy、`src/qq/config.js` 的 QqConfig、`src/qq/settings-host.js` 的 QqSettingsIo、`test/vscode-stub.js`。
-
+使用 ChatPanel、capQqTaskProjection、isQqHealthHealthy、QqSettingsIo、QqConfig 与 vscode 桩。
 ## Contract
-经 handleWebviewMessage 驱动 qqConfigAction 等消息；makeIo 假实现记录 settings 写入；断言 toast 与 pushSnapshot 调用。
-
+仅测试文件；Vitest；通过 PanelInternals 访问内部方法与 qq 服务。
 ## Invariants
-注入 vscode-stub 的 ExtensionContext；不联网、不 spawn；每个用例独立临时 storageDir。
+设置写入走注入 io；停止/解绑/任务动作均用 vi.fn 桩；不依赖真实 QQ 连接。

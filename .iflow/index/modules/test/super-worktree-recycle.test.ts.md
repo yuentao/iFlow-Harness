@@ -1,8 +1,11 @@
 ## Responsibility
-验证 Super Agent 子会话 worktree 的终态回收、保留上限与失败/取消不回收。
+覆盖 Super Agent 子会话 worktree 的终态默认回收与保留上限，跑真实 git 建仓与 worktree。
+
 ## Coupled files
-src/panel/super-agent.js、src/acp/client.js、src/acp/protocol.js、shared/super-agent.js
+src/panel/super-agent.ts、src/acp/client.ts、src/acp/protocol.ts、shared/super-agent.ts
+
 ## Contract
-真实 git 建仓与 worktree；覆盖 keepWorktree 默认/保留、脏目录、maxKeep、失败/取消。
+用 FakeClient 与 SuperAgentManager 驱动；断言 released/recycled、分支保留、脏工作树不删、maxKeep 上限、failed/cancelled 不回收。
+
 ## Invariants
-completed 默认删目录留分支；脏目录不删；maxKeep=1 只留最新；failed/cancelled 不回收。
+文件级 testTimeout 与 hookTimeout 均为 60000；worktree 建在 `.iflow/super/worktrees/`；分支名 `iflow/super/<name>`。

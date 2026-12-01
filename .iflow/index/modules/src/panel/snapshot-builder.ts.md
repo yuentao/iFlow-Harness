@@ -1,11 +1,11 @@
 ## Responsibility
-纯函数组装两种 WebView 消息：完整 snapshot 或增量 blockPatch。
+纯函数组装 WebView 的 `snapshot` 或 `blockPatch` 消息。
 
 ## Coupled files
-src/panel/store.ts 调用 buildSnapshotMessage；类型取自 shared/messages.js。
+`src/panel/store.ts` 调用该构建器生成快照。
 
 ## Contract
-导出 buildSnapshotMessage、SnapshotBuilderInput、SnapshotBuilderResult；返回消息与需采纳的 P-1 锚点。
+导出 `buildSnapshotMessage`、`SnapshotBuilderInput`、`SnapshotBuilderResult`。
 
 ## Invariants
-不导入 vscode 且无可变状态；anchorIntact 与 webviewSynced 决定尾部切片；版本按 pre-stamp 比较。
+不导入 `vscode`；无可变状态；锚点完整且版本连续时走增量尾片。

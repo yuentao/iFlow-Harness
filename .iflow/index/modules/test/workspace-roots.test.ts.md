@@ -1,11 +1,11 @@
 ## Responsibility
-测试多仓库根列表的 realpath 去重、稳定排序、别名、@ 提及重写与投影三态。
+Pure logic tests for workspace roots, aliases, add_dirs, @ mentions, three-state projection.
 
 ## Coupled files
-导入 src/panel/workspace-roots.js；使用 node:fs、node:os、node:path。
+Imports `src/panel/workspace-roots.js`; uses node:fs, node:os, node:path.
 
 ## Contract
-通过注入 realpath 覆盖 collectWorkspaceRoots、aliasForRootPath、buildAddDirs、normalizeSelection、rewriteRootMentions。
+Covers root collection, alias assignment, add_dirs, UI projection, selection normalization, @ mention rewrite.
 
 ## Invariants
-第一个工作区文件夹保持在最前；realpath 失败回退词法路径；重复别名追加序号。
+First workspace folder stays first. Duplicate aliases get -2. Realpath failure falls back lexical. Empty input returns empty.

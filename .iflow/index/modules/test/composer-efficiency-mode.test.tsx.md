@@ -1,13 +1,11 @@
 ## Responsibility
-Covers the composer prompt-tier segmented control: default steady selection, turbo dispatch and the tier tooltip.
+锁定 Composer 提示词档位分段控件的可见性与取值。
 
 ## Coupled files
-- webview/src/components/Composer.tsx (Composer under test)
-- shared/messages.ts (initialSessionState, SessionState)
-- test/helpers/store-mock.ts (store mock factory)
+依赖 vitest、react、react-dom/client；覆盖 Composer、store 与 messages。
 
 ## Contract
-Asserts the radiogroup stays visible with no models and turbo writes efficiencyMode via updateHostSetting.
+默认档位平稳被选中；无模型时控件仍可见；点速推调用 updateHostSetting 并传 efficiencyMode turbo。
 
 ## Invariants
-Steady triggers no extra prompt injection; injection is host-side. ResizeObserver and scrollIntoView are polyfilled.
+平稳不触发额外 prompt 注入；断言只落在取值与设置调用。

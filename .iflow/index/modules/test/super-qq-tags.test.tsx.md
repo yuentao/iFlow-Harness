@@ -1,8 +1,11 @@
 ## Responsibility
-覆盖 QQ 远程任务与 Super Agent 看板的关联及渠道/发起人标签渲染。
+覆盖 QQ 远程任务与 Super Agent 子会话关联、看板标签渲染和独立入口移除断言。
+
 ## Coupled files
-- `webview/src/App.tsx`
+shared/messages, shared/qq-task, shared/super-agent, webview/src/components/SuperAgentBoard, webview/src/App.tsx, webview/src/store, webview/src/i18n
+
 ## Contract
-断言 `findQqTaskForSuperSession` 按标题/分支匹配且排除主渠道；远程子会话渲染渠道、发起人 tag；App 不再有独立看板入口。
+纯关联函数覆盖标题/分支路径；组件层远程子会话渲染渠道与发起人 tag。
+
 ## Invariants
-普通子会话不渲染 tag；远程任务关联不能命中主会话渠道。
+主会话渠道被排除；普通子会话不渲染 tag；App 不再保留独立看板入口。

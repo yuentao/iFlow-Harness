@@ -1,11 +1,11 @@
 ## Responsibility
-End-to-end check that ChatPanel.completeInternalPrompt sends the request body through the shared completion factory.
+端到端验证 ChatPanel 内部纯文本补全经共享工厂发往真实本地网关。
 
 ## Coupled files
-- src/panel/panel.ts (ChatPanel, PanelServices)
+依赖 vitest、node 内置模块与 vscode；覆盖 ChatPanel 与 PanelServices。
 
 ## Contract
-Asserts internal pure-text tasks funnel through the panel leaf to a real gateway. Captured bodies are parsed.
+覆盖 ChatPanel.completeInternalPrompt；记录请求体并返回 SSE 内容 OK。
 
 ## Invariants
-Real local gateway on 127.0.0.1, no module mocks. Servers close in afterEach. Storage lives in a temp dir.
+使用真实本地网关而非模块 mock；请求体来自共享工厂；每个内部纯文本任务走同一叶子。

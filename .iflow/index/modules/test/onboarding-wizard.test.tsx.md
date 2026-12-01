@@ -1,11 +1,11 @@
 ## Responsibility
-DOM tests for the onboarding wizard auth and model setup flow.
+验证 OnboardingWizard 的连接、模型搜索与保存认证流程。
 
 ## Coupled files
-Uses React DOM, jsdom, OnboardingWizard, shared messages and mocked store and i18n.
+无直接耦合文件；渲染向导并模拟 store 与 i18n。
 
 ## Contract
-Verifies preset connection, auth save messages, model search and host setting updates.
+覆盖 OnboardingWizard、AuthUiState、saveAuth 消息、updateHostSetting 与 beginPending。
 
 ## Invariants
-Wizard actions dispatch expected store messages. UI stays driven by auth state.
+预设连接发送 saveAuth；搜索框过滤模型；向导关闭与打开设置回调被调用。

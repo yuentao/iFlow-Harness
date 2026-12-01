@@ -1,8 +1,8 @@
 ## Responsibility
-纯函数记忆整理引擎：解析 `## iFlow Added Memories`，指纹、估算 token、规划并应用丢弃/合并/归档。
+纯记忆策展引擎：解析托管事实、估算 token、生成并应用策展计划、计算调度时间。
 ## Coupled files
-`shared/memory-format.ts`（复用 `normalizeFact`、fence 状态）。
+`shared/memory-format.ts` 提供规范化、围栏与归档段工具。
 ## Contract
-导出 `ManagedFact`、`CurationPlan`、`parseManagedFacts`、`planCuration`、`applyCurationPlan`、`shouldRunCuration`、`computeNextPlanAt`。
+导出 ManagedFact、CurationPlan、parseManagedFacts、planCuration、applyCurationPlan、shouldRunCuration、computeNextPlanAt。
 ## Invariants
-只改托管区；围栏内不解析；归档受预算与使用次数约束；计划可重复应用。
+托管段标记为 `## iFlow Added Memories`；解析跳过代码围栏；事实指纹由规范化文本计算。

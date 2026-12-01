@@ -1,13 +1,11 @@
 ## Responsibility
-Locks DISABLE_THINKING_EXTRA_BODY and the retry fallback of createInternalCompletion against a real local SSE gateway.
+验证内部补全的禁用思考 extra body 与流式回退、合并行为。
 
 ## Coupled files
-- src/acp/complete.ts (deepMergeExtraBody, streamChatCompletion)
-- src/acp/internal-completion.ts (createInternalCompletion, extra-body constants)
-- src/acp/models-query.ts (ActiveEndpoint)
+依赖 vitest 与 node:http/net；覆盖 complete 与 internal-completion 模块。
 
 ## Contract
-Asserts extra-body merge, thinking suppression, and fallback when call one rejects and call two succeeds.
+覆盖 deepMergeExtraBody、streamChatCompletion、createInternalCompletion、两个禁用思考常量。
 
 ## Invariants
-Fake servers listen on 127.0.0.1 and close after each test. Options use 5s timeout and 1s idle.
+假网关记录请求体；首次调用失败时第二次调用可成功；禁用思考标记不污染正文。

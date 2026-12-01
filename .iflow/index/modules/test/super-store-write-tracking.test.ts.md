@@ -1,8 +1,11 @@
+# test/super-store-write-tracking.test.ts
+
 ## Responsibility
-Tests super-store write tracking and LRU bounds with in-memory fs mock.
+用可开关的内存文件层验证 super-store 的写入计数与 lastWritten 有界（LRU 淘汰）行为。
+
 ## Coupled files
-src/panel/super-store.js
+
 ## Contract
-Covers writeSuperSessionArchive, writeSuperTranscriptSnapshot, superSessionFileName, superSessionsDir, write-tracking sizes.
+vi.mock 包装 node:fs 与 node:fs/promises，默认透传；enabled 时用 Map 承接写调用。断言 writeSuperSessionArchive 与 writeSuperTranscriptSnapshot。
+
 ## Invariants
-Cache hit skips write; LRU evicts past bound; mock passes through by default; memory mode only for LRU stress.

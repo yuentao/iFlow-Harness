@@ -1,8 +1,8 @@
 ## Responsibility
-Super Agent 看板：会话/波次/诊断视图、时间线、QQ 任务标签、失败状态与操作锁。
+Super Agent 看板。展示 sessions/waves/diagnostics 视图；含时间线、状态视觉、QQ 任务标签与操作 pending。
 ## Coupled files
-使用 `webview/src/components/QuestionBody.tsx` 渲染提问；依赖 `webview/src/store` 的 `useChat`。
+`webview/src/components/QuestionBody.tsx`。另依赖 shared messages、store、i18n、ui。
 ## Contract
-导出 `SuperAgentBoard`、`shortBranch`、`shortSuperSessionDescription`；视图类型 `BoardView` 为 `sessions`/`waves`/`diagnostics`。
+导出 SuperAgentBoard、shortBranch、shortSuperSessionDescription；定义 BoardView、STATUS_VISUAL、SuperTimeline 等。
 ## Invariants
-时间线节点由 `deriveSuperTimeline` 派生；操作锁用 `useSuperActionPending`；分支名去掉 `iflow/super/` 前缀。
+时间线由 deriveSuperTimeline 派生；操作 pending 带超时清理；shortBranch 使用 iflow/super/ 前缀。

@@ -1,8 +1,11 @@
 ## Responsibility
-Runtime contract tests for usage provenance types in shared/messages.js and backward compatibility.
+Runtime tests for usage provenance type contract and backward-compatible session usage shape.
+
 ## Coupled files
-Imports shared/messages.js; covers emptySessionUsage and annotated SessionUsageUi.
+shared/messages.ts
+
 ## Contract
-Checks UsageNumberSource and ModelMetadataSource vocabularies; annotated snapshot preserves numeric fields.
+Checks UsageNumberSource and ModelMetadataSource vocabularies; emptySessionUsage stays provenance-free; annotated snapshot round-trips.
+
 ## Invariants
-emptySessionUsage remains provenance-free; legacy booleans and persisted transcripts stay valid.
+Sources, capturedAt, sourceUrl absent from empty usage; numeric fields and legacy booleans unchanged.

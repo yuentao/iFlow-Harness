@@ -1,8 +1,8 @@
 ## Responsibility
-回归准备期取消不留孤儿隔离。用门闩卡住 worktree 创建，验证 isolation 写回顺序。
+回归准备期取消：worktree 建到一半取消时 isolation 在终态守卫前写回，不留孤儿隔离。
 ## Coupled files
-依赖 src/panel/super-agent.js、src/panel/worktree.js 与 shared/super-agent.js。
+`src/panel/super-agent.js`、`src/panel/worktree.js`、`shared/super-agent.js`
 ## Contract
-mock worktree 层让 createWorktree 挂在门闩上。取消在 worktree 已建、isolation 未写回窗口触发。
+mock worktree 层用门闩卡住 createWorktree；其余真实实现；用 SuperAgentManager spawn 与取消。
 ## Invariants
-终态守卫前写回 isolation。取消后不创建 client。测试结束清理临时根目录。
+取消后 isolation 写回记录；createClient 不应被调用；临时目录清理。

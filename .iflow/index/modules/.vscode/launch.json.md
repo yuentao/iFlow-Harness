@@ -1,30 +1,8 @@
-# 模块 .vscode/launch.json
-
-- 路径: .vscode/launch.json
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `.vscode/launch.json` 静态提取生成；语义摘要待 LLM 补全。
-
+VS Code extension host launch configuration for F5 debugging.
 ## Coupled files
-
-- .vscode/launch.json
-
+.vscode/tasks.json.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
-
+Uses extensionDevelopmentPath=${workspaceFolder}; outFiles point to dist/**/*.cjs; preLaunchTask is npm: build.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `.vscode/launch.json` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Launch depends on the npm: build task defined in .vscode/tasks.json.

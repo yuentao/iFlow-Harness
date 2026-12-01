@@ -1,8 +1,11 @@
 ## Responsibility
-验证 ToolDiffService 单文件回退、回合文件回退与 hunk 选择落盘。
+为 revertToolDiff、revertTurnFile、applyHunkSelection 提供落盘级证据：断言 writeFile 调用与磁盘最终字节。
+
 ## Coupled files
-src/panel/tool-diff-service.js、shared/hunks.js、shared/turn-changes.js、shared/messages.js
+src/panel/tool-diff-service.ts、shared/hunks.ts、shared/turn-changes.ts、shared/messages.ts
+
 ## Contract
-覆盖 revertToolDiff、revertTurnFile、applyHunkSelection 及保护条件。
+驱动真实 ToolDiffService，只 stub vscode 的 workspace.fs 与 textDocuments 边缘；含写入并非无条件执行的保护用例。
+
 ## Invariants
-回退经 workspace.fs.writeFile 写盘；磁盘字节与预期一致；保护条件阻止无条件写入。
+写入统一走 `vscode.workspace.fs.writeFile` 以保持文件监听一致；临时目录与文件在用例前后建立并清理。

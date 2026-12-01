@@ -1,11 +1,11 @@
 ## Responsibility
-Tests errorMessage formatting, NdjsonParser framing, JsonRpcPeer request/timeout.
+Unit tests for JSON-RPC error rendering, error classifiers and peer/parser round-trips.
 
 ## Coupled files
-`src/acp/jsonrpc.js`
+src/acp/jsonrpc.js
 
 ## Contract
-Covers errorMessage, isContextOverflowError, isRateLimitError, isThinkingUnsupportedError, isTransientStreamError.
+Covers errorMessage, the four is* error classifiers, NdjsonParser and JsonRpcPeer.
 
 ## Invariants
-errorMessage never renders [object Object]; parser enforces 8 MB frame limit.
+errorMessage never renders "[object Object]". Message-less envelopes render as a compact summary.

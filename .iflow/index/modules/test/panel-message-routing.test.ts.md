@@ -1,8 +1,8 @@
 ## Responsibility
-守卫 Webview 到 host 的消息路由等价性与类型穷尽性。
+Guards webview message routing equivalence and exhaustiveness between `panel.ts` switch and `panel-routes.ts`.
 ## Coupled files
-WEBVIEW_ROUTES、WEBVIEW_ROUTE_TYPES、assertAllWebviewTypesRouted、WebviewToHost、panel.ts。
+`src/panel/panel-routes.ts`, `src/panel/panel.ts`, `shared/messages.js`
 ## Contract
-对比路由 key、90 个 case 标签、分域方法与 setCodeContext 排除。
+Asserts `WEBVIEW_ROUTES` keys equal `WebviewToHost` types; extracts case labels from `panel.ts` private methods.
 ## Invariants
-每个 WebviewToHost 类型都被路由；新增或删除消息类型必须更新本测试。
+`setCodeContext` is Host→Webview only; 90 routed types including `initIndexSkip`; 4 domain methods retain cases.

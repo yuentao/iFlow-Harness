@@ -1,8 +1,8 @@
 ## Responsibility
-提供最小 ACP mock agent，通过 stdio NDJSON 响应集成测试脚本。
+提供集成测试用的最小 ACP mock agent，NDJSON JSON-RPC 脚本化响应。
 ## Coupled files
-无仓库内导入；仅 Node.js 标准库。
+使用 node:fs；通过 ACP_MOCK_* 环境变量导出 env/argv/session/auth 转储。
 ## Contract
-支持 initialize、session/new、prompt、session/update、session/request_permission 与失败注入。
+处理 initialize、session/new、prompt、session/update、session/request_permission；支持 ACP_MOCK_MODE 故障注入。
 ## Invariants
-可选 dump 环境变量写出 env、argv、auth、session；sandbox_escape 触发边界测试。
+env 转储在读取 stdin 前写入；session/auth 转储为 JSONL 追加；诊断失败不影响 mock。

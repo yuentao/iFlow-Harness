@@ -1,11 +1,8 @@
 ## Responsibility
-Predicts the three operations the user is most likely to perform next from the conversation.
-
+Defines the prompt that predicts the user's next three likely operations.
 ## Coupled files
-prompts/followup-keys.md carries the nextSteps array this prompt fills.
-
+No verified coupled files.
 ## Contract
-Placeholders {{user}}, {{assistant}}, {{tools}}. Returns 3 candidates of at most 20 characters each, sendable as-is.
-
+Uses {{user}}, {{assistant}}, {{tools}}; returns short, specific, safe, same-language candidates.
 ## Invariants
-Candidates use the conversation language, are specific, and never suggest deleting data or dangerous commands.
+Candidates are sendable as-is, inferable from the conversation, and never suggest deletion or dangerous commands.

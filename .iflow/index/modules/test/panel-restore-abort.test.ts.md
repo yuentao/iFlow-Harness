@@ -1,8 +1,8 @@
 ## Responsibility
-回归测试：恢复历史会话期间点「新会话」时放弃恢复或排队新会话意图。
+回归测试恢复期间点击“新会话”的放弃与排队行为，覆盖恢复可打断与不可打断两条路径。
 ## Coupled files
-src/panel/panel.js, test/vscode-stub.js, shared/messages.js, shared/panel-constants.js
+使用 `src/panel/panel.ts` 的 ChatPanel，并依赖 `shared/panel-constants.js` 的 RESTORE_SETTLE_TIMEOUT_MS。
 ## Contract
-覆盖 restoreSession、startNewSession、handleWebviewMessage；断言不写转录、不 sessionStarted、只发一次 session/new。
+断言可打断时恢复被放弃且状态复位；不可打断时记录排队意图，settle 后自动新建且只发一次 `session/new`。
 ## Invariants
-恢复可中断点被放弃；不可中断时排队并在 settle 后新建；正常恢复不回归。
+正常恢复路径不回归；不写转录、不 applyLiveModels、不 restoreSuperSessions、不弹“已恢复会话”。

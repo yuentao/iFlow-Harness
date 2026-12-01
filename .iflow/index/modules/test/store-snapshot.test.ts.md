@@ -1,11 +1,14 @@
 ## Responsibility
-验证 `SessionStore` 的 P-1 增量快照：全量锚点与 `blockPatch` 尾补丁分类、webview 合并。
+P-1 增量快照测试：SessionStore 全量快照与尾块补丁的分类，以及 `applyBlockPatch` 的合并语义。
 
 ## Coupled files
-导入 `src/panel/store`、`shared/messages`、`shared/session-state`、`src/acp/protocol` 与 `vitest`。
+- src/panel/store.ts
+- shared/messages.ts
+- shared/session-state.ts
+- src/acp/protocol.ts
 
 ## Contract
-覆盖推送消息、块补丁、工具回滚、toast、计划模式过滤、删除用户消息。
+尾指纹分类决定推送全量快照或 `blockPatch`；webview 侧 `applyBlockPatch` 为纯函数。
 
 ## Invariants
-`applyBlockPatch` 为纯函数；版本或锚点不匹配时安全合并；消息序列稳定。
+合并后 host 与 webview 的 blocks 一致；toast 与删除用户消息按序推送。

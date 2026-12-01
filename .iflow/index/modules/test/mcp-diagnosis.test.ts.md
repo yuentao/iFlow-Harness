@@ -1,13 +1,11 @@
-# test/mcp-diagnosis.test.ts
-
 ## Responsibility
-Pins `diagnoseMcpServer` advice for each `errorKind` bucket and for context-size warnings on connected servers.
+Tests diagnosis mapping from MCP status errors to severity, action, and hint.
 
 ## Coupled files
-`shared/mcp-diagnosis.ts` exports `diagnoseMcpServer`, `MCP_CONTEXT_TOKENS_WARN` and the context hints.
+`shared/mcp-diagnosis`
 
 ## Contract
-spawn_failed → edit; timeout and network_error → refresh; protocol_error → edit; unknown keeps raw error, hint null.
+Covers spawn, timeout, protocol, network, unknown errors, and context-token warnings.
 
 ## Invariants
-Unclassified spawn ENOENT still earns command advice. Custom kinds are never guessed into a specific hint.
+Unknown or custom error kinds keep the raw error and offer only retry.

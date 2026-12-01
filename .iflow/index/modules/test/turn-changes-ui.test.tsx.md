@@ -1,8 +1,11 @@
 ## Responsibility
-jsdom UI test for TurnChanges: changed-file summary, open location, file revert, turn rollback, help.
+React/jsdom tests for TurnChanges summary, file opening, per-file undo, and whole-turn rollback.
+
 ## Coupled files
-Uses shared/messages.js, webview/src/store, webview/src/components/TurnChanges, webview/src/i18n.
+shared/messages.ts, webview/src/store.ts, webview/src/components/TurnChanges.tsx, webview/src/i18n.ts
+
 ## Contract
-Mocks send; asserts requestTurnChanges, openLocation, revertTurnFile, dialog and help interactions.
+Mocks send; asserts requestTurnChanges, turnChanges reply, openLocation, revertTurnFile payloads and Chinese labels.
+
 ## Invariants
-Requires jsdom; resets send before each; unmounts root and clears locale after each.
+Wrong requestId is ignored; summary shows totals; rows open files; undo buttons call revertTurnFile.

@@ -1,11 +1,10 @@
 ## Responsibility
-验证 context-source 组装：截断、围栏、卡片顺序、文件夹列表、诊断/Git 报告、HTML 提取与解码。
+验证 shared/context-source 的上下文拼装、截断、文件夹列表与 HTML 解码。
 
 ## Coupled files
-shared/context-source.js、shared/messages.js。
 
 ## Contract
-直接调用导出函数；断言 CONTEXT_CHAR_LIMITS、FOLDER_LISTING_MAX 等边界。
+调用 truncateChars、formatContextSection、assembleContextSections、buildFolderListing、extractHtmlText 等。
 
 ## Invariants
-组合前缀不以 / 开头；空卡片跳过；围栏长于正文反引号串。
+提示前缀不以 / 开头；卡片顺序保持；代码围栏长于内容反引号；空卡片跳过。

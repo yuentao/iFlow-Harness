@@ -1,8 +1,8 @@
 ## Responsibility
-测试 ChatPanel 的编辑重发与 regenerate 流程。
+Tests ChatPanel edit/resend, regenerate, checkpoint restore, and child-session prompt routing with mocked clients.
 ## Coupled files
-ChatPanel、PanelServices、shared messages、vscode-stub。
+`src/panel/panel.js`, `shared/messages.js`, `test/vscode-stub.js`
 ## Contract
-覆盖 sendPrompt、regenerate、confirmAndRestoreCheckpointFiles 与子会话派发。
+Drives `handleWebviewMessage` with `sendPrompt`/`regenerate`; inspects prompt calls, blocks, toasts, and notices.
 ## Invariants
-用户文本保留在 prompt 历史；checkpoint 恢复被调用；子会话回填被派发。
+Uses temp `storageDir`; mocks `confirmAndRestoreCheckpointFiles`; keeps user blocks stable across resend.

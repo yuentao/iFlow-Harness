@@ -1,8 +1,8 @@
 ## Responsibility
-提供输入框的 ↑/↓ 历史召回逻辑，并处理会话切换重置。
+Hook for shell-style up/down prompt-history recall in the composer textarea.
 ## Coupled files
-未在摘录中确认直接耦合的已变更文件。
+No repo-relative coupled paths confirmed in the bounded outline.
 ## Contract
-导出 useComposerHistory；返回 histIndex、histDraft、histEntryRef、editedRecall、recallHistory。
+Exports useComposerHistory and ComposerHistoryParams/ComposerHistoryState.
 ## Invariants
-历史按会话隔离；召回时关闭 @-mention 弹窗。
+File remains at webview/src/components/ComposerHistory.tsx.

@@ -1,11 +1,13 @@
+# webview/src/main.tsx
+
 ## Responsibility
-Webview entry: installs host listener, global scroll and select-all guards, and mounts the React app.
+面板页面入口：创建 React root 挂载 App，安装宿主消息监听与全局滚动、快捷键行为。
 
 ## Coupled files
-webview/src/store.ts; ./App; ./components/ErrorBoundary; ./styles.css.
+webview/src/App、webview/src/components/ErrorBoundary、webview/src/store、webview/src/styles.css
 
 ## Contract
-Calls setupHostListener once. Renders RootBoundary with App under ErrorBoundary variant page.
+调用 setupHostListener() 一次并保留其返回的 disposer；内部 RootBoundary 用 ErrorBoundary variant="page" 包裹 children，resetKey 取 useChat 的 state。
 
 ## Invariants
-Scroll class clears after 700ms. Ctrl/Cmd+A blocked outside editable controls. Boundary resetKey is useChat state.
+仅用 useChat 订阅 state 供 resetKey；滚动 capture 监听只在实际切换时写 `scrolling` class；输入框、文本域或 contentEditable 内不拦截 Ctrl/Cmd+A。

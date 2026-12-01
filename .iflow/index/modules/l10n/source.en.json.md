@@ -1,11 +1,8 @@
 ## Responsibility
-定义英文翻译源清单，支持同一键按 host 与 webview 分别给出译文。
-
+定义英文 l10n 源文案，供生成运行时 bundle。
 ## Coupled files
-l10n/bundle.l10n.en.json。
-
+l10n/bundle.l10n.en.json
 ## Contract
-普通键为字符串；生成中、出错等键为含 host 与 webview 的对象。
-
+键为中文源文本；值可为字符串或 host/webview 对象；保留占位符。
 ## Invariants
-占位符与中文键保持原样；bundle.l10n.en.json 由该源清单生成。
+host/webview 对象含 host 与 webview；字符串条目直接映射；摘录截断，完整键集未确认。

@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 `shared/memory-curate` 的事实解析、指纹归一、整理计划、应用与调度判断。
+覆盖 `shared/memory-curate` 的托管事实解析、去重、预算裁剪与调度判定。
 
 ## Coupled files
-`shared/memory-curate.js`。
+无外部文件耦合；fixture 为内联 Markdown 字符串。
 
 ## Contract
-`parseManagedFacts` 仅取托管区条目；`planCuration` 生成 dedupe 等动作；`applyCurationPlan` 保留未选条目。
+`planCuration` 产出 dedupe 动作；`applyCurationPlan` 只改动托管区块。
 
 ## Invariants
-围栏代码块与 `@path` 导入不得误判；指纹忽略大小写、空白与标点；预算控制影响计划。
+围栏代码块内的条目不计为事实；其它 `## ` 区块内容保持不变。

@@ -1,11 +1,11 @@
 ## Responsibility
-从 SuperSessionUi 派生时间线节点、进度、几何与边缘提示布局。
+从 `SuperSessionUi` 派生超流体时间线节点、进度与布局几何。
 
 ## Coupled files
-无直接文件依赖；消费 SuperSessionUi 与 SuperTodoUi 类型。
+依赖 `SuperSessionUi` / `SuperTodoUi` 类型；无导入边。
 
 ## Contract
-导出 deriveSuperTimeline、describeSuperTimelineFacts、summarizeSuperTimelineProgress 及几何/边缘布局函数。
+导出 `deriveSuperTimeline`、`describeSuperTimelineFacts`、进度/几何/聚焦布局函数。
 
 ## Invariants
-导出 SUPER_TODO_DETAIL_SEP、SUPER_TIMELINE_NODE_SIZE、SUPER_TIMELINE_NODE_PITCH、SUPER_TIMELINE_FADE_RATIO；纯布局与标签计算。
+终态会话冻结 TODO 节点；节点尺寸/间距常量固定；临界节点可识别。

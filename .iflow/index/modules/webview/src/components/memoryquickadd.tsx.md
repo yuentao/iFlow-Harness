@@ -1,11 +1,8 @@
 ## Responsibility
-“记住这条”快捷添加对话框。预填助手消息文本。选择作用域并写入记忆事实。
-
+“记住这条”快速添加对话框；预填助手文本并写入记忆事实。
 ## Coupled files
-摘录未显示同批文件引用。
-
+- webview/src/components/MemoryCard.tsx
 ## Contract
-导出 `MemoryQuickAdd`。接收 `request` 与 `onClose`。通过 `appendMemoryFact` 写入。以 `requestId` 匹配 `memorySaved` 回执。
-
+导出 `MemoryQuickAdd`；接收 `request` 与 `onClose`。
 ## Invariants
-文本上限 2000 字符。保存超时 15 秒。失败保留对话框。其他卡片回执被忽略。
+`memorySaved` 回执按 `requestId` 匹配；保存超时 15 秒后报错。

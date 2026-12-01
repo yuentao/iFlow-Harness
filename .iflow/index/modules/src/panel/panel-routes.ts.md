@@ -1,11 +1,8 @@
 ## Responsibility
-表驱动的 Webview→Host 消息路由。把每个 WebviewToHost type 映射到域处理器。
-
+表驱动 Webview→Host 消息路由，把 wire type 映射到四个域处理器。
 ## Coupled files
-- src/panel/panel.ts
-
+依赖 shared/messages.ts；由 src/panel/panel.ts 注入 WebviewRouteCtx。
 ## Contract
 导出 WebviewRouteCtx、WebviewRouteHandler、WEBVIEW_ROUTES、WEBVIEW_ROUTE_TYPES、assertAllWebviewTypesRouted。
-
 ## Invariants
-WebviewToHost 的 type 键集必须一致。漏项或多项编译期报错。未知类型沿用原告警。
+WEBVIEW_ROUTES 键集必须严格等于 WebviewToHost["type"]；漏项或多键编译期报错；不 import vscode。

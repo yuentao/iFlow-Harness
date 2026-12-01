@@ -1,8 +1,11 @@
 ## Responsibility
-Names the three generated asset kinds: command, agent and skill.
+给出 command、agent、skill 三类资产的名词定义。
+
 ## Coupled files
-No coupled file is confirmed by the provided excerpts.
+prompts/asset-gen-contracts.md
+
 ## Contract
-Maps command to custom slash command, agent to subagent definition, skill to skill.
+command 为 custom slash command；agent 为 subagent definition；skill 为 skill。
+
 ## Invariants
-Keeps the three asset-kind labels unchanged.
+仅作名词对照，不重复字段约束。

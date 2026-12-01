@@ -1,11 +1,10 @@
 ## Responsibility
-验证 Composer 的提示增强流程：点击魔棒发送 enhancePrompt，回包后替换输入文本。
+验证 Composer 的提示词增强交互：点击魔杖发送 enhancePrompt，回包后回填文本。
 
 ## Coupled files
-webview/src/components/Composer、shared/messages、webview/src/components/ui。
 
 ## Contract
-mock store 的 send/notify 与 useChat；断言 enhancePrompt 的 requestId 和回复处理。
+使用 jsdom 渲染 Composer；mock store、i18n 与 ui；断言 send/notify 消息。
 
 ## Invariants
-每个 requestId 唯一；增强回包只更新当前会话输入。
+enhancePrompt 携带 requestId；回包按 requestId 回填；不修改 send/notify 的既有调用。

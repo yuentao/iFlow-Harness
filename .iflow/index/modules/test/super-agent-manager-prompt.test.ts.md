@@ -1,10 +1,8 @@
 ## Responsibility
-覆盖 buildTaskPrompt 与 prompts/index.js 加载。覆盖目录附件、turbo 与 steady 仓库提示词。
-
+覆盖 buildTaskPrompt 的任务提示、目录上下文与仓库提示加载。
 ## Coupled files
-
+src/panel/super-agent.js；prompts/index.js；shared/super-agent.js；shared/messages.js。
 ## Contract
-验证 buildTaskPrompt 包含标题、任务与目录附件。验证 turbo 仓库提示词。验证 steady 仓库提示词。
-
+调用 buildTaskPrompt 并检查 FakeClient 收到的 prompt；loadPrompt 读取提示模板。
 ## Invariants
-目录附件路径原样进入提示词。提示词由 loadPrompt 读取。仓库类型影响提示词选择。
+目录上下文写入提示；turbo 与 steady 仓库生成不同提示；任务文本保留标题与正文。

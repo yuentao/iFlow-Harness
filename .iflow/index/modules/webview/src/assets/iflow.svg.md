@@ -1,8 +1,8 @@
 ## Responsibility
-提供 iFlow 品牌图标资源，160x160 SVG 路径填充 #675cff。
+Static SVG asset for the webview.
 ## Coupled files
-未在摘录中确认直接引用方。
+No coupled files confirmed in the provided excerpt.
 ## Contract
-作为静态 SVG 资源使用；无导出符号。
+SVG root declares viewBox 0 0 160 160 and width/height 160.
 ## Invariants
-保持 viewBox 与品牌色不变。
+File is webview/src/assets/iflow.svg; the path element uses fill #675cff.

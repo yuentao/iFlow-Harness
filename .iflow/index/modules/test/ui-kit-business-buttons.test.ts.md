@@ -1,8 +1,11 @@
 ## Responsibility
-Source-level regression tests that business components use UI kit Button instead of native button.
+Static node tests assert business components use UI-kit Button instead of native button.
+
 ## Coupled files
-Reads webview/src/components/DiffView.tsx and other webview/src component sources.
+webview/src/components/DiffView.tsx, webview/src/App.tsx, webview/src/components/Composer.tsx
+
 ## Contract
-Checks Button variant canvas, size sm, disabled/title/text; rejects native button in sliced blocks.
+Slices source between anchors; checks DiffView, App banner, Composer chips, MemoryCard facts use Button variants.
+
 ## Invariants
-Uses node environment; anchor markers must exist; slices between unique markers.
+Native button absent in targeted blocks; copy/detail/settings semantics and accessible names retained.

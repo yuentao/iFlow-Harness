@@ -1,10 +1,8 @@
 ## Responsibility
-覆盖 SuperAgentManager UI 投影。覆盖 todos 合并、任务截断与 list 输出。
-
+覆盖会话投影、todos 同步、长任务摘要与列表投影。
 ## Coupled files
-
+src/panel/super-agent.js；shared/super-agent.js；shared/messages.js；src/acp/client.js。
 ## Contract
-验证 plan 更新写入 todos。验证外部 todos 不覆盖已有项。验证长 task 在投影中截断。
-
+FakeClient 发送 plan 更新，经 manager.list 读取会话投影。
 ## Invariants
-投影来自会话状态。todos 保持顺序。长任务受长度上限约束。
+plan entries 映射为 todos；manager.list("main-1") 返回投影；长 task 仍可生成投影。

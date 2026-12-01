@@ -1,8 +1,9 @@
 ## Responsibility
-Regression tests QQ outbound delivery fallback between passive and active channels and platform error-code traces.
+回归 QQ 出站投递的双通道回退与平台错误码留痕。
+
 ## Coupled files
-Imports QqService, QqBotAdapter, deliverViaQqBotAdapter, store fakes and Vitest.
+
 ## Contract
-Covers passive-to-active and active-to-passive fallback, undelivered event, deliveryError, toast and health detail.
+被动失败回退主动；主动失败回退被动并带 msg_id；双失败写 `task_result_undelivered` 与 `deliveryError`、toast 与错误码。
+
 ## Invariants
-Both channels failing archives task_result_undelivered; error code 40054 appears in health detail.

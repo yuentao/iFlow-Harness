@@ -1,8 +1,11 @@
 ## Responsibility
-回归测试结构化工具调用式派发/管理的宿主兜底。
+回归面板级结构化工具调用式 Super Agent 派发与管理兜底。
+
 ## Coupled files
-src/panel/panel.js、src/acp/protocol.js、shared/messages.js、test/vscode-stub.js。
+`src/panel/panel.js`、`src/acp/protocol.js`、`shared/messages.js`、`test/vscode-stub.js`。
+
 ## Contract
-覆盖 super-agent/super-agent-actions 工具名命中后走正文围栏派发/动作链路，重复帧不重复派发。
+验证 `super-agent`/`super-agent-actions` 工具名命中时走与正文围栏相同的派发/动作链路，并处理权限请求。
+
 ## Invariants
-载荷取不出时只留日志与一次 toast，绝不伪造派发；使用 autoApproveSuperAgentTool。
+同载荷重复帧不重复派发；载荷不可取时只留痕与一次 toast；绝不伪造派发。

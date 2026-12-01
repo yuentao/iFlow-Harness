@@ -1,8 +1,15 @@
 ## Responsibility
-Declares iflow-harness extension metadata, activation, main entry and contributes.
+VS Code 扩展清单：名称 iflow-harness、版本 3.14.0、入口 ./dist/extension.cjs、命令与配置贡献点。
+
 ## Coupled files
-package.nls.json, package.nls.zh-cn.json, package-lock.json
+package-lock.json
+package.nls.json
+package.nls.zh-cn.json
+media/icon.png
+media/iflow-title.svg
+
 ## Contract
-Defines main ./dist/extension.cjs, l10n ./l10n and VS Code engine ^1.90.0.
+activationEvents 为 onStartupFinished；chatParticipants id 为 iflow.agent；engines.vscode 为 ^1.90.0。
+
 ## Invariants
-name iflow-harness and version 3.14.0 remain aligned with package-lock.json.
+显示文案用 %key% 占位，须由 nls 文件提供同名键；图标位于 media/。

@@ -1,11 +1,8 @@
 ## Responsibility
-L2 语义合并纯逻辑：构建提示词、解析模型建议、校验并转动作。
-
+Pure L2 semantic merge layer. Builds prompt, parses/validates model JSON, and converts suggestions to CurationAction.
 ## Coupled files
-`shared/memory-curate.js`、`shared/json-extract.js`。
-
+Import outline references json-extract and memory-curate helpers; no file I/O, clock, or VSCode dependency.
 ## Contract
-导出 MergeSuggestion、MergeParseResult、MAX_MERGE_FACTS、buildMergePrompt、parseMergeResponse、suggestionsToActions。
-
+Exports merge types, MAX_MERGE_FACTS, buildMergePrompt, parseMergeResponse, suggestionsToActions, chunkFacts.
 ## Invariants
-keep/absorb 必须逐字存在于输入事实；失败只进 rejected，不抛错。
+Keep/absorb must be verbatim facts. absorb is non-empty, unique, excludes keep. merged differs from keep. Failures go to rejected.

@@ -1,11 +1,8 @@
 ## Responsibility
-宿主侧联网搜索：抓取 Bing/DDG 结果并提取页面正文。
-
+Host-side web search for the 联网补充模型数据 flow. Fetches Bing/DDG HTML and extracts hits or page text.
 ## Coupled files
-`shared/context-source.js` 提供 decodeResponseText 与 extractHtmlText。
-
+Import outline references context-source helpers; no other changed file confirmed.
 ## Contract
-导出 WebSearchHit、WebSearchOptions、decodeHtmlEntities、parseBingResults、parseDdgResults、fetchPageText、searchWeb。
-
+Exports WebSearchHit/Options, decodeHtmlEntities, parseBingResults, parseDdgResults, fetchPageText, searchWeb.
 ## Invariants
-默认超时 8s、结果上限 4、片段 320 字符；重定向上限 3，页面上限 2MB。
+Defaults: timeout 8000ms, limit 4, snippet 320 chars, max redirects 3, page bytes 2,000,000. Invalid HTML yields no hits.

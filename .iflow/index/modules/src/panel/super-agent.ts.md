@@ -1,11 +1,11 @@
 ## Responsibility
-SuperAgentManager 编排 super-agent 任务、权限、重试、看门狗、进度与取消。
+管理 super-agent 会话、子任务权限、重试、MCP 就绪等待、取消与残留清理。
 
 ## Coupled files
-摘录未确认其他文件路径；依赖 shared 与 acp 类型。
+未从摘录确认外部耦合路径。
 
 ## Contract
-导出超时常量、权限决策、spawn policy 解析、任务 prompt 构造、失败分类与 SuperAgentManager。
+导出超时常量、SuperSpawnPolicy、SuperAgentDeps、SuperAgentManager、buildTaskPrompt 等。
 
 ## Invariants
-权限决策含 allow_once/allow_always/deny/cancel；进度与文本有长度上限；子 MCP 就绪有轮询与超时。
+超时常量与进度/文本上限集中定义；失败分类由 classifySuperFailureKind 归一。

@@ -1,10 +1,8 @@
 ## Responsibility
-覆盖 SuperAgentManager 会话归属过滤与归档。覆盖 cancelAll、forgetMainSession 与 worktree 清理。
-
+覆盖主会话归属、归档、按主会话取消与遗忘、worktree 清理。
 ## Coupled files
-
+src/panel/super-agent.js；src/panel/worktree.js；shared/super-agent.js；shared/messages.js。
 ## Contract
-验证 list 按 mainSessionId 过滤。验证 cancelAll 只影响归属会话。验证 forgetMainSession 返回 worktree 结果。
-
+通过可切换 owner 的 FakeClient 验证归档、取消与 forgetMainSession。
 ## Invariants
-owner 可动态变化。归档会话仍可被 cancel 拒绝。keepWorktree 保留运行中 worktree。
+cancelAll 仅作用于指定 mainSessionId；归档会话可取消；forgetMainSession 返回 live/archived worktrees；owner 切换后 list 隔离。

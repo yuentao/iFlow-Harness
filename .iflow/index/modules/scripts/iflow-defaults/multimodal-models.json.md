@@ -1,11 +1,11 @@
 ## Responsibility
-定义 OpenAI 兼容 API 模式下的多模态模型识别规则模板。
+OpenAI 兼容模式下多模态模型的识别规则配置模板。
 
 ## Coupled files
-scripts/vendor-cli.mjs 负责同步该默认配置。
+- scripts/vendor-cli.mjs 将 scripts/iflow-defaults 同步到 vendor/iflow-defaults。
 
 ## Contract
-提供 directMultimodal、multimodalModels、multimodalPatterns 等字段。
+顶层键：version、directMultimodal、multimodalModels、multimodalPatterns、nonMultimodalModels、descriptionModel、descriptionModelConfig。
 
 ## Invariants
-version 为 1；模型名与模式按数组配置。
+version 为 1；multimodalPatterns 为子串模式列表；descriptionModelConfig 含 temperature 0.1 与 max_tokens 2000。

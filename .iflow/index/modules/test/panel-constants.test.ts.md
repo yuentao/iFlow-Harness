@@ -1,11 +1,11 @@
 ## Responsibility
-Reconciles shared constants with package.json declarations and tests swallow helper.
+Reconciliation tests for shared constants and swallow helper.
 
 ## Coupled files
-Imports shared/panel-constants, shared/super-agent, shared/swallow.
+shared/panel-constants.js, shared/super-agent.js, shared/swallow.js, package.json.
 
 ## Contract
-Vitest suite; reads package.json; checks defaults, min, max, timeouts.
+Reads package.json configuration schema. Compares timeout and concurrency constants; exercises swallow.
 
 ## Invariants
-Constants match manifest; swallow logs and never throws.
+Constants match manifest defaults. swallow logs tag and message and never throws.

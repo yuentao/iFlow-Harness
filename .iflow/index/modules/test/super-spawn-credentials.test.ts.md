@@ -1,8 +1,11 @@
 ## Responsibility
-覆盖 Super Agent 子进程 spawn 的凭据解析、注入与环境清理。
+覆盖子会话 spawn 的凭证解析、环境变量脱敏和 live 模型服务降级。
+
 ## Coupled files
-- `test/mock-acp-agent.mjs`
+test/mock-acp-agent.mjs
+
 ## Contract
-断言子进程认证/环境转储不含密钥；零配置、kernel pointer、active creds、legacy profiles、任务模型覆盖与 live server 降级路径。
+验证零配置、活动凭证、内核指针与任务模型的解析优先级。
+
 ## Invariants
-密钥不写入子进程环境；凭据来源优先级与回退路径受测试约束。
+子进程环境不泄露密钥；live 服务失败或空响应时按降级路径处理。

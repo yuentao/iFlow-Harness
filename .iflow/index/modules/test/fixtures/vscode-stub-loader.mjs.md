@@ -1,11 +1,12 @@
 ## Responsibility
-Node-side 'vscode' stub and ESM resolve hook so the dist/src/panel/super-agent.js chain loads under plain Node.
+Node 侧 vscode 模块替身兼 ESM 解析钩子，提供 l10n.t 恒等翻译与 {0} 索引替换。
 
 ## Coupled files
-Imports node:module; mirrors test/vscode-stub.ts l10n alias used by vitest.
+test/vscode-stub.ts
+test/fixtures/probe-super-agent.mjs
 
 ## Contract
-resolve maps bare 'vscode' to this file with shortCircuit; exports l10n.t with {0} index substitution.
+register(new URL("./vscode-stub-loader.mjs", import.meta.url)) 注册；resolve 把裸标识符 vscode 指向本文件并 shortCircuit。
 
 ## Invariants
-Translation is identity (source language Chinese). Register via node:module register with this file URL.
+翻译为恒等映射；缺失的参数保留原 {n} 占位符。

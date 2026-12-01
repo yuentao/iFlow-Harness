@@ -1,11 +1,11 @@
 ## Responsibility
-Direct tests for SettingsWriteService and ChatPanel's thin delegation wiring.
+直测 SettingsWriteService 并锁定 panel 薄委托接线。
 
 ## Coupled files
-Imports ChatPanel, SettingsWriteService, and VSCode APIs; injects narrow deps.
+`src/panel/panel.js`、`src/panel/settings-write-service.js`。
 
 ## Contract
-Writes only single-key getConfiguration().update; surfaces real rejection reason in toast.
+通过窄 deps 注入配置、globalState、toast、log；断言单键 update 与失败原因透传。
 
 ## Invariants
-No whole-file writes; pending settings apply through panel delegate; errors preserve detail.
+写盘只走 `getConfiguration("iflow").update(key, value, Global)`；不整文件写回。

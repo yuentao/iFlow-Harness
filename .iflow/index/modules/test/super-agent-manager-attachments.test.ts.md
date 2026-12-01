@@ -1,10 +1,8 @@
 ## Responsibility
-覆盖 SuperAgentManager 附件复制与提示词映射。覆盖 capTail 与 transcriptBlocks 上限。
-
+覆盖附件投递、图片块、超长文本截断与 transcript 缓冲。
 ## Coupled files
-
+src/panel/super-agent.js；src/panel/worktree.js；shared/super-agent.js；shared/messages.js。
 ## Contract
-验证附件落到 worktree。验证图片块进入 transcript。验证长文本截断与块数上限。
-
+以 FakeClient 与真实 git 临时仓库驱动 spawn、transcriptBlocks 和 cleanup，单文件超时 60 秒。
 ## Invariants
-附件路径来自提示词映射。图片块保留 base64 内容。transcript 只保留最近块。
+附件提示保留 `- note.txt → <path>`；图片进入 transcript；`capTail` 截断；`transcriptBlocks` 返回缓冲块。

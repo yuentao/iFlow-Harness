@@ -1,8 +1,8 @@
 ## Responsibility
-Prompt for updating the project knowledge index from changes only.
+Prompt for updating the project knowledge index from previous index, change summary, tree and excerpts.
 ## Coupled files
-prompts/index.ts
+prompts/index.ts imports this template.
 ## Contract
-Requires complete Markdown with fixed headings and placeholders {{previous}}, {{changes}}, {{tree}}, {{excerpts}}.
+Outputs complete Markdown with fixed headings from `# Project Knowledge Index` through `## Common Commands`.
 ## Invariants
-Keep unaffected sections. Do not invent beyond provided tree and excerpts.
+Keep unaffected sections; drop removed content; no invented modules, commands or dependencies.

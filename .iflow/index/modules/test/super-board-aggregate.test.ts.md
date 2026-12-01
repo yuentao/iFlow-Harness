@@ -1,11 +1,8 @@
 ## Responsibility
-纯逻辑单测：shared/super-board 的按 runId 分组、按 wave 分层与诊断汇总，node 环境零 React、零 DOM。
-
+node 环境单测：看板波次聚合纯逻辑。
 ## Coupled files
-shared/super-board.ts；shared/super-agent.ts
-
+shared/super-board.ts；shared/super-agent.js
 ## Contract
-覆盖 groupSuperBoardSessions、aggregateSuperBoardWaves、buildSuperBoardAggregate、summarizeSuperBoardDiagnostics、collectSuperBoardDiagnosticTimeline、countSuperBoardSessions。
-
+按 runId 分组、按 wave 分层；统计口径与 summarizeSuperSessions / sumSuperUsage 一致。
 ## Invariants
-纯函数不改入参；不返回可变共享引用；无 runId 归默认组；旧数据不崩溃；统计口径与 summarizeSuperSessions 一致。
+纯函数不改入参、不返回可变共享引用；诊断按 kind 汇总；最近一条错误可取。

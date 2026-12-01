@@ -1,11 +1,10 @@
 ## Responsibility
-验证图片读取失败兜底：FileReader.onerror 撤掉空占位槽并提示，不残留空 data 图片。
+验证图片读取失败时撤掉空占位槽并提示。
 
 ## Coupled files
-webview/src/components/Composer、shared/messages、webview/src/components/ui。
 
 ## Contract
-FakeFileReader 触发 onerror；断言占位槽移除与通知调用。
+用 FakeFileReader 触发 onerror；pasteFiles 注入文件；settle 等待异步读取。
 
 ## Invariants
-读取失败不产生可发送图片；错误提示只触发一次；空槽不留在输入区。
+FileReader.onerror 不得留下 data 为空的破图；发送时空槽会被过滤。

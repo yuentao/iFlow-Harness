@@ -1,11 +1,11 @@
 ## Responsibility
-实现 QQBot WebSocket 通道适配器，负责鉴权、心跳、重连、事件归一化与发送。
+QQBot WebSocket 通道适配器：令牌刷新、心跳、重连/恢复、入站归一化与富媒体上传。
 
 ## Coupled files
-- `src/qq/adapter/types.ts`
+src/qq/adapter/types.ts 定义 ChannelAdapter 与 InboundMessage。
 
 ## Contract
-导出 QqBotAdapter、QQBOT_OP、QQBOT_INTENTS、TOKEN_REFRESH_SKEW_MS 及端口接口。
+导出 QqBotAdapter、QqBotTransport、QqBotSocket、QqBotAdapterDeps、QQBOT_OP、QQBOT_INTENTS 与超时常量。
 
 ## Invariants
-仅通过 QqBotTransport 连接；token 刷新提前 5 分钟；心跳缺失 ACK 上限 1；入站去重 TTL 2 分钟。
+令牌刷新提前 5 分钟；握手超时 20s；恢复握手 8s；重连最大延迟 8s；恢复最大失败 1 次；入站去重 TTL 2 分钟。

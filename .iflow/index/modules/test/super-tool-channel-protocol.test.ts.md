@@ -1,8 +1,11 @@
+# test/super-tool-channel-protocol.test.ts
+
 ## Responsibility
-Contract tests for super-agent-loader schema and message protocol.
+契约测试 super-agent-loader 的工具 schema 与消息协议声明。
+
 ## Coupled files
-vendor/iflow-fork/bundle/super-agent-loader.cjs, shared/messages.js
+
 ## Contract
-Checks loader tasks schema, validateToolParams, execute, and webview/host message types.
+createRequire 直接 require loader；StubBase 复刻 CLI 0.5.19 工具基类构造签名与 schema getter；断言 tasks schema、validateToolParams 与 execute。
+
 ## Invariants
-Schema requires tasks array; messages include superRetryWave, superRetryFailed and superResidue* types; loader via createRequire.

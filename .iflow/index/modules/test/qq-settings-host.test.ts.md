@@ -1,14 +1,8 @@
 ## Responsibility
-用例覆盖 settings-host：读取设置、应用补丁、secret 兜底与作用域遮蔽提示。
-
+覆盖 QQ 设置宿主 IO：读取、补丁应用、secret 确保、工作区遮蔽与配置监听。
 ## Coupled files
-src/qq/settings-host.ts
-src/qq/config.ts
-shared/messages.ts
-test/vscode-stub.ts
-
+src/qq/config.js；src/qq/settings-host.js；shared/messages.js；test/vscode-stub.js。
 ## Contract
-readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、readEffectiveQqSettings、createShadowedOverrideNotice 的返回值与写入记录。
-
+使用 MemoryIo 与 vscode stub 验证 readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo 等。
 ## Invariants
-空白 secret 视作未设置。非法补丁返回拒绝结果。遮蔽提示只在 workspace 覆盖 Global 时触发。
+空白 secret 不写入；补丁按作用域合并；shadowed 覆盖提示可通知；配置更新记录可重置。

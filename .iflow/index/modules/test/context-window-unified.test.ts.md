@@ -1,8 +1,8 @@
 ## Responsibility
-Regression tests that webview usage bar and CLI token limit share one context-window resolver.
+回归测试占用条与 CLI 使用同一上下文窗口 resolver。
 ## Coupled files
-Uses ChatPanel, cli-tokens-limit, shared context-window, session-state, and vscode-stub.
+`src/panel/panel.js`、`src/acp/cli-tokens-limit.js`、`shared/context-window.js`。
 ## Contract
-Sets IFLOW_HOME to a temp dir and writes kernel settings to compare bar and CLI windows.
+覆盖 resolveUsageContext、resolveCliTokensLimit、tokensLimitEnvFromSettings 的一致性。
 ## Invariants
-Same model/profile/override input must produce equal window on both paths; no dev-machine settings dependency.
+同一输入下占用条与 CLI 输出相等；IFLOW_HOME 指向临时目录。

@@ -1,11 +1,11 @@
 ## Responsibility
-Tests context-limit warning toast and compression action in ChatPanel.
+Tests context-occupancy warnings and compression actions.
 
 ## Coupled files
-Imports ChatPanel, vscode-stub.
+src/panel/panel.js, test/vscode-stub.js.
 
 ## Contract
-Vitest suite; inspects toast level, message, and action.
+Sets high usage context and handles webview messages. Inspects warning toasts and dismiss actions.
 
 ## Invariants
-Warning toast includes action; dismiss spy used; occupancy simulated.
+High occupancy emits the warning toast. The warning action is exposed for compression.

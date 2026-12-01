@@ -1,11 +1,11 @@
 ## Responsibility
-结构化工具 diff 的按 hunk 保留/回退纯函数。
+Computes line-level LCS diff rows, hunk groups, and per-hunk replay for structured tool diffs.
 
 ## Coupled files
-依赖 `shared/messages.js` 的 `DiffHunkUi` 类型。
+None confirmed from excerpt.
 
 ## Contract
-导出 `HUNK_MAX`、`diffRows`、`computeHunks`、`replayHunks`。
+Exports `HUNK_MAX`, `DiffOp`, `diffRows`, `computeHunks`, `replayHunks`; imports `./messages.js`.
 
 ## Invariants
-超过 200 个 hunk 时调用方降级为整文件回退；UI 与回放共用同一 LCS。
+Shared by webview and Extension Host; no fuzzy patching; >200 hunks degrades to whole-file revert.

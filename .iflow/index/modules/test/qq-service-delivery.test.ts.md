@@ -1,8 +1,8 @@
 ## Responsibility
-覆盖 QqService 终态映射与结果分片回传。
+覆盖 QQ 终态映射与结果回传：合并策略、失败原因、结果分片与重试。
 ## Coupled files
-依赖共享夹具 `test/qq-service.fixtures.ts`；使用 QqResultDetail 与 QqService。
+`test/qq-service.fixtures.ts`、`src/qq/service.ts`、`shared/qq-task.ts`
 ## Contract
-验证 autoMerge、mergeTask、stopReason、no_outcome 与 resultDetail 分片行为。
+使用 `makeService`、`seedTask` 断言 `listTasks` 状态、`merges` 调用与 `summaryChunks` 输出。
 ## Invariants
-未自动合并成功为 needs_review；失败带可读错误；结果按配置分片。
+未自动合并且有分支时进 `needs_review`；自动合并失败进 `needs_review`；读不到结果记 `failed(no_outcome)`。

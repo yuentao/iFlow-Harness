@@ -1,8 +1,8 @@
 ## Responsibility
-覆盖 QqService 重启恢复、看板投影与保留期清理。
+覆盖 QQ 服务重启恢复、看板投影、保留期 prune 与 worktreePath 相关行为。
 ## Coupled files
-依赖共享夹具 `test/qq-service.fixtures.ts`；使用 QQ_DEFAULT_RETENTION_DAYS 与 shortTaskId。
+`test/qq-service.fixtures.ts`、`src/qq/service.ts`、`shared/qq-task.ts`
 ## Contract
-验证 start() 标记非终态为 failed(host_restarted)、listTasks 降序、prune 使用保留天数。
+使用 `MemoryStore`、`makeService` 断言 `start` 恢复、`listTasks` 排序与 `getTask` 投影。
 ## Invariants
-已终态任务重启不变；中断任务清 pending；保留期 0 可清空。
+重启把非终态任务标为 `failed(host_restarted)`；超过保留期任务被清理；终态任务保留。

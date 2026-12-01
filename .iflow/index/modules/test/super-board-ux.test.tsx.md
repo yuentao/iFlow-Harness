@@ -1,11 +1,8 @@
 ## Responsibility
-jsdom UX 回归：needsAction 可见性、确认与忙态色调、术语、窄屏收缩、排队耗时口径、重试 tooltip。
-
+jsdom 看板 UX 回归：钉语义而非像素。
 ## Coupled files
-webview/src/components/SuperAgentBoard.tsx；shared/super-agent.ts；test/super-board-surface.test.tsx
-
+shared/super-agent；webview/src/components/SuperAgentBoard
 ## Contract
-与 super-board-surface.test.tsx 共用同一套 store / i18n mock；只钉语义不钉像素；对话框按 aria-label 定位。
-
+needsAction 可见、确认/忙态色调、术语、窄屏收缩、排队耗时口径、重试 tooltip。
 ## Invariants
-通知区使用 aria-live="polite"；确认与中断对话框各自可定位；忙态与确认态色调可区分。
+与 test/super-board-surface.test.tsx 共用 store/i18n mock；断言限定语义。

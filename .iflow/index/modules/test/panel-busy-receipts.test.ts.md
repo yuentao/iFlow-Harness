@@ -1,11 +1,11 @@
 ## Responsibility
-Tests host-side busy state and failure receipts for async panel operations.
+Host-side tests for busy-state locks and failure receipts.
 
 ## Coupled files
-Imports ChatPanel, acp/models-query, vscode types.
+src/panel/panel.js, src/acp/models-query.js.
 
 ## Contract
-Vitest suite; uses temp dirs and seeded CLI history.
+Seeds ACP session files and drives deleteUserMessage. Spies on store.sendToast and webview routing.
 
 ## Invariants
-Initializing lock carries a reason; webview message routing catches errors.
+Initializing locks carry a reason. Setting, model, and approval failures emit panel toasts.

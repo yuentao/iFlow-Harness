@@ -1,8 +1,8 @@
 ## Responsibility
-构建 title/nextSteps/memory 后续任务提示词并解析响应。
+构建 followup/title/memory 提示并解析模型响应。
 ## Coupled files
-无确认的仓库内依赖。
+未提供仓库内导入依赖。
 ## Contract
-导出 TitleLocale、FollowupTaskKind、FollowupInput/Result、buildFollowupPrompt、resolveFollowupTitle、parseFollowupResponse。
+导出 `TitleLocale`、`FollowupInput`、`buildFollowupPrompt`、`resolveFollowupTitle`、`parseFollowupResponse`。
 ## Invariants
-标题语言按 locale 校验；CJK 标题 8-20 字符，其他 6-10 词。
+标题语言按 locale 脚本校验；结果可为 accept、retry-accepted 或 fallback。

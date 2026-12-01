@@ -1,11 +1,11 @@
 ## Responsibility
-Tests findCliHistoryCut recognizes agent attachment headers and legacy headers.
+Contract tests for attachment-header recognition in CLI history.
 
 ## Coupled files
-Imports shared/session-state, shared/messages, prompts/index.
+shared/session-state.js, shared/messages.js, prompts/index.js.
 
 ## Contract
-Vitest suite; checks truncate vs skip for attachment blocks.
+Calls findCliHistoryCut with current and legacy attachment headers. Checks bare header and prefix cases.
 
 ## Invariants
-Header text alone is not an attachment block; file list required.
+Current and legacy attachment blocks are recognized. Header without file list is not an attachment block.

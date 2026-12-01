@@ -1,11 +1,10 @@
 ## Responsibility
-回归 ConfirmDialog 默认只能由显式按钮关闭：遮罩 mousedown、ESC、头部 X 不触发 onCancel。
+回归 ConfirmDialog 只能由显式按钮关闭。
 
 ## Coupled files
-webview/src/components/ui。
 
 ## Contract
-render ConfirmDialog；断言 onCancel 仅由取消按钮触发。
+渲染 ConfirmDialog；模拟遮罩 mousedown、ESC、头部 X 与取消按钮。
 
 ## Invariants
-取消按钮始终可用；静默关闭不触发 onCancel；显式取消触发一次。
+遮罩/ESC/头部 X 不触发 onCancel；取消按钮必须可用。

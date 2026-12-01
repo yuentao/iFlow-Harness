@@ -1,11 +1,8 @@
 ## Responsibility
-发现全局、祖先与递归记忆文件，并标注作用域与可编辑性。
-
+Discovers memory files across global, ancestor, and recursive project scopes. Returns path, scope, role, and editability.
 ## Coupled files
-`shared/messages.js`、`src/memory/files.js`。
-
+Import outline references messages and memory file helpers; uses Node fs/promises and path.
 ## Contract
-导出 MemoryDiscoveryOptions、DiscoveredMemoryFile、discoverMemoryFiles。
-
+Exports MemoryDiscoveryOptions, DiscoveredMemoryFile, discoverMemoryFiles.
 ## Invariants
-递归扫描上限 200 文件、2000 目录；忽略 node_modules、.git 等目录。
+Ignores common build/vendor dirs. Caps default 200 files and 2000 dirs. Dedupes resolved paths.

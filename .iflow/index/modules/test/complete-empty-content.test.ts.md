@@ -1,12 +1,11 @@
 ## Responsibility
-Separates empty-content from failed streams in streamChatCompletion and covers parseSseLine plus reasoning salvage.
+验证流式补全在只有 reasoning delta 时报告 empty-content。
 
 ## Coupled files
-- src/acp/complete.ts (parseSseLine, streamChatCompletion)
-- src/acp/models-query.ts (ActiveEndpoint)
+依赖 vitest 与 node:http/net；覆盖 complete 模块。
 
 ## Contract
-Asserts empty-content when only reasoning deltas arrive. salvageFromReasoning extracts JSON from thinking text.
+覆盖 parseSseLine、streamChatCompletion；检查 reasoning-only、salvageFromReasoning、JSON 分片。
 
 ## Invariants
-Each test spins a local SSE server on 127.0.0.1 and closes it in afterEach.
+仅 reasoning delta 时 text 为空且 reason 为 empty-content；启用 salvage 时可从 reasoning 提取 JSON。

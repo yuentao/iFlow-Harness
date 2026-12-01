@@ -1,8 +1,11 @@
 ## Responsibility
-Static guard tests for UI kit control usage, theme tokens, modal/menu behavior, and component invariants.
+Node/jsdom guard tests scan webview source for native controls, theme classes, modal and textarea invariants.
+
 ## Coupled files
-Reads webview/src/components/ui.tsx, Composer.tsx, SettingsModal.tsx, ApprovalCard.tsx, styles.css.
+webview/src/components/ui.tsx, webview/src/components/Composer.tsx, webview/src/styles.css
+
 ## Contract
-Checks native controls, color tokens, TextInput/ModalShell/ConfirmDialog, menu positioning.
+Builds violations from code-only lines; allows native controls only in ui.tsx and Composer.tsx; checks SettingsModal nav.
+
 ## Invariants
-jsdom for menu/input tests; only webview/src/components/ui.tsx and Composer.tsx may own native text controls.
+Kit owns controls; stage textarea count is bounded; theme color names resolve; modal and confirm constraints hold.

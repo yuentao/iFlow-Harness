@@ -1,11 +1,11 @@
 ## Responsibility
-测试用 TypeScript 配置，继承 tsconfig.json 并禁用输出。
+Test TypeScript config for `src`, `test`, `scripts`, and `prompts`.
 
 ## Coupled files
-继承 tsconfig.json；包含 src、test、scripts、prompts。
+Extends `tsconfig.json`.
 
 ## Contract
-使用 ESNext/Bundler、DOM 库与 react-jsx，types 为 vite/client 和 node。
+No emit; module ESNext; moduleResolution Bundler; lib ES2022 DOM; jsx react-jsx; types vite/client and node.
 
 ## Invariants
-noEmit 为 true；outDir 置空；rootDir 为 .。
+Include `src`, `test`, `scripts`, `prompts`. OutDir null. No emit.

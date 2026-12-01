@@ -1,7 +1,11 @@
 ## Responsibility
-验证 `buildSuperReportPrompt` 的 wave 分组、头部 counts/usage 摘要与失败简述。
+验证 buildSuperReportPrompt 的 wave 分组、头部 counts/usage 摘要与失败简述。
+
 ## Coupled files
+shared/super-agent.js
+
 ## Contract
-断言汇报按 wave 分组、汇总 tokens/usage、lastError.kind 简述；pendingCount 三支结尾语义保持。
+按 wave 聚合汇报；头部输出 counts 与 usage；每条汇报简述 lastError.kind。
+
 ## Invariants
-pendingCount>0 时不做最终汇报；finalOverride 强制最终汇报。
+pendingCount 三支结尾语义保持不变；QQ 回执依赖“还有人在跑时不做最终汇报”。

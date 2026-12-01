@@ -1,11 +1,8 @@
 ## Responsibility
-Activates turbo mode: prioritise quickly runnable results and cut exploration and confirmation overhead.
-
+Defines turbo-mode instructions for faster, runnable results with reduced exploration overhead.
 ## Coupled files
-prompts/efficiency-steady.md restores the default rules that this text suspends.
-
+No verified coupled files.
 ## Contract
-Header line plus seven numbered rules covering search, batching, assumptions, verification, scope, explanation and stopping. No placeholders.
-
+Defines seven rules for search, batched reads, assumptions, checks, scope, narration, and stopping.
 ## Invariants
-Verification results are reported faithfully. Destructive operations and out-of-scope writes still need confirmation first.
+Constraints remain: report verification faithfully; never claim unrun checks; destructive writes need confirmation.

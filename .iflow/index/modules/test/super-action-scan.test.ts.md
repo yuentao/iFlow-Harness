@@ -1,11 +1,11 @@
 ## Responsibility
-回归流式扫描 `super-agent-actions` 围栏，确保动作不随分片大小漂移且不重复执行。
+流式扫描 ```super-agent-actions 围栏的回归测试，覆盖每个字符位置的分片。
 
 ## Coupled files
-导入 `shared/super-agent` 与 `vitest`；使用 `extractSuperActions`、`extractSuperDirectives`。
+- shared/super-agent.ts
 
 ## Contract
-覆盖二段/三段切分、非法块、合法围栏、委托指令与动作块。
+`extractSuperActions(text, offset)` 返回 `actions`、`invalidBlocks` 与 `end`；累积方式与 panel 的 `scanSuperActions` 一致。
 
 ## Invariants
-`end` 不越过未解析合法围栏；每个合法动作只执行一次。
+`end` 不越过尚未解析的合法围栏；同一动作不会执行两次。

@@ -1,8 +1,8 @@
 ## Responsibility
-测试记忆维护适配器、调度器、空闲判定与跨窗口锁。
+Tests memory maintenance scheduler, deps adapters, cross-window lock, and curate reply in ChatPanel.
 ## Coupled files
-MaintenanceScheduler、MaintenanceDeps、sha256、estimateMarkdownTokens、ChatPanel。
+`src/panel/panel.js`, `src/memory/maintenance-scheduler.js`, `src/memory/maintenance.js`, `src/memory/files.js`, `shared/memory-curate.js`
 ## Contract
-覆盖 runNow、定时调度、锁 TTL、deps 文件列举与 curateMemoryNow 回复。
+Uses fake `MaintenanceDeps` and clock; calls `runNow`, `runMaintenance`, and lock helpers from `panel.js`.
 ## Invariants
-仅用假 deps 与临时目录；不读写真实 ~/.iflow。
+Only temp dirs used; lock TTL and idle checks are exercised; `memoryCurated` reply is posted.

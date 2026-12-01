@@ -1,8 +1,8 @@
 ## Responsibility
-验证 webview store 对 qqTakeoverState 消息的处理；只改 remoteTakeover 内存态，不持久化。
+验证 webview store 对 qqTakeoverState 主机消息的远程接续状态同步。
 ## Coupled files
-webview/src/store。
+webview/src/store
 ## Contract
-使用 useChat.getState().applyHostMessage；连续 active 真/假翻转 remoteTakeover。
+调用 useChat.applyHostMessage 翻转 remoteTakeover 内存态，不写入快照或持久化。
 ## Invariants
-使用 jsdom；不 mock store；快照不写入 remoteTakeover。
+连续 start/stop 回推正确翻转按钮与冻结门；remoteTakeover 只存在内存态。

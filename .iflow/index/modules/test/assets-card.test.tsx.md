@@ -1,8 +1,8 @@
 ## Responsibility
-Tests the `AssetSection` webview component for asset listing, editing, creation, refresh, and AI generation.
+Renders AssetCard in jsdom and tests state, editing, generation, copy, create, refresh, and delete flows.
 ## Coupled files
-`webview/src/components/AssetCard`; `webview/src/store`; `webview/src/i18n`; `test/assets-card.test.tsx`.
+Depends on AssetCard component, React DOM, store, i18n mocks, and vitest.
 ## Contract
-Uses React DOM, jsdom, vitest mocks; asserts asset state, content, save, delete, and generated messages.
+Mocks store send/notify and i18n; drives AssetSection through host messages.
 ## Invariants
-Create form has body and requirement textareas. Copy raw TOML handles rejection. New and refresh buttons render.
+Create form has mono body textarea and non-mono requirement textarea; confirm dialog portals to document.body.

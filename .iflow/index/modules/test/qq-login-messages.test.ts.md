@@ -1,14 +1,38 @@
-# test/qq-login-messages.test.ts
+# 模块 test/qq-login-messages.test.ts
+
+- 路径: test/qq-login-messages.test.ts
+- 符号数: 7
 
 ## Responsibility
-验证 QQ 登录消息类型的方向归属，以及 `isQrDataUrl` 的 PNG base64 数据 URL 安全护栏。
+
+- 由源文件 `test/qq-login-messages.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- `shared/messages.ts`：导入 `isQrDataUrl`、`QR_DATA_URL_PREFIX` 与消息类型。
-- `vitest.config.ts`：测试运行配置。
+
+- ../shared/messages.js (test/qq-login-messages.test.ts:2)
+- vitest (test/qq-login-messages.test.ts:1)
 
 ## Contract
-导出 7 个类型级断言（如 `AssertQrLoginQrOnHost`）；用 `describe`/`it` 断言 `isQrDataUrl` 正反例。
+
+### 关键导出
+
+- AssertManagedSetupOnWebview | type | export type AssertManagedSetupOnWebview = Expect<
+- AssertManagedStatusOnHost | type | export type AssertManagedStatusOnHost = Expect<
+- AssertQrActionsOnWebview | type | export type AssertQrActionsOnWebview = Expect<
+- AssertQrLoginQrOnHost | type | export type AssertQrLoginQrOnHost = Expect<
+- AssertQrNotOnWebview | type | export type AssertQrNotOnWebview = Expect<Equal<Member<WebviewToHost, "qqLoginQr">, never>>;
+- AssertSetupNotOnHost | type | export type AssertSetupNotOnHost = Expect<Equal<Member<HostToWebview, "qqManagedSetup">, never>>;
+- AssertStatusNotOnWebview | type | export type AssertStatusNotOnWebview = Expect<Equal<Member<WebviewToHost, "qqManagedStatus">, never>>;
+
+### 显著依赖
+
+- ../shared/messages.js | test/qq-login-messages.test.ts:2
+- vitest | test/qq-login-messages.test.ts:1
 
 ## Invariants
-`qqLoginQr`、`qqManagedStatus` 仅属 `HostToWebview`；`qqManagedSetup` 仅属 `WebviewToHost`；QR 仅接受 PNG base64。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-login-messages.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

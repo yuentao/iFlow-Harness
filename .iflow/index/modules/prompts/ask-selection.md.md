@@ -1,8 +1,12 @@
 ## Responsibility
-Prompts the model to explain or work on selected code with path and range.
+选中代码时「询问 iFlow」所用的提示词模板。
+
 ## Coupled files
-No coupled file is confirmed by the provided excerpts.
+package.json
+package.nls.json
+
 ## Contract
-Uses placeholders {{path}}, {{range}} and {{code}}.
+以 {{path}}:{{range}} 标注位置，围栏代码块内插入 {{code}}。
+
 ## Invariants
-Keeps the fenced code block and all three placeholders.
+保留围栏代码块结构，仅替换占位符。

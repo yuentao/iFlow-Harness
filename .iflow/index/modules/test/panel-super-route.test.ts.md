@@ -1,8 +1,11 @@
 ## Responsibility
-回归测试 panel 对 Super Agent 新消息的路由守卫与宿主方法转发。
+固定 panel.ts 中新增 Super Agent 消息到宿主方法的路由转发。
+
 ## Coupled files
-src/panel/panel.js、src/panel/super-agent.js、shared/messages.js。
+`src/panel/panel.js`、`shared/messages.js`、`src/panel/super-agent.js`。
+
 ## Contract
-覆盖 superResidueList/superResidueHandle 等消息进入 WebviewToHost switch 并转发正确参数。
+用桩宿主调用 `handleWebviewMessage`，验证 `retrySuperWave`、`retrySuperFailed`、`listSuperResidue`、残留处理/批量丢弃的转发与参数。
+
 ## Invariants
-使用 ChatPanel 原型与假 _superHost；消息不得落入版本不匹配 tripwire 被静默丢弃。
+消息进入 WebviewToHost switch；不落到版本不匹配 tripwire；每个 case 转发到正确宿主方法且参数不丢失。

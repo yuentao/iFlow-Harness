@@ -1,8 +1,11 @@
 ## Responsibility
-Persist QQ task records, index metadata, event logs, bindings, and prune/rebuild results.
+QQ 任务记录持久化、索引重建与清理。
+
 ## Coupled files
-No coupled repository files confirmed from excerpt.
+摘要未确认可引用的其它仓库相对耦合路径。
+
 ## Contract
-Exports QqTaskStore, task/index types, qqTaskFileName, DEFAULT_TERMINAL_STATUSES.
+导出 `QqTaskStore`、`QqTaskRecord`、`QqTaskIndexEntry`、`DEFAULT_TERMINAL_STATUSES`、`qqTaskFileName`。
+
 ## Invariants
-Writes JSON atomically via temporary files; index version is 1.
+使用原子写入；索引版本为 1；任务文件名清理并哈希；写操作串行化。

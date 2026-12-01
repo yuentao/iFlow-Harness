@@ -1,10 +1,11 @@
 ## Responsibility
-知识库文档维护：扫描工作区、比对源变化、生成提示词与托管导入块。
+Knowledge source tracking: build/diff/summarize, manifest parse, managed imports, workspace digest and prompts.
 
 ## Coupled files
+None confirmed in excerpt.
 
 ## Contract
-导出 buildKnowledgeSources、diffKnowledgeSources、parseKnowledgeManifest、setManagedKnowledgeBlock、buildKnowledgePrompt。
+Exports knowledge constants, source diff/summarize, manifest parse, managed import helpers, digest/prompt builders, sanitize.
 
 ## Invariants
-托管区块由 MANAGED_START 与 MANAGED_END 包裹。清单解析失败返回 null。生成内容经 sanitizeGeneratedMarkdown 清洗。
+Managed imports sit between knowledge markers. Index is index.md under .iflow/knowledge. Generated markdown is sanitized.

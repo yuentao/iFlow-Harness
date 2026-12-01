@@ -1,12 +1,8 @@
 ## Responsibility
-用例覆盖 QqTaskStore 的任务读写、索引维护、索引重建、绑定保存、事件日志与清理。
-
+覆盖 QqTaskStore 的任务读写、索引维护、事件日志、绑定保存、过期清理与重建。
 ## Coupled files
-src/qq/store.ts
-shared/qq-task.ts
-
+src/qq/store.js；shared/qq-task.js。
 ## Contract
-saveTask 与 loadTask 原样往返。index.json 只读不扫任务文件。rebuildIndex、pruneTasks(30)、events.ndjson 追加均可断言。
-
+使用临时目录创建 store，验证 saveTask、loadTask、listTasks、rebuildIndex、pruneTasks、saveBindings。
 ## Invariants
-索引文件含 version 与 tasks。终态取自 TERMINAL_STATUSES 与 DEFAULT_TERMINAL_STATUSES。本文件超时放宽至 30000ms。
+索引只读不扫任务文件；事件写入 events.ndjson；pruneTasks(30) 删除旧任务；原子写盘用例超时放宽到 30000ms。

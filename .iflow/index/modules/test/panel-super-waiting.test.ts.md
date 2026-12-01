@@ -1,11 +1,14 @@
 ## Responsibility
-覆盖主会话等待子会话汇报期间的宿主侧状态与排队汇报行为。
+验证 ChatPanel 等待子会话汇报期间的状态：superWaiting 忙碌标记、汇报回合翻为 streaming、等待期拒绝新会话且不丢排队汇报。
 
 ## Coupled files
-依赖 ChatPanel、PanelServices、SuperSessionUi、SuperReport、SessionState 等符号。
+- src/panel/panel.ts
+- shared/messages.ts
+- shared/super-agent.ts
+- test/vscode-stub.ts
 
 ## Contract
-使用临时 storageDir 与 vscode 桩构造 ChatPanel，并注入假 SuperAgentManager。
+用 vscode 桩与假 SuperAgentManager 驱动 ChatPanel.handleWebviewMessage，断言 status、superWaiting、notice 与 prompt 调用。
 
 ## Invariants
-等待期置 superWaiting 而不改 status；新会话被拒且排队汇报不丢。
+等待期不改 status；被拒的「新会话」不丢弃排队汇报。

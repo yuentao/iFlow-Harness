@@ -1,11 +1,8 @@
 ## Responsibility
-Summarises the user request as a short session title.
-
+Defines the prompt that summarizes a user request as a session title.
 ## Coupled files
-prompts/followup-keys.md carries the title string this prompt fills.
-
+No verified coupled files.
 ## Contract
-Placeholders {{retryInstruction}}, {{lengthConstraint}}, {{languageInstruction}}, {{request}}. Output is the title text only, without quotes, punctuation or explanation.
-
+Uses {{retryInstruction}}, {{lengthConstraint}}, {{languageInstruction}}, and {{request}}; outputs title text only.
 ## Invariants
-Title language follows the user's own wording, never the language of these instructions.
+Title language follows the user; no quotes, punctuation, or explanation; English prompt wording does not force English.

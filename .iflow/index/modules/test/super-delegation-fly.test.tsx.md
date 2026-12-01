@@ -1,8 +1,8 @@
 ## Responsibility
-验证委派成功后的飞入看板动效。覆盖触发信号、合批、起终点、reduced-motion 与清理。
+回归委派成功后的飞入看板动效（SuperDelegationFly）。
 ## Coupled files
-依赖 SuperSessionUi 类型、SuperAgentBoard、SuperDelegationFly 与 webview/src/styles.css。
+`webview/src/components/SuperDelegationFly`、`webview/src/components/SuperAgentBoard`、`shared/super-agent`
 ## Contract
-从委派卡取起点，从看板控件取终点。飞入体带徽标与 aria-hidden。
+jsdom 渲染看板；mock store/i18n；读取 `webview/src/styles.css` 断言动效。
 ## Invariants
-同一批 N 个只合成一个飞入体。飞行中不叠第二个。reduced-motion 跳过。定时器卸载清理。
+同批 N 个只合成一个飞入体；飞行中不叠第二个；reduced-motion 跳过；卸载清理定时器。

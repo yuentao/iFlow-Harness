@@ -1,8 +1,11 @@
+# test/super-timeline.test.ts
+
 ## Responsibility
-Tests super session timeline derivation and geometry.
+钉住子会话阶段轨的「事实 → 节点」映射，只画真实发生过的阶段。
+
 ## Coupled files
-shared/super-timeline.js, shared/super-agent.js
+
 ## Contract
-Covers deriveSuperTimeline, describeSuperTimelineFacts, geometry, translateX, edge hints, focus layout and constants.
+覆盖 deriveSuperTimeline、describeSuperTimelineFacts、estimateSuperTimelineGeometry 与 layoutSuperTimelineFocus 等纯函数。
+
 ## Invariants
-Only real phases drawn; no fixed template; terminal status adds end node; critical nodes/hints follow geometry.

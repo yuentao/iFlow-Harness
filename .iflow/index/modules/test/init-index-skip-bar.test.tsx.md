@@ -1,8 +1,12 @@
+# test/init-index-skip-bar.test.tsx
+
 ## Responsibility
-验证 /init 统一卡片各阶段收进同一卡片，且任何阶段无最小化按钮；检查标题、进度条、计数与终态。
+验证统一 /init 卡片在进行中、跳过、完成、失败各阶段的标题、进度条与计数摘要。
+
 ## Coupled files
-webview/src/components/InitIndexCard；test/helpers/store-mock。
+
 ## Contract
-通过 window message 投递 initIndexProgress；注入 systemKind=init-index 状态行；断言 role=progressbar 与文案。
+通过真实 host-message-bus 投递 initIndexProgress，并注入 systemKind=init-index 的宿主状态行。
+
 ## Invariants
-使用 jsdom；默认 4 批 running；进行中/跳过/完成/失败共用卡片。
+任何阶段都不存在「最小化到后台」按钮；role=progressbar 元素按阶段渲染。

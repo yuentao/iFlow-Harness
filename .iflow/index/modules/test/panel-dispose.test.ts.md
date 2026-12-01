@@ -1,11 +1,11 @@
 ## Responsibility
-Tests ChatPanel dispose, in-flight connect cancellation, and session cleanup.
+Tests panel dispose and session-deletion teardown.
 
 ## Coupled files
-Imports ChatPanel, AcpClient, acp/models-query, rm-temp-dir, vscode-stub.
+src/panel/panel.js, src/acp/client.js, src/acp/models-query.js, test/vscode-stub.js.
 
 ## Contract
-Vitest suite; uses mock ACP agent and temp dirs.
+Seeds CLI history and mock ACP agent. Drives dispose, ensureClient, deleteUserMessage, and transcript persistence.
 
 ## Invariants
-Dispose cancels connect; nodePath override set; persisted transcript checked.
+Dispose cancels in-flight connect. Session deletion persists transcripts and surfaces DisposedError.

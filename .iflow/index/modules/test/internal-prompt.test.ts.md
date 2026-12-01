@@ -1,11 +1,11 @@
 ## Responsibility
-Tests internal prompt enhancement, follow-up parse/merge, shipped templates.
+Tests ChatPanel internal prompt execution, the enhancePrompt request lifecycle and follow-up prompt parsing.
 
 ## Coupled files
-`prompts/system-prompt.md`, `prompts/system-prompt-child.md`, `prompts/super-agent-task.md`
+prompts/system-prompt.md, prompts/system-prompt-child.md, prompts/super-agent-task.md
 
 ## Contract
-Mocks completions for enhancePrompt, buildFollowupPrompt, parseFollowupResponse, renderPrompt.
+Covers runInternalPrompt, enhancePrompt(requestId, text), buildFollowupPrompt, parseFollowupResponse, renderPrompt and loadPrompt.
 
 ## Invariants
-Enhanced prompt posted with requestId; merges accept/reject; templates load.
+enhancedPrompt messages carry requestId. parseFollowupResponse repairs malformed JSON replies.

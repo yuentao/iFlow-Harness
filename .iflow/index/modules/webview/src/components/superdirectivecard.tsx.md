@@ -1,11 +1,11 @@
 ## Responsibility
-渲染 Super 指令卡：任务、动作、原始原因、工具调用与失败提示。
+Renders directive, actions, and Super tool-call cards in the transcript.
 
 ## Coupled files
-`webview/src/components/SuperDelegationFly.tsx` 使用其委派卡起点标记。
+- webview/src/components/SuperDelegationFly.tsx
 
 ## Contract
-导出 `SuperToolCallCard`、`SuperActionsToolCallCard`、`SuperDirectiveCard`、`AssistantText`、`ThoughtText`。
+Exports SuperToolCallCard, SuperActionsToolCallCard, SuperDirectiveCard, AssistantText, ThoughtText.
 
 ## Invariants
-任务卡预览 200 字符/3 块；工具调用预览 200 字符/2 块。
+Task preview truncates at 200 chars and 3 blocks. Payload parsing falls back to host data. Raw args can be copied.

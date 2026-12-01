@@ -1,11 +1,11 @@
 ## Responsibility
-真实 git 测试 worktree 根解析、创建/列出/移除、合并与提交。
+Real-git tests for worktree root resolution, lifecycle, merge, preview, and commit.
 
 ## Coupled files
-摘录截断，未确认导入文件。
+none confirmed.
 
 ## Contract
-覆盖 probeGitRepo、createWorktree、listWorktrees、removeWorktree、mergeBranch、previewMerge、commitWorktree。
+Covers worktree root resolution, create/list/remove, merge/preview/commit, and isolation exclude.
 
 ## Invariants
-使用临时 worktree 根与目标路径；覆盖隔离目录、脏工作树、冲突合并与提交计数。
+Uses real git. Covers linked repos, isolation excludes, clean/dirty checks, conflicts, user merge, and cherry-pick states.

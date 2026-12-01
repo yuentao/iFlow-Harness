@@ -1,9 +1,11 @@
 ## Responsibility
-验证 Super Agent 提示词模板、示例载荷与任务书占位符一致。
+校验 prompts/system-prompt.md 与 prompts/super-agent-task.md 中 Super Agent 示例、模板占位符和渲染结果一致。
+
 ## Coupled files
-- `prompts/system-prompt.md`
-- `prompts/super-agent-task.md`
+prompts/system-prompt.md, prompts/super-agent-task.md, prompts/index.js, shared/super-agent.js
+
 ## Contract
-断言模板包含依赖/批量示例；`parseSuperDelegationPayload` 解析成功；占位符与 `renderPrompt` 渲染一致。
+读取模板文本并断言示例逐字存在；渲染任务书时占位符集合与宿主清单同源。
+
 ## Invariants
-示例字符串逐字出现在模板；CRLF/CR 归一化为 LF；循环或悬空依赖被拒绝。
+示例文本、解析器输入和子会话共用同一字符串；行尾归一化后逐字比较。

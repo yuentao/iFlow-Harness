@@ -1,9 +1,8 @@
 ## Responsibility
-提供 React hook，按 Host→Webview 消息类型订阅 host-message-bus 并保持处理器最新。
+Provides useHostMessage hook to subscribe one Host→Webview message type for a component lifetime.
 ## Coupled files
 webview/src/host-message-bus.ts
-shared/messages
 ## Contract
-导出 useHostMessage<T>(type, handler)；挂载时 subscribeHostMessage，卸载时执行 disposer。
+Exports useHostMessage<T extends HostToWebview["type"]>(type, handler): void; handler receives typed message.
 ## Invariants
-handler 存入 ref 并在每次渲染刷新；同一 type 的多个订阅者按注册顺序调用。
+Handler stored in ref; subscribes once per type; unsubscribe on unmount; subscribers run in registration order.

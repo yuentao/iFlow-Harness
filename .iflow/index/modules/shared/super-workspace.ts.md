@@ -1,11 +1,11 @@
 ## Responsibility
-解析超流体派发可用工作目录，含设置值、内置默认目录与非阻断回退。
+解析超流体派发可用工作目录；无打开文件夹时保证有内置默认目录。
 
 ## Coupled files
-无直接文件依赖；存在性、目录判定与创建通过注入的 SuperWorkspaceEnsure 完成。
+纯决策逻辑；存在性/创建通过注入的异步 `SuperWorkspaceEnsure` 完成。
 
 ## Contract
-导出 isAbsoluteWorkspacePath、planSuperWorkspaceRoot、resolveSuperWorkspaceRoot 及 SuperWorkspacePlan 等类型。
+导出 `isAbsoluteWorkspacePath`、`planSuperWorkspaceRoot`、`resolveSuperWorkspaceRoot` 及相关结果类型。
 
 ## Invariants
-无打开文件夹时用 iflow.superAgent.defaultWorkspace 或内置默认目录；非绝对路径/非目录非阻断回退；宿主绝不同步探测。
+相对路径/普通文件非阻断回退并告警；仅 mkdir/stat 失败或内置不可用时拒绝；不硬编码用户名。

@@ -1,8 +1,11 @@
 ## Responsibility
-渲染会话 token 用量 chip：上下文占用条、成本、来源与明细提示。
+会话 token 用量 chip：读取 usage 原始选择器，显示占用条、成本与来源提示。
+
 ## Coupled files
-被 webview/src/components/ComposerToolbar.tsx 引用（同批新增）。
+引用 `shared/messages`、`webview/src/format`、`webview/src/i18n`、`webview/src/store`。
+
 ## Contract
-导出 SessionUsageChip；内部 useUsage 以 primitive selector 读取 useChat 的 usage 字段。
+导出 `SessionUsageChip`；使用 `useChat` 原始选择器；`contextWindow > 0` 时计算百分比。
+
 ## Invariants
-usage 字段缺失时隐藏；contextWindow>0 才计算占用百分比；非权威估算会标注。
+无 usage 字段时隐藏；非权威数据标注来源未知；postMessage 克隆不应重渲染整块 Composer。
