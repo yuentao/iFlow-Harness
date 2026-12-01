@@ -198,6 +198,8 @@ function fullEnvelope(moduleIds: readonly string[], fence = false): string {
       "",
       `- 模块数: ${moduleIds.length}`,
       "",
+      "## 模块",
+      "",
       ...moduleIds.flatMap((id) => [
         `- ${id} — 摘要`,
         `@${INDEX_DIR}/modules/${id}.md`,
@@ -414,7 +416,13 @@ describe("init-index service: incremental generation", () => {
     expect(result.written).toContain(`${INDEX_DIR}/modules/tests/x.ts.md`);
     expect(result.written).not.toContain(`${INDEX_DIR}/modules/docs/readme.md.md`);
     expect(result.written).not.toContain(INDEX_ROOT_CARD);
-    expect(result.written).not.toContain(`${INDEX_DIR}/symbols.md`);
+    // P0: symbols.md is a repo-wide static fact. Added modules change the
+    // full-repo symbol set, so it is refreshed from static extraction (never
+    // from a single batch's model override).
+    expect(result.written).toContain(`${INDEX_DIR}/symbols.md`);
+    const symbolsAfter = second.fs.get(abs(`${INDEX_DIR}/symbols.md`)) ?? "";
+    expect(symbolsAfter).toContain("added");
+    expect(symbolsAfter).toContain("check");
     expect(result.removed).toContain(`${INDEX_DIR}/modules/docs/readme.md.md`);
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("UPDATED");
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/c.ts.md`))).toContain("NEW");
@@ -2745,5 +2753,107 @@ describe("init-index service: FRAS card validation", () => {
     expect(second.fs.writes.length).toBe(writesAfter);
     expect(second.fs.get(abs(INDEX_MANIFEST))).toBe(manifestAfter);
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toBe(cardAfter);
+  });
+});
+
+describe("init-index service: repo-wide fact invariants (P0)", () => {
+  const p0Files: Record<string, string> = {
+    "src/a.ts": "export function alpha(): void {}\n",
+    "src/b.ts": "import { alpha } from './a.js';\nexport function beta(): void { alpha(); }\n",
+    "src/c.ts": "export class Gamma {}\n",
+  };
+
+  it("keeps symbols.md/deps.md repo-wide when every batch emits them", async () => {
+    let batchNo = 0;
+    const s = scene({
+      files: p0Files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        batchNo += 1;
+        const body = JSON.parse(batchEnvelope(prompt)) as Record<string, unknown>;
+        body.symbols = `# 符号索引\n- MODEL_SYMBOLS_${batchNo} | function | fake\n`;
+        body.deps = `# 依赖边\n- MODEL_DEPS_${batchNo} | x | import | fake\n`;
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+
+    const result = await runBatched(s, { enrichBatchFiles: 1 });
+    expect(result.batches).toBe(3);
+    expect(result.degraded).toBe(false);
+
+    const symbols = s.fs.get(abs(`${INDEX_DIR}/symbols.md`)) ?? "";
+    for (const name of ["alpha", "beta", "Gamma"]) expect(symbols).toContain(name);
+    expect(symbols).not.toContain("MODEL_SYMBOLS");
+
+    const deps = s.fs.get(abs(`${INDEX_DIR}/deps.md`)) ?? "";
+    expect(deps).toContain("src/b.ts");
+    expect(deps).toContain("./a.js");
+    expect(deps).not.toContain("MODEL_DEPS");
+  });
+
+  it("drops root/symbols/deps/incomplete overrides from a partial batch", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(FILE_IDS)) as Record<string, unknown>;
+        body.root = [
+          "# 项目索引",
+          "",
+          "## 模块",
+          "",
+          "- MODEL_ROOT_PARTIAL — partial batch summary",
+          `@${INDEX_DIR}/modules/src/a.ts.md`,
+          "",
+        ].join("\n");
+        body.symbols = "# 符号索引\n- MODEL_SYMBOLS_PARTIAL | function | fake\n";
+        body.deps = "# 依赖边\n- MODEL_DEPS_PARTIAL | x | import | fake\n";
+        body.incomplete = "MODEL_INCOMPLETE_PARTIAL";
+        return { text: JSON.stringify(body), reason: "timeout" };
+      },
+    });
+
+    const result = await runFull(s);
+    expect(result.degraded).toBe(true);
+
+    const root = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(root).not.toContain("MODEL_ROOT_PARTIAL");
+    expect(root).toContain("## 模块");
+    expect(root).toContain("@.iflow/index/modules/src/a.ts.md");
+    const symbols = s.fs.get(abs(`${INDEX_DIR}/symbols.md`)) ?? "";
+    expect(symbols).not.toContain("MODEL_SYMBOLS_PARTIAL");
+    expect(symbols).toContain("run");
+    expect(symbols).toContain("Engine");
+    const deps = s.fs.get(abs(`${INDEX_DIR}/deps.md`)) ?? "";
+    expect(deps).not.toContain("MODEL_DEPS_PARTIAL");
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toContain("MODEL_INCOMPLETE_PARTIAL");
+  });
+
+  it("falls back to the static root when the model root lacks reachable pointers", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(FILE_IDS)) as Record<string, unknown>;
+        body.root = [
+          "# 项目索引",
+          "",
+          "## 模块",
+          "",
+          "- MODEL_ROOT_NO_POINTER — summary without pointers",
+          "",
+        ].join("\n");
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+
+    const result = await runFull(s);
+    expect(result.degraded).toBe(false);
+    const root = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(root).not.toContain("MODEL_ROOT_NO_POINTER");
+    expect(root).toContain("## 模块");
+    const pointers = extractPointers(root);
+    expect(pointers.length).toBeGreaterThan(0);
+    expect(checkPointerReachability(pointers, result.files).ok).toBe(true);
   });
 });

@@ -26,10 +26,12 @@ import {
   type InitIndexManifest,
   type Tokenizer,
   checkManagedPointers,
+  checkPointerReachability,
   computeIndexDrift,
   diffIndexEntries,
   emptyIndexDrift,
   estimateIndexTokens,
+  extractPointers,
   groupEntriesByTopDir,
   hasCentrality,
   hasIndexChanges,
@@ -1736,6 +1738,33 @@ interface AssembledIndex {
   removes: string[];
 }
 
+/**
+ * P0 guard for the model-written root. An enrichment batch only sees a subset
+ * of the repository, so its `root` is a partial summary, not a repo-wide index
+ * root. Adopt it only when it still looks like a real index root:
+ *   - it contains at least one `## ` section, and
+ *   - it carries at least one `@.iflow/index/(modules|groups)` pointer and
+ *     every such pointer resolves to a file that exists after this run.
+ * Otherwise fall back to the deterministic static root, which always covers
+ * the full module set. Applied in both full and incremental modes.
+ */
+function resolveIndexRoot(
+  llmRoot: string | null | undefined,
+  staticRoot: string,
+  availableFiles: ReadonlySet<string>,
+): string {
+  if (llmRoot) {
+    const hasSection = /^##[ \t]+\S/m.test(llmRoot);
+    const scopedPointers = extractPointers(llmRoot).filter(
+      (pointer) =>
+        pointer.startsWith(`${INDEX_DIR}/modules/`) || pointer.startsWith(`${INDEX_DIR}/groups/`),
+    );
+    const check = checkPointerReachability(scopedPointers, [...availableFiles]);
+    if (hasSection && scopedPointers.length > 0 && check.ok) return llmRoot;
+  }
+  return staticRoot;
+}
+
 function assembleIndex(args: {
   mode: IndexMode;
   modules: readonly ModuleView[];
@@ -1764,14 +1793,29 @@ function assembleIndex(args: {
   const staticRoot = args.rootRender.root;
   const staticSymbols = renderStaticSymbols(args.symbols);
   const staticDeps = renderStaticDeps(args.edges);
+  // Every managed index path that exists (or is written) after this run, used
+  // by the root guard. In incremental mode unchanged cards stay on disk, so we
+  // enumerate all modules rather than only the upserts.
+  const availableFiles = new Set<string>([
+    INDEX_ROOT_CARD,
+    `${INDEX_DIR}/symbols.md`,
+    `${INDEX_DIR}/deps.md`,
+    ...args.rootRender.groupFiles.keys(),
+    ...modules.map((module) => cardIndexPath(module.id)),
+  ]);
 
   if (mode === "full") {
-    files.set(INDEX_ROOT_CARD, useLlm && envelope ? envelope.root ?? staticRoot : staticRoot);
     files.set(
-      `${INDEX_DIR}/symbols.md`,
-      useLlm && envelope ? envelope.symbols ?? staticSymbols : staticSymbols,
+      INDEX_ROOT_CARD,
+      useLlm && envelope
+        ? resolveIndexRoot(envelope.root, staticRoot, availableFiles)
+        : staticRoot,
     );
-    files.set(`${INDEX_DIR}/deps.md`, useLlm && envelope ? envelope.deps ?? staticDeps : staticDeps);
+    // P0 invariant: symbols.md/deps.md are repo-wide static facts extracted
+    // from the full module/edge sets. A single batch's model output must never
+    // overwrite them — the model only owns module cards and the root summary.
+    files.set(`${INDEX_DIR}/symbols.md`, staticSymbols);
+    files.set(`${INDEX_DIR}/deps.md`, staticDeps);
     for (const module of modules) {
       const rel = cardIndexPath(module.id);
       const llmCard = useLlm ? envelope?.cards.get(rel) : undefined;
@@ -1790,14 +1834,16 @@ function assembleIndex(args: {
     files.set(rel, envelope?.cards.get(rel) ?? renderStaticCard(module));
   }
   for (const rel of [...(envelope?.removePaths ?? []), ...(args.staleCards ?? [])]) removes.push(rel);
-  if (useLlm && envelope) {
-    if (envelope.overrides.has("root")) files.set(INDEX_ROOT_CARD, envelope.root ?? "");
-    if (envelope.overrides.has("symbols")) files.set(`${INDEX_DIR}/symbols.md`, envelope.symbols ?? "");
-    if (envelope.overrides.has("deps")) files.set(`${INDEX_DIR}/deps.md`, envelope.deps ?? "");
-    if (envelope.overrides.has("incomplete")) {
-      if (envelope.incomplete) files.set(`${INDEX_DIR}/incomplete.md`, envelope.incomplete);
-      else removes.push(`${INDEX_DIR}/incomplete.md`);
-    }
+  if (useLlm && envelope && envelope.overrides.has("root")) {
+    files.set(INDEX_ROOT_CARD, resolveIndexRoot(envelope.root, staticRoot, availableFiles));
+  }
+  // Same repo-wide invariant as full mode: these two files are always static
+  // extracts over the whole workspace, never a batch's model override.
+  files.set(`${INDEX_DIR}/symbols.md`, staticSymbols);
+  files.set(`${INDEX_DIR}/deps.md`, staticDeps);
+  if (useLlm && envelope && envelope.overrides.has("incomplete")) {
+    if (envelope.incomplete) files.set(`${INDEX_DIR}/incomplete.md`, envelope.incomplete);
+    else removes.push(`${INDEX_DIR}/incomplete.md`);
   }
   if (degraded && !files.has(`${INDEX_DIR}/incomplete.md`)) {
     if (!removes.includes(`${INDEX_DIR}/incomplete.md`)) {
@@ -2263,6 +2309,18 @@ export async function runIndexGeneration(input: {
               } else {
                 batchOutputTokens += charge;
                 const partial = result.reason !== "complete";
+                if (partial) {
+                  // P0: a partial/timeout reply is a truncated view of ONE
+                  // batch. Its global keys must never overwrite repo-wide
+                  // facts — keep only the file cards (merged by path later).
+                  for (const key of ["root", "symbols", "deps", "incomplete"] as const) {
+                    parsed.envelope.overrides.delete(key);
+                  }
+                  parsed.envelope.root = null;
+                  parsed.envelope.symbols = null;
+                  parsed.envelope.deps = null;
+                  parsed.envelope.incomplete = null;
+                }
                 outcome = {
                   kind: "accepted",
                   envelope: parsed.envelope,
@@ -2571,11 +2629,15 @@ export async function runIndexGeneration(input: {
         const env = acc.envelope;
         for (const [rel, content] of env.cards) merged.cards.set(rel, content);
         merged.removePaths.push(...env.removePaths);
-        for (const key of ["root", "symbols", "deps"] as const) {
-          if (env.overrides.has(key)) {
-            merged[key] = env[key] ?? "";
-            merged.overrides.add(key);
-          }
+        // P0: symbols/deps are repo-wide static facts and are never adopted
+        // from a batch — `assembleIndex` regenerates them over the full
+        // module/edge sets. The old `merged[key] = env[key] ?? ""` was a
+        // last-writer-wins overwrite that could silently replace the whole
+        // repo value with one batch's partial text (or an empty string).
+        // The model contributes module cards and (guarded) root summary only.
+        if (env.overrides.has("root") && env.root && !merged.overrides.has("root")) {
+          merged.root = env.root;
+          merged.overrides.add("root");
         }
         if (env.overrides.has("incomplete")) {
           merged.incomplete = env.incomplete;
