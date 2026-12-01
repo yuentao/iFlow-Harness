@@ -3129,3 +3129,204 @@ describe("init-index service: P1 diagnostics and card consistency", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Regression: a structurally valid but partial model root must not replace the
+// repo-wide static root (the 3-card root seen in the wild left every group
+// unreachable). Both full and incremental paths share the guard.
+// ---------------------------------------------------------------------------
+describe("init-index service: root coverage guard", () => {
+  /** 40 long-named files across 4 top-level dirs: the flat root blows the
+   * 1K budget, the grouped static root fits, every batch stays small. */
+  function guardFiles(count: number): Record<string, string> {
+    const dirs = ["src/core", "src/ui", "docs/guides", "tests/unit", "scripts/tools"];
+    const files: Record<string, string> = {};
+    for (let i = 0; i < count; i++) {
+      const dir = dirs[i % dirs.length]!;
+      files[`${dir}/module_${String(i).padStart(3, "0")}_with_a_long_descriptive_name.ts`] =
+        `export function f${i}(): number { return ${i}; }\n`;
+    }
+    return files;
+  }
+
+  const files = guardFiles(40);
+  const groupDirs = ["docs", "scripts", "src", "tests"] as const;
+  const groupPointers = groupDirs.map((dir) => `@${INDEX_DIR}/groups/${makeModuleId(dir)}.md`);
+  const rootBudget = 1_000;
+
+  /** The real defect shape: `## 模块` + 3 reachable top-level-style cards,
+   * but zero group pointers and only 3/40 cards covered. */
+  const partialRoot = [
+    "# 项目索引",
+    "",
+    "- 模块数: 3",
+    "- 来源: model-partial",
+    "",
+    "## 模块",
+    "",
+    ...Object.keys(files)
+      .slice(0, 3)
+      .flatMap((rel) => [
+        `- ${rel} — 摘要`,
+        `@${INDEX_DIR}/modules/${makeModuleId(rel)}.md`,
+        "",
+      ]),
+    `@${INDEX_DIR}/symbols.md`,
+    `@${INDEX_DIR}/deps.md`,
+    "",
+  ].join("\n");
+
+  /** A complete repo-wide root expressed through every group file. */
+  const fullGroupRoot = [
+    "# 项目索引",
+    "",
+    "- 模块数: 40",
+    "- 来源: model-full-groups",
+    "",
+    "## 分组",
+    "",
+    ...groupPointers,
+    "",
+    `@${INDEX_DIR}/symbols.md`,
+    `@${INDEX_DIR}/deps.md`,
+    "",
+  ].join("\n");
+
+  function withRoot(prompt: string, root: string): string {
+    const body = JSON.parse(batchEnvelope(prompt)) as Record<string, unknown>;
+    body.root = root;
+    return JSON.stringify(body);
+  }
+
+  /** Follow every pointer from the final root, expanding group files, and
+   * require every generated module card to be reachable. */
+  function expectAllCardsReachable(
+    result: Awaited<ReturnType<typeof runIndexGeneration>>,
+    fs: FakeIndexFs,
+  ): void {
+    const rootText = fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    // Incremental runs do not re-emit unchanged cards/groups, so reachability
+    // must be judged against final on-disk state, not this run's write list.
+    expect(result.files.length).toBeGreaterThan(0);
+    const seen = new Set<string>();
+    const cards = new Set<string>();
+    const visit = (text: string): void => {
+      for (const pointer of extractPointers(text)) {
+        if (seen.has(pointer)) continue;
+        seen.add(pointer);
+        expect(fs.get(abs(pointer))).not.toBeNull();
+        if (pointer.startsWith(`${INDEX_DIR}/groups/`)) visit(fs.get(abs(pointer)) ?? "");
+        else if (pointer.startsWith(`${INDEX_DIR}/modules/`)) cards.add(pointer);
+      }
+    };
+    visit(rootText);
+    for (const rel of Object.keys(files)) {
+      expect(cards.has(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)).toBe(true);
+    }
+    expect(cards.size).toBe(Object.keys(files).length);
+  }
+
+  it("rejects a partial model root in full mode and falls back to the static grouped root", async () => {
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: withRoot(prompt, partialRoot), reason: "complete" }),
+    });
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: rootBudget },
+      deps: s.deps,
+    });
+
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    // Deterministic grouped root adopted: model marker gone, all groups present.
+    expect(rootText).not.toContain("model-partial");
+    expect(rootText).toContain("## 分组");
+    expect(rootText).toContain(`- 模块数: ${Object.keys(files).length}`);
+    for (const pointer of groupPointers) expect(rootText).toContain(pointer);
+    expectAllCardsReachable(result, s.fs);
+  });
+
+  it("adopts a model root that references every group", async () => {
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: withRoot(prompt, fullGroupRoot), reason: "complete" }),
+    });
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: rootBudget },
+      deps: s.deps,
+    });
+
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toContain("model-full-groups");
+    // Not replaced by the budget fallback — the model root is genuinely adopted.
+    expect(result.rootTokens).toBeLessThanOrEqual(rootBudget);
+    expectAllCardsReachable(result, s.fs);
+  });
+
+  it("enforces the same guard in incremental mode", async () => {
+    const first = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+    });
+    await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: first.memoryFiles, indexOutputBudget: rootBudget },
+      deps: first.deps,
+    });
+    const staticRootText = first.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(staticRootText).toContain("## 分组");
+
+    const changedRel = Object.keys(files)[0]!;
+    const changed: Record<string, string> = { ...files, [changedRel]: "export function f0(): number { return 99; }\n" };
+    const second = scene({
+      files: changed,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({
+        text: JSON.stringify({
+          upsertCards: [
+            {
+              path: `modules/${makeModuleId(changedRel)}.md`,
+              content: frasCard(makeModuleId(changedRel), "UPDATED"),
+            },
+          ],
+          removePaths: [],
+          root: partialRoot,
+        }),
+        reason: "complete",
+      }),
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    for (const [rel, content] of Object.entries(changed)) second.fs.set(abs(rel), content);
+    second.fs.list = Object.entries(changed).map(([rel, content]) => ({
+      path: abs(rel),
+      rel,
+      size: content.length,
+      mtimeMs: 2,
+    }));
+
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: second.memoryFiles, indexOutputBudget: rootBudget },
+      deps: second.deps,
+    });
+
+    // The partial model root never landed: root bytes are the grouped static
+    // root from the first run, with every group still reachable.
+    const rootText = second.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toBe(staticRootText);
+    expect(rootText).toContain("## 分组");
+    expect(rootText).not.toContain("model-partial");
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(changedRel)}.md`))).toContain(
+      "UPDATED",
+    );
+    expectAllCardsReachable(result, second.fs);
+  });
+});
