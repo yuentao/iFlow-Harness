@@ -1856,12 +1856,57 @@ interface AssembledIndex {
 }
 
 /**
+ * Minimum share of this run's module cards a model-written root must make
+ * reachable before it may replace the deterministic static root. An enrichment
+ * batch only sees a bounded slice of the repository, so a partial batch root
+ * cannot clear this bar on a larger repo, while a genuine repo-wide root (all
+ * cards, or all group files) always can.
+ */
+const ROOT_COVERAGE_MIN_RATIO = 0.8;
+
+/** True when the root keeps the whole module set reachable: either it points
+ * at every group file of this run (root -> group -> card stays intact), or it
+ * reaches enough module cards directly / through the group files it points at.
+ * Used only as an adoption guard; it never rewrites the model's bytes. */
+function rootCoversModules(
+  pointers: readonly string[],
+  availableFiles: ReadonlySet<string>,
+  groupFiles: ReadonlyMap<string, string>,
+): boolean {
+  const cardPrefix = `${INDEX_DIR}/modules/`;
+  const groupPrefix = `${INDEX_DIR}/groups/`;
+  const expectedCards = new Set([...availableFiles].filter((p) => p.startsWith(cardPrefix)));
+  if (expectedCards.size === 0) return true;
+
+  const pointed = new Set(pointers);
+  const expectedGroups = [...availableFiles].filter((p) => p.startsWith(groupPrefix));
+  if (expectedGroups.length > 0 && expectedGroups.every((group) => pointed.has(group))) {
+    return true;
+  }
+
+  const covered = new Set<string>();
+  for (const pointer of pointers) {
+    if (expectedCards.has(pointer)) {
+      covered.add(pointer);
+      continue;
+    }
+    const body = groupFiles.get(pointer);
+    if (!body) continue;
+    for (const inner of extractPointers(body)) {
+      if (expectedCards.has(inner)) covered.add(inner);
+    }
+  }
+  return covered.size / expectedCards.size >= ROOT_COVERAGE_MIN_RATIO;
+}
+
+/**
  * P0 guard for the model-written root. An enrichment batch only sees a subset
  * of the repository, so its `root` is a partial summary, not a repo-wide index
  * root. Adopt it only when it still looks like a real index root:
- *   - it contains at least one `## ` section, and
+ *   - it contains at least one `## ` section,
  *   - it carries at least one `@.iflow/index/(modules|groups)` pointer and
- *     every such pointer resolves to a file that exists after this run.
+ *     every such pointer resolves to a file that exists after this run, and
+ *   - it covers the whole module set (every group file, or enough module cards).
  * Otherwise fall back to the deterministic static root, which always covers
  * the full module set. Applied in both full and incremental modes.
  */
@@ -1869,6 +1914,7 @@ function resolveIndexRoot(
   llmRoot: string | null | undefined,
   staticRoot: string,
   availableFiles: ReadonlySet<string>,
+  groupFiles: ReadonlyMap<string, string>,
 ): string {
   if (llmRoot) {
     const hasSection = /^##[ \t]+\S/m.test(llmRoot);
@@ -1877,7 +1923,14 @@ function resolveIndexRoot(
         pointer.startsWith(`${INDEX_DIR}/modules/`) || pointer.startsWith(`${INDEX_DIR}/groups/`),
     );
     const check = checkPointerReachability(scopedPointers, [...availableFiles]);
-    if (hasSection && scopedPointers.length > 0 && check.ok) return llmRoot;
+    if (
+      hasSection &&
+      scopedPointers.length > 0 &&
+      check.ok &&
+      rootCoversModules(scopedPointers, availableFiles, groupFiles)
+    ) {
+      return llmRoot;
+    }
   }
   return staticRoot;
 }
@@ -1925,7 +1978,7 @@ function assembleIndex(args: {
     files.set(
       INDEX_ROOT_CARD,
       useLlm && envelope
-        ? resolveIndexRoot(envelope.root, staticRoot, availableFiles)
+        ? resolveIndexRoot(envelope.root, staticRoot, availableFiles, args.rootRender.groupFiles)
         : staticRoot,
     );
     // P0 invariant: symbols.md/deps.md are repo-wide static facts extracted
@@ -1952,7 +2005,10 @@ function assembleIndex(args: {
   }
   for (const rel of [...(envelope?.removePaths ?? []), ...(args.staleCards ?? [])]) removes.push(rel);
   if (useLlm && envelope && envelope.overrides.has("root")) {
-    files.set(INDEX_ROOT_CARD, resolveIndexRoot(envelope.root, staticRoot, availableFiles));
+    files.set(
+      INDEX_ROOT_CARD,
+      resolveIndexRoot(envelope.root, staticRoot, availableFiles, args.rootRender.groupFiles),
+    );
   }
   // Same repo-wide invariant as full mode: these two files are always static
   // extracts over the whole workspace, never a batch's model override.
@@ -2546,11 +2602,16 @@ export async function runIndexGeneration(input: {
                   degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
                 }
                 if (parsed.envelope.overrides.has("root")) {
+                  // Reachability only: a root may point at any card/group that
+                  // will exist after this run, not just this batch's cards.
+                  // Coverage (no partial root) is enforced later by
+                  // `resolveIndexRoot` when the root is assembled.
                   const expected = new Set([
                     INDEX_ROOT_CARD,
                     `${INDEX_DIR}/symbols.md`,
                     `${INDEX_DIR}/deps.md`,
-                    ...batch.files.map((rel) => cardIndexPath(makeModuleId(rel))),
+                    ...rootRender.groupFiles.keys(),
+                    ...modules.map((module) => cardIndexPath(module.id)),
                   ]);
                   const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
                   if (!check.ok) degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
