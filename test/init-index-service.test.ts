@@ -1466,6 +1466,107 @@ describe("init-index service: static extraction", () => {
     };
     expect(extractDependencies(doc)).toEqual([]);
   });
+
+  it("extracts await import(\"./foo.js\") as a dependency edge", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: ["const mod = await import(\"./foo.js\");"].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([
+      { source: "src/a.ts", target: "./foo.js", evidence: "src/a.ts:1" },
+    ]);
+  });
+
+  it("extracts import(\"../shared/x.js\") including type positions and .then() chains", () => {
+    const doc = {
+      rel: "src/panel/host.ts",
+      text: [
+        "const lazy: Promise<typeof import(\"../shared/x.js\")> = import(\"../shared/x.js\").then((m) => m);",
+        "type Cfg = import(\"node:fs\").Stats;",
+        "const tpl = import(`react`);",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target).sort()).toEqual(
+      ["../shared/x.js", "node:fs", "react"].sort(),
+    );
+  });
+
+  it("rejects dynamic import targets that are not valid module specifiers", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        "const a = import(\"Model ids in the current API profile\");",
+        "const b = import('等待选择…');",
+        "const c = import(\"Ask iFlow\");",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([]);
+  });
+
+  it("keeps both static and dynamic import edges in the same file", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import { helper } from "./helper.js";',
+        'const lazy = await import("./lazy.js");',
+        "export const value = helper;",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual(["./helper.js", "./lazy.js"]);
+  });
+
+  it("dedups a static and a dynamic import of the same target", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import { helper } from "./helper.js";',
+        'const lazy = await import("./helper.js");',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual(["./helper.js"]);
+  });
+
+  it("captures multi-line dynamic import specifiers with the starting line as evidence", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        "// line 1",
+        "const mod = await import(",
+        '  "./multi.js"',
+        ");",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([
+      { source: "src/a.ts", target: "./multi.js", evidence: "src/a.ts:2" },
+    ]);
+  });
+
+  it("only trusts dynamic imports inside markdown fenced code blocks", () => {
+    const doc = {
+      rel: "docs/example.md",
+      text: [
+        'prose: load it with import("./prose.js") lazily',
+        "```ts",
+        'const m = await import("./fenced.js");',
+        "```",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual(["./fenced.js"]);
+  });
+
+  it("includes dynamic import lines in the enrichment outline", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import { a } from "./a.js";',
+        'const lazy = await import("./lazy.js");',
+        "export function run(): void {}",
+      ].join("\n"),
+    };
+    const outline = buildEnrichmentOutline(doc);
+    expect(outline).toContain('await import("./lazy.js")');
+    expect(outline).toContain("- import ./lazy.js (src/a.ts:2)");
+  });
 });
 
 // ---------------------------------------------------------------------------
