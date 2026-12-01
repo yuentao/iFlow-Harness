@@ -753,17 +753,21 @@ export interface PointerCheck {
 }
 
 /** Every pointer in the managed block must exist in the given file set.
- * Paths are normalized on both sides; duplicates collapse; output is sorted. */
+ * Paths are normalized on both sides; duplicates collapse; output is sorted.
+ * Comparison is case-insensitive: module ids are lowercased by `makeModuleId`
+ * but a model may emit a pointer with the original CamelCase source path, and
+ * the Windows filesystem itself is case-insensitive. Only the comparison key
+ * is folded — output keeps the pointer's original spelling. */
 export function checkPointerReachability(
   pointers: readonly string[],
   files: readonly string[],
 ): PointerCheck {
-  const available = new Set(files.map(normalizeRepoPath));
+  const available = new Set(files.map((file) => normalizeRepoPath(file).toLowerCase()));
   const reachable: string[] = [];
   const missing: string[] = [];
   for (const raw of pointers) {
     const pointer = normalizeRepoPath(raw);
-    if (available.has(pointer)) reachable.push(pointer);
+    if (available.has(pointer.toLowerCase())) reachable.push(pointer);
     else missing.push(pointer);
   }
   return {

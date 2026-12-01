@@ -1940,25 +1940,34 @@ function rootCoversModules(
 ): boolean {
   const cardPrefix = `${INDEX_DIR}/modules/`;
   const groupPrefix = `${INDEX_DIR}/groups/`;
-  const expectedCards = new Set([...availableFiles].filter((p) => p.startsWith(cardPrefix)));
+  // Compare on folded keys: card/group files are emitted with lowercase ids
+  // (`makeModuleId`), while a model root may keep the original CamelCase path.
+  const expectedCards = new Set(
+    [...availableFiles].filter((p) => p.startsWith(cardPrefix)).map((p) => p.toLowerCase()),
+  );
   if (expectedCards.size === 0) return true;
 
-  const pointed = new Set(pointers);
+  const pointed = new Set(pointers.map((p) => p.toLowerCase()));
   const expectedGroups = [...availableFiles].filter((p) => p.startsWith(groupPrefix));
-  if (expectedGroups.length > 0 && expectedGroups.every((group) => pointed.has(group))) {
+  if (expectedGroups.length > 0 && expectedGroups.every((group) => pointed.has(group.toLowerCase()))) {
     return true;
   }
 
+  const groupBodies = new Map(
+    [...groupFiles].map(([rel, body]) => [rel.toLowerCase(), body] as const),
+  );
   const covered = new Set<string>();
   for (const pointer of pointers) {
-    if (expectedCards.has(pointer)) {
-      covered.add(pointer);
+    const key = pointer.toLowerCase();
+    if (expectedCards.has(key)) {
+      covered.add(key);
       continue;
     }
-    const body = groupFiles.get(pointer);
+    const body = groupBodies.get(key);
     if (!body) continue;
     for (const inner of extractPointers(body)) {
-      if (expectedCards.has(inner)) covered.add(inner);
+      const innerKey = inner.toLowerCase();
+      if (expectedCards.has(innerKey)) covered.add(innerKey);
     }
   }
   return covered.size / expectedCards.size >= ROOT_COVERAGE_MIN_RATIO;
