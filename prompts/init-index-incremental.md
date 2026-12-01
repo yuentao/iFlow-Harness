@@ -16,6 +16,48 @@ The host writes `manifest.json` from runtime data (fixed schema fields ONLY: `ve
 - A stable module id is the repo-relative path of the ONE source file the card covers, lower-cased with uniform separators and ambiguous suffixes removed; the path IS the id. A symbol id is module id + symbol name + kind. Line numbers never take part in ids. Copy ids/paths verbatim from the previous manifest; never rename an id for an unchanged module.
 - Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `src/mod16.ts` → `modules/src/mod16.ts.md`, never `modules/src/mod16.md`).
 
+## Root index structure (mandatory when `root` is emitted)
+When the module set changes and you emit `root`, its value is the complete body of `root.md`; it is machine-parsed. It MUST begin with the exact line `# 项目索引` and MUST contain a second-level heading: `## 模块` for a flat root or `## 分组` for a grouped root (`## 中心性枢纽` allowed only as an extra heading when hubs are present). No other level-two headings; never emit a bare flat list with no `##` section.
+
+Every pointer MUST be an `@`-prefixed workspace-relative path inside `.iflow/index/`:
+- module card: `@.iflow/index/modules/<id>.md`
+- group file: `@.iflow/index/groups/<dir>.md`
+- detail files: `@.iflow/index/symbols.md`, `@.iflow/index/deps.md`
+
+A bare source path (`src/a.ts`, `shared/util.ts`, `webview/src/x.ts`) is a label, not a pointer — put it in the bullet text and the managed index file on its own `@` line. Never use a bare source path, an absolute path or a `..` traversal as a pointer.
+
+Correct example:
+
+```markdown
+# 项目索引
+
+- 模块数: 3
+
+## 分组
+
+- src — 2 个模块
+@.iflow/index/groups/src.md
+
+- shared — 1 个模块
+@.iflow/index/groups/shared.md
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md
+```
+
+Counter-example (FORBIDDEN — no `##` section, bare paths as pointers):
+
+```markdown
+# 项目索引
+- src/a.ts
+- shared/util.ts
+```
+
+## `symbols` and `deps`: merge, never replace with a batch subset (mandatory)
+This run reports only changed files, but `symbols` and `deps` are WHOLE-FILE bodies: whenever you include either key, its value MUST be the full merged content, not just the symbols/edges from the current batch. Start from the entries already recorded in the previous index (the modules in `{{manifest}}` plus any existing `symbols.md` / `deps.md` content present in the inputs), preserve every unchanged entry, then apply only the additions, updates and removals implied by `{{changes}}`. Dropping unchanged entries or emitting only the batch's symbols/edges destroys repository-wide coverage and is forbidden; if you cannot reproduce an unchanged entry, omit the key entirely so the host keeps the previous bytes.
+
+`symbols` MUST span the entire repository, not just the changed top-level directory. `deps` MUST retain cross-top-level-directory edges from the previous index (for example `src/...` → `shared/...`, `webview/...` → `shared/...`) and add any new ones revealed by the change set; never reduce `deps` to within-directory edges only. De-duplicate and stable-sort both.
+
 ## What you emit
 Exactly one JSON object and NOTHING else. Output the raw JSON object directly — do **not** wrap it in a Markdown code fence (no ```), do not prefix it with commentary, reasoning, a greeting or a summary, and do not append any explanation, note or text after the closing `}`. The very first character of your reply MUST be `{` and the very last MUST be `}`.
 
@@ -34,7 +76,7 @@ JSON syntax MUST be strict and valid: use double quotes for every key and string
 
 Rules:
 - Each `upsertCards[]` item covers exactly one source file; its `path` is `modules/<id>.md` where `<id>` comes from that file's repo-relative path, and each entry in `removePaths` is the card path of one deleted FILE. Do not emit directory-level or aggregate cards.
-- `root.md` holds pointers only (at most two sentences per module summary). A module card uses the four FRAS headings with at most 120 characters of prose per section. Symbols have one entry per line, deps one edge per line, both stable-sorted.
+- `root.md` holds pointers only (at most two sentences per module summary) and MUST follow the mandatory structure and pointer format above (`# 项目索引`, `## 模块` or `## 分组`, `@.iflow/index/` pointers only, never bare source paths). A module card uses the four FRAS headings with at most 120 characters of prose per section. Symbols have one entry per line, deps one edge per line, both stable-sorted; `symbols`/`deps` must merge prior entries and keep cross-top-level-directory edges.
 - One fact per short sentence. No pronouns, no long causal chains, no rhetoric.
 - Write prose in the language of the repository's key documentation in the inputs; keep all identifiers, paths, commands and symbol names verbatim.
 - If an added/modified module cannot be fully summarised from the excerpts, emit its card with the facts you do have and mark it in `incomplete` — never fabricate missing facts.

@@ -6,7 +6,7 @@ Use ONLY the file tree and file excerpts provided. Never invent files, modules, 
 The host assembles and atomically writes the files below. You emit ONE JSON object (no markdown fence, no prose) containing only the content described under "What you emit". Do NOT emit `manifest.json` — the host fills it from runtime data.
 
 - `.iflow/index/manifest.json` — host-written. Fixed schema fields ONLY, no extras: `version` (schema version, for reader-side migration), `generatedAt`, `model`, `inputFingerprint` (hash of the input set), `modules` (array of `{ "id", "path", "hash" }` — stable id, repo-relative path, content hash), and `stats` (tokens, call count, cache-hit rate, degradation flags). Never invent a version number or a field.
-- `.iflow/index/root.md` — root index: project purpose, tech stack, pointers to build/test commands, and one short summary plus pointer per top-level module. Each summary at most two sentences. Holds pointers only; never copy a module card's body here.
+- `.iflow/index/root.md` — root index: project purpose, tech stack, and one short summary plus a managed `@.iflow/index/` pointer per top-level module. It MUST follow the mandatory structure and pointer format in "Root index structure" below (`# 项目索引`, `## 模块` or `## 分组`, no bare source paths). Each summary at most two sentences. Holds pointers only; never copy a module card's body here.
 - `.iflow/index/modules/<id>.md` — one module card per module. Its body MUST contain exactly these four second-level headings, in this order: `## Responsibility`, `## Coupled files`, `## Contract`, `## Invariants`. At most 120 characters of prose per section. No other `##` headings; a missing heading invalidates the card.
 - `.iflow/index/symbols.md` — symbol index: one line per symbol containing name, kind, signature summary (truncated to a fixed length) and definition location.
 - `.iflow/index/deps.md` — dependency edges: one line per edge containing source, target, kind and evidence location. De-duplicate and stable-sort.
@@ -24,6 +24,46 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 
 ## Layering
 `root.md` holds only pointers to module cards. Module cards hold pointers to symbols and deps. Detail files carry the facts. Top-level summaries are aggregated from the lower layer — never re-read source to invent a summary that the layer below does not support. Each fact lives in one place; everything else points to it.
+
+## Root index structure (mandatory)
+The `root` value is the complete body of `root.md`; it is machine-parsed, so its layout is fixed. It MUST begin with the exact line `# 项目索引`. It MUST contain a second-level heading: `## 模块` for a flat root, or `## 分组` for a grouped root (`## 中心性枢纽` is allowed only as an additional heading when hubs are present). No other level-two headings. A flat list of file paths with no such heading is invalid — never emit that.
+
+Every pointer in `root` MUST be an `@`-prefixed workspace-relative path that lands inside `.iflow/index/`:
+- module card: `@.iflow/index/modules/<id>.md`
+- group file: `@.iflow/index/groups/<dir>.md`
+- detail files: `@.iflow/index/symbols.md`, `@.iflow/index/deps.md`
+
+A bare source path (`src/a.ts`, `shared/util.ts`, `webview/src/x.ts`) is a LABEL, not a pointer. Put it in the bullet text; put the managed index file on its own `@` line. Never use a bare source path, an absolute path, or a `..` traversal as a pointer.
+
+Correct example (structured, every pointer is a managed index file):
+
+```markdown
+# 项目索引
+
+- 模块数: 2
+
+## 模块
+
+- src/a.ts — 3 symbols
+@.iflow/index/modules/src/a.ts.md
+
+- shared/util.ts — 1 symbols
+@.iflow/index/modules/shared/util.ts.md
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md
+```
+
+Counter-example (FORBIDDEN — no `##` section, bare source paths used as pointers):
+
+```markdown
+# 项目索引
+- src/a.ts
+- shared/util.ts
+```
+
+## Full-repository coverage for `symbols` and `deps` (mandatory)
+This is a full build: there is no batch. `symbols` MUST contain one line for every symbol found anywhere in the entire file tree / controlled file list from the inputs, spanning all top-level directories (for example `src/`, `shared/`, `webview/`, `test/`, `scripts/`), not only the files in one excerpt block. `deps` MUST contain every dependency edge in the whole repository, including edges whose source and target are in DIFFERENT top-level directories (for example `src/...` → `shared/...`, `webview/...` → `shared/...`, `test/...` → `src/...`). Do not limit `deps` to within-directory edges and do not emit only the symbols/edges visible in the current set of excerpts: any import line or dependency edge present in the outlines must be represented. De-duplicate and stable-sort both files as required below.
 
 ## What you emit
 Exactly one JSON object and NOTHING else. Output the raw JSON object directly — do **not** wrap it in a Markdown code fence (no ```), do not prefix it with commentary, reasoning, a greeting or a summary, and do not append any explanation, note or text after the closing `}`. The very first character of your reply MUST be `{` and the very last MUST be `}`.
