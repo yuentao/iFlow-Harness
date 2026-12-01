@@ -260,8 +260,8 @@ describe("init-index token budget", () => {
     expect(checkTokenBudget("scanRead", "hello").limit).toBe(20_000);
     // Design §7: four semantic budgets, no "sum of all cards" budget.
     expect(INDEX_TOKEN_BUDGETS.llmWrite).toBe(8_000);
-    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeGreaterThanOrEqual(800);
-    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeLessThanOrEqual(1_200);
+    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeGreaterThanOrEqual(2_000);
+    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeLessThanOrEqual(4_000);
     expect(limit).toBeGreaterThanOrEqual(8_000);
     expect(limit).toBeLessThanOrEqual(12_000);
     expect(INDEX_TOKEN_BUDGETS.enrichmentTotal).toBe(12_000);
@@ -273,6 +273,10 @@ describe("init-index token budget", () => {
     expect(evaluateRootIndexBudget(sampleManifest()).kind).toBe("rootIndex");
     expect(evaluateRootIndexBudget(sampleManifest()).withinBudget).toBe(true);
     expect(evaluateCardOutputBudget("# 卡片\n正文", () => 5).estimate).toBe(5);
+    // A ~1200-token card used to fall back at the old 1K cap; it now fits.
+    const larger = evaluateCardOutputBudget("a".repeat(4_800));
+    expect(larger.estimate).toBe(1_200);
+    expect(larger.withinBudget).toBe(true);
   });
 });
 

@@ -72,8 +72,12 @@ export const INDEX_TOKEN_BUDGETS = {
   llmWrite: 8_000,
   /** Root index injected into model context (design §7: suggested 8K–12K). */
   rootIndex: 10_000,
-  /** A single module card (design §7: suggested 800–1200 token). */
-  cardOutput: 1_000,
+  /** A single module card. Raised from 1K to 3K after observing hub-file FRAS
+   * cards at 1034–2302 tokens being discarded to static skeletons (losing all
+   * semantic summaries). PER-CARD ceiling, not a global budget: the batch
+   * partitioner independently caps each batch at `llmWrite` (8K). Kept well
+   * below 8K so a single card cannot dominate injected context. */
+  cardOutput: 3_000,
   /** Legacy diagnostic value for the OPTIONAL global cap. Applied ONLY when
    * a caller passes a finite `enrichmentTokenBudget`; never used as a default
    * because no fixed ceiling can fit an arbitrarily large repository. */

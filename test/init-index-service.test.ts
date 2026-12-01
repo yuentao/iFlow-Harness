@@ -1916,7 +1916,8 @@ describe("init-index service: arbitrary-size batching", () => {
               upsertCards: Array<{ path: string; content: string }>;
             };
             const target = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
-            if (target) target.content = `# 模块 src/a.ts\n\n${"x".repeat(6_000)}\n`;
+            // 20K 'x' ≈ 5000 heuristic tokens — still over the raised 3K cap.
+            if (target) target.content = `# 模块 src/a.ts\n\n${"x".repeat(20_000)}\n`;
             return { text: JSON.stringify(body), reason: "complete" };
           },
         });
@@ -1935,6 +1936,27 @@ describe("init-index service: arbitrary-size batching", () => {
         // Other cards keep their LLM content — the failure did not spread.
         expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
         expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+      });
+    
+      it("card above the old 1K cap but within the raised cap keeps its LLM summary", async () => {
+        const s = scene({
+          files: SOURCE_FILES,
+          memory: { "AGENTS.md": "# 记忆\n" },
+          complete: async () => {
+            const body = JSON.parse(fullEnvelope(FILE_IDS)) as {
+              upsertCards: Array<{ path: string; content: string }>;
+            };
+            const target = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
+            // 4.8K 'x' ≈ 1200 heuristic tokens: over the old 1000 cap, under the new 3000 cap.
+            if (target) target.content = frasCard("src/a.ts", "x".repeat(4_800));
+            return { text: JSON.stringify(body), reason: "complete" };
+          },
+        });
+        const result = await runFull(s);
+    
+        expect(result.degraded).toBe(false);
+        expect(result.budgetExceeded.filter((r) => r.kind === "cardOutput")).toHaveLength(0);
+        expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("xxxxx");
       });
     
       it("root over budget degrades to reachable groups with byte-stable output", async () => {
