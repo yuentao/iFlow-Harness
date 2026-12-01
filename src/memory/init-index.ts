@@ -144,13 +144,14 @@ export const ROOT_CENTRALITY_HUB_LIMIT = 16;
 export const INDEX_RETRY_MAX_DEPTH = 3;
 
 /**
- * Wall-clock ceiling for the WHOLE enrichment phase (default 10 minutes),
- * accumulated across every batch and split retry. Once exhausted, no new
- * batch or retry is dispatched and the unfinished files keep their static
- * card. Overridable via `IndexGenerationOptions.enrichmentTimeBudgetMs`;
- * 0 disables the ceiling.
+ * Default wall-clock ceiling for the WHOLE enrichment phase. Unlimited by
+ * default: repository size is unbounded, so elapsed time must never truncate
+ * an index run. A caller can pass a finite
+ * `IndexGenerationOptions.enrichmentTimeBudgetMs` to opt back into a ceiling
+ * (tests / deliberate limits); 0 also disables it. This is independent of the
+ * per-request timeout below, which still bounds every single completion call.
  */
-export const ENRICHMENT_TIME_BUDGET_MS = 10 * 60 * 1000;
+export const ENRICHMENT_TIME_BUDGET_MS = Number.POSITIVE_INFINITY;
 
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -237,15 +238,21 @@ export interface IndexGenerationOptions {
   enrichHeadLines?: number;
   /** Requests in flight (default 6, hard ceiling 8). */
   enrichConcurrency?: number;
-  /** Global output-token budget accumulated across ALL batches. Once the
-   * accepted card text crosses this ceiling, no further batch is dispatched
-   * and the remaining files stay static + `incomplete` (no silent truncation). */
+  /**
+   * OPTIONAL global output-token ceiling accumulated across ALL batches.
+   * DEFAULT: unlimited — a finite value is honoured when a caller deliberately
+   * opts in (tests / a user-set limit), but no fixed ceiling is imposed by
+   * default because any repository can outgrow it. When a finite cap is hit,
+   * no further batch is dispatched and the remaining files stay static +
+   * `incomplete` (no silent truncation).
+   */
   enrichmentTokenBudget?: number;
-  /** Global wall-clock budget for the WHOLE enrichment phase, in milliseconds
-   * (default `ENRICHMENT_TIME_BUDGET_MS` = 10 minutes). Accumulated across all
-   * batches and split retries. Once exhausted, no new batch or retry is
-   * dispatched and the remaining files stay static + `incomplete`. 0 disables
-   * the ceiling. */
+  /**
+   * OPTIONAL global wall-clock budget for the WHOLE enrichment phase, in ms.
+   * DEFAULT: unlimited (`ENRICHMENT_TIME_BUDGET_MS` is `Infinity`); 0 also
+   * disables it. A finite value is honoured when explicitly passed. This does
+   * not change the per-request timeout applied to each completion call.
+   */
   enrichmentTimeBudgetMs?: number;
 }
 
@@ -368,7 +375,8 @@ export interface IndexGenerationResult {
   /** Effective enrichment settings used this run (after option overrides). */
   enrichBatchFiles: number;
   enrichRetryMaxDepth: number;
-  /** Effective wall-clock ceiling in ms (0 = disabled). */
+  /** Effective wall-clock ceiling in ms (`Infinity` by default = unlimited;
+   * 0 also disables it). */
   enrichmentTimeBudgetMs: number;
   /** Set when a global budget stopped enrichment early; null otherwise. */
   enrichmentStopReason: EnrichmentStopReason | null;
@@ -2172,7 +2180,12 @@ export async function runIndexGeneration(input: {
   let splitBatches = 0;
   let jsonRepairedBatches = 0;
   let batchOutputTokens = 0;
-  const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? INDEX_TOKEN_BUDGETS.enrichmentTotal);
+  // No global hard cap by default: a finite ceiling is only applied when a
+  // caller explicitly opts in. The per-batch output cap (partitioning) and the
+  // per-card cap remain in force regardless.
+  const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? Number.POSITIVE_INFINITY);
+  // `ENRICHMENT_TIME_BUDGET_MS` is `Infinity` by default, so elapsed time can
+  // never stop the run unless a finite value is explicitly supplied.
   const timeBudgetMs = Math.max(0, options.enrichmentTimeBudgetMs ?? ENRICHMENT_TIME_BUDGET_MS);
   let enrichmentStopReason: EnrichmentStopReason | null = null;
   let enrichmentDurationMs = 0;
@@ -2314,9 +2327,12 @@ export async function runIndexGeneration(input: {
         const t0 = now().getTime();
         let outcome: AttemptOutcome;
         try {
-          // Never let one in-flight request overshoot the global deadline by
-          // a full 180s; clamp both ceilings to the remaining wall-clock time.
-          const remaining = timeBudgetMs > 0
+          // With no whole-phase ceiling (the default), each request keeps its
+          // full 180s/90s timeout. Only a caller-supplied FINITE wall-clock
+          // budget is split across in-flight requests — an unlimited budget
+          // must never shrink the per-request window just because earlier
+          // batches took a long time.
+          const remaining = Number.isFinite(timeBudgetMs) && timeBudgetMs > 0
             ? Math.max(1, timeBudgetMs - (now().getTime() - enrichmentStartedAt))
             : Number.POSITIVE_INFINITY;
           const timeoutMs = Math.min(options.timeoutMs ?? INTERNAL_PROMPT_TIMEOUT_MS, remaining);
@@ -2426,6 +2442,9 @@ export async function runIndexGeneration(input: {
                 });
                 outcome = { kind: "failed", reason: why, message: why };
               } else if (batchOutputTokens + charge > budgetCeiling) {
+                // Reachable ONLY with an explicit finite `enrichmentTokenBudget`
+                // — the default ceiling is Infinity. Kept so a deliberate cap
+                // still stops cleanly and records full diagnostics.
                 budgetStopped = true;
                 enrichmentStopReason ??= "enrichmentTokenBudgetExceeded";
                 const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
@@ -2566,7 +2585,8 @@ export async function runIndexGeneration(input: {
        * the batch (the repeated failures in the wild). Retry each affected
        * card as its own 1-file completion: cards that parse and match are
        * kept, only the truly broken ones fall back to their static skeleton.
-       * Bounded by the wall clock and global token budget; no recursion.
+       * Bounded by any explicitly configured wall-clock/token budget; no
+       * recursion. Neither bound applies by default.
        */
       const retryCardsIndividually = async (
         batch: EnrichmentBatch,
@@ -2629,9 +2649,10 @@ export async function runIndexGeneration(input: {
        *  - a retry splits the batch into two deterministic halves (the files
        *    are code-point sorted) and retries EACH half once per level, capped
        *    at INDEX_RETRY_MAX_DEPTH (8 → 4 → 2 → stop; ≤ 15 attempts/batch).
-       *  - the global wall-clock budget is checked before every attempt, before
-       *    a split and before each half. Once exhausted nothing new is sent, so
-       *    one slow gateway can never amplify into dozens of slow requests.
+       *  - when explicitly configured, a finite wall-clock budget is checked
+       *    before every attempt, before a split and before each half. Once
+       *    exhausted nothing new is sent. No budget is active by default, so
+       *    retries are bounded only by `INDEX_RETRY_MAX_DEPTH`.
        *  - a half that still fails keeps its static card and is listed in
        *    `incomplete` via `retained`; no exception escapes this function.
        */
@@ -2640,7 +2661,7 @@ export async function runIndexGeneration(input: {
         index: number,
         depth: number,
       ): Promise<{ status: EnrichmentBatchProgress["status"]; message: string }> => {
-        // No new attempt (including a retry half) once the wall clock is up.
+        // Only when an explicit finite wall-clock budget has elapsed.
         if (timeExceeded()) {
           retained[index]!.push(...batch.files);
           return { status: "budget", message: stopForTime(batch.files.length) };
@@ -2738,6 +2759,8 @@ export async function runIndexGeneration(input: {
 
       const worker = async (): Promise<void> => {
         while (true) {
+          // Both guards are inert by default (Infinity ceilings): every batch
+          // is dispatched. They only fire for an explicit finite budget.
           if (budgetStopped || batchOutputTokens >= budgetCeiling) break;
           if (timeExceeded()) {
             // Stop dispatching new batches; the cleanup pass below marks every
@@ -2759,8 +2782,10 @@ export async function runIndexGeneration(input: {
       enrichmentDurationMs = now().getTime() - enrichmentStartedAt;
     }
 
-    // A batch that never got dispatched (budget exhausted before its turn)
-    // is a budget skip: its files stay static and are reported as such.
+    // A batch that never got dispatched (an explicit finite budget exhausted
+    // before its turn) is a budget skip: its files stay static and are
+    // reported as such. With the default unlimited budgets this loop never
+    // finds an un-dispatched batch, so no budget skip is ever recorded.
     for (let i = 0; i < batchesPlan.length; i++) {
       if (statuses[i] === undefined) {
         statuses[i] = "budget";

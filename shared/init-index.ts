@@ -61,7 +61,9 @@ export const CARD_SECTION_TITLES = [
  *    ONLY that file is counted as incomplete;
  *  - one batch's output over `llmWrite` → that batch is rejected/re-cut and
  *    its files stay static, without polluting other batches;
- *  - accumulated accepted cards over `enrichmentTotal` → stop dispatching.
+ *  - an OPTIONAL caller-supplied cap on accumulated accepted cards → stop
+ *    dispatching. There is no default cap: repository size is unbounded, so
+ *    a fixed ceiling would arbitrarily leave most files without a summary.
  */
 export const INDEX_TOKEN_BUDGETS = {
   /** Single-generation source read/scan budget (input side, unchanged). */
@@ -72,7 +74,9 @@ export const INDEX_TOKEN_BUDGETS = {
   rootIndex: 10_000,
   /** A single module card (design §7: suggested 800–1200 token). */
   cardOutput: 1_000,
-  /** Accumulated accepted card output across ALL batches (design §7: 12K). */
+  /** Legacy diagnostic value for the OPTIONAL global cap. Applied ONLY when
+   * a caller passes a finite `enrichmentTokenBudget`; never used as a default
+   * because no fixed ceiling can fit an arbitrarily large repository. */
   enrichmentTotal: 12_000,
   /** Fixed system-prompt/tool-schema overhead when using direct completion. */
   fixedOverhead: 0,
