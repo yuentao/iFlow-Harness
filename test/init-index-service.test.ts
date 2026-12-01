@@ -1409,6 +1409,63 @@ describe("init-index service: static extraction", () => {
     const edges = extractDependencies(doc);
     expect(edges.map((edge) => edge.target)).toEqual(["./b.js"]);
   });
+
+  it("ignores markdown prose that mentions `from \"...\"` (no bogus deps)", () => {
+    const doc = {
+      rel: "prompts/model-metadata.md",
+      text: [
+        "# Model metadata",
+        '- name must be copied verbatim from "Model ids in the current API profile" (case and hyphens included).',
+        'still output the id from the request list.',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([]);
+  });
+
+  it("keeps imports inside markdown fenced code blocks but not prose outside them", () => {
+    const doc = {
+      rel: "docs/example.md",
+      text: [
+        "# Example",
+        'prose: copied verbatim from "Model ids in the current API profile"',
+        "```ts",
+        'import { a } from "./a.js";',
+        'const b = require("react");',
+        "```",
+        'more prose: import "等待选择…"',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual(["./a.js", "react"]);
+  });
+
+  it("accepts specifier-shaped targets: relative / node: / scoped / bare / repo path", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import a from "./b.js";',
+        'import c from "../../shared/url.js";',
+        'import d from "node:fs/promises";',
+        'import e from "@scope/pkg/sub";',
+        'import f from "react";',
+        'import g from "src/memory/x.js";',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target).sort()).toEqual(
+      ["./b.js", "../../shared/url.js", "node:fs/promises", "@scope/pkg/sub", "react", "src/memory/x.js"].sort(),
+    );
+  });
+
+  it("rejects specifier strings containing spaces or CJK characters", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import x from "Model ids in the current API profile";',
+        'const y = require("等待选择…");',
+        'import z from "Ask iFlow";',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------

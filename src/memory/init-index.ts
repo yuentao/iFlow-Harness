@@ -622,7 +622,66 @@ interface ModuleView {
 
 const DECL_RE =
   /^[ \t]*export[ \t]+(?:default[ \t]+)?(?:async[ \t]+)?(function|class|const|let|var|interface|type|enum)[ \t]+([A-Za-z_$][\w$]*)/gm;
-const SPEC_RE = /(?:from|import|require\s*\()\s*["']([^"']+)["']/g;
+
+/**
+ * Matches the module specifier of a static/dynamic import or require.
+ *
+ * The capture is deliberately restricted to a *specifier-shaped* token:
+ * only `[A-Za-z0-9_@./-]` (plus `:` for `node:` builtins) with no whitespace,
+ * CJK or general punctuation. The old pattern `["']([^"']+)["']` accepted any
+ * quoted prose following the word "from"/"import", so a sentence such as
+ * `copied verbatim from "Model ids in the current API profile"` in a markdown
+ * file produced a bogus dependency edge. Anchoring the literal here already
+ * rejects those; `isValidModuleSpecifier` below is the final shape gate.
+ */
+const SPEC_RE = /(?:^|[^\w$])(?:from|import|require\s*\()\s*["']([\w@./-]+(?::[\w@./-]+)?)["']/g;
+
+/** Top-level directories that denote an in-repo path in an import specifier. */
+const REPO_TOP_DIRS = new Set([
+  "src", "shared", "webview", "test", "prompts", "scripts", "vendor", "docs", "dist", "l10n", "media", ".github",
+]);
+
+/**
+ * Final shape gate for a captured specifier. Accepts:
+ *  - relative paths: `./b.js`, `../../shared/x.js`
+ *  - `node:` builtins: `node:fs`, `node:fs/promises`
+ *  - scoped packages: `@scope/pkg`, `@scope/pkg/sub`
+ *  - bare npm packages: `react`, `gpt-tokenizer`, `lodash-es`
+ *  - in-repo paths starting at a known top-level dir: `src/memory/x.ts`
+ * Rejects anything with whitespace, CJK, or punctuation outside `[A-Za-z0-9_@./:-]`.
+ */
+function isValidModuleSpecifier(target: string): boolean {
+  if (!target || /\s/.test(target)) return false;
+  if (!/^[\w@./:-]+$/.test(target)) return false;
+  if (target.startsWith("./") || target.startsWith("../")) return true;
+  if (target.startsWith("node:")) return /^node:[\w./-]+$/.test(target);
+  if (target.startsWith("@")) {
+    // @scope/pkg (optional subpath); scope name must not be empty.
+    return /^@[\w.-]+\/[\w@./-]+$/.test(target);
+  }
+  const first = target.split("/", 1)[0];
+  if (REPO_TOP_DIRS.has(first ?? "")) return true;
+  // Bare npm package: name starts with a letter/underscore, no leading dot or
+  // slash; may contain `-`, `.`, `_` and subpaths.
+  return /^[A-Za-z_][\w.-]*(?:\/[\w@./-]+)*$/.test(target);
+}
+
+/** 0-based line indices that fall inside a fenced code block (` ``` ` or `~~~`).
+ * Markdown prose outside a fence must not be scanned for import statements. */
+function fencedCodeLineIndices(text: string): Set<number> {
+  const result = new Set<number>();
+  let inFence = false;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (/^[ \t]*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) result.add(i);
+  }
+  return result;
+}
 
 export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] {
   const out: ExtractedSymbol[] = [];
@@ -648,13 +707,19 @@ export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] {
 
 export function extractDependencies(doc: SourceDoc): DepEdge[] {
   const out: DepEdge[] = [];
-  const lines = doc.text.split("\n");
+  const lines = doc.text.split(/\r?\n/);
+  // Markdown rarely contains real imports. Only trust statements inside fenced
+  // code blocks; free-form prose (e.g. `copied verbatim from "Model ids ..."`)
+  // is never an import and must not produce an edge.
+  const isMarkdown = /\.md$/i.test(doc.rel);
+  const codeLines = isMarkdown ? fencedCodeLineIndices(doc.text) : null;
   for (let i = 0; i < lines.length; i++) {
+    if (codeLines && !codeLines.has(i)) continue;
     const line = lines[i] ?? "";
     SPEC_RE.lastIndex = 0;
     for (const match of line.matchAll(SPEC_RE)) {
       const target = match[1];
-      if (!target) continue;
+      if (!target || !isValidModuleSpecifier(target)) continue;
       out.push({ source: doc.rel, target, evidence: `${doc.rel}:${i + 1}` });
     }
   }
