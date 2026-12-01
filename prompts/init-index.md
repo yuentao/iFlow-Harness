@@ -28,10 +28,12 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 ## Root index structure (mandatory)
 The `root` value is the complete body of `root.md`; it is machine-parsed, so its layout is fixed. It MUST begin with the exact line `# 项目索引`. It MUST contain a second-level heading: `## 模块` for a flat root, or `## 分组` for a grouped root (`## 中心性枢纽` is allowed only as an additional heading when hubs are present). No other level-two headings. A flat list of file paths with no such heading is invalid — never emit that.
 
-Every pointer in `root` MUST be an `@`-prefixed workspace-relative path that lands inside `.iflow/index/`:
-- module card: `@.iflow/index/modules/<id>.md`
-- group file: `@.iflow/index/groups/<dir>.md`
-- detail files: `@.iflow/index/symbols.md`, `@.iflow/index/deps.md`
+Every pointer in `root` MUST be an `@`-prefixed path **relative to the directory of the file that contains it**. `root` is the body of `.iflow/index/root.md`, which lives in `.iflow/index/`, so its pointers are relative to `.iflow/index/` (no `.iflow/index/` prefix, no leading `./`, no absolute path):
+- module card: `@modules/<id>.md`
+- group file: `@groups/<dir>.md`
+- detail files: `@symbols.md`, `@deps.md`
+
+The CLI resolves each pointer as `path.dirname(currentFile) + pointer`. A workspace-relative pointer such as `@.iflow/index/modules/x.md` written inside `root.md` would be resolved as `.iflow/index/.iflow/index/modules/x.md` and fail — never emit that form here. The `@.iflow/index/root.md` pointer injected into AGENTS.md is the one exception because AGENTS.md lives at the workspace root.
 
 A bare source path (`src/a.ts`, `shared/util.ts`, `webview/src/x.ts`) is a LABEL, not a pointer. Put it in the bullet text; put the managed index file on its own `@` line. Never use a bare source path, an absolute path, or a `..` traversal as a pointer.
 
@@ -45,13 +47,13 @@ Correct example (structured, every pointer is a managed index file):
 ## 模块
 
 - src/a.ts — 3 symbols
-@.iflow/index/modules/src/a.ts.md
+@modules/src/a.ts.md
 
 - shared/util.ts — 1 symbols
-@.iflow/index/modules/shared/util.ts.md
+@modules/shared/util.ts.md
 
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+@symbols.md
+@deps.md
 ```
 
 Counter-example (FORBIDDEN — no `##` section, bare source paths used as pointers):

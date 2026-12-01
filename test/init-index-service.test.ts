@@ -11,6 +11,7 @@ import {
   INDEX_ROOT_CARD,
   applyIndexPointers,
   buildEnrichmentOutline,
+  cardIndexPath,
   createVscodeIndexFs,
   ENRICH_BATCH_MAX_CHARS,
   ENRICH_BATCH_MAX_FILES,
@@ -48,6 +49,7 @@ import {
   hashContent,
   makeModuleId,
   parseManifest,
+  resolveIndexPointer,
   type Tokenizer,
 } from "../shared/init-index.js";
 import {
@@ -202,7 +204,7 @@ function fullEnvelope(moduleIds: readonly string[], fence = false): string {
       "",
       ...moduleIds.flatMap((id) => [
         `- ${id} — 摘要`,
-        `@${INDEX_DIR}/modules/${id}.md`,
+        `@modules/${id}.md`,
         "",
       ]),
     ].join("\n"),
@@ -261,7 +263,7 @@ describe("init-index service: full generation", () => {
     // Directory-level cards must no longer be generated.
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toBeNull();
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/(root).md`))).toBeNull();
-    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@.iflow/index/modules/src/a.ts.md");
+    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@modules/src/a.ts.md");
 
     const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
     expect(manifest.ok).toBe(true);
@@ -685,7 +687,7 @@ describe("init-index service: degradation and envelope parsing", () => {
     expect(result.files).toContain(`${INDEX_DIR}/incomplete.md`);
     expect(s.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("run");
     expect(s.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("Engine");
-    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@.iflow/index/modules/src/a.ts.md");
+    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@modules/src/a.ts.md");
     const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
     if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
   });
@@ -2061,8 +2063,9 @@ describe("init-index service: arbitrary-size batching", () => {
       return files;
     }
     
-    /** Follow every @-pointer from the root; group pointers are expanded, module
-     * cards are collected. Every visited target must exist in the final file set. */
+    /** Follow every @-pointer from the root exactly like the vendored CLI's
+     * sfr(): resolve relative to the containing file's directory, expand group
+     * pointers, collect module cards, and require every target to exist. */
     function walkRootPointers(
       rootText: string,
       read: (rel: string) => string,
@@ -2070,16 +2073,17 @@ describe("init-index service: arbitrary-size batching", () => {
     ): Set<string> {
       const seen = new Set<string>();
       const cards = new Set<string>();
-      const visit = (text: string): void => {
-        for (const pointer of extractPointers(text)) {
+      const visit = (text: string, fromRelPath: string): void => {
+        for (const raw of extractPointers(text)) {
+          const pointer = resolveIndexPointer(fromRelPath, raw);
           if (seen.has(pointer)) continue;
           seen.add(pointer);
           expect(available.has(pointer)).toBe(true);
-          if (pointer.startsWith(`${INDEX_DIR}/groups/`)) visit(read(pointer));
+          if (pointer.startsWith(`${INDEX_DIR}/groups/`)) visit(read(pointer), pointer);
           else if (pointer.startsWith(`${INDEX_DIR}/modules/`)) cards.add(pointer);
         }
       };
-      visit(rootText);
+      visit(rootText, INDEX_ROOT_CARD);
       return cards;
     }
     
@@ -2926,41 +2930,51 @@ describe("init-index service: centrality hub selection", () => {
     "src/z.ts": "export function z(): void {}\n",
   };
 
-  function hubScene() {
+  function hubScene(tokenizer?: Tokenizer) {
     return scene({
       files: hubFiles,
       memory: { "AGENTS.md": "# 记忆\n" },
       complete: null,
+      tokenizer,
     });
   }
 
   it("keeps the high-centrality hub in the root and makes every pointer reachable", async () => {
-    const s = hubScene();
+    // Line-count tokenizer makes the threshold independent of pointer text
+    // length: the flat root needs one label + pointer line per module (~36),
+    // while the grouped root with a single hub pointer needs ~17.
+    const lineTokenizer: Tokenizer = (text) => text.split(/\r?\n/).length;
+    const s = hubScene(lineTokenizer);
     const result = await runIndexGeneration({
       workspaceRoot: root,
       mode: "full",
-      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 150 },
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 25 },
       deps: s.deps,
     });
 
     const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
-    expect(rootText).toContain("@.iflow/index/modules/src/hub.ts.md");
-    expect(rootText).toContain("@.iflow/index/groups/src.md");
+    expect(rootText).toContain("@modules/src/hub.ts.md");
+    expect(rootText).toContain("@groups/src.md");
     expect(rootText).toContain("中心性枢纽");
 
     const pointers = extractPointers(rootText);
-    // Expand group pointers to the card pointers they carry.
+    // Expand group pointers to the card pointers they carry, resolving each
+    // relative to the file that contains it (CLI sfr semantics).
     const files = new Set(result.files);
-    const reachable = new Set(pointers);
+    const reachable = new Set<string>();
     for (const pointer of pointers) {
-      if (!pointer.startsWith(".iflow/index/groups/")) continue;
-      for (const inner of extractPointers(s.fs.get(abs(pointer)) ?? "")) reachable.add(inner);
+      const resolved = resolveIndexPointer(INDEX_ROOT_CARD, pointer);
+      reachable.add(resolved);
+      if (!resolved.startsWith(`${INDEX_DIR}/groups/`)) continue;
+      for (const inner of extractPointers(s.fs.get(abs(resolved)) ?? "")) {
+        reachable.add(resolveIndexPointer(resolved, inner));
+      }
     }
     const check = checkPointerReachability([...reachable], [...files]);
     expect(check.ok).toBe(true);
     expect(check.missing).toEqual([]);
     for (const rel of Object.keys(hubFiles)) {
-      expect(reachable.has(`.iflow/index/modules/${makeModuleId(rel)}.md`)).toBe(true);
+      expect(reachable.has(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)).toBe(true);
     }
   });
 
@@ -2997,7 +3011,7 @@ describe("init-index service: centrality hub selection", () => {
     const result = await runIndexGeneration({
       workspaceRoot: root,
       mode: "full",
-      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 150 },
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 60 },
       deps: s.deps,
     });
     expect(result.files).toContain(".iflow/index/groups/src.md");
@@ -3218,7 +3232,7 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
           "## 模块",
           "",
           "- MODEL_ROOT_PARTIAL — partial batch summary",
-          `@${INDEX_DIR}/modules/src/a.ts.md`,
+          `@modules/src/a.ts.md`,
           "",
         ].join("\n");
         body.symbols = "# 符号索引\n- MODEL_SYMBOLS_PARTIAL | function | fake\n";
@@ -3234,7 +3248,7 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
     const root = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
     expect(root).not.toContain("MODEL_ROOT_PARTIAL");
     expect(root).toContain("## 模块");
-    expect(root).toContain("@.iflow/index/modules/src/a.ts.md");
+    expect(root).toContain("@modules/src/a.ts.md");
     const symbols = s.fs.get(abs(`${INDEX_DIR}/symbols.md`)) ?? "";
     expect(symbols).not.toContain("MODEL_SYMBOLS_PARTIAL");
     expect(symbols).toContain("run");
@@ -3269,7 +3283,7 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
     expect(root).toContain("## 模块");
     const pointers = extractPointers(root);
     expect(pointers.length).toBeGreaterThan(0);
-    expect(checkPointerReachability(pointers, result.files).ok).toBe(true);
+    expect(checkPointerReachability(pointers, result.files, INDEX_ROOT_CARD).ok).toBe(true);
   });
 });
 
@@ -3280,18 +3294,19 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
 
 describe("init-index service: root pointer case normalization", () => {
   const card = `${INDEX_DIR}/modules/webview/src/components/initindexskipbar.tsx.md`;
-  const camelPointer = `${INDEX_DIR}/modules/webview/src/components/InitIndexSkipBar.tsx.md`;
+  // Pointers inside root.md are relative to `.iflow/index/`.
+  const camelPointer = `modules/webview/src/components/InitIndexSkipBar.tsx.md`;
 
   it("treats a differently-cased pointer to an existing card as reachable", () => {
-    const check = checkPointerReachability([camelPointer], [card]);
+    const check = checkPointerReachability([camelPointer], [card], INDEX_ROOT_CARD);
     expect(check.ok).toBe(true);
     expect(check.missing).toEqual([]);
     expect(check.reachable).toEqual([camelPointer]);
   });
 
   it("still reports a genuinely missing pointer as unreachable", () => {
-    const missingPointer = `${INDEX_DIR}/modules/webview/src/components/InitIndexSkipBarr.tsx.md`;
-    const check = checkPointerReachability([camelPointer, missingPointer], [card]);
+    const missingPointer = `modules/webview/src/components/InitIndexSkipBarr.tsx.md`;
+    const check = checkPointerReachability([camelPointer, missingPointer], [card], INDEX_ROOT_CARD);
     expect(check.ok).toBe(false);
     expect(check.reachable).toEqual([camelPointer]);
     expect(check.missing).toEqual([missingPointer]);
@@ -3318,8 +3333,8 @@ describe("init-index service: root pointer case normalization", () => {
           "",
           "## 模块",
           "",
-          `@${INDEX_DIR}/modules/webview/src/components/InitIndexSkipBar.tsx.md`,
-          `@${INDEX_DIR}/modules/webview/src/components/OtherThing.tsx.md`,
+          `@modules/webview/src/components/InitIndexSkipBar.tsx.md`,
+          `@modules/webview/src/components/OtherThing.tsx.md`,
           "",
         ].join("\n");
         return { text: JSON.stringify(body), reason: "complete" };
@@ -3332,7 +3347,7 @@ describe("init-index service: root pointer case normalization", () => {
     expect(rootText).toContain("MODEL_ROOT_CAMEL");
     // Matching folds case; the model's bytes are adopted verbatim.
     expect(rootText).toContain(camelPointer);
-    expect(checkPointerReachability(extractPointers(rootText), result.files).ok).toBe(true);
+    expect(checkPointerReachability(extractPointers(rootText), result.files, INDEX_ROOT_CARD).ok).toBe(true);
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).toBeNull();
   });
 });
@@ -3478,7 +3493,7 @@ describe("init-index service: root coverage guard", () => {
 
   const files = guardFiles(40);
   const groupDirs = ["docs", "scripts", "src", "tests"] as const;
-  const groupPointers = groupDirs.map((dir) => `@${INDEX_DIR}/groups/${makeModuleId(dir)}.md`);
+  const groupPointers = groupDirs.map((dir) => `@groups/${makeModuleId(dir)}.md`);
   const rootBudget = 1_000;
 
   /** The real defect shape: `## 模块` + 3 reachable top-level-style cards,
@@ -3495,11 +3510,11 @@ describe("init-index service: root coverage guard", () => {
       .slice(0, 3)
       .flatMap((rel) => [
         `- ${rel} — 摘要`,
-        `@${INDEX_DIR}/modules/${makeModuleId(rel)}.md`,
+        `@modules/${makeModuleId(rel)}.md`,
         "",
       ]),
-    `@${INDEX_DIR}/symbols.md`,
-    `@${INDEX_DIR}/deps.md`,
+    `@symbols.md`,
+    `@deps.md`,
     "",
   ].join("\n");
 
@@ -3514,8 +3529,8 @@ describe("init-index service: root coverage guard", () => {
     "",
     ...groupPointers,
     "",
-    `@${INDEX_DIR}/symbols.md`,
-    `@${INDEX_DIR}/deps.md`,
+    `@symbols.md`,
+    `@deps.md`,
     "",
   ].join("\n");
 
@@ -3537,16 +3552,17 @@ describe("init-index service: root coverage guard", () => {
     expect(result.files.length).toBeGreaterThan(0);
     const seen = new Set<string>();
     const cards = new Set<string>();
-    const visit = (text: string): void => {
-      for (const pointer of extractPointers(text)) {
+    const visit = (text: string, fromRelPath: string): void => {
+      for (const raw of extractPointers(text)) {
+        const pointer = resolveIndexPointer(fromRelPath, raw);
         if (seen.has(pointer)) continue;
         seen.add(pointer);
         expect(fs.get(abs(pointer))).not.toBeNull();
-        if (pointer.startsWith(`${INDEX_DIR}/groups/`)) visit(fs.get(abs(pointer)) ?? "");
+        if (pointer.startsWith(`${INDEX_DIR}/groups/`)) visit(fs.get(abs(pointer)) ?? "", pointer);
         else if (pointer.startsWith(`${INDEX_DIR}/modules/`)) cards.add(pointer);
       }
     };
-    visit(rootText);
+    visit(rootText, INDEX_ROOT_CARD);
     for (const rel of Object.keys(files)) {
       expect(cards.has(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)).toBe(true);
     }
@@ -3655,5 +3671,134 @@ describe("init-index service: root coverage guard", () => {
       "UPDATED",
     );
     expectAllCardsReachable(result, second.fs);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Regression: the vendored CLI's `sfr()` resolves every `@` pointer as
+// `path.resolve(path.dirname(currentFile), rawPointer)`. Starting from the
+// managed pointer injected into AGENTS.md, recursively expanding the whole
+// index must never produce a doubled `.iflow/index/.iflow/index/...` path, and
+// every target must be a real file under `.iflow/index/`. Covers both the flat
+// root and the budget-degraded grouped root.
+// ---------------------------------------------------------------------------
+describe("init-index service: CLI-compatible relative import graph", () => {
+  /** Mirror `sfr()` tree mode: expand @-pointers relative to the containing
+   * file's directory and require every target to exist. Returns the set of
+   * visited workspace-relative paths. */
+  function expandLikeCli(fs: FakeIndexFs, startRel: string): Set<string> {
+    const visited = new Set<string>();
+    const visit = (rel: string): void => {
+      const canon = resolveIndexPointer("", rel);
+      if (visited.has(canon)) return;
+      visited.add(canon);
+      expect(canon.startsWith(`${INDEX_DIR}/`)).toBe(true);
+      expect(canon).not.toContain(`${INDEX_DIR}/${INDEX_DIR}/`);
+      const content = fs.get(abs(canon));
+      expect(content, `import target missing: ${canon}`).not.toBeNull();
+      for (const raw of extractPointers(content ?? "")) {
+        // The CLI resolves against path.dirname(currentFile); relativeIndexPointer
+        // / resolveIndexPointer encode that rule for posix workspace paths.
+        visit(resolveIndexPointer(canon, raw));
+      }
+    };
+    visit(startRel);
+    return visited;
+  }
+
+  it("expands a flat root from AGENTS.md with no double prefix and all targets present", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n\n- keep me\n" },
+      complete: null,
+    });
+    await runFull(s);
+
+    const memory = s.fs.get(abs("AGENTS.md")) ?? "";
+    const injected = readManagedIndexPointers(memory);
+    expect(injected).toEqual([INDEX_POINTER]); // @.iflow/index/root.md
+
+    const visited = expandLikeCli(s.fs, injected[0]!);
+    expect(visited.has(INDEX_ROOT_CARD)).toBe(true);
+    for (const id of FILE_IDS) expect(visited.has(cardIndexPath(id))).toBe(true);
+    // Static module cards carry relative pointers to the detail files.
+    expect(visited.has(`${INDEX_DIR}/symbols.md`)).toBe(true);
+    expect(visited.has(`${INDEX_DIR}/deps.md`)).toBe(true);
+  });
+
+  it("expands a budget-degraded grouped root through group files with no double prefix", async () => {
+    const hubFiles: Record<string, string> = {
+      "src/hub.ts": "export function hub(): void {}\n",
+      "src/a.ts": "import { hub } from './hub.js';\nexport function a(): void { hub(); }\n",
+      "src/b.ts": "import { hub } from './hub.js';\nexport function b(): void { hub(); }\n",
+    };
+    const lineTokenizer: Tokenizer = (text) => text.split(/\r?\n/).length;
+    const s = scene({
+      files: hubFiles,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: null,
+      tokenizer: lineTokenizer,
+    });
+    await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 8 },
+      deps: s.deps,
+    });
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toContain("## 分组");
+
+    const visited = expandLikeCli(s.fs, INDEX_ROOT_CARD);
+    for (const rel of Object.keys(hubFiles)) {
+      expect(visited.has(cardIndexPath(makeModuleId(rel)))).toBe(true);
+    }
+    // Group files themselves must have been traversed (their pointers expanded).
+    expect([...visited].some((rel) => rel.startsWith(`${INDEX_DIR}/groups/`))).toBe(true);
+  });
+
+  it("fully rebuilds a legacy-schema index so stale workspace-relative pointers are corrected", async () => {
+    const legacyFiles: Record<string, string> = {
+      "src/a.ts": "export function a(): void {}\n",
+      "src/b.ts": "export function b(): void {}\n",
+    };
+    const s = scene({
+      files: legacyFiles,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: fullEnvelope(["src/a.ts", "src/b.ts"]), reason: "complete" }),
+    });
+    // Seed a previous-schema manifest plus a root.md carrying the OLD
+    // workspace-relative pointer form. Incremental mode must detect the
+    // schema mismatch, force a full rebuild, and emit relative pointers.
+    s.fs.set(
+      abs(INDEX_MANIFEST),
+      JSON.stringify({
+        version: INIT_INDEX_SCHEMA_VERSION - 1,
+        generatedAt: "2020-01-01T00:00:00.000Z",
+        model: null,
+        inputFingerprint: "legacy",
+        modules: [{ id: "legacy", path: "legacy", hash: "h" }],
+        aliases: {},
+        stats: { tokens: 0, calls: 0, cacheHitRate: 1, incomplete: false },
+      }),
+    );
+    s.fs.set(
+      abs(INDEX_ROOT_CARD),
+      "# 项目索引\n\n## 模块\n@.iflow/index/modules/legacy.md\n",
+    );
+
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: s.memoryFiles },
+      deps: s.deps,
+    });
+    expect(result.mode).toBe("full");
+    expect(result.errors.some((e) => e.includes("schema"))).toBe(true);
+
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).not.toContain("@.iflow/index/");
+    expect(rootText).toContain("@modules/src/a.ts.md");
+    const visited = expandLikeCli(s.fs, INDEX_ROOT_CARD);
+    expect(visited.has(cardIndexPath("src/a.ts"))).toBe(true);
   });
 });

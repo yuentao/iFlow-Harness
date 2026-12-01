@@ -20,6 +20,8 @@ import {
   extractPointers,
   checkPointerReachability,
   checkManagedPointers,
+  relativeIndexPointer,
+  resolveIndexPointer,
   heuristicIndexTokens,
   estimateIndexTokens,
   estimateEntryTokens,
@@ -236,6 +238,60 @@ describe("init-index pointer reachability", () => {
     expect(check.ok).toBe(true);
     expect(check.missing).toEqual([]);
     expect(check.reachable).toEqual(["modules/a.md", "root.md"]);
+  });
+
+  it("resolves pointers relative to the containing file's directory", () => {
+    // root.md lives in .iflow/index/, groups/*.md in .iflow/index/groups/.
+    expect(relativeIndexPointer(".iflow/index/root.md", ".iflow/index/modules/src/a.ts.md")).toBe(
+      "modules/src/a.ts.md",
+    );
+    expect(relativeIndexPointer(".iflow/index/root.md", ".iflow/index/groups/src.md")).toBe(
+      "groups/src.md",
+    );
+    expect(relativeIndexPointer(".iflow/index/groups/src.md", ".iflow/index/modules/a.ts.md")).toBe(
+      "../modules/a.ts.md",
+    );
+    expect(relativeIndexPointer(".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md")).toBe(
+      "../../symbols.md",
+    );
+    expect(relativeIndexPointer("AGENTS.md", ".iflow/index/root.md")).toBe(".iflow/index/root.md");
+    // Round-trip: resolveIndexPointer inverts relativeIndexPointer.
+    const roundTrips: Array<[string, string]> = [
+      [".iflow/index/root.md", ".iflow/index/modules/src/a.ts.md"],
+      [".iflow/index/groups/src.md", ".iflow/index/modules/a.ts.md"],
+      [".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md"],
+      ["AGENTS.md", ".iflow/index/root.md"],
+    ];
+    for (const [from, to] of roundTrips) {
+      expect(resolveIndexPointer(from, relativeIndexPointer(from, to))).toBe(to);
+    }
+  });
+
+  it("rejects a legacy workspace-relative @ pointer written inside a nested card", () => {
+    const files = [".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md"];
+    // Correct: relative to root.md's directory.
+    expect(checkPointerReachability(["modules/src/a.ts.md"], files, ".iflow/index/root.md").ok).toBe(
+      true,
+    );
+    // Bug shape: workspace-relative pointer inside root.md resolves to a
+    // doubled .iflow/index/.iflow/index/... path and MUST be reported missing.
+    const doubled = checkPointerReachability(
+      [".iflow/index/modules/src/a.ts.md"],
+      files,
+      ".iflow/index/root.md",
+    );
+    expect(doubled.ok).toBe(false);
+    expect(doubled.missing).toEqual([".iflow/index/modules/src/a.ts.md"]);
+    // The same legacy pointer inside a group file is also doubled.
+    expect(
+      checkPointerReachability([".iflow/index/modules/a.ts.md"], files, ".iflow/index/groups/src.md")
+        .ok,
+    ).toBe(false);
+    // Correct group-relative pointer is reachable.
+    expect(
+      checkPointerReachability(["../modules/a.ts.md"], [".iflow/index/modules/a.ts.md"], ".iflow/index/groups/src.md")
+        .ok,
+    ).toBe(true);
   });
 });
 

@@ -12,12 +12,18 @@ describe("init-index prompt contract: root structure & index pointers", () => {
     expect(prompt).toMatch(/second-level heading/);
   });
 
-  it.each(INIT_PROMPTS)("%s requires @.iflow/index pointer forms and forbids bare source paths", (name) => {
+  it.each(INIT_PROMPTS)("%s requires root-relative @ pointer forms and forbids bare source paths", (name) => {
     const prompt = loadPrompt(name);
-    expect(prompt).toContain("@.iflow/index/modules/<id>.md");
-    expect(prompt).toContain("@.iflow/index/groups/<dir>.md");
-    expect(prompt).toContain("@.iflow/index/symbols.md");
-    expect(prompt).toContain("@.iflow/index/deps.md");
+    expect(prompt).toContain("@modules/<id>.md");
+    expect(prompt).toContain("@groups/<dir>.md");
+    expect(prompt).toContain("@symbols.md");
+    expect(prompt).toContain("@deps.md");
+    // Must explicitly explain that pointers are relative to the containing
+    // file's directory, and forbid the old workspace-relative form.
+    expect(prompt).toMatch(/relative to the directory of the file/);
+    expect(prompt).toMatch(/@\.iflow\/index\/(modules|groups)\/x\.md/);
+    expect(prompt).toMatch(/\.iflow\/index\/\.iflow\/index\//);
+    expect(prompt).toContain("never emit that form here");
     expect(prompt).toMatch(/bare source path/i);
     expect(prompt).toContain("Correct example");
     expect(prompt).toContain("Counter-example");

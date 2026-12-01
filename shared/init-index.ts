@@ -26,8 +26,14 @@
 /** Current manifest schema version. Readers branch/migrate on this value.
  * Bumped to 2 for the FRAS four-field card shape: static fallback cards and
  * model cards now share the same four `##` headings, so an older index must
- * be rebuilt cleanly instead of being incrementally mixed. */
-export const INIT_INDEX_SCHEMA_VERSION = 2 as const;
+ * be rebuilt cleanly instead of being incrementally mixed.
+ * Bumped to 3 for the `@` pointer format: pointers are now relative to the
+ * DIRECTORY of the file that contains them (CLI `sfr()` semantics) instead of
+ * workspace-relative. In incremental mode `root.md` and unchanged cards are
+ * not re-emitted on a no-op run, so a version bump is what guarantees a legacy
+ * index with old `@.iflow/index/...` pointers is fully rebuilt and corrected
+ * rather than silently kept broken. */
+export const INIT_INDEX_SCHEMA_VERSION = 3 as const;
 
 /**
  * The one canonical set of second-level headings every module card carries
@@ -730,6 +736,59 @@ export function sortAndDedupEntries(entries: readonly InitIndexEntry[]): InitInd
   return out;
 }
 
+// ---------- Relative `@` pointers (CLI-compatible) ----------
+
+/** Split a workspace-relative posix path into normalized segments, resolving
+ * `.` and `..` lexically. Pure JS with no filesystem access so this module
+ * keeps its zero-Node-built-in-import contract. */
+function posixSegments(value: string): string[] {
+  const out: string[] = [];
+  for (const seg of normalizeRepoPath(value).split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      if (out.length > 0 && out[out.length - 1] !== "..") out.pop();
+      else out.push("..");
+      continue;
+    }
+    out.push(seg);
+  }
+  return out;
+}
+
+/** Directory portion of a workspace-relative posix path (no trailing slash). */
+function posixDirname(relPath: string): string {
+  const normalized = normalizeRepoPath(relPath);
+  const slash = normalized.lastIndexOf("/");
+  return slash === -1 ? "" : normalized.slice(0, slash);
+}
+
+/**
+ * The `@`-pointer text to embed in the file at `fromRelPath` so that the
+ * embedded CLI resolves it to `toRelPath`. `sfr()` in the vendored CLI bundle
+ * resolves every pointer with `path.resolve(path.dirname(currentFile),
+ * rawPointer)` — i.e. relative to the DIRECTORY of the containing file, never
+ * the workspace root. This is the pure-JS equivalent of
+ * `path.posix.relative(path.posix.dirname(fromRelPath), toRelPath)`.
+ * Both arguments are normalized workspace-relative posix paths.
+ */
+export function relativeIndexPointer(fromRelPath: string, toRelPath: string): string {
+  const from = posixSegments(posixDirname(fromRelPath));
+  const to = posixSegments(toRelPath);
+  let common = 0;
+  while (common < from.length && common < to.length && from[common] === to[common]) common++;
+  return [...from.slice(common).map(() => ".."), ...to.slice(common)].join("/");
+}
+
+/** Resolve a pointer declared in `fromRelPath` to a normalized
+ * workspace-relative path, mirroring the CLI's
+ * `path.resolve(path.dirname(currentFile), rawPointer)`. This is the inverse
+ * of `relativeIndexPointer`; the reachability check uses it so an old-style
+ * `@.iflow/index/...` pointer written inside `root.md` is reported missing
+ * instead of passing a workspace-root lookup. */
+export function resolveIndexPointer(fromRelPath: string, pointer: string): string {
+  return posixSegments(`${posixDirname(fromRelPath)}/${normalizeRepoPath(pointer)}`).join("/");
+}
+
 // ---------- Managed-block pointer reachability ----------
 
 /** Extract `@`-prefixed pointers (one per line) from a managed-block body.
@@ -752,22 +811,35 @@ export interface PointerCheck {
   missing: string[];
 }
 
-/** Every pointer in the managed block must exist in the given file set.
+/**
+ * Every pointer in the managed block must exist in the given file set.
  * Paths are normalized on both sides; duplicates collapse; output is sorted.
  * Comparison is case-insensitive: module ids are lowercased by `makeModuleId`
  * but a model may emit a pointer with the original CamelCase source path, and
  * the Windows filesystem itself is case-insensitive. Only the comparison key
- * is folded — output keeps the pointer's original spelling. */
+ * is folded — output keeps the pointer's original spelling.
+ *
+ * `fromRelPath` is the workspace-relative path of the file that CONTAINS these
+ * pointers (e.g. `.iflow/index/root.md` or `.iflow/index/groups/src.md`).
+ * Pointers are resolved relative to that file's directory, exactly like the
+ * CLI's `path.resolve(path.dirname(currentFile), rawPointer)`. Pass `""` (the
+ * default) only when pointers are already relative to the workspace root —
+ * e.g. the `@.iflow/index/root.md` injected into AGENTS.md. Callers MUST pass
+ * the real containing file for index cards, otherwise a stale
+ * `@.iflow/index/...` pointer would pass a workspace-root lookup (false green).
+ */
 export function checkPointerReachability(
   pointers: readonly string[],
   files: readonly string[],
+  fromRelPath = "",
 ): PointerCheck {
   const available = new Set(files.map((file) => normalizeRepoPath(file).toLowerCase()));
   const reachable: string[] = [];
   const missing: string[] = [];
   for (const raw of pointers) {
     const pointer = normalizeRepoPath(raw);
-    if (available.has(pointer.toLowerCase())) reachable.push(pointer);
+    const resolved = resolveIndexPointer(fromRelPath, pointer);
+    if (available.has(resolved.toLowerCase())) reachable.push(pointer);
     else missing.push(pointer);
   }
   return {
@@ -777,9 +849,14 @@ export function checkPointerReachability(
   };
 }
 
-/** Convenience: extract pointers from a managed block, then validate them. */
-export function checkManagedPointers(content: string, files: readonly string[]): PointerCheck {
-  return checkPointerReachability(extractPointers(content), files);
+/** Convenience: extract pointers from a managed block, then validate them
+ * relative to `fromRelPath`'s directory (see `checkPointerReachability`). */
+export function checkManagedPointers(
+  content: string,
+  files: readonly string[],
+  fromRelPath = "",
+): PointerCheck {
+  return checkPointerReachability(extractPointers(content), files, fromRelPath);
 }
 
 // ---------- Token estimation & budget ----------
