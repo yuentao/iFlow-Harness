@@ -9,8 +9,6 @@ import { Button, Chip } from "./ui";
 type InitIndexProgress = Extract<HostToWebview, { type: "initIndexProgress" }>;
 
 const EMPTY_BLOCKS: readonly Block[] = [];
-/** 完成态短暂停留后收起：给足阅读时间，又不让它退化成页面底部常驻条。 */
-const DONE_LINGER_MS = 4_000;
 
 /** 完成行末尾的计数短语交给 chip 呈现，正文不再重复同一个数字。 */
 function withoutCountPhrase(text: string, phrase: string): string {
@@ -28,33 +26,28 @@ function withoutCountPhrase(text: string, phrase: string): string {
  * 「AGENTS.md 已存在…」）投递过来，这里把进行中 / 跳过 / 完成 / 失败收进
  * 同一张卡，按到达顺序排成「索引生成 → 完成 → 开始分析写入」一条流。
  *
- * 完成态短暂停留后自动隐藏，新一轮初始化或新会话才重新出现；失败态保留，
+ * 卡片是转录的一部分，完成态也常驻显示，不再定时隐藏；失败态同样保留，
  * 因为失败需要用户看见并处理（宿主另有 toast，但转录里的记录不应消失）。
  * token 自动注入 chip 属于 InjectedContextCard，语义不变。
  */
 export function InitIndexCard() {
   const [progress, setProgress] = useState<InitIndexProgress | null>(null);
   const [clicked, setClicked] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
   const send = useChat((s) => s.send);
   // 选稳定的 blocks 引用，过滤放在组件体里做：zustand selector 返回新数组会
   // 破坏 getSnapshot 缓存并触发重渲染循环。
   const blocks = useChat((s) => s.state?.blocks ?? EMPTY_BLOCKS);
   const sessionId = useChat((s) => s.state?.sessionId ?? null);
-  const promptSeq = useChat((s) => s.promptSeq);
 
-  // 新会话不得继承上一轮留下的完成态卡片与本地跳过门。
+  // 新会话不得继承上一轮留下的进度与本地跳过门。
   useEffect(() => {
     setProgress(null);
     setClicked(false);
-    setDismissed(false);
   }, [sessionId]);
 
   useHostMessage("initIndexProgress", (msg) => {
     setProgress(msg);
-    // 新一轮索引（active/running/未跳过）撤销自动隐藏，让卡片重新出现；
-    // 索引结束 / 已跳过都重置本地一次性门。
-    if (msg.active && msg.status === "running" && !msg.skipped) setDismissed(false);
+    // 索引结束 / 已跳过都重置本地一次性跳过门；新一轮索引由宿主重新下发进度。
     if (!msg.active || msg.skipped || msg.status !== "running") setClicked(false);
   });
 
@@ -70,23 +63,6 @@ export function InitIndexCard() {
   const restoredDone = !progress && /(完成|complete)/i.test(latest);
   const done = success || restoredDone;
 
-  // 完成态短暂停留后自动隐藏。doneKey 把「完成」与「最后一条说明行」绑定：
-  // 完成行之后又到达的 AGENTS.md 说明行会重启计时，让用户看完这一整条流。
-  // 失败态不计时——失败要留在转录里供回溯/处理。
-  const doneKey = done && !failed ? `${progress?.status ?? "restored"}:${latest}` : "";
-  useEffect(() => {
-    if (!doneKey) return;
-    const id = window.setTimeout(() => setDismissed(true), DONE_LINGER_MS);
-    return () => window.clearTimeout(id);
-  }, [doneKey]);
-
-  // 完成态下用户下一次输入立即收起：不让已经结束的 init 卡片压新一轮对话。
-  useEffect(() => {
-    if (promptSeq > 0 && done && !failed) setDismissed(true);
-    // done/failed 的变化由上面的计时器负责；这里只响应 promptSeq 的跃迁。
-  }, [promptSeq]);
-
-  if (dismissed) return null;
   if (!progress && statusLines.length === 0) return null;
 
   const total = progress?.total ?? 0;
@@ -150,7 +126,7 @@ export function InitIndexCard() {
               send({ type: "initIndexSkip" });
             }}
           >
-            {t("暂时跳过")}
+            {t("最小化到后台")}
           </Button>
         )}
       </div>
