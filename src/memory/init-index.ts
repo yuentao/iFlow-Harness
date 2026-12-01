@@ -1500,7 +1500,11 @@ function parseIndexEnvelopeCore(
   };
 
   if (mode === "full") {
-    if (typeof obj.root !== "string" || typeof obj.symbols !== "string" || typeof obj.deps !== "string") {
+    // Contract alignment (P0): symbols.md/deps.md are host-generated repo-wide
+    // facts. The model never emits these keys, so a full envelope must not
+    // require them, adopt them, or mark them as overrides. Legacy envelopes
+    // may still carry them — they are tolerated by `allowed` but ignored here.
+    if (typeof obj.root !== "string") {
       return { ok: false, reason: "missing-required-fields" };
     }
     const parsedCards = readCardArray(
@@ -1513,8 +1517,6 @@ function parseIndexEnvelopeCore(
     );
     if (!parsedCards) return { ok: false, reason: "invalid-moduleCards" };
     envelope.root = obj.root;
-    envelope.symbols = obj.symbols;
-    envelope.deps = obj.deps;
     envelope.cards = parsedCards.cards;
     envelope.emptyCards = parsedCards.empty;
     envelope.overBudgetCards = parsedCards.overBudget;
@@ -1522,7 +1524,7 @@ function parseIndexEnvelopeCore(
     envelope.symbolMismatchCards = parsedCards.symbolMismatch;
     envelope.hallucinatedPaths = parsedCards.hallucinatedPaths;
     envelope.droppedCards = parsedCards.dropped;
-    envelope.overrides = new Set(["root", "symbols", "deps"]);
+    envelope.overrides = new Set(["root"]);
     const incomplete = readOptionalText(obj.incomplete);
     if (incomplete === undefined && obj.incomplete !== undefined) {
       return { ok: false, reason: "invalid-incomplete" };

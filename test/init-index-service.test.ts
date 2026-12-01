@@ -740,6 +740,33 @@ describe("init-index service: degradation and envelope parsing", () => {
     ).toMatchObject({ ok: true });
   });
 
+  it("accepts a full envelope without symbols/deps and never treats them as overrides", () => {
+    const parsed = parseIndexEnvelope(
+      JSON.stringify({ root: "# 项目索引\n\n## 模块\n", moduleCards: [] }),
+      "full",
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.envelope.symbols).toBeNull();
+      expect(parsed.envelope.deps).toBeNull();
+      expect(parsed.envelope.overrides.has("symbols")).toBe(false);
+      expect(parsed.envelope.overrides.has("deps")).toBe(false);
+      expect(parsed.envelope.overrides.has("root")).toBe(true);
+    }
+
+    const legacy = parseIndexEnvelope(
+      JSON.stringify({ root: "r", moduleCards: [], symbols: "s", deps: "d" }),
+      "full",
+    );
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) {
+      expect(legacy.envelope.symbols).toBeNull();
+      expect(legacy.envelope.deps).toBeNull();
+      expect(legacy.envelope.overrides.has("symbols")).toBe(false);
+      expect(legacy.envelope.overrides.has("deps")).toBe(false);
+    }
+  });
+
   it("falls back a blank model card to the static skeleton and marks incomplete", async () => {
     const s = scene({
       files: SOURCE_FILES,
