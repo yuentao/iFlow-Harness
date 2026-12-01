@@ -85,7 +85,15 @@ type PanelInternals = {
   initIndexTask: Promise<void> | null;
   initIndexRunId: number;
   initIndexSkipped: boolean;
-  initIndexProgressState: { completed: number; total: number };
+  initIndexProgressState: {
+    active: boolean;
+    canSkip: boolean;
+    skipped: boolean;
+    completed: number;
+    total: number;
+    status: "running" | "success" | "failed";
+  };
+  releaseInitIndexOnCliExit: () => void;
   initIndexSkipTimer: ReturnType<typeof setTimeout> | null;
   initIndexSkipResolver: (() => void) | null;
   serializingInitIndex: boolean;
@@ -267,6 +275,26 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
     resetWorkspaceFoldersStub();
     await panel.dispose();
     await rmTempDir(storageDir);
+  });
+
+  it("CLI 进程退出：投影 failed 终态解除 webview 防呆锁，不依赖任何时长兜底", async () => {
+    p.initIndexProgressState = {
+      active: true, canSkip: true, skipped: false, completed: 1, total: 4, status: "running",
+    };
+    p.serializingInitIndex = true;
+    const runId = p.initIndexRunId;
+
+    p.releaseInitIndexOnCliExit();
+
+    const terminal = posted.filter(
+      (m) => m.type === "initIndexProgress" && m.active === false && m.status === "failed",
+    );
+    expect(terminal).toHaveLength(1);
+    expect(terminal[0]!.skipped).toBe(false);
+    expect(p.serializingInitIndex).toBe(false);
+    expect(p.initIndexSkipTimer).toBeNull();
+    // 代际自增使在途的旧轮收尾成为 no-op，不会晚到把失败态改回 success。
+    expect(p.initIndexRunId).toBe(runId + 1);
   });
 
   it("① idle 发 /init：原文交主会话 prompt[0]，不 spawn，宿主串行刷新索引后再放行", async () => {

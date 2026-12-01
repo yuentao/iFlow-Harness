@@ -73,7 +73,10 @@ describe("init 卡片生命周期", () => {
   it("完成态常驻显示：长时间等待、重复投递完成消息、新一轮输入都不让它消失", async () => {
     vi.useFakeTimers();
     await render();
-    post(progress());
+    post(progress({ canSkip: true }));
+    expect(card()).not.toBeNull();
+    // 进行中（含 canSkip 阈值）也不渲染任何按钮，跳过门已彻底移除。
+    expect(container.querySelector("button")).toBeNull();
     setStatus("项目索引完成，共 562 个模块");
     post(progress({ active: false, status: "success", completed: 4 }));
     expect(card()).not.toBeNull();
@@ -106,7 +109,7 @@ describe("init 卡片生命周期", () => {
     post(progress({ active: false, status: "success", completed: 4 }));
     expect(card()).not.toBeNull();
 
-    // 切到没有 init 状态块的新会话：本地进度与跳过门随会话一起重置。
+    // 切到没有 init 状态块的新会话：本地进度随会话一起重置（无本地跳过门）。
     await act(async () => {
       storeMock.current.store.state!.sessionId = "s2";
       storeMock.current.store.state!.blocks = [];

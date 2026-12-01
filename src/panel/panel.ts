@@ -4879,6 +4879,33 @@ export class ChatPanel implements vscode.Disposable {
     this.postToWebview({ type: "initIndexProgress", ...this.initIndexProgressState });
   }
 
+  /**
+   * 真实终态投影：CLI 进程退出 / 会话异常终止时，本轮索引不可能再给出可信的
+   * 完成回报。复用既有 wire 形状（`active:false` + `status:"failed"`）让 webview
+   * 的 `initIndexRunning` 立刻解锁 —— 不新增 wire 字段，也不引入任何基于时长的
+   * 兜底（用户明确否定超时解锁）。
+   *
+   * 代际自增让在途的 onBatch / finally / catch 全部变成 no-op，避免旧轮晚到的
+   * success 把失败态又改回去，也避免 `serializingInitIndex` 卡在 true；跳过
+   * resolver 同步兑现，避免 `sendPrompt` 继续悬在已经死亡的 CLI 上。
+   * 已跳过（webview 早已解锁）或已收尾的轮次无需再投影。
+   */
+  private releaseInitIndexOnCliExit(): void {
+    if (this.disposed) return;
+    const state = this.initIndexProgressState;
+    if (!state.active || state.status !== "running" || state.skipped) return;
+    this.initIndexRunId++;
+    this.serializingInitIndex = false;
+    this.clearInitIndexSkipTimer();
+    const resolver = this.initIndexSkipResolver;
+    this.initIndexSkipResolver = null;
+    this.postInitIndexProgress({ active: false, canSkip: false, status: "failed" });
+    this.pushInitIndexStatus(
+      vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", vscode.l10n.t("内核进程已退出")),
+    );
+    resolver?.();
+  }
+
   /** 可清理的 30s 阈值定时器：完成 / 跳过 / 会话关闭都会清掉，杜绝悬挂计时器。 */
   private clearInitIndexSkipTimer(): void {
     if (this.initIndexSkipTimer === null) return;
@@ -9032,6 +9059,9 @@ export class ChatPanel implements vscode.Disposable {
             if (this.stderrTail.length > 0) {
               this.log.warn(`CLI stderr tail (${this.stderrTail.length} lines):\n${this.stderrTail.join("\n")}`);
             }
+            // 真实终态：CLI 已死，本轮 /init 索引不可能再给出可信的完成回报。
+            // 先投影失败终态解除 webview 的防呆锁，再落盘（失败状态行一并进转录）。
+            this.releaseInitIndexOnCliExit();
             // Crash tail rescue: persist whatever streamed before the CLI died
             // — the next persist point (prompt completion) will never run.
             this.persistTranscriptSafely();

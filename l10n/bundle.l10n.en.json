@@ -1714,7 +1714,6 @@
   "生成项目索引并创建或更新 AGENTS.md": "Generate a project index and create or update AGENTS.md",
   "索引已在后台完成，共 {0} 个模块": "Index finished in the background: {0} modules",
   "已跳过等待，索引将在后台继续完成": "Skipped waiting; indexing continues in the background",
-  "最小化到后台": "Minimize to background",
   "（已降级）": " (degraded)",
   "项目索引生成失败（不影响 /init）": "Project index generation failed (/init unaffected)",
   "项目索引生成失败（不影响 /init）：{0}": "Project index generation failed (/init unaffected): {0}",

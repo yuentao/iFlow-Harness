@@ -6,10 +6,10 @@ import { InitIndexCard } from "../webview/src/components/InitIndexCard";
 import type { StoreMock } from "./helpers/store-mock";
 
 /**
- * `/init` 统一卡片：进行中 / 可跳过 / 跳过 / 完成 / 失败各阶段必须收进同一
- * 张卡片。这里用真实的 host-message-bus 投递 initIndexProgress，并往 store
- * 注入宿主状态行（systemKind=init-index），断言卡片的标题、进度条、计数摘要
- * 与按钮回包。
+ * `/init` 统一卡片：进行中 / 跳过 / 完成 / 失败各阶段必须收进同一张卡片，
+ * 且任何阶段都没有「最小化到后台」按钮。这里用真实的 host-message-bus 投递
+ * initIndexProgress，并往 store 注入宿主状态行（systemKind=init-index），断言
+ * 卡片的标题、进度条、计数摘要与各终态呈现。
  */
 const storeMock = vi.hoisted(() => ({ current: null as unknown as StoreMock }));
 
@@ -101,25 +101,17 @@ describe("initIndexProgress 统一卡片渲染", () => {
     expect(container.textContent).not.toContain("NaN");
   });
 
-  it("达到阈值后跳过按钮与进度条共存于卡片；点击即回包并收起按钮", async () => {
+  it("达到阈值也不出现跳过/最小化按钮：canSkip 只作 wire 兼容，不产生任何回包", async () => {
     await render();
     post(progress({ completed: 2 }));
     expect(container.querySelector("button")).toBeNull();
     expect(bar()).not.toBeNull();
 
     post(progress({ completed: 2, canSkip: true }));
-    const button = container.querySelector("button");
-    expect(button).not.toBeNull();
-    expect(button!.textContent).toContain("最小化到后台");
+    expect(container.querySelector("button")).toBeNull();
     expect(bar()).not.toBeNull();
     expect(container.textContent).toContain("50% 2/4");
-
-    await act(async () => {
-      button!.click();
-    });
-    expect(storeMock.current.actions.send).toHaveBeenCalledTimes(1);
-    expect(storeMock.current.actions.send).toHaveBeenCalledWith({ type: "initIndexSkip" });
-    expect(container.querySelector("button")).toBeNull();
+    expect(storeMock.current.actions.send).not.toHaveBeenCalled();
   });
 
   it("完成态：同一张卡片显示完成文案与模块计数摘要，进度条收起", async () => {
@@ -145,11 +137,11 @@ describe("initIndexProgress 统一卡片渲染", () => {
     expect(container.textContent).toContain("1/4");
   });
 
-  it("跳过态：卡片说明后台继续完成，不渲染进度条和跳过按钮", async () => {
+  it("跳过态：卡片说明后台继续完成，不渲染进度条和任何按钮", async () => {
     await render();
     post(progress({ completed: 2, canSkip: true }));
     expect(bar()).not.toBeNull();
-    expect(container.querySelector("button")).not.toBeNull();
+    expect(container.querySelector("button")).toBeNull();
 
     setStatus("已跳过等待，索引将在后台继续完成");
     post(progress({ skipped: true, completed: 2 }));
@@ -159,7 +151,7 @@ describe("initIndexProgress 统一卡片渲染", () => {
     expect(container.querySelector("button")).toBeNull();
   });
 
-  it("失败态：卡片显示失败文案与计数，不渲染进度条和跳过按钮", async () => {
+  it("失败态：卡片显示失败文案与计数，不渲染进度条和任何按钮", async () => {
     await render();
     post(progress({ completed: 2, canSkip: true }));
     expect(bar()).not.toBeNull();
@@ -171,5 +163,18 @@ describe("initIndexProgress 统一卡片渲染", () => {
     expect(container.querySelector("button")).toBeNull();
     expect(container.textContent).toContain("项目索引生成失败（不影响 /init）");
     expect(container.textContent).toContain("2/4");
+  });
+
+  it("CLI 退出投影的 failed 终态：显示失败态，进度条与按钮都消失", async () => {
+    await render();
+    post(progress({ completed: 1 }));
+    expect(bar()).not.toBeNull();
+
+    // 宿主在 CLI 进程退出时复用既有 wire 形状推送 active=false + failed。
+    post(progress({ active: false, status: "failed", completed: 1 }));
+    expect(card()).not.toBeNull();
+    expect(bar()).toBeNull();
+    expect(container.querySelector("button")).toBeNull();
+    expect(container.textContent).toContain("项目索引生成失败（不影响 /init）");
   });
 });
