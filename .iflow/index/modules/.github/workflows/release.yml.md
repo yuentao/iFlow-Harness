@@ -1,8 +1,30 @@
+# 模块 .github/workflows/release.yml
+
+- 路径: .github/workflows/release.yml
+- 符号数: 0
+
 ## Responsibility
-在 release 分支打包并发布扩展。
+
+- 由源文件 `.github/workflows/release.yml` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-CHANGELOG.md, package.json
+
+- fs (.github/workflows/release.yml:73)
+
 ## Contract
-从 CHANGELOG.md 顶部读取版本写入 package.json，使用 vsce publish --oidc 与 gh release。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- fs | .github/workflows/release.yml:73
+
 ## Invariants
-push 到 release 即发布；手动 dispatch 仅限 release；并发不取消进行中发布。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `.github/workflows/release.yml` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

@@ -1,31 +1,11 @@
-# 模块 shared/error-patterns.ts
-
-- 路径: shared/error-patterns.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `shared/error-patterns.ts` 静态提取生成；语义摘要待 LLM 补全。
+提供网关错误文本的单一正则来源，覆盖上下文溢出与限流。
 
 ## Coupled files
-
-- shared/error-patterns.ts
+`src/acp/jsonrpc.ts` 与 `shared/error-advice.ts` 消费这些正则。
 
 ## Contract
-
-### 关键导出
-
-- CONTEXT_OVERFLOW_RE | const | export const CONTEXT_OVERFLOW_RE = new RegExp(
-- RATE_LIMIT_RE | const | export const RATE_LIMIT_RE = new RegExp(
-
-### 显著依赖
-
-- (none)
+导出 `CONTEXT_OVERFLOW_RE` 与 `RATE_LIMIT_RE`；均为大小写不敏感 `RegExp`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `shared/error-patterns.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+无导入，纯 `RegExp` 构造，可同时用于宿主与 webview bundle。

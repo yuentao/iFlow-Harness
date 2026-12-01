@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-01T12:53:43.628Z",
+  "generatedAt": "2026-12-01T15:19:47.780Z",
   "model": "auto/deepseek-v4.1-flash",
-  "inputFingerprint": "295a6bb7",
+  "inputFingerprint": "1a55be5a",
   "modules": [
     {
       "id": ".gitattributes",
@@ -177,12 +177,12 @@
     {
       "id": "prompts/init-index-incremental.md",
       "path": "prompts/init-index-incremental.md",
-      "hash": "b72a86aa"
+      "hash": "5f478213"
     },
     {
       "id": "prompts/init-index.md",
       "path": "prompts/init-index.md",
-      "hash": "5dc0b5b1"
+      "hash": "2c32a5ab"
     },
     {
       "id": "prompts/knowledge-incremental.md",
@@ -352,7 +352,7 @@
     {
       "id": "shared/init-index.ts",
       "path": "shared/init-index.ts",
-      "hash": "60cb0e03"
+      "hash": "c08eb34e"
     },
     {
       "id": "shared/json-extract.ts",
@@ -637,7 +637,7 @@
     {
       "id": "src/memory/init-index.ts",
       "path": "src/memory/init-index.ts",
-      "hash": "a0b6acac"
+      "hash": "214beb94"
     },
     {
       "id": "src/memory/knowledge.ts",
@@ -1180,6 +1180,11 @@
       "hash": "e42ab600"
     },
     {
+      "id": "test/init-index-prompt-contract.test.ts",
+      "path": "test/init-index-prompt-contract.test.ts",
+      "hash": "f30a7bc3"
+    },
+    {
       "id": "test/init-index-scope-drift.test.ts",
       "path": "test/init-index-scope-drift.test.ts",
       "hash": "90bbbada"
@@ -1187,7 +1192,7 @@
     {
       "id": "test/init-index-service.test.ts",
       "path": "test/init-index-service.test.ts",
-      "hash": "94ef53bb"
+      "hash": "171df657"
     },
     {
       "id": "test/init-index-skip-bar.test.tsx",
@@ -1647,7 +1652,7 @@
     {
       "id": "test/profile-switch-choice.test.ts",
       "path": "test/profile-switch-choice.test.ts",
-      "hash": "4827d645"
+      "hash": "f0f5e10e"
     },
     {
       "id": "test/prompt-language-contract.test.ts",
@@ -3066,6 +3071,7 @@
     "test/init-index-card-in-flow.test.tsx": "test/init-index-card-in-flow.test.tsx",
     "test/init-index-card-lifecycle.test.tsx": "test/init-index-card-lifecycle.test.tsx",
     "test/init-index-guards.test.tsx": "test/init-index-guards.test.tsx",
+    "test/init-index-prompt-contract.test.ts": "test/init-index-prompt-contract.test.ts",
     "test/init-index-scope-drift.test.ts": "test/init-index-scope-drift.test.ts",
     "test/init-index-service.test.ts": "test/init-index-service.test.ts",
     "test/init-index-skip-bar.test.tsx": "test/init-index-skip-bar.test.tsx",
@@ -3399,9 +3405,39 @@
     "webview/vite.config.ts": "webview/vite.config.ts"
   },
   "stats": {
-    "tokens": 429,
-    "calls": 16,
+    "tokens": 66,
+    "calls": 21,
     "cacheHitRate": 0,
-    "incomplete": true
+    "incomplete": true,
+    "stopReason": "enrichmentTokenBudgetExceeded",
+    "batches": 75,
+    "completedBatches": 13,
+    "partialBatches": [
+      {
+        "index": 11,
+        "reason": "索引补全第 11/75 批完成：8 个文件"
+      }
+    ],
+    "degradedReasons": [
+      "索引指针不可达：.iflow/index/groups/.github.md, .iflow/index/groups/.vscode.md, .iflow/index/groups/docs.md, .iflow/index/groups/l10n.md, .iflow/index/groups/media.md, .iflow/index/groups/prompts.md, .iflow/index/groups/scripts.md, .iflow/index/groups/shared.md, .iflow/index/groups/src.md, .iflow/index/groups/test.md, .iflow/index/groups/webview.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/checkpoints.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/memory-curate.ts.md, .iflow/index/modules/shared/panel-constants.ts.md",
+      "索引补全预算耗尽，剩余 6 个文件保留静态卡片",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/panel-constants.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，逐卡重试后仍保留静态卡片",
+      "索引补全预算耗尽，剩余 7 个文件保留静态卡片",
+      "索引补全预算耗尽，剩余 8 个文件保留静态卡片",
+      "单卡超出 token 预算：src/acp/models-query.ts（1034 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/acp/protocol.ts（1153 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/memory/init-index.ts（1503 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/panel/panel.ts（2302 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/panel/qqbot-host.ts（1053 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/panel/super-agent-host.ts（1216 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/panel/super-agent.ts（1587 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/panel/super-store.ts（1098 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/panel/worktree.ts（2183 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：src/qq/service.ts（1736 > 1000），已回退静态骨架",
+      "单卡超出 token 预算：webview/src/components/ui.tsx（1474 > 1000），已回退静态骨架"
+    ]
   }
 }

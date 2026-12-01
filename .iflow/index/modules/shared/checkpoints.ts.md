@@ -1,8 +1,11 @@
 ## Responsibility
-Helpers for checkpoint labels, list updates, and index serialization.
+Pure reducers and JSON index helpers for turn-level checkpoints anchored to user block ids.
+
 ## Coupled files
-shared/messages.js
+Coupled to the messages module for `CheckpointUi` and `normalizeUserPromptText`.
+
 ## Contract
-Exports label, upsert, prune, reanchor, serialize, parse, and retention helpers.
+Exports label/upsert/prune/reanchor helpers plus `CheckpointIndexFile`, JSON serialize/parse, and retention planning.
+
 ## Invariants
-Labels cap at 30 chars; retention drops oldest checkpoints beyond maxTurns.
+Reducers return new arrays; upsert is idempotent per `userBlockId`; pruning drops entries whose user block id is absent.

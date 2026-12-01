@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt template for compiling model context window, price and thinking metadata from supplied sources only.
+模型元数据汇总提示词模板。指示按 [SOURCES] 填写上下文窗口、价格与 thinking 支持，输出单个 JSON 对象。
 
 ## Coupled files
-Loaded as a template by `prompts/index.ts`.
+无：摘录未给出耦合路径，模板由宿主注入 {{ids}} 与 {{sources}}。
 
 ## Contract
-Output is one JSON object with a single `models` array. Each entry carries a source id such as `S1`.
+占位符 {{ids}}、{{sources}}、{{maxEntries}}。输出单键 models 数组，项含 name、contextWindow、inputPrice、outputPrice、supportsThinking、source。
 
 ## Invariants
-Keys the sources do not state are omitted. No currency conversion. At most one entry per model id.
+只用来源事实，不猜测。name 逐字取自 API profile 列表。CNY 等外币价格不换算，直接省略价格字段。

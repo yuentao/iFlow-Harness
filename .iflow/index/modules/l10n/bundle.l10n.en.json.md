@@ -1,8 +1,8 @@
 ## Responsibility
-提供扩展宿主英文 l10n bundle。
+提供英文本地化 bundle，键为中文源串，值为英文译文。
 ## Coupled files
-l10n/source.en.json, scripts/gen-l10n.mjs, .gitattributes
+l10n/source.en.json。
 ## Contract
-由单一源生成，键为中文原文，值为英文译文。
+供 VS Code l10n 运行时读取；覆盖 UI、审批、图片、diff、设置等消息。
 ## Invariants
-生成文件使用 LF；npm run l10n:check 校验字节一致。
+键集合与 source.en.json 对应；译文保留 {0} 等占位符。

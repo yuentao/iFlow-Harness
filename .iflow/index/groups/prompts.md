@@ -1,6 +1,6 @@
 # 分组 prompts
 
-- 模块数: 23
+- 模块数: 22
 
 ## 模块
 
@@ -39,9 +39,6 @@
 
 - prompts/followup.md
 @.iflow/index/modules/prompts/followup.md.md
-
-- prompts/index.ts
-@.iflow/index/modules/prompts/index.ts.md
 
 - prompts/init-index-incremental.md
 @.iflow/index/modules/prompts/init-index-incremental.md.md

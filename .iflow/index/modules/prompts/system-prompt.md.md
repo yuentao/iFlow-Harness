@@ -1,11 +1,11 @@
 ## Responsibility
-Main-session system prompt defining the iFlow Harness identity, core mandates and tool usage rules.
+主会话系统提示词（iFlow Harness / 心流·驭光）。定义核心准则、任务管理与工程工作流。
 
 ## Coupled files
-Loaded as a template by `prompts/index.ts`. Child sessions use `prompts/system-prompt-child.md` instead.
+无：摘录未给出耦合路径。
 
 ## Contract
-Covers conventions, proactiveness, path construction, honest reporting and verification before claiming completion.
+核心准则含约定遵循、路径构造、诚实汇报。工作流为理解、计划、实现、测试与标准校验。
 
 ## Invariants
-Applies to the main session only. Project memory files are project-scoped.
+不夸大验证结果。并行独立任务时 todo 状态数与并行工具调用数一致。

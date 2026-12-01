@@ -1,8 +1,8 @@
 ## Responsibility
-Prompt template for explaining or working on selected code.
+Prompt template for explaining or working on a selected code range.
 ## Coupled files
-None confirmed from provided excerpts.
+No coupled path confirmed in provided excerpts.
 ## Contract
-Interpolates `{{path}}`, `{{range}}` and `{{code}}` placeholders.
+Uses placeholders `{{path}}`, `{{range}}`, and `{{code}}`.
 ## Invariants
-Prompt text only; no executable code.
+Code is fenced; path and range identify the selection.

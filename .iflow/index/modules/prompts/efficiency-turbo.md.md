@@ -1,8 +1,11 @@
 ## Responsibility
-Prompt activating turbo mode with reduced exploration and confirmation.
+Mode notice activating turbo behaviour: fast runnable results, reduced exploration and confirmation overhead.
+
 ## Coupled files
-None confirmed from provided excerpts.
+`prompts/efficiency-steady.md` — restores the default rules after turbo.
+
 ## Contract
-Numbered rules cover search, assumptions, verification, scope and stopping.
+Header `[Turbo mode active from this turn]` plus seven numbered rules and a closing constraints paragraph.
+
 ## Invariants
-Prompt text only; no executable code.
+Verification reported faithfully; unrun checks never claimed passed. Destructive or out-of-scope writes need confirmation.

@@ -9,24 +9,12 @@
 - (none)
 
 ## 哈希不一致 (stale)
-- l10n/bundle.l10n.en.json
-- l10n/source.en.json
-- shared/messages.ts
-- shared/session-state.ts
-- src/panel/panel.ts
-- test/helpers/store-mock.ts
-- test/init-index-skip-bar.test.tsx
-- test/panel-init-delegate.test.ts
-- test/session-state-classification.test.ts
-- webview/src/App.tsx
-- webview/src/components/Composer.tsx
-- webview/src/components/InitIndexCard.tsx
-- webview/src/components/MessageList.tsx
-- webview/src/i18n.ts
-- webview/src/store/handlers/ui.ts
-- webview/src/store/slices/ui.ts
+- prompts/init-index-incremental.md
+- prompts/init-index.md
+- shared/init-index.ts
+- src/memory/init-index.ts
+- test/init-index-service.test.ts
+- test/profile-switch-choice.test.ts
 
 ## 未纳入基线 (unbaselined)
-- test/init-index-card-in-flow.test.tsx
-- test/init-index-card-lifecycle.test.tsx
-- test/init-index-guards.test.tsx
+- test/init-index-prompt-contract.test.ts

@@ -1,6 +1,6 @@
 # 分组 src
 
-- 模块数: 59
+- 模块数: 60
 
 ## 模块
 
@@ -24,6 +24,9 @@
 
 - src/acp/mcp-broker.ts
 @.iflow/index/modules/src/acp/mcp-broker.ts.md
+
+- src/acp/models-query.ts
+@.iflow/index/modules/src/acp/models-query.ts.md
 
 - src/acp/os-notify.ts
 @.iflow/index/modules/src/acp/os-notify.ts.md

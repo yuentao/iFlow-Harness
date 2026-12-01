@@ -1,8 +1,8 @@
 ## Responsibility
-说明 iFlow Harness 的架构、超流与使用方式。
+说明 iFlow Harness for VSCode 的架构、功能与使用方式。
 ## Coupled files
-webview/, shared/session-state.ts, src/panel/store.ts, src/acp/jsonrpc.ts, vendor/iflow-cli, vendor/iflow-fork
+shared/session-state.ts、src/panel/store.ts、src/acp/jsonrpc.ts 描述核心数据流。
 ## Contract
-状态只存在 Extension Host；WebView 渲染 snapshot 与 blockPatch。
+Webview 只渲染快照；会话真值保存在 Extension Host。
 ## Invariants
-执行体固定为内置裁剪 CLI，缺失入口即报错，不回退系统 CLI。
+执行体固定为内置裁剪 CLI；协议层不依赖 VSCode。

@@ -1,8 +1,8 @@
 ## Responsibility
-Prompt fragment mapping asset types to human-readable nouns.
+Maps asset generator kinds to their display nouns.
 ## Coupled files
-None confirmed from provided excerpts.
+`prompts/asset-gen-contracts.md`
 ## Contract
-Lists command, agent and skill nouns.
+Lists `command`, `agent`, and `skill` with noun labels.
 ## Invariants
-Prompt text only; no executable code.
+One line per asset kind; labels are custom slash command, subagent definition, skill.

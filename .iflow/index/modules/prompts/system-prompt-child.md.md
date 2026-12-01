@@ -1,11 +1,11 @@
 ## Responsibility
-Child-session system prompt that scopes a delegated sub-agent to one task.
+子会话系统提示词。声明其为 SubAgent，只完成被委派的单一任务。
 
 ## Coupled files
-Loaded as a template by `prompts/index.ts`. Main-session counterpart is `prompts/system-prompt.md`.
+无：摘录未给出耦合路径。
 
 ## Contract
-Child must not dispatch further child sessions or operate the main session's board, merge, retry or report lanes.
+角色段说明不分派子会话，不操作主会话看板与合并/重试/上报通道。
 
 ## Invariants
-Child runs in an isolated worktree, implements directly, verifies, and commits on its own branch.
+在隔离 worktree 内实现、运行验证并提交。如实报告检查结果，不夸大通过状态。

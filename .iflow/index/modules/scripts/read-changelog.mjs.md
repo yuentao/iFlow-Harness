@@ -1,8 +1,11 @@
 ## Responsibility
-Extracts the top CHANGELOG section for release automation.
+读取 CHANGELOG.md 顶部版本段并写入 GitHub Actions 输出。
+
 ## Coupled files
 CHANGELOG.md
+
 ## Contract
-Reads CHANGELOG.md; finds first ## [x.y.z]; writes version and notes to GITHUB_OUTPUT.
+输出 version 与 notes；无版本条目或摘要为空时以非零码退出；诊断写 stderr。
+
 ## Invariants
-Exits non-zero when version or notes missing; diagnostics go to stderr.
+版本标题匹配 ^##\s+\[?(\d+\.\d+\.\d+)\]?；notes 截到下一个 \n## ；heredoc 标记 CHANGELOG_NOTES_EOF。

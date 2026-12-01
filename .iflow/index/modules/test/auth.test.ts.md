@@ -1,8 +1,34 @@
+# 模块 test/auth.test.ts
+
+- 路径: test/auth.test.ts
+- 符号数: 0
+
 ## Responsibility
-Tests credential storage, validation, profiles, and key masking.
+
+- 由源文件 `test/auth.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/acp/auth, shared/messages
+
+- ../shared/messages (test/auth.test.ts:14)
+- ../src/acp/auth (test/auth.test.ts:13)
+- vitest (test/auth.test.ts:1)
+
 ## Contract
-Round-trips save/load, rejects malformed payloads, and trims inputs.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/auth.test.ts:14
+- ../src/acp/auth | test/auth.test.ts:13
+- vitest | test/auth.test.ts:1
+
 ## Invariants
-Credentials use key iflow.openai-compatible; baseUrl strips trailing slashes.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/auth.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

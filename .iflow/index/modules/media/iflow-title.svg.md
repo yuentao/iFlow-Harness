@@ -1,8 +1,8 @@
 ## Responsibility
-Editor-title SVG icon variant of the iFlow logo glyph.
+提供编辑器标题图标变体，将 logo 缩放至 75% 并居中。
 ## Coupled files
-Referenced by `package.json` command icon.
+无直接耦合文件。
 ## Contract
-SVG viewBox 0 0 160 160; glyph scaled 0.75 and translated 20 20.
+SVG viewBox 0 0 160 160；width/height 160；填充色 #675cff。
 ## Invariants
-Icon artwork only; no executable code or exported symbols.
+图标在 16px 槽位匹配 codicon 尺寸；路径使用 fill-rule evenodd。

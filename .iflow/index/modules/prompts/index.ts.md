@@ -1,11 +1,8 @@
 ## Responsibility
-Loads the markdown prompt templates as text and exposes them to the rest of the extension.
-
+Single reader for model-facing prompt templates; loads and fills {{placeholders}} by name.
 ## Coupled files
-Imports `prompts/followup.md`, `prompts/system-prompt.md` and sibling `prompts/*.md` templates.
-
+Imports prompts/followup.md, prompts/init-index.md, prompts/knowledge.md; types from prompts/md.d.ts.
 ## Contract
-Exports `loadPrompt(name)`, `USER_VISIBLE_PROMPT_TEMPLATES`, `USER_VISIBLE_LANGUAGE_RULE`, `EFFICIENCY_TURBO_PROMPT`, `EFFICIENCY_STEADY_PROMPT`.
-
+Exports loadPrompt, renderPrompt, loadPromptKeys, promptKey, USER_VISIBLE_* and efficiency prompt constants.
 ## Invariants
-Templates are inlined by esbuild's `.md` text loader. `prompts/md.d.ts` supplies the TypeScript declaration.
+Template names map to imported markdown strings; renderPrompt replaces {{name}} tokens from vars.

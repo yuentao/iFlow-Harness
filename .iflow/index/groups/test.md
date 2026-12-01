@@ -1,6 +1,6 @@
 # 分组 test
 
-- 模块数: 317
+- 模块数: 318
 
 ## 模块
 
@@ -189,6 +189,9 @@
 
 - test/init-index-guards.test.tsx
 @.iflow/index/modules/test/init-index-guards.test.tsx.md
+
+- test/init-index-prompt-contract.test.ts
+@.iflow/index/modules/test/init-index-prompt-contract.test.ts.md
 
 - test/init-index-scope-drift.test.ts
 @.iflow/index/modules/test/init-index-scope-drift.test.ts.md

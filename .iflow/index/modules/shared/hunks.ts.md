@@ -1,34 +1,11 @@
-# 模块 shared/hunks.ts
-
-- 路径: shared/hunks.ts
-- 符号数: 5
-
 ## Responsibility
-
-- 由源文件 `shared/hunks.ts` 静态提取生成；语义摘要待 LLM 补全。
+对结构化工具 diff 做行级 LCS、分块及按块保留/回退。
 
 ## Coupled files
-
-- ./messages.js (shared/hunks.ts:18)
+从同目录 `messages` 导入 `DiffHunkUi`；与 `DiffView` 共享行对齐。
 
 ## Contract
-
-### 关键导出
-
-- DiffOp | interface | export interface DiffOp {
-- HUNK_MAX | const | export const HUNK_MAX = 200;
-- computeHunks | function | export function computeHunks(oldText: string, newText: string): DiffHunkUi[] | null {
-- diffRows | function | export function diffRows(oldLines: string[], newLines: string[]): DiffOp[] {
-- replayHunks | function | export function replayHunks(oldText: string, newText: string, hunks: readonly DiffHunkUi[], keep: readonly boolean[])...
-
-### 显著依赖
-
-- ./messages.js | shared/hunks.ts:18
+导出 `HUNK_MAX`、`DiffOp`、`diffRows`、`computeHunks`、`replayHunks`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `shared/hunks.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+纯函数；同一模块用于 webview 与 Extension Host；超过 200 块由调用方降级。

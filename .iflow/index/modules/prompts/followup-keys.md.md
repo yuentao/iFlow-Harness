@@ -1,8 +1,11 @@
 ## Responsibility
-Prompt fragment listing JSON keys for follow-up generation.
+Schema reference listing the JSON keys emitted by follow-up features: title, nextSteps, memory.
+
 ## Coupled files
-None confirmed from provided excerpts.
+`prompts/followup-title.md`, `prompts/followup-next-steps.md`, `prompts/followup-memory.md` — describe the same keys.
+
 ## Contract
-Defines `title`, `nextSteps` and `memory.facts` output shapes.
+Defines `title` string; `nextSteps` string array; `facts` array of {"text","scope","category","confidence"} objects.
+
 ## Invariants
-Prompt text only; no executable code.
+`scope` is global or project. `category` is preference, convention, decision, gotcha or other. `confidence` is 0.0-based.

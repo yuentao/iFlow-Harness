@@ -1,8 +1,11 @@
 ## Responsibility
-Defines super-session limits, isolation, reporting, integration, and usage models.
+Super 会话 UI/状态模型，含并发上限、重试、事件、诊断与集成状态。
+
 ## Coupled files
-No coupled file path confirmed in the provided excerpt.
+未从摘录确认其他文件。
+
 ## Contract
-Exports concurrency, attempt, and worktree clamps plus visibility, isolation, and super types.
+导出 `SuperSessionUi`、`applySuperEvent`、`retrySuperSession`、`applySuperFailure` 等。
+
 ## Invariants
-Concurrency is 1-20, attempts 1-5, worktrees 1-100; terminal status is delegated.
+并发默认 5、范围 1–20；尝试默认 2、范围 1–5；worktree 默认 10、上限 100。

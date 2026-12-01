@@ -1,8 +1,11 @@
 ## Responsibility
-Scans skill roots, parses frontmatter, and validates skill paths.
+技能扫描/解析：根目录、frontmatter、描述、可见性与 `/skill` 调用解析。
+
 ## Coupled files
-No coupled file path confirmed in the provided excerpt.
+`shared/skills.ts` 重导出其调用解析与常量。
+
 ## Contract
-Exports skill root/entry types, SKILL_ROOTS, root/path helpers, and frontmatter parsing.
+导出 `skillRoots`、`parseFrontmatter`、`readSkillDescriptor`、`skillVisibility`、`parseSkillInvocation`。
+
 ## Invariants
-Global skills precede project skills; frontmatter parsing normalizes CRLF and supports list values.
+作用域为 `global`/`project`；可见性为 `loaded`/`shadowed`/`disabled`；frontmatter 兼容 `name`/`Name`。

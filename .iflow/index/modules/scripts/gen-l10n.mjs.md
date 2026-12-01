@@ -1,11 +1,13 @@
 ## Responsibility
-Generates `l10n/bundle.l10n.en.json` and `webview/src/i18n.ts` from `l10n/source.en.json`, and checks for drift.
+由单一源 l10n/source.en.json 生成宿主与 webview 两份英文 l10n 产物。
 
 ## Coupled files
-Reads `l10n/source.en.json`. Writes `l10n/bundle.l10n.en.json` and `webview/src/i18n.ts`.
+l10n/source.en.json
+l10n/bundle.l10n.en.json
+webview/src/i18n.ts
 
 ## Contract
-Exports `readSource`, `buildArtifacts`, `generate`, `check`. `i18n.ts` also gains `Locale`, `setLocale`, `isEnglish`, `t`.
+导出 Locale、setLocale、t、readSource、buildArtifacts。`node scripts/gen-l10n.mjs` 写入产物；`--check` 生成到临时目录比对，漂移时非零退出。
 
 ## Invariants
-`check` rebuilds into a temp directory and compares normalized EOL text, failing on drift.
+i18n.ts 的 en 字典为自动生成，不手工编辑。比对前统一换行符。

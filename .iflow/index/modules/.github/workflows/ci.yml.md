@@ -1,8 +1,30 @@
+# 模块 .github/workflows/ci.yml
+
+- 路径: .github/workflows/ci.yml
+- 符号数: 0
+
 ## Responsibility
-在 release 分支运行质量门禁。
+
+- 由源文件 `.github/workflows/ci.yml` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-package.json, vitest.config.ts
+
+- .github/workflows/ci.yml
+
 ## Contract
-npm ci 后执行 l10n:check、typecheck、lint:deps、audit、test:coverage、build。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
+
 ## Invariants
-仅 release 分支 push/PR 触发；三平台矩阵，覆盖率用例超时 20000ms。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `.github/workflows/ci.yml` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

@@ -1,8 +1,8 @@
 ## Responsibility
-Salvages model JSON from reasoning text and strips thinking blocks.
+从模型输出中剥离思考块并提取 JSON 候选，提供纯字符串归一化工具。
 ## Coupled files
-No coupled file path confirmed in the provided excerpt.
+无运行时依赖；摘录未列出其他文件级耦合。
 ## Contract
-Exports stripThinkingBlocks, extractJsonCandidate, and normalizeModelOutput.
+导出 `stripThinkingBlocks`、`extractJsonCandidate`、`normalizeModelOutput`。
 ## Invariants
-Only complete think blocks are stripped; JSON candidates come from fenced or last balanced containers.
+完整思考块被删除；未闭合 opener 丢弃其后内容；JSON 扫描忽略字符串内括号；不依赖 VSCode/Node。

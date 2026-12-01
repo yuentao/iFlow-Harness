@@ -1,8 +1,8 @@
 ## Responsibility
-VS Code extension manifest for `iflow-harness` version 3.14.0.
+VS Code extension manifest for iflow-harness.
 ## Coupled files
-`media/iflow-title.svg` command icon. `package.nls.json` and `package.nls.zh-cn.json` localize strings.
+`package-lock.json`, `package.nls.json`, `package.nls.zh-cn.json`
 ## Contract
-Main entry `./dist/extension.cjs`; activation `onStartupFinished`; VS Code engine `^1.90.0`.
+Activation onStartupFinished; main ./dist/extension.cjs; l10n ./l10n.
 ## Invariants
-Contributes `iflow.agent` chat participant and `iflow.*` commands.
+name iflow-harness; version 3.14.0; engines.vscode ^1.90.0.

@@ -1,11 +1,14 @@
 ## Responsibility
-CLI harness that drives `AcpClient` against an openai-compatible provider for record and probe runs.
+M0 harness：通过 ACP 驱动真实 iFlow CLI 完成握手、会话与提示流程。
 
 ## Coupled files
-Imports `dist/src/acp/client.js`, `dist/src/acp/cli-locator.js`, `dist/src/panel/wire-log.js`.
+dist/src/acp/client.js
+dist/src/acp/cli-locator.js
+dist/src/panel/wire-log.js
+test/fixtures
 
 ## Contract
-Flags `--record`, `--probe`, `--prompt`, `--credentials`. Credentials are normalized and secrets masked.
+参数 --record、--probe、--prompt、--credentials。凭证来自 JSON 文件或 IFLOW_HARNESS_* 环境变量，provider 默认 openai-compatible。
 
 ## Invariants
-Only the `openai-compatible` provider is supported. Secrets are redacted from logged wire text.
+不允许工具调用，权限请求被拒绝。输出中的密钥经 maskSecret 与 redactSecrets 脱敏。

@@ -1,8 +1,11 @@
 ## Responsibility
-Prompt template for rewriting user requests as clearer structured prompts.
+Prompt-engineering template that rewrites a user request to be clearer and more structured without executing it.
+
 ## Coupled files
-None confirmed from provided excerpts.
+`prompts/asset-gen.md` — another single-purpose template. `prompts/followup-title.md` — also output-only.
+
 ## Contract
-Pure text rewrite; no tools, file reads or request execution; interpolates `{{request}}`.
+Placeholder {{request}}. Output is the rewritten request only; no tools, no file reads, no quotation marks.
+
 ## Invariants
-Output only the rewritten request without explanation.
+Original meaning and language preserved. Paths in the request are plain text, never opened.

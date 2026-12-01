@@ -1,8 +1,8 @@
 ## Responsibility
-维护 i18n 单一源与宿主/webview 英文文案。
+提供英文本地化源文件，按 host/webview 区分部分译文。
 ## Coupled files
-l10n/bundle.l10n.en.json, scripts/gen-l10n.mjs, webview/src/i18n.ts, .gitattributes
+l10n/bundle.l10n.en.json。
 ## Contract
-值可为字符串或按 host/webview 分组的对象。
+键为中文源串；部分值为 {host, webview} 对象；其余为字符串。
 ## Invariants
-单一源使用 LF；生成字典由脚本派生，不手改。
+与 bundle.l10n.en.json 保持键对应；占位符 {0} 保留。

@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt template that updates an existing project knowledge index from a change summary and file excerpts.
-
+Defines incremental project knowledge index update task.
 ## Coupled files
-Loaded as a template by `prompts/index.ts`.
-
+Loaded by prompts/index.ts; uses prompts/knowledge.md structure.
 ## Contract
-Placeholders `{{previous}}`, `{{changes}}`, `{{tree}}`, `{{excerpts}}`. Output is the complete updated Markdown document, not a diff.
-
+Outputs complete Markdown with five fixed headings from current index and changes.
 ## Invariants
-Original section structure kept verbatim. Unaffected sections preserved; stale mentions dropped; nothing invented.
+Do not invent beyond tree/excerpts; keep original section structure.

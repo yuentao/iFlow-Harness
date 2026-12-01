@@ -1,8 +1,8 @@
 ## Responsibility
-Primary SVG logo artwork for iFlow.
+SVG logo asset for iFlow; fixed 160x160 viewBox.
 ## Coupled files
-None confirmed from provided excerpts.
+No coupled path confirmed in provided excerpts.
 ## Contract
-SVG viewBox 0 0 160 160 with width and height 160.
+Static SVG document with fill #675cff.
 ## Invariants
-Artwork only; no executable code or exported symbols.
+viewBox is 0 0 160 160; width and height are 160.

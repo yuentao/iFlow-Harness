@@ -1,8 +1,32 @@
+# 模块 test/asset-gen.test.ts
+
+- 路径: test/asset-gen.test.ts
+- 符号数: 0
+
 ## Responsibility
-Tests asset generation prompt and generated-asset normalization.
+
+- 由源文件 `test/asset-gen.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-shared/asset-gen
+
+- ../shared/asset-gen (test/asset-gen.test.ts:2)
+- vitest (test/asset-gen.test.ts:1)
+
 ## Contract
-Checks prompt content, requirement language, and frontmatter normalization.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/asset-gen | test/asset-gen.test.ts:2
+- vitest | test/asset-gen.test.ts:1
+
 ## Invariants
-Structural names stay verbatim; body follows requirement language.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/asset-gen.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

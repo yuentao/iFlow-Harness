@@ -1,8 +1,11 @@
 ## Responsibility
-Lists multimodal model recognition rules for OpenAI-compatible API mode.
+多模态模型识别规则配置，声明直接多模态模型、匹配模式与非多模态模型。
+
 ## Coupled files
 scripts/vendor-cli.mjs
+
 ## Contract
-JSON config with directMultimodal, multimodalModels, multimodalPatterns, nonMultimodalModels, descriptionModelConfig.
+JSON 字段：version、directMultimodal、multimodalModels、multimodalPatterns、nonMultimodalModels、descriptionModel、descriptionModelConfig。
+
 ## Invariants
-directMultimodal true; list covers Gemini, Claude, o3/o4, GPT, Qwen VL, Kimi K2.5; patterns: vision, visual, vl.
+version=1；directMultimodal=true；descriptionModelConfig.temperature=0.1，max_tokens=2000。

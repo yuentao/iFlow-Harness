@@ -9,13 +9,14 @@
 
 ## Coupled files
 
+- ,  (src/memory/init-index.ts:1309)
 - ../../prompts/index.js (src/memory/init-index.ts:19)
-- ../../shared/init-index.js (src/memory/init-index.ts:51)
-- ../../shared/json-extract.js (src/memory/init-index.ts:52)
-- ../../shared/panel-constants.js (src/memory/init-index.ts:59)
-- ../acp/complete.js (src/memory/init-index.ts:55)
-- ./files.js (src/memory/init-index.ts:54)
-- ./knowledge.js (src/memory/init-index.ts:53)
+- ../../shared/init-index.js (src/memory/init-index.ts:53)
+- ../../shared/json-extract.js (src/memory/init-index.ts:54)
+- ../../shared/panel-constants.js (src/memory/init-index.ts:61)
+- ../acp/complete.js (src/memory/init-index.ts:57)
+- ./files.js (src/memory/init-index.ts:56)
+- ./knowledge.js (src/memory/init-index.ts:55)
 - node:path (src/memory/init-index.ts:18)
 - vscode (src/memory/init-index.ts:17)
 
@@ -26,10 +27,10 @@
 - DEFAULT_IGNORE_PATTERNS | const | export const DEFAULT_IGNORE_PATTERNS = [
 - ENRICHMENT_TIME_BUDGET_MS | const | export const ENRICHMENT_TIME_BUDGET_MS = 10 * 60 * 1000;
 - ENRICH_BATCH_MAX_CHARS | const | export const ENRICH_BATCH_MAX_CHARS = 48_000;
-- ENRICH_BATCH_MAX_FILES | const | export const ENRICH_BATCH_MAX_FILES = 16;
+- ENRICH_BATCH_MAX_FILES | const | export const ENRICH_BATCH_MAX_FILES = 8;
 - ENRICH_BATCH_MAX_OUTPUT_TOKENS | const | export const ENRICH_BATCH_MAX_OUTPUT_TOKENS = INDEX_TOKEN_BUDGETS.llmWrite;
 - ENRICH_DEFAULT_CONCURRENCY | const | export const ENRICH_DEFAULT_CONCURRENCY = 6;
-- ENRICH_FILE_OUTLINE_CHARS | const | export const ENRICH_FILE_OUTLINE_CHARS = 1_500;
+- ENRICH_FILE_OUTLINE_CHARS | const | export const ENRICH_FILE_OUTLINE_CHARS = 4_000;
 - ENRICH_MAX_CONCURRENCY | const | export const ENRICH_MAX_CONCURRENCY = 8;
 - ENRICH_OUTLINE_HEAD_LINES | const | export const ENRICH_OUTLINE_HEAD_LINES = 60;
 - EnrichmentBatch | interface | export interface EnrichmentBatch {
@@ -76,13 +77,14 @@
 
 ### 显著依赖
 
+- ,  | src/memory/init-index.ts:1309
 - ../../prompts/index.js | src/memory/init-index.ts:19
-- ../../shared/init-index.js | src/memory/init-index.ts:51
-- ../../shared/json-extract.js | src/memory/init-index.ts:52
-- ../../shared/panel-constants.js | src/memory/init-index.ts:59
-- ../acp/complete.js | src/memory/init-index.ts:55
-- ./files.js | src/memory/init-index.ts:54
-- ./knowledge.js | src/memory/init-index.ts:53
+- ../../shared/init-index.js | src/memory/init-index.ts:53
+- ../../shared/json-extract.js | src/memory/init-index.ts:54
+- ../../shared/panel-constants.js | src/memory/init-index.ts:61
+- ../acp/complete.js | src/memory/init-index.ts:57
+- ./files.js | src/memory/init-index.ts:56
+- ./knowledge.js | src/memory/init-index.ts:55
 - node:path | src/memory/init-index.ts:18
 - vscode | src/memory/init-index.ts:17
 

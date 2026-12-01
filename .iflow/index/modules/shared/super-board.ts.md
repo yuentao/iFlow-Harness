@@ -1,8 +1,11 @@
 ## Responsibility
-Aggregates super-session board state, counts, diagnostics, and usage.
+Super 面板聚合，计算计数、用量、诊断时间线、wave 与分组。
+
 ## Coupled files
-shared/super-agent.ts
+未从摘录确认其他文件。
+
 ## Contract
-Exports board defaults, failure/aggregate types, predicates, counts, and usage/diagnostic summaries.
+导出 `buildSuperBoardAggregate`、`countSuperBoardSessions`、`sumSuperBoardUsage`、`groupSuperBoardSessions`。
+
 ## Invariants
-Board groups by run ID and wave; failure kind falls back from lastError.kind.
+默认 run id 为 `default`；默认 wave 为 `0`；诊断摘要按类型计数。

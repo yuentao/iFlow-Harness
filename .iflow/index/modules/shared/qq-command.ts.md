@@ -1,8 +1,8 @@
 ## Responsibility
-Parses /qq commands into intents and typed errors.
+解析 `/qq` 远程任务命令为意图，生成帮助文本与确认文案；纯逻辑无 VSCode/IO。
 ## Coupled files
-No coupled file path confirmed in the provided excerpt.
+`shared/qq-task.ts`：摘要末尾提示 `/qq status`、`/qq log`，与本模块命令命名共用。
 ## Contract
-Exports parseQqCommand plus QqCommandIntent, QqCommandErrorCode, and QqCommandParseResult.
+导出 `normalizeCommandText`、`parseQqCommand`、`buildQqHelpText`、`formatAck`；失败结果含 `code` 与 `message`。
 ## Invariants
-Normalizes CRLF, strips a leading @mention, and rejects non-/qq text with a fixed message.
+不抛错；命名空间固定 `/qq`；`log` 是 `status` 别名；只解析不执行。

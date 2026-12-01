@@ -1,8 +1,11 @@
 ## Responsibility
-Prompt template for predicting the user's next three operations.
+Prompt template predicting the three most likely next user operations from a conversation.
+
 ## Coupled files
-None confirmed from provided excerpts.
+`prompts/followup-keys.md` — defines the `nextSteps` array. `prompts/followup-title.md` — sibling follow-up prompt.
+
 ## Contract
-Interpolates `{{user}}`, `{{assistant}}` and `{{tools}}`; returns short candidates.
+Placeholders {{user}}, {{assistant}}, {{tools}}. Returns 3 candidates of at most 20 characters each.
+
 ## Invariants
-Candidates must be safe, specific and in the conversation language.
+Candidates use the conversation language, stay specific and self-contained. Never suggest deletion or dangerous commands.

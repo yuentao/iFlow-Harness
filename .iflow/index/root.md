@@ -1,17 +1,17 @@
-# Repository map
-- `src/memory/maintenance-meta.ts` — Stores memory-maintenance fact metadata.
-- `src/memory/maintenance-scheduler.ts` — Runs periodic memory maintenance and persists scheduler state.
-- `src/memory/maintenance.ts` — Plans and applies memory maintenance, budgets, events and conflict reports.
-- `src/memory/service.ts` — Provides memory discovery, extraction, rewrite, archive and write operations.
-- `src/panel/attachments.ts` — Stages dropped or pasted attachment bytes under a temporary session directory.
-- `src/panel/checkpoint-service.ts` — Coordinates session checkpoints, retention and checkpoint UI state.
-- `src/panel/checkpoints.ts` — Manages shadow Git repositories and turn snapshots for session checkpoints.
-- `src/panel/context-window-overrides.ts` — Builds and saves user context-window override rows for the panel.
-- `src/panel/panel-routes.ts` — Defines the table-driven Webview-to-host message routing map.
-- `src/panel/panel.ts` — Hosts the main VS Code panel, ACP client wiring, settings and webview lifecycle.
-- `src/panel/qq-host.ts` — Bridges QQ tasks, leases, settings and session projections into the panel host.
-- `src/panel/qqbot-host.ts` — Hosts QQ Bot login, QR status, managed credentials and delivery integration.
-- `src/panel/session-persistence.ts` — Persists session summaries and transcripts, including write-failure tracking.
-- `src/panel/session-restore.ts` — Restores persisted sessions through ACP, checkpoints and session settings.
-- `src/panel/settings-write-service.ts` — Reads and writes `iflow.*` settings and manages pending-write stash replay.
-- `src/panel/snapshot-builder.ts` — Builds full snapshot or incremental block-patch messages for the webview.
+# 项目索引
+
+- 模块数: 3
+
+## 模块
+
+- CHANGELOG.md
+@.iflow/index/modules/changelog.md.md
+
+- LICENSE
+@.iflow/index/modules/license.md
+
+- README.md
+@.iflow/index/modules/readme.md.md
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

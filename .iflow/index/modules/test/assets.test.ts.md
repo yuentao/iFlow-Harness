@@ -1,8 +1,40 @@
+# 模块 test/assets.test.ts
+
+- 路径: test/assets.test.ts
+- 符号数: 0
+
 ## Responsibility
-Tests AssetsService state messages and file-backed asset discovery.
+
+- 由源文件 `test/assets.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/assets/service.js, shared/messages.js
+
+- ../shared/messages.js (test/assets.test.ts:5)
+- ../src/assets/service.js (test/assets.test.ts:6)
+- node:fs (test/assets.test.ts:2)
+- node:os (test/assets.test.ts:3)
+- node:path (test/assets.test.ts:4)
+- vitest (test/assets.test.ts:1)
+
 ## Contract
-Verifies assetsState replies for commands, agents, and skills.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/assets.test.ts:5
+- ../src/assets/service.js | test/assets.test.ts:6
+- node:fs | test/assets.test.ts:2
+- node:os | test/assets.test.ts:3
+- node:path | test/assets.test.ts:4
+- vitest | test/assets.test.ts:1
+
 ## Invariants
-Service reads project and global asset scopes.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/assets.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

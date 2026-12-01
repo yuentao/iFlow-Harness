@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt template for updating only the affected parts of an existing `.iflow/index` project map.
-
+Defines incremental .iflow index maintenance task for changed files only.
 ## Coupled files
-Loaded as a template by `prompts/index.ts`.
-
+Loaded by prompts/index.ts; complements prompts/init-index.md.
 ## Contract
-Emits cards only for files in the change set. Keys whose content is unchanged are omitted so the host keeps prior bytes.
-
+Instructs model to emit upsertCards, removePaths, optional root/incomplete; forbids symbols/deps keys.
 ## Invariants
-Zero diff for unchanged files. Removed files go to `removePaths`. Every card keeps the four FRAS headings.
+Only files in change set may be re-summarised; every card uses four FRAS headings.

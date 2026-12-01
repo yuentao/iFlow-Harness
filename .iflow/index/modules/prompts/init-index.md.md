@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt template that builds the machine-first `.iflow/index` project map from a file tree and file excerpts.
-
+Defines full .iflow index build task and output contract.
 ## Coupled files
-Loaded as a template by `prompts/index.ts`.
-
+Loaded by prompts/index.ts; related incremental variant is prompts/init-index-incremental.md.
 ## Contract
-Emits one JSON object with `upsertCards`, `removePaths`, `root`, `symbols`, `deps`, `incomplete`. The host writes `manifest.json`.
-
+Specifies root.md, module cards, incomplete.md; forbids emitting manifest.json, symbols, deps.
 ## Invariants
-Only paths and symbols present in the inputs. Unconfirmed facts go to `incomplete`. No path outside `.iflow/index/`.
+One card per source file; four FRAS headings; pointers stay inside .iflow/index/.

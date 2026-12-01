@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt template that proposes merges of genuinely semantically duplicated memory facts.
-
+Defines memory curation prompt for proposing semantic duplicate merges.
 ## Coupled files
-Loaded as a template by `prompts/index.ts`.
-
+Loaded by prompts/index.ts.
 ## Contract
-Placeholder `{{facts}}`. Output is one JSON object with a single `merges` key of keep/absorb/merged/reason entries.
-
+Outputs JSON with one merges key; each item has keep, absorb, merged, reason.
 ## Invariants
-`keep` and `absorb` copied verbatim. `absorb` is non-empty and never contains `keep`. No tool calls or file reads.
+keep and absorb copied verbatim; absorb nonempty and excludes keep; no invented facts.

@@ -1,8 +1,11 @@
 ## Responsibility
-Prompt template for generating iFlow CLI asset files.
+Generation template for iFlow CLI {{noun}} files. Requires full file output with YAML frontmatter and no fences.
+
 ## Coupled files
-None confirmed from provided excerpts.
+`prompts/enhance.md` — single-purpose rewrite template. `prompts/followup-title.md` — also output-only.
+
 ## Contract
-Uses `{{contract}}`, `{{nameLine}}` and `{{requirement}}` placeholders; requires complete Markdown file output.
+Placeholders {{noun}}, {{contract}}, {{nameLine}}, {{requirement}}. Reply starts at `---`; no preamble or fences.
+
 ## Invariants
-Prompt text only; no executable code.
+Body language follows the requirement. Frontmatter keys, `name`, tool names, paths and code identifiers stay verbatim.

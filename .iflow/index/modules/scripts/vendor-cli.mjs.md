@@ -1,8 +1,17 @@
 ## Responsibility
-Vendors @yuentao/iflow-cli and syncs default configuration files.
+将 @yuentao/iflow-cli 打包到 vendor/iflow-cli，并同步默认配置、应用补丁与裁剪。
+
 ## Coupled files
-scripts/iflow-defaults, vendor/iflow-cli, vendor/iflow-defaults, vendor/iflow-fork
+scripts/iflow-defaults/multimodal-models.json
+scripts/iflow-defaults/output-token-limits.json
+scripts/iflow-defaults/stream-toolcall-repair.json
+scripts/iflow-defaults/thinking-models.json
+scripts/iflow-defaults/web-search.json
+src/acp/cli-locator.ts
+package.json
+
 ## Contract
-Copies or adopts CLI bundles, prunes directories/packages, and syncs defaults from scripts/iflow-defaults.
+支持 --version、--from、--from-dir、--force；读取 IFLOW_VENDOR_FORK_DIR、IFLOW_HOME；同步默认配置；应用 PATCH_LOADERS；裁剪并 chmod ripgrep。
+
 ## Invariants
-Supports --version, --from, --from-dir, --force; sync denylist and prune lists constrain copied files.
+运行时由 src/acp/cli-locator.ts 硬解析 vendor/iflow-cli/bundle/entry.js；NPM 包为 @yuentao/iflow-cli；裁剪项曾用 CLI 0.5.19 验证。

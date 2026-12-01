@@ -1,8 +1,11 @@
 ## Responsibility
-Builds deterministic skill prompts and re-exports skill invocation parsing.
+组装 `/skill` 调用文本并重导出技能扫描/解析接口。
+
 ## Coupled files
-shared/skill-scan.ts
+`shared/skill-scan.ts` 是解析与可见性逻辑来源。
+
 ## Contract
-Exports buildSkillPrompt and re-exports SKILL_COMMAND, parseSkillInvocation, SkillInvocation.
+导出 `buildSkillPrompt`，并重导出 `SKILL_COMMAND`、`parseSkillInvocation`、`SkillInvocation`。
+
 ## Invariants
-Skill payload injection is deterministic; parsing and frontmatter logic live in skill-scan.
+prompt 依次拼接 baseDirectory、skill body、args；body 原样传递。

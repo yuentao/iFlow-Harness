@@ -1,33 +1,11 @@
-# 模块 shared/json-extract.ts
-
-- 路径: shared/json-extract.ts
-- 符号数: 4
-
 ## Responsibility
-
-- 由源文件 `shared/json-extract.ts` 静态提取生成；语义摘要待 LLM 补全。
+从内部 LLM 回复中提取 JSON 对象并修复常见畸形。
 
 ## Coupled files
-
-- shared/json-extract.ts
+摘录未显示导入；供各回复解析器复用。
 
 ## Contract
-
-### 关键导出
-
-- DigObjectResult | type | export type DigObjectResult =
-- JsonRepair | type | export type JsonRepair =
-- digObject | function | export function digObject(raw: string): Record<string, unknown> | null {
-- digObjectDetailed | function | export function digObjectDetailed(raw: string): DigObjectResult {
-
-### 显著依赖
-
-- (none)
+导出 `JsonRepair`、`DigObjectResult`、`digObjectDetailed`、`digObject`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `shared/json-extract.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+纯字符串处理，无运行时依赖；按固定顺序尝试围栏、平衡扫描、引号、尾逗号、截断修复。

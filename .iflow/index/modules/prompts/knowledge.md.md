@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt template that generates the project knowledge index markdown for later coding assistant sessions.
-
+Defines project knowledge index generation task.
 ## Coupled files
-Loaded as a template by `prompts/index.ts`.
-
+Loaded by prompts/index.ts; incremental variant is prompts/knowledge-incremental.md.
 ## Contract
-Placeholder `{{digest}}`. Output is Markdown with five fixed headings, around 1500-2500 tokens, not code-fenced.
-
+Outputs Markdown with Overview, Tech Stack, Directory Structure, Conventions, Commands.
 ## Invariants
-Headings reproduced exactly. Unconfirmed facts carry the marker "not confirmed from files" verbatim.
+Use only tree/excerpts; mark unconfirmed facts as not confirmed from files.

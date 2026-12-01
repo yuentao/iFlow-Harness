@@ -1,8 +1,12 @@
 ## Responsibility
-Serves built webview assets over local HTTP for debugging.
+本地静态服务器，为 webview/dist 提供 HTTP 调试入口。
+
 ## Coupled files
-webview/dist
+package.json
+webview/src/store.ts
+
 ## Contract
-Static server defaults to 127.0.0.1:8791 and maps common extensions to MIME types.
+参数为端口与目录；默认 8791 与 webview/dist；服务 index.html；MIME 表覆盖常见前端资源；响应 no-store。
+
 ## Invariants
-Validates port 1-65535; requires index.html; no auth, read-only, no traversal protection.
+端口须为 1-65535 整数；目录须含 index.html；仅本地调试，无鉴权与目录穿越防护。

@@ -1,11 +1,12 @@
 ## Responsibility
-Renders the 128x128 transparent `media/icon.png` extension icon from `media/iflow.svg`.
+从 media/iflow.svg 生成 128x128 透明背景的 media/icon.png。
 
 ## Coupled files
-Reads `media/iflow.svg`. Writes `media/icon.png`. Depends on `@resvg/resvg-js`.
+media/iflow.svg
+media/icon.png
 
 ## Contract
-`replaceChecked(source, pattern, replacement, label)` throws when a rewrite does not match the SVG.
+改 logo 后运行 `npm run icon` 重跑。先去掉根元素固定宽高，再按 116/128 缩放居中，经 resvg 输出 PNG。
 
 ## Invariants
-Glyph scaled to 116/128 inside the viewBox for padding. Root width/height removed so fitTo scales by viewBox.
+每处 SVG 替换必须实际匹配，否则抛错。扩展图标只接受 PNG。

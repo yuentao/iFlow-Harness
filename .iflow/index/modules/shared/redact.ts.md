@@ -1,8 +1,8 @@
 ## Responsibility
-Redacts credential-shaped sk- values in shared text.
+共享凭证形状脱敏：将 `sk-` 密钥替换为固定标记。
 ## Coupled files
-shared/export.ts, src/panel/wire-log.ts
+`shared/export.ts` 与 `src/panel/wire-log.ts` 复用同一脱敏常量，避免规则漂移。
 ## Contract
-Exports SECRET_RE, REDACTED_MARKER, and redactSecrets.
+导出 `SECRET_RE`、`REDACTED_MARKER`、`redactSecrets`。
 ## Invariants
-Replacement uses a fixed marker; regex targets sk- and sk-ant- prefixed tokens.
+`SECRET_RE` 匹配 `sk-`/`sk-ant-` 且后缀至少 16 字符；替换标记为 `«redacted»`。

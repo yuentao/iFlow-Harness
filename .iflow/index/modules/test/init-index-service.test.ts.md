@@ -12,8 +12,9 @@
 - ../shared/init-index.js (test/init-index-service.test.ts:52)
 - ../shared/panel-constants.js (test/init-index-service.test.ts:56)
 - ../src/memory/init-index.js (test/init-index-service.test.ts:36)
-- ./b.js (test/init-index-service.test.ts:1363)
-- ./hub.js (test/init-index-service.test.ts:2495)
+- ./a.js (test/init-index-service.test.ts:2789)
+- ./b.js (test/init-index-service.test.ts:1398)
+- ./hub.js (test/init-index-service.test.ts:2530)
 - node:fs (test/init-index-service.test.ts:2)
 - node:os (test/init-index-service.test.ts:3)
 - node:path (test/init-index-service.test.ts:4)
@@ -30,8 +31,9 @@
 - ../shared/init-index.js | test/init-index-service.test.ts:52
 - ../shared/panel-constants.js | test/init-index-service.test.ts:56
 - ../src/memory/init-index.js | test/init-index-service.test.ts:36
-- ./b.js | test/init-index-service.test.ts:1363
-- ./hub.js | test/init-index-service.test.ts:2495
+- ./a.js | test/init-index-service.test.ts:2789
+- ./b.js | test/init-index-service.test.ts:1398
+- ./hub.js | test/init-index-service.test.ts:2530
 - node:fs | test/init-index-service.test.ts:2
 - node:os | test/init-index-service.test.ts:3
 - node:path | test/init-index-service.test.ts:4
