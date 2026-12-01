@@ -44,6 +44,8 @@ import {
   parseIndexScopeConfig,
   parseManifest,
   rankPathsByCentrality,
+  relativeIndexPointer,
+  resolveIndexPointer,
   sanitizeCardPathRefs,
   serializeManifest,
   sortAndDedupEntries,
@@ -1078,6 +1080,7 @@ function renderStaticCard(module: ModuleView): string {
   const coupled = module.deps.length
     ? module.deps.map((dep) => `- ${dep.target} (${dep.evidence})`)
     : [`- ${module.path}`];
+  const cardRel = cardIndexPath(module.id);
   const lines = [
     `# 模块 ${module.id}`,
     "",
@@ -1107,8 +1110,8 @@ function renderStaticCard(module: ModuleView): string {
     "- 静态骨架仅含可验证事实；细节见符号与依赖索引。",
     `- \`${module.path}\` 的模块 ID 由仓库相对路径确定，行号不参与。`,
     "",
-    `@${INDEX_DIR}/symbols.md`,
-    `@${INDEX_DIR}/deps.md`,
+    `@${relativeIndexPointer(cardRel, `${INDEX_DIR}/symbols.md`)}`,
+    `@${relativeIndexPointer(cardRel, `${INDEX_DIR}/deps.md`)}`,
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -1130,7 +1133,7 @@ function renderFlatStaticRoot(modules: readonly ModuleView[]): string {
   ];
   for (const module of modules) {
     lines.push(`- ${module.path} — ${module.symbols.length} symbols`);
-    lines.push(`@${cardIndexPath(module.id)}`);
+    lines.push(`@${relativeIndexPointer(INDEX_ROOT_CARD, cardIndexPath(module.id))}`);
     lines.push("");
   }
   return `${lines.join("\n").trimEnd()}\n`;
@@ -1223,7 +1226,7 @@ function renderDegradedRoot(
     for (const path of hubs) {
       const module = modules.find((candidate) => candidate.path === path);
       lines.push(`- ${path} — ${module?.symbols.length ?? 0} symbols`);
-      lines.push(`@${cardIndexPath(makeModuleId(path))}`);
+      lines.push(`@${relativeIndexPointer(INDEX_ROOT_CARD, cardIndexPath(makeModuleId(path)))}`);
       lines.push("");
     }
   }
@@ -1232,7 +1235,7 @@ function renderDegradedRoot(
   for (const group of activeGroups) {
     const rel = rootGroupIndexPath(group.dir);
     lines.push(`- ${group.dir} — ${group.paths.length} 个模块`);
-    lines.push(`@${rel}`);
+    lines.push(`@${relativeIndexPointer(INDEX_ROOT_CARD, rel)}`);
     lines.push("");
     const body = [
       `# 分组 ${group.dir}`,
@@ -1244,7 +1247,7 @@ function renderDegradedRoot(
     ];
     for (const path of group.paths) {
       body.push(`- ${path}`);
-      body.push(`@${cardIndexPath(makeModuleId(path))}`);
+      body.push(`@${relativeIndexPointer(rel, cardIndexPath(makeModuleId(path)))}`);
       body.push("");
     }
     groupFiles.set(rel, `${body.join("\n").trimEnd()}\n`);
@@ -2245,6 +2248,10 @@ function rootCoversModules(
 ): boolean {
   const cardPrefix = `${INDEX_DIR}/modules/`;
   const groupPrefix = `${INDEX_DIR}/groups/`;
+  // Root pointers are relative to root.md's directory (`.iflow/index/`), not
+  // the workspace root. Resolve them the same way the CLI does before
+  // comparing with the canonical workspace-relative file set.
+  const resolved = pointers.map((p) => resolveIndexPointer(INDEX_ROOT_CARD, p));
   // Compare on folded keys: card/group files are emitted with lowercase ids
   // (`makeModuleId`), while a model root may keep the original CamelCase path.
   const expectedCards = new Set(
@@ -2252,26 +2259,28 @@ function rootCoversModules(
   );
   if (expectedCards.size === 0) return true;
 
-  const pointed = new Set(pointers.map((p) => p.toLowerCase()));
+  const pointed = new Set(resolved.map((p) => p.toLowerCase()));
   const expectedGroups = [...availableFiles].filter((p) => p.startsWith(groupPrefix));
   if (expectedGroups.length > 0 && expectedGroups.every((group) => pointed.has(group.toLowerCase()))) {
     return true;
   }
 
   const groupBodies = new Map(
-    [...groupFiles].map(([rel, body]) => [rel.toLowerCase(), body] as const),
+    [...groupFiles].map(([rel, body]) => [rel.toLowerCase(), { rel, body }] as const),
   );
   const covered = new Set<string>();
-  for (const pointer of pointers) {
-    const key = pointer.toLowerCase();
+  for (const absRel of resolved) {
+    const key = absRel.toLowerCase();
     if (expectedCards.has(key)) {
       covered.add(key);
       continue;
     }
-    const body = groupBodies.get(key);
-    if (!body) continue;
-    for (const inner of extractPointers(body)) {
-      const innerKey = inner.toLowerCase();
+    const entry = groupBodies.get(key);
+    if (!entry) continue;
+    // Inner pointers live in a group file (`.iflow/index/groups/`), so they
+    // are relative to THAT file's directory, not root.md's.
+    for (const inner of extractPointers(entry.body)) {
+      const innerKey = resolveIndexPointer(entry.rel, inner).toLowerCase();
       if (expectedCards.has(innerKey)) covered.add(innerKey);
     }
   }
@@ -2297,11 +2306,19 @@ function resolveIndexRoot(
 ): string {
   if (llmRoot) {
     const hasSection = /^##[ \t]+\S/m.test(llmRoot);
+    // Accept both the new root-relative forms and the legacy workspace-relative
+    // forms: the latter are resolved to a doubled `.iflow/index/.iflow/index/`
+    // path below and reported missing, so a future regression is never green.
     const scopedPointers = extractPointers(llmRoot).filter(
       (pointer) =>
-        pointer.startsWith(`${INDEX_DIR}/modules/`) || pointer.startsWith(`${INDEX_DIR}/groups/`),
+        pointer.startsWith("modules/") ||
+        pointer.startsWith("groups/") ||
+        pointer.startsWith(`${INDEX_DIR}/modules/`) ||
+        pointer.startsWith(`${INDEX_DIR}/groups/`),
     );
-    const check = checkPointerReachability(scopedPointers, [...availableFiles]);
+    // root.md lives in `.iflow/index/`; resolve its pointers relative to that
+    // directory (CLI sfr semantics), not the workspace root.
+    const check = checkPointerReachability(scopedPointers, [...availableFiles], INDEX_ROOT_CARD);
     if (
       hasSection &&
       scopedPointers.length > 0 &&
@@ -2992,7 +3009,11 @@ export async function runIndexGeneration(input: {
                     ...rootRender.groupFiles.keys(),
                     ...modules.map((module) => cardIndexPath(module.id)),
                   ]);
-                  const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
+                  const check = checkManagedPointers(
+                    parsed.envelope.root ?? "",
+                    [...expected],
+                    INDEX_ROOT_CARD,
+                  );
                   if (!check.ok) degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
                 }
               }

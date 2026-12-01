@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "generatedAt": "2026-12-01T19:39:28.696Z",
   "model": "auto/deepseek-v4.1-flash",
   "inputFingerprint": "50e384f3",
