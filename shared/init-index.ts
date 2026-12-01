@@ -197,7 +197,17 @@ export interface InitIndexEntry {
   scope?: IndexScope;
 }
 
-/** `stats` block: token count, call count, cache hit rate, degradation flag. */
+/** A batch whose model reply was accepted but incomplete. `reason` is the
+ * batch-level status message (timeout/partial), not a global degradation. */
+export interface InitIndexPartialBatch {
+  /** 1-based index in the deterministic batch plan. */
+  index: number;
+  reason: string;
+}
+
+/** `stats` block: token count, call count, cache hit rate, degradation flag
+ * plus optional enrichment diagnostics. All diagnostic fields are OPTIONAL so
+ * manifests written by older versions stay parseable and byte-compatible. */
 export interface InitIndexStats {
   /**
    * Estimated tokens of the ROOT index injected into model context (the
@@ -209,6 +219,16 @@ export interface InitIndexStats {
   calls: number;
   cacheHitRate: number;
   incomplete: boolean;
+  /** Why enrichment stopped before covering every file (`null` = clean run). */
+  stopReason?: string | null;
+  /** Number of batches in the deterministic plan (0 when nothing was enriched). */
+  batches?: number;
+  /** Batches accepted with a complete or partial envelope. */
+  completedBatches?: number;
+  /** Accepted-but-partial batches, in deterministic batch order. */
+  partialBatches?: InitIndexPartialBatch[];
+  /** Every degradation reason observed this run, in first-seen order and deduplicated. */
+  degradedReasons?: string[];
 }
 
 /** Normalized path (or old id) → stable module id. Plain JSON-serializable. */
@@ -882,17 +902,55 @@ export function migrateManifest(value: unknown): ManifestParseResult {
   };
 }
 
+function readOptionalNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function readOptionalStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: string[] = [];
+  for (const item of value) if (typeof item === "string") out.push(item);
+  return out;
+}
+
+function readPartialBatches(value: unknown): InitIndexPartialBatch[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: InitIndexPartialBatch[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const index = readOptionalNumber(row.index);
+    if (index === undefined || typeof row.reason !== "string") continue;
+    out.push({ index, reason: row.reason });
+  }
+  return out;
+}
+
 function readStats(value: unknown): InitIndexStats {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { tokens: 0, calls: 0, cacheHitRate: 0, incomplete: false };
   }
   const obj = value as Record<string, unknown>;
-  return {
+  const stats: InitIndexStats = {
     tokens: typeof obj.tokens === "number" ? obj.tokens : 0,
     calls: typeof obj.calls === "number" ? obj.calls : 0,
     cacheHitRate: typeof obj.cacheHitRate === "number" ? obj.cacheHitRate : 0,
     incomplete: obj.incomplete === true,
   };
+  // Optional diagnostics: only materialise when the stored value is valid, so
+  // an old manifest round-trips byte-for-byte through `serializeManifest`.
+  if (typeof obj.stopReason === "string" || obj.stopReason === null) {
+    stats.stopReason = obj.stopReason;
+  }
+  const batches = readOptionalNumber(obj.batches);
+  if (batches !== undefined) stats.batches = batches;
+  const completedBatches = readOptionalNumber(obj.completedBatches);
+  if (completedBatches !== undefined) stats.completedBatches = completedBatches;
+  const partialBatches = readPartialBatches(obj.partialBatches);
+  if (partialBatches !== undefined) stats.partialBatches = partialBatches;
+  const degradedReasons = readOptionalStringArray(obj.degradedReasons);
+  if (degradedReasons !== undefined) stats.degradedReasons = degradedReasons;
+  return stats;
 }
 
 /** Serialize a manifest deterministically: sorted modules and alias keys,

@@ -102,23 +102,25 @@ const MAX_CARD_CHARS = 50_000;
 /**
  * Enrichment batching (arbitrary project sizes). A batch is cut when ANY of
  * three ceilings is reached: model-output estimate (8K, design §7), input
- * `excerpts` characters (48K) or file count (16). All are inclusive. The
+ * `excerpts` characters (48K) or file count (8). All are inclusive. The
  * outline cap keeps a single huge source file from monopolising a request.
  *
- * Sizing evidence (perf/invalid-json task): the output estimate used when
- * partitioning is `estimateIndexTokens(outline)` — a bounded 1,500-char
- * outline is ~375 heuristic tokens, so 16 files ≈ 6,000 < the 8,000 output
- * ceiling. The file count, NOT the output-token ceiling, is the binding
- * constraint; 16 files therefore stays within the same output budget the old
- * 8-file batch used while halving the number of LLM round-trips (a 71-batch
- * full index becomes ~36). The char ceiling is raised to 48K so 16 outlines
- * actually fit before the count cut fires. Real output is far smaller than
- * the 1,000-token/card hard cap, so this does not raise truncation risk.
+ * Sizing evidence (diagnosis/P1 task): the output estimate used when
+ * partitioning is `estimateIndexTokens(outline)` — a bounded 4,000-char
+ * outline is ~1,000 heuristic tokens, so 8 files ≈ 8,000, exactly the 8K
+ * output ceiling; the 48K char cap is still roomy (8 × 4,000 = 32K). The file
+ * count was lowered from 16 to 8 because larger prompts materially raised
+ * single-request timeout/stall rates on slow gateways, and a timed-out
+ * 16-file batch loses all 16 cards; 8 halves that blast radius while keeping
+ * the output estimate within the same ceiling. `buildEnrichmentOutline`
+ * emits exported declarations BEFORE the leading body window, so raising the
+ * per-file cap actually exposes deep exports (e.g. line 500+) instead of
+ * spending all chars on the first 60 lines of the file.
  */
 export const ENRICH_BATCH_MAX_CHARS = 48_000;
-export const ENRICH_BATCH_MAX_FILES = 16;
+export const ENRICH_BATCH_MAX_FILES = 8;
 export const ENRICH_BATCH_MAX_OUTPUT_TOKENS = INDEX_TOKEN_BUDGETS.llmWrite;
-export const ENRICH_FILE_OUTLINE_CHARS = 1_500;
+export const ENRICH_FILE_OUTLINE_CHARS = 4_000;
 export const ENRICH_OUTLINE_HEAD_LINES = 60;
 /** Requests in flight (default 6, hard ceiling 8). Raised from 3/4: each
  * request is independent and the gateway is the bottleneck; 6 in flight
@@ -961,22 +963,56 @@ export function buildEnrichmentOutline(
   headLines = ENRICH_OUTLINE_HEAD_LINES,
 ): string {
   const sourceLines = doc.text.split("\n");
-  const unique: string[] = [];
   const seen = new Set<string>();
+  const unique: string[] = [];
   const add = (line: string): void => {
     const trimmed = line.trim();
     if (!trimmed || seen.has(trimmed)) return;
     seen.add(trimmed);
     unique.push(trimmed);
   };
-  for (const line of sourceLines) if (OUTLINE_IMPORT_RE.test(line)) add(line);
-  for (const line of sourceLines) if (OUTLINE_DECL_RE.test(line)) add(line);
+
+  // Priority 1 — exported symbols and declaration signatures. These are the
+  // verifiable API surface and may live at line 500+; they must reach the
+  // model even when the leading body window has to be dropped entirely.
+  // `extractSymbols` scans the WHOLE file (not just the head window), so
+  // deep exports such as `queryModelIds` are captured before any prose.
   for (const symbol of extractSymbols(doc)) add(`- ${symbol.kind} ${symbol.name}: ${symbol.signature}`);
+  for (const line of sourceLines) if (OUTLINE_DECL_RE.test(line)) add(line);
+  const essentialCount = unique.length;
+
+  // Priority 2-4 — imports, leading body window, dependency edges. Useful
+  // context, but deliberately DISPLACEABLE: a long file's first 60 lines
+  // must never crowd out an export declared further down.
+  for (const line of sourceLines) if (OUTLINE_IMPORT_RE.test(line)) add(line);
   for (const line of sourceLines.slice(0, headLines)) add(line);
   for (const edge of extractDependencies(doc)) add(`- import ${edge.target} (${edge.evidence})`);
-  const text = `### ${doc.rel}\n${unique.join("\n")}`;
-  if (text.length <= maxChars) return text;
-  return `${text.slice(0, Math.max(0, maxChars - 1))}…`;
+
+  const header = `### ${doc.rel}\n`;
+  const body = unique.join("\n");
+  if (header.length + body.length <= maxChars) return header + body;
+
+  // Priority-aware truncation: keep as many high-priority lines as fit,
+  // reserving one char for the ellipsis marker. Lower-priority lines are
+  // only admitted with the remaining budget, never at the cost of a symbol.
+  const budget = Math.max(0, maxChars - header.length);
+  const ellipsis = "…";
+  const kept: string[] = [];
+  let used = 0;
+  for (const line of unique.slice(0, essentialCount)) {
+    const cost = kept.length === 0 ? line.length : 1 + line.length;
+    if (used + cost + ellipsis.length > budget) break;
+    used += cost;
+    kept.push(line);
+  }
+  for (const line of unique.slice(essentialCount)) {
+    const cost = kept.length === 0 ? line.length : 1 + line.length;
+    if (used + cost + ellipsis.length > budget) break;
+    used += cost;
+    kept.push(line);
+  }
+  const truncated = kept.length < unique.length;
+  return header + kept.join("\n") + (truncated ? ellipsis : "");
 }
 
 /**
@@ -1088,6 +1124,10 @@ export interface ParsedIndexEnvelope {
   /** Cards rejected because one or more FRAS `##` headings were missing.
    * Only the offending file falls back to its static card. */
   invalidCards: string[];
+  /** Subset of `invalidCards`: FRAS-valid cards whose `## Contract` did not
+   * mention any real export of the target file. The enrichment path retries
+   * exactly these files individually; parser-only callers see an empty list. */
+  symbolMismatchCards: string[];
   /** Hallucinated repo-relative paths stripped out of `Coupled files` /
    * `Invariants` sections. Logged, never a reason to drop the whole card. */
   hallucinatedPaths: string[];
@@ -1127,6 +1167,9 @@ export function validateIndexCardPath(raw: unknown): string | null {
 interface IndexCardModule {
   id: string;
   path: string;
+  /** Real exported symbol names extracted from this file. Optional so
+   * direct `parseIndexEnvelope` callers keep the legacy behaviour. */
+  symbols?: readonly string[];
 }
 
 /** Strip a trailing file extension (`src/mod16.ts` → `src/mod16`). A leading
@@ -1226,6 +1269,56 @@ function stripJsonFence(raw: string): string {
 }
 
 /**
+ * Content↔symbol consistency gate for enrichment cards. A model can emit a
+ * perfectly shaped FRAS card that describes a DIFFERENT file (a common
+ * crossover when several file outlines share one prompt). We only inspect
+ * the `## Contract` section and only when `batchModules` carries real export
+ * symbols. Acceptance rules, in order:
+ *   1. the file has NO extractable export → accept (nothing to anchor on);
+ *   2. Contract mentions any real symbol name (case-insensitive substring)
+ *      or the file's basename-without-extension → accept. The basename
+ *      fallback covers cards written in Chinese / prose-only that never
+ *      spell out an identifier;
+ *   3. Contract contains NO identifier-like token (≥3 alnum chars, minus a
+ *      small generic stoplist) → accept: the text is too generic / entirely
+ *      non-Latin to judge, so rejecting it would be a false positive;
+ *   4. otherwise the card names a DIFFERENT code identifier → reject.
+ * Files with very few exports are therefore still tolerated via rules 1–3.
+ */
+function cardMentionsModuleFacts(
+  content: string,
+  rel: string,
+  modules: readonly IndexCardModule[],
+): boolean {
+  const module = modules.find((candidate) => cardIndexPath(candidate.id) === rel);
+  const symbols = module?.symbols ?? [];
+  if (symbols.length === 0) return true;
+  const lines = content.split("\n");
+  const start = lines.findIndex((line) => /^##\s+Contract\s*$/i.test(line.trim()));
+  if (start < 0) return true; // FRAS validation already handles a missing section.
+  const section: string[] = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^##\s+/.test(lines[i]!.trim())) break;
+    section.push(lines[i]!);
+  }
+  const haystack = section.join("\n").toLowerCase();
+  if (symbols.some((symbol) => haystack.includes(symbol.toLowerCase()))) return true;
+  const stem = stripCardExtension(path.basename(module!.path)).toLowerCase();
+  if (stem && haystack.includes(stem)) return true;
+  const generic = new Set([
+    "api", "the", "and", "for", "with", "this", "that", "from", "into", "are",
+    "not", "use", "used", "using", "const", "let", "var", "function", "class",
+    "type", "interface", "enum", "export", "return", "module", "file", "true",
+    "false", "null", "void", "string", "number", "boolean",
+  ]);
+  const identifiers = haystack.match(/\b[a-z_$][a-z0-9_$]*\b/g) ?? [];
+  const hasForeignIdentifier = identifiers.some(
+    (token) => token.length >= 3 && !generic.has(token),
+  );
+  return !hasForeignIdentifier;
+}
+
+/**
  * Read a card array into path→content maps. Empty/whitespace-only content is
  * dropped into `empty`, and content over the per-card token budget into
  * `overBudget` — in BOTH cases only that file falls back to its static card.
@@ -1234,11 +1327,13 @@ function stripJsonFence(raw: string): string {
  * instead of rejecting the envelope; the caller keeps that file static. A
  * malformed array/row still rejects the whole envelope (contract violation).
  * A card missing any FRAS heading goes to `invalid` (that one file falls back
- * to static). When `isKnownPath` is supplied, unresolvable path references in
- * `Coupled files` / `Invariants` are stripped into `hallucinatedPaths` while
- * the card itself is kept. There is intentionally NO "sum of all cards"
- * rejection: cards are lazy loaded and a large repo has a legitimately large
- * on-disk total.
+ * to static). A card whose `## Contract` disagrees with the file's real
+ * exports is also recorded in `symbolMismatch` (a subset of `invalid`) so the
+ * caller can retry that file individually. When `isKnownPath` is supplied,
+ * unresolvable path references in `Coupled files` / `Invariants` are stripped
+ * into `hallucinatedPaths` while the card itself is kept. There is
+ * intentionally NO "sum of all cards" rejection: cards are lazy loaded and a
+ * large repo has a legitimately large on-disk total.
  */
 function readCardArray(
   value: unknown,
@@ -1253,6 +1348,7 @@ function readCardArray(
   overBudget: OverBudgetCard[];
   dropped: string[];
   invalid: string[];
+  symbolMismatch: string[];
   hallucinatedPaths: string[];
 } | null {
   if (!Array.isArray(value)) return null;
@@ -1261,6 +1357,7 @@ function readCardArray(
   const overBudget: OverBudgetCard[] = [];
   const dropped: string[] = [];
   const invalid: string[] = [];
+  const symbolMismatch: string[] = [];
   const hallucinatedPaths: string[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
@@ -1294,6 +1391,13 @@ function readCardArray(
       invalid.push(rel);
       continue;
     }
+    if (batchModules && !cardMentionsModuleFacts(row.content, rel, batchModules)) {
+      // The card is well-formed but describes different symbols. Fall back to
+      // the static card AND flag it for a single-file retry (see dispatchBatch).
+      invalid.push(rel);
+      symbolMismatch.push(rel);
+      continue;
+    }
     let content = row.content;
     if (isKnownPath) {
       const sanitized = sanitizeCardPathRefs(content, isKnownPath);
@@ -1303,7 +1407,7 @@ function readCardArray(
     if (mode === "full" && cards.has(rel)) return null;
     cards.set(rel, content);
   }
-  return { cards, empty, overBudget, dropped, invalid, hallucinatedPaths };
+  return { cards, empty, overBudget, dropped, invalid, symbolMismatch, hallucinatedPaths };
 }
 
 function readOptionalText(value: unknown): string | null | undefined {
@@ -1385,6 +1489,7 @@ function parseIndexEnvelopeCore(
     emptyCards: [],
     overBudgetCards: [],
     invalidCards: [],
+    symbolMismatchCards: [],
     hallucinatedPaths: [],
     droppedCards: [],
     removePaths: [],
@@ -1414,6 +1519,7 @@ function parseIndexEnvelopeCore(
     envelope.emptyCards = parsedCards.empty;
     envelope.overBudgetCards = parsedCards.overBudget;
     envelope.invalidCards = parsedCards.invalid;
+    envelope.symbolMismatchCards = parsedCards.symbolMismatch;
     envelope.hallucinatedPaths = parsedCards.hallucinatedPaths;
     envelope.droppedCards = parsedCards.dropped;
     envelope.overrides = new Set(["root", "symbols", "deps"]);
@@ -1451,6 +1557,7 @@ function parseIndexEnvelopeCore(
   envelope.emptyCards = parsedCards.empty;
   envelope.overBudgetCards = parsedCards.overBudget;
   envelope.invalidCards = parsedCards.invalid;
+  envelope.symbolMismatchCards = parsedCards.symbolMismatch;
   envelope.hallucinatedPaths = parsedCards.hallucinatedPaths;
   envelope.droppedCards = parsedCards.dropped;
   envelope.removePaths = [...new Set(removes)].sort(cmp);
@@ -1873,11 +1980,17 @@ export async function runIndexGeneration(input: {
   let calls = 0;
   let degraded = false;
   let reason: string | null = null;
+  /** Every degradation reason observed this run, in first-seen order. The
+   * first one stays `reason` (incomplete.md / degradationReason) for
+   * backwards compatibility; the full list is persisted in manifest stats. */
+  const degradationReasons: string[] = [];
   const degrade = (why: string): void => {
+    if (!why.trim()) return;
     if (!degraded) {
       degraded = true;
       reason = why;
     }
+    if (!degradationReasons.includes(why)) degradationReasons.push(why);
   };
 
   // 1. Optional repo-level scope config (design §13). Absent → today's exact
@@ -2029,6 +2142,10 @@ export async function runIndexGeneration(input: {
   targetDocs.sort((a, b) => cmp(a.rel, b.rel));
 
   const batchDurationsMs: number[] = [];
+  /** Per-batch status messages (1:1 with the deterministic plan), persisted
+   * into `stats.partialBatches` for partial-batch diagnostics. */
+  const batchMessages: string[] = [];
+  let batchStatuses: Array<EnrichmentBatchProgress["status"] | undefined> = [];
   const staticRetainedFiles: string[] = [];
   const merged: ParsedIndexEnvelope = {
     root: null,
@@ -2036,6 +2153,7 @@ export async function runIndexGeneration(input: {
     emptyCards: [],
     overBudgetCards: [],
     invalidCards: [],
+    symbolMismatchCards: [],
     hallucinatedPaths: [],
     droppedCards: [],
     removePaths: [],
@@ -2087,6 +2205,7 @@ export async function runIndexGeneration(input: {
     batches = batchesPlan.length;
     const statuses: Array<EnrichmentBatchProgress["status"] | undefined> =
       new Array(batchesPlan.length).fill(undefined);
+    batchStatuses = statuses;
     /** A retried batch can yield one accepted envelope per successful half, so
      * each ORIGINAL batch index maps to a list instead of a single envelope. */
     const accepted: Array<Array<{ envelope: ParsedIndexEnvelope; partial: boolean }>> =
@@ -2097,6 +2216,7 @@ export async function runIndexGeneration(input: {
     const report = (i: number, status: EnrichmentBatchProgress["status"], message: string): void => {
       if (reported.has(i)) return;
       reported.add(i);
+      batchMessages[i] = message;
       try {
         const maybe = deps.onBatch?.({
           index: i + 1,
@@ -2245,7 +2365,15 @@ export async function runIndexGeneration(input: {
               ? { kind: "retryable", reason: why, message }
               : { kind: "failed", reason: why, message };
           } else {
-            const batchModules = batch.files.map((rel) => ({ id: makeModuleId(rel), path: rel }));
+            const batchModules = batch.files.map((rel) => {
+              const id = makeModuleId(rel);
+              return {
+                id,
+                path: rel,
+                // Real exports from the source module, not model claims.
+                symbols: (moduleById.get(id)?.symbols ?? []).map((symbol) => symbol.name),
+              };
+            });
             const parsed = parseIndexEnvelope(result.text, "incremental", {
               cardTokenLimit: cardBudget,
               tokenizer,
@@ -2339,10 +2467,19 @@ export async function runIndexGeneration(input: {
                   }
                 }
                 if (parsed.envelope.invalidCards.length > 0) {
-                  degrade(vscode.l10n.t(
-                    "卡片缺少 FRAS 四字段标题，已回退静态骨架：{0}",
-                    parsed.envelope.invalidCards.join(", "),
-                  ));
+                  const mismatchOnly =
+                    parsed.envelope.symbolMismatchCards.length === parsed.envelope.invalidCards.length;
+                  const why = mismatchOnly
+                    // Reuse the existing contract l10n key; no new UI string.
+                    ? vscode.l10n.t(
+                        "模型结果不符合索引契约：{0}",
+                        `卡片内容与文件导出符号不一致，已回退静态骨架：${parsed.envelope.invalidCards.join(", ")}`,
+                      )
+                    : vscode.l10n.t(
+                        "卡片缺少 FRAS 四字段标题，已回退静态骨架：{0}",
+                        parsed.envelope.invalidCards.join(", "),
+                      );
+                  degrade(why);
                   for (const rel of parsed.envelope.invalidCards) {
                     const source = cardToSource.get(rel);
                     if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
@@ -2421,30 +2558,41 @@ export async function runIndexGeneration(input: {
       };
 
       /**
-       * Per-card degradation for a JSON/contract failure. The old code made
-       * `invalid-json` final, so ONE malformed reply voided all cards in the
-       * batch (the repeated failures in the wild). Retry each card as its own
-       * 1-file completion: cards that parse are kept, only the truly broken
-       * ones fall back to their already-written static skeleton. Bounded by
-       * the wall clock and the global token budget; no recursion.
+       * Per-card degradation for a JSON/contract failure OR a card whose
+       * `## Contract` disagrees with the file's real exports. The old code
+       * made `invalid-json` final, so ONE malformed reply voided all cards in
+       * the batch (the repeated failures in the wild). Retry each affected
+       * card as its own 1-file completion: cards that parse and match are
+       * kept, only the truly broken ones fall back to their static skeleton.
+       * Bounded by the wall clock and global token budget; no recursion.
        */
       const retryCardsIndividually = async (
         batch: EnrichmentBatch,
         index: number,
-        contract: Extract<AttemptOutcome, { kind: "contract" }>,
+        failure: { reason: string; message: string },
+        filesToRetry: readonly string[] = batch.files,
       ): Promise<{ status: EnrichmentBatchProgress["status"]; message: string }> => {
         let recovered = 0;
         let partial = false;
         const failedFiles: string[] = [];
-        for (const rel of batch.files) {
+        for (const rel of filesToRetry) {
           if (timeExceeded() || budgetStopped) {
             failedFiles.push(rel);
             continue;
           }
           const single = makeSubBatch([rel], index);
           const outcome = await attemptBatch(single, index);
-          if (outcome.kind === "accepted") {
+          const cardPath = cardIndexPath(makeModuleId(rel));
+          // "Accepted" only means the envelope parsed. A card that is still
+          // empty / invalid / symbol-mismatched / over budget contributes no
+          // usable content, so it must NOT count as a recovery (that would
+          // wrongly clear the static fallback decided by the first attempt).
+          if (outcome.kind === "accepted" && outcome.envelope.cards.has(cardPath)) {
             accepted[index]!.push({ envelope: outcome.envelope, partial: outcome.partial });
+            // The retry adopted a model card: undo the static fallback that
+            // the original (rejected) card had queued for this file.
+            const fallbackIndex = staticRetainedFiles.indexOf(rel);
+            if (fallbackIndex >= 0) staticRetainedFiles.splice(fallbackIndex, 1);
             recovered += 1;
             if (outcome.partial) partial = true;
           } else {
@@ -2452,8 +2600,10 @@ export async function runIndexGeneration(input: {
           }
         }
         retained[index]!.push(...failedFiles);
-        if (failedFiles.length > 0) recordFailure({ reason: contract.reason });
-        if (recovered === 0) return { status: "failed", message: contract.message };
+        // A retry that still fails keeps the static card and records WHY in
+        // `degradedReasons` (first reason remains the primary one).
+        if (failedFiles.length > 0) recordFailure({ reason: failure.reason });
+        if (recovered === 0) return { status: "failed", message: failure.message };
         const message = failedFiles.length === 0
           ? vscode.l10n.t("索引补全第 {0}/{1} 批拆分重试后完成：{2} 个文件", index + 1, batchesPlan.length, batch.files.length)
           : vscode.l10n.t("索引补全第 {0}/{1} 批拆分重试后仍有失败，保留静态卡片", index + 1, batchesPlan.length);
@@ -2470,6 +2620,10 @@ export async function runIndexGeneration(input: {
        *  - a `contract` (JSON) failure is degraded per-card — each card is
        *    retried as a 1-file batch so the parseable cards survive instead of
        *    one malformed reply voiding the whole batch;
+       *  - an ACCEPTED batch can still contain FRAS-valid cards whose Contract
+       *    names different symbols — exactly those files are retried once
+       *    individually; a retry that still fails stays static and is
+       *    recorded in `degradedReasons`;
        *  - a retry splits the batch into two deterministic halves (the files
        *    are code-point sorted) and retries EACH half once per level, capped
        *    at INDEX_RETRY_MAX_DEPTH (8 → 4 → 2 → stop; ≤ 15 attempts/batch).
@@ -2492,6 +2646,31 @@ export async function runIndexGeneration(input: {
         const outcome = await attemptBatch(batch, index);
         if (outcome.kind === "accepted") {
           accepted[index]!.push({ envelope: outcome.envelope, partial: outcome.partial });
+          // FRAS-valid cards whose Contract names a DIFFERENT file's symbols
+          // are retried individually. Cards from the original reply that did
+          // match are kept; only the mismatching files get a second chance.
+          const mismatch = outcome.envelope.symbolMismatchCards;
+          if (mismatch.length > 0 && !timeExceeded() && !budgetStopped) {
+            const retryFiles = [...new Set(
+              mismatch.map((rel) => cardToSource.get(rel)).filter((rel): rel is string => Boolean(rel)),
+            )];
+            if (retryFiles.length > 0) {
+              const why = vscode.l10n.t(
+                "模型结果不符合索引契约：{0}",
+                "卡片内容与文件导出符号不一致，逐卡重试后仍保留静态卡片",
+              );
+              const retry = await retryCardsIndividually(
+                batch,
+                index,
+                { reason: why, message: why },
+                retryFiles,
+              );
+              if (retry.status === "failed") return { status: "failed", message: retry.message };
+              if (outcome.partial || retry.status === "partial") {
+                return { status: "partial", message: outcome.message };
+              }
+            }
+          }
           return { status: outcome.partial ? "partial" : "ok", message: outcome.message };
         }
         if (outcome.kind === "budget") {
@@ -2646,6 +2825,7 @@ export async function runIndexGeneration(input: {
         merged.emptyCards.push(...env.emptyCards);
         merged.overBudgetCards.push(...env.overBudgetCards);
         merged.invalidCards.push(...env.invalidCards);
+        merged.symbolMismatchCards.push(...env.symbolMismatchCards);
         merged.hallucinatedPaths.push(...env.hallucinatedPaths);
         merged.droppedCards.push(...env.droppedCards);
       }
@@ -2661,11 +2841,21 @@ export async function runIndexGeneration(input: {
   for (const entry of currentEntries) aliases[entry.path] = entry.id;
   const unchanged = diff?.unchanged.length ?? 0;
   const cacheHitRate = currentEntries.length > 0 ? unchanged / currentEntries.length : 0;
+  const partialBatches = batchStatuses.flatMap((status, i) =>
+    status === "partial" ? [{ index: i + 1, reason: batchMessages[i] ?? "" }] : [],
+  );
   const stats = {
     tokens: 0,
     calls,
     cacheHitRate,
     incomplete: degraded,
+    // Optional diagnostics — persisted alongside the existing counters so a
+    // degraded/full run is explainable without re-running generation.
+    stopReason: enrichmentStopReason,
+    batches,
+    completedBatches: successfulBatches,
+    partialBatches,
+    degradedReasons: [...degradationReasons],
   };
   const nextManifest: InitIndexManifest = {
     version: INIT_INDEX_SCHEMA_VERSION,
@@ -2761,6 +2951,7 @@ export async function runIndexGeneration(input: {
   // Refresh after step-6 per-item degradations (root still over, over-budget
   // cards) so the manifest and the zero-diff check see the final state.
   nextManifest.stats.incomplete = degraded;
+  nextManifest.stats.degradedReasons = [...degradationReasons];
 
   // F1: a no-op incremental run must be byte-for-byte silent. The manifest's
   // stats (cacheHitRate/calls/tokens) are a historical record, not a reason to

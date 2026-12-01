@@ -2365,8 +2365,8 @@ describe("init-index service: onBatch 每批恰好一次（重试/降级/补报�
 // ---------------------------------------------------------------------------
 
 describe("init-index service: enrichment defaults and time budget", () => {
-  it("uses 16-file batches, 6 in-flight requests and a 3-level retry depth by default", async () => {
-    expect(ENRICH_BATCH_MAX_FILES).toBe(16);
+  it("uses 8-file batches, 6 in-flight requests and a 3-level retry depth by default", async () => {
+    expect(ENRICH_BATCH_MAX_FILES).toBe(8);
     expect(ENRICH_BATCH_MAX_CHARS).toBe(48_000);
     expect(ENRICH_DEFAULT_CONCURRENCY).toBe(6);
     expect(ENRICH_MAX_CONCURRENCY).toBe(8);
@@ -2375,8 +2375,8 @@ describe("init-index service: enrichment defaults and time budget", () => {
 
     const files = manyFiles(20);
     const docs = Object.entries(files).map(([rel, text]) => ({ rel, text }));
-    // 20 files now partition into 16 + 4 (was 8 + 8 + 4).
-    expect(partitionEnrichmentBatches(docs).map((batch) => batch.files.length)).toEqual([16, 4]);
+    // 20 files partition into 8 + 8 + 4 (16-file batches raised timeout risk).
+    expect(partitionEnrichmentBatches(docs).map((batch) => batch.files.length)).toEqual([8, 8, 4]);
 
     const s = scene({
       files,
@@ -2385,15 +2385,15 @@ describe("init-index service: enrichment defaults and time budget", () => {
     });
     const result = await runBatched(s, { enrichConcurrency: 1 });
 
-    expect(result.batches).toBe(2);
-    expect(result.calls).toBe(2);
+    expect(result.batches).toBe(3);
+    expect(result.calls).toBe(3);
     // Total card count is unchanged despite the larger batch size.
     for (const rel of Object.keys(files)) {
       expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("LLM summary");
     }
     expect(result.batchRetries).toBe(0);
     expect(result.splitBatches).toBe(0);
-    expect(result.enrichBatchFiles).toBe(16);
+    expect(result.enrichBatchFiles).toBe(8);
     expect(result.enrichRetryMaxDepth).toBe(3);
     expect(result.enrichmentTimeBudgetMs).toBe(600_000);
     expect(result.enrichmentStopReason).toBeNull();
@@ -2855,5 +2855,125 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
     const pointers = extractPointers(root);
     expect(pointers.length).toBeGreaterThan(0);
     expect(checkPointerReachability(pointers, result.files).ok).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P1 diagnostics: manifest stats, deep-outline exports, card content↔symbols
+// ---------------------------------------------------------------------------
+
+describe("init-index service: P1 diagnostics and card consistency", () => {
+  it("persists stopReason/batches/completedBatches/partialBatches/degradedReasons into the manifest", async () => {
+    const files = manyFiles(24); // 3 deterministic batches of 8
+    let call = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        call += 1;
+        if (call === 1) {
+          // Accepted-but-partial first batch: usable text, reason=timeout,
+          // zero cards so the tiny cumulative budget does not stop it early.
+          return { text: JSON.stringify({ upsertCards: [], removePaths: [] }), reason: "timeout" };
+        }
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1, enrichmentTokenBudget: 1 });
+
+    expect(result.batches).toBe(3);
+    expect(result.enrichmentStopReason).toBe("enrichmentTokenBudgetExceeded");
+    const parsed = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const stats = parsed.manifest.stats;
+    expect(stats.stopReason).toBe("enrichmentTokenBudgetExceeded");
+    expect(stats.batches).toBe(3);
+    expect(stats.completedBatches).toBe(1);
+    expect(stats.partialBatches?.map((p) => p.index)).toEqual([1]);
+    expect(stats.partialBatches?.[0]?.reason).toBeTruthy();
+    expect(stats.incomplete).toBe(true);
+    // Partial timeout AND the later budget stop are both recorded.
+    expect(stats.degradedReasons?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps deep exported symbols ahead of the leading body window in outlines", () => {
+    const body = Array.from({ length: 600 }, (_, i) => `const local${i} = ${i};`).join("\n");
+    const text = `${body}\nexport async function queryModelIds(repo: string): Promise<string[]> { return [repo]; }\n`;
+    const outline = buildEnrichmentOutline({ rel: "src/acp/models-query.ts", text });
+    expect(outline.length).toBeLessThanOrEqual(ENRICH_FILE_OUTLINE_CHARS);
+    expect(outline).toContain("queryModelIds");
+    // The export (line 601) reaches the prompt before the first body line.
+    expect(outline.indexOf("queryModelIds")).toBeLessThan(outline.indexOf("local0"));
+  });
+
+  it("rejects a well-formed card whose Contract names a different symbol and falls back to static", async () => {
+    const files: Record<string, string> = {
+      "src/models-query.ts": "export async function queryModelIds(): string[] { return []; }\n",
+      "src/engine.ts": "export class Engine { start(): void {} }\n",
+    };
+    const mismatchedCard = [
+      "# 模块 src/models-query.ts",
+      "",
+      "## Responsibility",
+      "- 查询模块",
+      "",
+      "## Coupled files",
+      "- src/models-query.ts",
+      "",
+      "## Contract",
+      "- totallyWrongSymbol 提供对外接口。",
+      "",
+      "## Invariants",
+      "- 保持稳定。",
+      "",
+    ].join("\n");
+    // Chinese prose that mentions only the file basename — tolerated.
+    const tolerantCard = [
+      "# 模块 src/engine.ts",
+      "",
+      "## Responsibility",
+      "- 引擎模块",
+      "",
+      "## Coupled files",
+      "- src/engine.ts",
+      "",
+      "## Contract",
+      "- 该模块以 engine 为基名，负责稳定接口。",
+      "",
+      "## Invariants",
+      "- 保持稳定。",
+      "",
+    ].join("\n");
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        const body = JSON.parse(batchEnvelope(prompt)) as {
+          upsertCards: Array<{ path: string; content: string }>;
+        };
+        for (const card of body.upsertCards) {
+          if (card.path === "modules/src/models-query.ts.md") card.content = mismatchedCard;
+          if (card.path === "modules/src/engine.ts.md") card.content = tolerantCard;
+        }
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+    expect(result.degraded).toBe(true);
+    expect(result.calls).toBeGreaterThan(result.batches); // targeted per-card retry
+    expect(result.staticRetainedFiles).toContain("src/models-query.ts");
+    const queryCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/models-query.ts.md`)) ?? "";
+    expect(queryCard).toContain("路径: src/models-query.ts");
+    expect(queryCard).not.toContain("totallyWrongSymbol");
+    // The basename-only Chinese card is NOT a false positive.
+    const engineCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/engine.ts.md`)) ?? "";
+    expect(engineCard).toContain("该模块以 engine 为基名");
+    expect(engineCard).not.toContain("静态提取生成");
+    const parsed = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.manifest.stats.degradedReasons?.join("\n")).toContain("不一致");
+    }
   });
 });
