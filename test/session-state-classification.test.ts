@@ -630,3 +630,55 @@ describe("markToolReverted (M2)", () => {
     expect(markToolReverted(state, "nope")).toBeNull();
   });
 });
+
+describe("/init CLI info line classification", () => {
+  const infoLines = [
+    "AGENTS.md 已存在。正在读取当前内容并分析项目以进行优化。",
+    "IFLOW.md 已存在。正在读取当前内容并分析项目以进行优化。",
+    "AGENTS.md already exists. Reading current content and analyzing project to optimize it.",
+    "Empty IFLOW.md created. Now analyzing the project to populate it.",
+  ];
+
+  it.each(infoLines)("tags %s as an init-index status block", (text) => {
+    const state = initialSessionState();
+    applySessionUpdate(
+      state,
+      notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } }),
+    );
+    expect(state.blocks).toHaveLength(1);
+    const b = state.blocks[0]!;
+    if (b.kind !== "text") throw new Error("expected text");
+    expect(b.system).toBe(true);
+    expect(b.systemKind).toBe("init-index");
+  });
+
+  it("does not merge the init info line with the assistant reply that follows", () => {
+    const state = initialSessionState();
+    applySessionUpdate(
+      state,
+      notify({
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "AGENTS.md 已存在。正在读取当前内容并分析项目以进行优化。" },
+      }),
+    );
+    applySessionUpdate(
+      state,
+      notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "让我先看看项目结构。" } }),
+    );
+    expect(state.blocks).toHaveLength(2);
+    const [status, reply] = state.blocks as [Extract<Block, { kind: "text" }>, Extract<Block, { kind: "text" }>];
+    expect(status.systemKind).toBe("init-index");
+    expect(reply.system).toBeUndefined();
+    expect(reply.text).toBe("让我先看看项目结构。");
+  });
+
+  it("backfills systemKind on restored pre-classification transcripts", () => {
+    const state = initialSessionState();
+    state.blocks.push({ kind: "text", text: "AGENTS.md 已存在。正在读取当前内容并分析项目以进行优化。" } as Block);
+    backfillBlockIds(state.blocks);
+    const b = state.blocks[0]!;
+    if (b.kind !== "text") throw new Error("expected text");
+    expect(b.system).toBe(true);
+    expect(b.systemKind).toBe("init-index");
+  });
+});

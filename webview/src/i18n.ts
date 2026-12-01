@@ -1730,6 +1730,8 @@ const en: Record<string, string> = {
   "项目索引进度 {0}/{1}：{2}": "Project index progress {0}/{1}: {2}",
   "项目索引完成，共 {0} 个模块": "Project index complete: {0} modules",
   "项目初始化": "Project initialization",
+  "正在初始化项目…": "Initializing project…",
+  "项目初始化进行中，完成后才能新建会话": "Project initialization is in progress — wait for it to finish before starting a new session",
   "项目索引完成": "Project index complete",
   "共 {0} 个模块": "{0} modules",
   "生成项目索引并创建或更新 AGENTS.md": "Generate a project index and create or update AGENTS.md",
