@@ -1,36 +1,11 @@
-# 模块 src/qq/adapter/types.ts
-
-- 路径: src/qq/adapter/types.ts
-- 符号数: 7
-
 ## Responsibility
-
-- 由源文件 `src/qq/adapter/types.ts` 静态提取生成；语义摘要待 LLM 补全。
+定义 QQ 通道平台无关的端口类型、消息形状与健康检查契约。
 
 ## Coupled files
-
-- src/qq/adapter/types.ts
+输入未列出可确认的耦合文件路径。
 
 ## Contract
-
-### 关键导出
-
-- ChannelAdapter | interface | export interface ChannelAdapter {
-- ChannelHealth | interface | export interface ChannelHealth {
-- ChatType | type | export type ChatType = "private" | "group";
-- InboundAttachment | interface | export interface InboundAttachment {
-- InboundMessage | interface | export interface InboundMessage {
-- OutboundMessage | interface | export interface OutboundMessage {
-- SendResult | type | export type SendResult =
-
-### 显著依赖
-
-- (none)
+导出 ChatType、InboundMessage、OutboundMessage、SendResult、ChannelHealth、ChannelAdapter。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/qq/adapter/types.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+adapter 层仅做传输转换且不导入 vscode；附件 url 与 fileId 均可选。

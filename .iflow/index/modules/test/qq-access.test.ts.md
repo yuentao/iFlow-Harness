@@ -1,32 +1,11 @@
-# 模块 test/qq-access.test.ts
-
-- 路径: test/qq-access.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-access.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+测试 QQ openid 掩码、允许列表条目规范化与序列化。
 
 ## Coupled files
-
-- ../shared/qq-access.js (test/qq-access.test.ts:8)
-- vitest (test/qq-access.test.ts:1)
+shared/qq-access.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-access.js | test/qq-access.test.ts:8
-- vitest | test/qq-access.test.ts:1
+maskQqOpenId 固定 8 星号并保留前后 4 位；短值整体覆盖；空值返回空串。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-access.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+normalizeQqAllowEntry 接受裸字符串/对象并 trim note；非法结构返回 null。

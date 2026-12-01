@@ -1,48 +1,11 @@
-# 模块 test/panel-queue.test.ts
-
-- 路径: test/panel-queue.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-queue.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+面板提示词队列单测：排队发送、子会话状态回报、取消与停止路径、快照回填与提示去重。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-queue.test.ts:11)
-- ../src/panel/panel.js (test/panel-queue.test.ts:7)
-- ../src/panel/super-agent.js (test/panel-queue.test.ts:8)
-- ./vscode-stub.js (test/panel-queue.test.ts:10)
-- node:fs (test/panel-queue.test.ts:2)
-- node:os (test/panel-queue.test.ts:3)
-- node:path (test/panel-queue.test.ts:4)
-- node:url (test/panel-queue.test.ts:5)
-- vitest (test/panel-queue.test.ts:1)
-- vscode (test/panel-queue.test.ts:6)
+依赖 `src/panel/panel.js` 的 ChatPanel 及其内部 handleWebviewMessage、postToWebview、sendPrompt；用例使用 os.tmpdir 下的临时 storageDir。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-queue.test.ts:11
-- ../src/panel/panel.js | test/panel-queue.test.ts:7
-- ../src/panel/super-agent.js | test/panel-queue.test.ts:8
-- ./vscode-stub.js | test/panel-queue.test.ts:10
-- node:fs | test/panel-queue.test.ts:2
-- node:os | test/panel-queue.test.ts:3
-- node:path | test/panel-queue.test.ts:4
-- node:url | test/panel-queue.test.ts:5
-- vitest | test/panel-queue.test.ts:1
-- vscode | test/panel-queue.test.ts:6
+以 sendPrompt 消息驱动，断言 store 的 queue 与 blocks 状态、toast 内容以及 prompt 调用的次数与文本。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-queue.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+postToWebview 被打桩；storageDir 清理容忍 ENOTEMPTY、EEXIST、EBUSY、EPERM 错误码。

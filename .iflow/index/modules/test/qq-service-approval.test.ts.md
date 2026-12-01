@@ -1,36 +1,10 @@
-# 模块 test/qq-service-approval.test.ts
-
-- 路径: test/qq-service-approval.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-approval.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 QqService 审批桥：验证码校验、审批回执标题、approve/deny 命令与任务收尾。
 
 ## Coupled files
 
-- ../shared/qq-task.js (test/qq-service-approval.test.ts:4)
-- ../src/panel/super-agent.js (test/qq-service-approval.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-approval.test.ts:2)
-- vitest (test/qq-service-approval.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-approval.test.ts:4
-- ../src/panel/super-agent.js | test/qq-service-approval.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-approval.test.ts:2
-- vitest | test/qq-service-approval.test.ts:1
+断言 onPermission 收到决策；/qq approve|deny 参数保留短 id；首行用任务标题。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-approval.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+错误验证码不放行；等待审批状态可观测；任务最终进入 succeeded。

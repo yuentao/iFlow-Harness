@@ -1,44 +1,8 @@
-# 模块 test/super-delegation-fly.test.tsx
-
-- 路径: test/super-delegation-fly.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-delegation-fly.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+验证委派成功后的飞入看板动效。覆盖触发信号、合批、起终点、reduced-motion 与清理。
 ## Coupled files
-
-- ../shared/super-agent (test/super-delegation-fly.test.tsx:17)
-- ../webview/src/components/SuperAgentBoard (test/super-delegation-fly.test.tsx:18)
-- ../webview/src/components/SuperDelegationFly (test/super-delegation-fly.test.tsx:19)
-- node:fs (test/super-delegation-fly.test.tsx:14)
-- node:path (test/super-delegation-fly.test.tsx:15)
-- react (test/super-delegation-fly.test.tsx:12)
-- react-dom/client (test/super-delegation-fly.test.tsx:13)
-- vitest (test/super-delegation-fly.test.tsx:16)
-
+依赖 SuperSessionUi 类型、SuperAgentBoard、SuperDelegationFly 与 webview/src/styles.css。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent | test/super-delegation-fly.test.tsx:17
-- ../webview/src/components/SuperAgentBoard | test/super-delegation-fly.test.tsx:18
-- ../webview/src/components/SuperDelegationFly | test/super-delegation-fly.test.tsx:19
-- node:fs | test/super-delegation-fly.test.tsx:14
-- node:path | test/super-delegation-fly.test.tsx:15
-- react | test/super-delegation-fly.test.tsx:12
-- react-dom/client | test/super-delegation-fly.test.tsx:13
-- vitest | test/super-delegation-fly.test.tsx:16
-
+从委派卡取起点，从看板控件取终点。飞入体带徽标与 aria-hidden。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-delegation-fly.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+同一批 N 个只合成一个飞入体。飞行中不叠第二个。reduced-motion 跳过。定时器卸载清理。

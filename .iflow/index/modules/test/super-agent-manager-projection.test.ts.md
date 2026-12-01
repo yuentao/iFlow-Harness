@@ -1,52 +1,10 @@
-# 模块 test/super-agent-manager-projection.test.ts
-
-- 路径: test/super-agent-manager-projection.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-projection.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 SuperAgentManager UI 投影。覆盖 todos 合并、任务截断与 list 输出。
 
 ## Coupled files
 
-- ../shared/messages.js (test/super-agent-manager-projection.test.ts:28)
-- ../shared/super-agent.js (test/super-agent-manager-projection.test.ts:27)
-- ../src/acp/client.js (test/super-agent-manager-projection.test.ts:19)
-- ../src/acp/protocol.js (test/super-agent-manager-projection.test.ts:20)
-- ../src/panel/super-agent.js (test/super-agent-manager-projection.test.ts:13)
-- ../src/panel/worktree.js (test/super-agent-manager-projection.test.ts:17)
-- ./helpers/temp-dir (test/super-agent-manager-projection.test.ts:10)
-- node:child_process (test/super-agent-manager-projection.test.ts:6)
-- node:fs (test/super-agent-manager-projection.test.ts:7)
-- node:os (test/super-agent-manager-projection.test.ts:8)
-- node:path (test/super-agent-manager-projection.test.ts:9)
-- vitest (test/super-agent-manager-projection.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-projection.test.ts:28
-- ../shared/super-agent.js | test/super-agent-manager-projection.test.ts:27
-- ../src/acp/client.js | test/super-agent-manager-projection.test.ts:19
-- ../src/acp/protocol.js | test/super-agent-manager-projection.test.ts:20
-- ../src/panel/super-agent.js | test/super-agent-manager-projection.test.ts:13
-- ../src/panel/worktree.js | test/super-agent-manager-projection.test.ts:17
-- ./helpers/temp-dir | test/super-agent-manager-projection.test.ts:10
-- node:child_process | test/super-agent-manager-projection.test.ts:6
-- node:fs | test/super-agent-manager-projection.test.ts:7
-- node:os | test/super-agent-manager-projection.test.ts:8
-- node:path | test/super-agent-manager-projection.test.ts:9
-- vitest | test/super-agent-manager-projection.test.ts:1
+验证 plan 更新写入 todos。验证外部 todos 不覆盖已有项。验证长 task 在投影中截断。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-projection.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+投影来自会话状态。todos 保持顺序。长任务受长度上限约束。

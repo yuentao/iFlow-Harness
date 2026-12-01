@@ -1,32 +1,11 @@
-# 模块 webview/src/initializing-label.ts
-
-- 路径: webview/src/initializing-label.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/initializing-label.ts` 静态提取生成；语义摘要待 LLM 补全。
+将 `initializing` 忙碌状态的原因映射为本地化文案。
 
 ## Coupled files
-
-- ../../shared/messages (webview/src/initializing-label.ts:1)
-- ./i18n (webview/src/initializing-label.ts:2)
+`webview/src/i18n.ts`、`shared/messages`。
 
 ## Contract
-
-### 关键导出
-
-- initializingLabel | function | export function initializingLabel(reason: InitializingReason | null | undefined): string {
-
-### 显著依赖
-
-- ../../shared/messages | webview/src/initializing-label.ts:1
-- ./i18n | webview/src/initializing-label.ts:2
+导出 `initializingLabel(reason)`；覆盖 `deleteSession`、`deleteMessage`、`rollback`、`restore`，默认返回新建会话文案。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/initializing-label.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+默认分支对应新建会话；App 保留自己的本地副本，本次不改动该文件。

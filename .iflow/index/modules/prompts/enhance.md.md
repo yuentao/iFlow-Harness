@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt-engineering template that rewrites a user request to be clearer and more structured without executing it.
+Rewrites the user's request into a clearer, more specific and structured prompt while keeping the original meaning.
 
 ## Coupled files
-`prompts/asset-gen.md` — another single-purpose template. `prompts/followup-title.md` — also output-only.
+Standalone template; its text references no repository path.
 
 ## Contract
-Placeholder {{request}}. Output is the rewritten request only; no tools, no file reads, no quotation marks.
+Placeholder {{request}} holds the original request. Output is the rewritten request only, without explanation or quotation marks.
 
 ## Invariants
-Original meaning and language preserved. Paths in the request are plain text, never opened.
+Language is preserved. Paths inside the request stay plain text and are not opened. No tools are called and no actions are executed.

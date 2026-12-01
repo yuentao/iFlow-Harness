@@ -1,40 +1,10 @@
-# 模块 test/qq-service-capacity.test.ts
-
-- 路径: test/qq-service-capacity.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-capacity.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 QqService 容量与并发：落盘阻塞窗口、问题转发挂槽、幂等键与最近出站上限。
 
 ## Coupled files
 
-- ../shared/qq-task.js (test/qq-service-capacity.test.ts:18)
-- ../src/qq/adapter/types.js (test/qq-service-capacity.test.ts:2)
-- ../src/qq/config.js (test/qq-service-capacity.test.ts:3)
-- ../src/qq/service.js (test/qq-service-capacity.test.ts:11)
-- ../src/qq/store.js (test/qq-service-capacity.test.ts:17)
-- vitest (test/qq-service-capacity.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-capacity.test.ts:18
-- ../src/qq/adapter/types.js | test/qq-service-capacity.test.ts:2
-- ../src/qq/config.js | test/qq-service-capacity.test.ts:3
-- ../src/qq/service.js | test/qq-service-capacity.test.ts:11
-- ../src/qq/store.js | test/qq-service-capacity.test.ts:17
-- vitest | test/qq-service-capacity.test.ts:1
+使用 MemoryStore.blockNextSave 放大挂槽与 await 窗口；覆盖 forwardQuestionToTask、forwardMainTaskQuestion；校验 QQ_IDEMPOTENCY_TTL_MS、QQ_MAX_TRACKED_IDEMPOTENCY_KEYS、QQ_MAX_TRACKED_RECENT_OUTBOUND。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-capacity.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+旧问题转发不覆盖新转发；过期任务不复活；内存归档保持事件与索引。

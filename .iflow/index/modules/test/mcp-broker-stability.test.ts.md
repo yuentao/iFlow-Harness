@@ -1,34 +1,13 @@
-# 模块 test/mcp-broker-stability.test.ts
-
-- 路径: test/mcp-broker-stability.test.ts
-- 符号数: 0
+# test/mcp-broker-stability.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/mcp-broker-stability.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Stability regressions for `McpBroker`: handshake failures, dangling timers, idempotent dispose and runaway buffers.
 
 ## Coupled files
-
-- ../src/acp/mcp-broker.js (test/mcp-broker-stability.test.ts:8)
-- node:events (test/mcp-broker-stability.test.ts:7)
-- vitest (test/mcp-broker-stability.test.ts:6)
+`src/acp/mcp-broker.ts` (`McpBroker`); node:http, node:https and node:child_process are mocked through `vi.hoisted`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/mcp-broker.js | test/mcp-broker-stability.test.ts:8
-- node:events | test/mcp-broker-stability.test.ts:7
-- vitest | test/mcp-broker-stability.test.ts:6
+Covers prewarm, start with sse/stdio servers, repeated `dispose()`, HTTP 500 and oversized event-stream payloads.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mcp-broker-stability.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Spawn, execFile and request counts are tracked in a hoisted mock object. Microtasks are flushed before assertions.

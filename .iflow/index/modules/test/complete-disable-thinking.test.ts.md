@@ -1,40 +1,13 @@
-# 模块 test/complete-disable-thinking.test.ts
-
-- 路径: test/complete-disable-thinking.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/complete-disable-thinking.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Locks DISABLE_THINKING_EXTRA_BODY and the retry fallback of createInternalCompletion against a real local SSE gateway.
 
 ## Coupled files
-
-- ../src/acp/complete.js (test/complete-disable-thinking.test.ts:8)
-- ../src/acp/internal-completion.js (test/complete-disable-thinking.test.ts:13)
-- ../src/acp/models-query.js (test/complete-disable-thinking.test.ts:14)
-- node:http (test/complete-disable-thinking.test.ts:1)
-- node:net (test/complete-disable-thinking.test.ts:2)
-- vitest (test/complete-disable-thinking.test.ts:3)
+- src/acp/complete.ts (deepMergeExtraBody, streamChatCompletion)
+- src/acp/internal-completion.ts (createInternalCompletion, extra-body constants)
+- src/acp/models-query.ts (ActiveEndpoint)
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/complete.js | test/complete-disable-thinking.test.ts:8
-- ../src/acp/internal-completion.js | test/complete-disable-thinking.test.ts:13
-- ../src/acp/models-query.js | test/complete-disable-thinking.test.ts:14
-- node:http | test/complete-disable-thinking.test.ts:1
-- node:net | test/complete-disable-thinking.test.ts:2
-- vitest | test/complete-disable-thinking.test.ts:3
+Asserts extra-body merge, thinking suppression, and fallback when call one rejects and call two succeeds.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/complete-disable-thinking.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Fake servers listen on 127.0.0.1 and close after each test. Options use 5s timeout and 1s idle.

@@ -1,52 +1,10 @@
-# 模块 test/super-agent-manager-attachments.test.ts
-
-- 路径: test/super-agent-manager-attachments.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-attachments.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 SuperAgentManager 附件复制与提示词映射。覆盖 capTail 与 transcriptBlocks 上限。
 
 ## Coupled files
 
-- ../shared/messages.js (test/super-agent-manager-attachments.test.ts:30)
-- ../shared/super-agent.js (test/super-agent-manager-attachments.test.ts:29)
-- ../src/acp/client.js (test/super-agent-manager-attachments.test.ts:21)
-- ../src/acp/protocol.js (test/super-agent-manager-attachments.test.ts:22)
-- ../src/panel/super-agent.js (test/super-agent-manager-attachments.test.ts:15)
-- ../src/panel/worktree.js (test/super-agent-manager-attachments.test.ts:19)
-- ./helpers/temp-dir (test/super-agent-manager-attachments.test.ts:10)
-- node:child_process (test/super-agent-manager-attachments.test.ts:6)
-- node:fs (test/super-agent-manager-attachments.test.ts:7)
-- node:os (test/super-agent-manager-attachments.test.ts:8)
-- node:path (test/super-agent-manager-attachments.test.ts:9)
-- vitest (test/super-agent-manager-attachments.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-attachments.test.ts:30
-- ../shared/super-agent.js | test/super-agent-manager-attachments.test.ts:29
-- ../src/acp/client.js | test/super-agent-manager-attachments.test.ts:21
-- ../src/acp/protocol.js | test/super-agent-manager-attachments.test.ts:22
-- ../src/panel/super-agent.js | test/super-agent-manager-attachments.test.ts:15
-- ../src/panel/worktree.js | test/super-agent-manager-attachments.test.ts:19
-- ./helpers/temp-dir | test/super-agent-manager-attachments.test.ts:10
-- node:child_process | test/super-agent-manager-attachments.test.ts:6
-- node:fs | test/super-agent-manager-attachments.test.ts:7
-- node:os | test/super-agent-manager-attachments.test.ts:8
-- node:path | test/super-agent-manager-attachments.test.ts:9
-- vitest | test/super-agent-manager-attachments.test.ts:1
+验证附件落到 worktree。验证图片块进入 transcript。验证长文本截断与块数上限。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-attachments.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+附件路径来自提示词映射。图片块保留 base64 内容。transcript 只保留最近块。

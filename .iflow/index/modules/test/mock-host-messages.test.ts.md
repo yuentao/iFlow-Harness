@@ -1,32 +1,8 @@
-# 模块 test/mock-host-messages.test.ts
-
-- 路径: test/mock-host-messages.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/mock-host-messages.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+测试 dev preview 的 createMockHost 对 postMessage 的 snapshot、blockPatch、toast 响应。
 ## Coupled files
-
-- ../shared/messages (test/mock-host-messages.test.ts:3)
-- vitest (test/mock-host-messages.test.ts:2)
-
+shared/messages; webview/src/store
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/mock-host-messages.test.ts:3
-- vitest | test/mock-host-messages.test.ts:2
-
+覆盖 regenerate/editAndResend toast、blockPatch 锚点与尾部块更新。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mock-host-messages.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+未设置 acquireVsCodeApi；每例 vi.resetModules；jsdom message 监听。

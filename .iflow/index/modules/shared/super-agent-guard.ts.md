@@ -1,11 +1,11 @@
 ## Responsibility
-对子代理 shell/工具调用/文件写入做纯分类，返回 allow/deny 与原因。
+分类子代理/子会话的 shell、工具调用与文件写入风险。
 
 ## Coupled files
-未从摘录确认其他文件。
+摘录未显示外部文件依赖。
 
 ## Contract
-导出 `classifyChildShellCommand`、`classifyChildToolCall`、`classifyChildFileWrite` 与 `pickChildPermissionOption`。
+导出 `classifyChildShellCommand`、`classifyChildToolCall`、`classifyChildFileWrite`、`pickChildPermissionOption`。
 
 ## Invariants
-安装、删除、链接、破坏性 git、受保护路径等触发 deny；分类无 I/O。
+拒绝安装、链接、破坏性 git、主工作区安装/删除等高风险子操作。

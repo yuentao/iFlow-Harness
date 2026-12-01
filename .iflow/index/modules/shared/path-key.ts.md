@@ -1,8 +1,8 @@
 ## Responsibility
-Normalizes filesystem paths into comparison keys for host path matching.
+生成路径比较键：解析绝对路径、统一为正斜杠，Windows 下转小写。
 ## Coupled files
-No repo file dependencies confirmed; uses the Node path module.
+输入未列出其他仓库耦合文件。
 ## Contract
-Exports `normalizePathKey`; resolves paths, uses `/`, lowercases on Windows.
+导出 `normalizePathKey(target: string): string`。
 ## Invariants
-Return value is for comparison only, not filesystem access.
+返回值只用于比较，不得用于文件系统访问；Windows 大小写不敏感。

@@ -1,46 +1,11 @@
-# 模块 test/panel-super-lane.test.ts
-
-- 路径: test/panel-super-lane.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-lane.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 Super Agent 单车道仲裁与迟到结论：5 条宿主自动回合队列按优先级+轮转游标取任务；已清理/合并释放子会话的迟到汇报落为 sticky 提示。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/panel-super-lane.test.ts:19)
-- ../src/panel/panel.js (test/panel-super-lane.test.ts:16)
-- ./vscode-stub.js (test/panel-super-lane.test.ts:18)
-- node:fs (test/panel-super-lane.test.ts:11)
-- node:os (test/panel-super-lane.test.ts:12)
-- node:path (test/panel-super-lane.test.ts:13)
-- node:url (test/panel-super-lane.test.ts:14)
-- vitest (test/panel-super-lane.test.ts:10)
-- vscode (test/panel-super-lane.test.ts:15)
+ChatPanel、PanelServices、SuperReport、SuperSessionUi、vscode-stub。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/panel-super-lane.test.ts:19
-- ../src/panel/panel.js | test/panel-super-lane.test.ts:16
-- ./vscode-stub.js | test/panel-super-lane.test.ts:18
-- node:fs | test/panel-super-lane.test.ts:11
-- node:os | test/panel-super-lane.test.ts:12
-- node:path | test/panel-super-lane.test.ts:13
-- node:url | test/panel-super-lane.test.ts:14
-- vitest | test/panel-super-lane.test.ts:10
-- vscode | test/panel-super-lane.test.ts:15
+卡住队列只占一拍；既有互斥门控与 mainLane 申领释放不变；迟到结论以已归档子会话的迟到结论提示。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-lane.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+不伪造活跃子会话实时汇报；pendingSuperReportPrompts 按 mainSessionId 记录；store.getState().blocks 可见。

@@ -1,48 +1,11 @@
-# 模块 webview/src/components/memorycard.tsx
-
-- 路径: webview/src/components/MemoryCard.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/MemoryCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+记忆设置卡片。展示全局与项目记忆文件及知识文档。支持编辑、保存、整理、生成知识。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/MemoryCard.tsx:16)
-- ../format (webview/src/components/MemoryCard.tsx:20)
-- ../i18n (webview/src/components/MemoryCard.tsx:19)
-- ../store (webview/src/components/MemoryCard.tsx:17)
-- ../use-host-message (webview/src/components/MemoryCard.tsx:18)
-- ./settings-header-context (webview/src/components/MemoryCard.tsx:23)
-- ./settings-types (webview/src/components/MemoryCard.tsx:22)
-- ./ui (webview/src/components/MemoryCard.tsx:21)
-- lucide-react (webview/src/components/MemoryCard.tsx:15)
-- react (webview/src/components/MemoryCard.tsx:1)
+摘录未显示同批文件引用。
 
 ## Contract
-
-### 关键导出
-
-- MemorySection | function | export function MemorySection({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/MemoryCard.tsx:16
-- ../format | webview/src/components/MemoryCard.tsx:20
-- ../i18n | webview/src/components/MemoryCard.tsx:19
-- ../store | webview/src/components/MemoryCard.tsx:17
-- ../use-host-message | webview/src/components/MemoryCard.tsx:18
-- ./settings-header-context | webview/src/components/MemoryCard.tsx:23
-- ./settings-types | webview/src/components/MemoryCard.tsx:22
-- ./ui | webview/src/components/MemoryCard.tsx:21
-- lucide-react | webview/src/components/MemoryCard.tsx:15
-- react | webview/src/components/MemoryCard.tsx:1
+导出 `MemorySection`。接收 `onHeader`。使用 `useChat` 发送记忆读写消息。保存冲突时显示冲突状态。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/MemoryCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+事实超过 3 条可折叠。保存需携带 hash。知识生成状态来自 host。编辑路径与 hash 参与校验。

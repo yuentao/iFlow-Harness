@@ -1,40 +1,8 @@
-# 模块 test/assets.test.ts
-
-- 路径: test/assets.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/assets.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests `AssetsService` scanning, reading, saving, creating, and deleting commands, agents, and skills.
 ## Coupled files
-
-- ../shared/messages.js (test/assets.test.ts:5)
-- ../src/assets/service.js (test/assets.test.ts:6)
-- node:fs (test/assets.test.ts:2)
-- node:os (test/assets.test.ts:3)
-- node:path (test/assets.test.ts:4)
-- vitest (test/assets.test.ts:1)
-
+`src/assets/service.js`; `shared/messages.js`; `test/assets.test.ts`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/assets.test.ts:5
-- ../src/assets/service.js | test/assets.test.ts:6
-- node:fs | test/assets.test.ts:2
-- node:os | test/assets.test.ts:3
-- node:path | test/assets.test.ts:4
-- vitest | test/assets.test.ts:1
-
+Uses temp home and workspace dirs; captures `HostToWebview` messages; asserts state, content, save, and delete replies.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/assets.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Commands recurse; agents top-level; skills use SKILL.md. Invalid, missing-cwd, and outside paths are refused.

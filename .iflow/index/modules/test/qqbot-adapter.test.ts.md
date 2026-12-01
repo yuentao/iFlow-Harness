@@ -1,38 +1,8 @@
-# 模块 test/qqbot-adapter.test.ts
-
-- 路径: test/qqbot-adapter.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-adapter.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证 QQ Bot 适配器；事件归一化、HTTP 请求构建、WebSocket 鉴权/心跳/重连、发送与健康检查。
 ## Coupled files
-
-- ../shared/qq-command.js (test/qqbot-adapter.test.ts:24)
-- ../src/qq/adapter/types.js (test/qqbot-adapter.test.ts:2)
-- ../src/qq/qqbot/adapter.js (test/qqbot-adapter.test.ts:11)
-- ../src/qq/qqbot/protocol.js (test/qqbot-adapter.test.ts:23)
-- vitest (test/qqbot-adapter.test.ts:1)
-
+大纲未列出导入路径。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-command.js | test/qqbot-adapter.test.ts:24
-- ../src/qq/adapter/types.js | test/qqbot-adapter.test.ts:2
-- ../src/qq/qqbot/adapter.js | test/qqbot-adapter.test.ts:11
-- ../src/qq/qqbot/protocol.js | test/qqbot-adapter.test.ts:23
-- vitest | test/qqbot-adapter.test.ts:1
-
+使用 FakeSocket/FakeTransport；覆盖私聊/群聊/文件发送；处理 HTTP 错误与重连。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-adapter.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+测试位于 test/；覆盖 QqBotAdapter、normalizeQqBotEvent 与发送请求构建。

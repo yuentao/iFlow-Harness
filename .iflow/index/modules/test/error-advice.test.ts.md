@@ -1,32 +1,8 @@
-# 模块 test/error-advice.test.ts
-
-- 路径: test/error-advice.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/error-advice.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Unit tests for classifyErrorAdvice error-to-settings guidance.
 ## Coupled files
-
-- ../shared/error-advice (test/error-advice.test.ts:2)
-- vitest (test/error-advice.test.ts:1)
-
+Covers the shared error-advice classifier.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/error-advice | test/error-advice.test.ts:2
-- vitest | test/error-advice.test.ts:1
-
+Feeds CLI, auth, model, network, overflow, and rate-limit messages; asserts kind and settings tab.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/error-advice.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+rateLimit and overflow rank above generic buckets; unrecognized messages return null.

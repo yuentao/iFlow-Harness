@@ -1,52 +1,10 @@
-# 模块 test/super-agent-manager-ownership.test.ts
-
-- 路径: test/super-agent-manager-ownership.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-ownership.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 SuperAgentManager 会话归属过滤与归档。覆盖 cancelAll、forgetMainSession 与 worktree 清理。
 
 ## Coupled files
 
-- ../shared/messages.js (test/super-agent-manager-ownership.test.ts:28)
-- ../shared/super-agent.js (test/super-agent-manager-ownership.test.ts:27)
-- ../src/acp/client.js (test/super-agent-manager-ownership.test.ts:19)
-- ../src/acp/protocol.js (test/super-agent-manager-ownership.test.ts:20)
-- ../src/panel/super-agent.js (test/super-agent-manager-ownership.test.ts:13)
-- ../src/panel/worktree.js (test/super-agent-manager-ownership.test.ts:17)
-- ./helpers/temp-dir (test/super-agent-manager-ownership.test.ts:10)
-- node:child_process (test/super-agent-manager-ownership.test.ts:6)
-- node:fs (test/super-agent-manager-ownership.test.ts:7)
-- node:os (test/super-agent-manager-ownership.test.ts:8)
-- node:path (test/super-agent-manager-ownership.test.ts:9)
-- vitest (test/super-agent-manager-ownership.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-ownership.test.ts:28
-- ../shared/super-agent.js | test/super-agent-manager-ownership.test.ts:27
-- ../src/acp/client.js | test/super-agent-manager-ownership.test.ts:19
-- ../src/acp/protocol.js | test/super-agent-manager-ownership.test.ts:20
-- ../src/panel/super-agent.js | test/super-agent-manager-ownership.test.ts:13
-- ../src/panel/worktree.js | test/super-agent-manager-ownership.test.ts:17
-- ./helpers/temp-dir | test/super-agent-manager-ownership.test.ts:10
-- node:child_process | test/super-agent-manager-ownership.test.ts:6
-- node:fs | test/super-agent-manager-ownership.test.ts:7
-- node:os | test/super-agent-manager-ownership.test.ts:8
-- node:path | test/super-agent-manager-ownership.test.ts:9
-- vitest | test/super-agent-manager-ownership.test.ts:1
+验证 list 按 mainSessionId 过滤。验证 cancelAll 只影响归属会话。验证 forgetMainSession 返回 worktree 结果。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-ownership.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+owner 可动态变化。归档会话仍可被 cancel 拒绝。keepWorktree 保留运行中 worktree。

@@ -1,42 +1,12 @@
-# 模块 test/qq-store.test.ts
-
-- 路径: test/qq-store.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+用例覆盖 QqTaskStore 的任务读写、索引维护、索引重建、绑定保存、事件日志与清理。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-store.test.ts:11)
-- ../src/qq/store.js (test/qq-store.test.ts:10)
-- node:fs (test/qq-store.test.ts:1)
-- node:fs/promises (test/qq-store.test.ts:2)
-- node:os (test/qq-store.test.ts:3)
-- node:path (test/qq-store.test.ts:4)
-- vitest (test/qq-store.test.ts:5)
+src/qq/store.ts
+shared/qq-task.ts
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-store.test.ts:11
-- ../src/qq/store.js | test/qq-store.test.ts:10
-- node:fs | test/qq-store.test.ts:1
-- node:fs/promises | test/qq-store.test.ts:2
-- node:os | test/qq-store.test.ts:3
-- node:path | test/qq-store.test.ts:4
-- vitest | test/qq-store.test.ts:5
+saveTask 与 loadTask 原样往返。index.json 只读不扫任务文件。rebuildIndex、pruneTasks(30)、events.ndjson 追加均可断言。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+索引文件含 version 与 tasks。终态取自 TERMINAL_STATUSES 与 DEFAULT_TERMINAL_STATUSES。本文件超时放宽至 30000ms。

@@ -1,32 +1,11 @@
-# 模块 test/super-tool-policy.test.ts
-
-- 路径: test/super-tool-policy.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-tool-policy.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 shared 白名单策略纯逻辑：归一化、子会话 settings、MCP 服务器名取交集。
 
 ## Coupled files
-
-- ../shared/super-tool-policy.js (test/super-tool-policy.test.ts:10)
-- vitest (test/super-tool-policy.test.ts:5)
+被测 shared 策略模块与 vitest；无宿主接线。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-tool-policy.js | test/super-tool-policy.test.ts:10
-- vitest | test/super-tool-policy.test.ts:5
+验证 normalizeAllowlist、buildChildSessionSettings、effectiveMcpServerNames 的边界与输出形状。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-tool-policy.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+空白名单不传 settings；绝不写 disallowed_tools；工具白名单先归一化；MCP 白名单只取交集。

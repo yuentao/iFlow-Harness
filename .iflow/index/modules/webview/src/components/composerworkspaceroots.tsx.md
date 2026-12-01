@@ -1,37 +1,8 @@
-# 模块 webview/src/components/composerworkspaceroots.tsx
-
-- 路径: webview/src/components/ComposerWorkspaceRoots.tsx
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerWorkspaceRoots.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+渲染多仓库目标根选择器；仅在根数大于 1 时显示。
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ComposerWorkspaceRoots.tsx:2)
-- ../i18n (webview/src/components/ComposerWorkspaceRoots.tsx:3)
-- ./ui (webview/src/components/ComposerWorkspaceRoots.tsx:4)
-- lucide-react (webview/src/components/ComposerWorkspaceRoots.tsx:1)
-
+无已确认的同批文件耦合；依赖由导入声明给出。
 ## Contract
-
-### 关键导出
-
-- ComposerWorkspaceRoots | function | export function ComposerWorkspaceRoots({ workspaceRoots, send }: ComposerWorkspaceRootsProps) {
-- ComposerWorkspaceRootsProps | interface | export interface ComposerWorkspaceRootsProps {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ComposerWorkspaceRoots.tsx:2
-- ../i18n | webview/src/components/ComposerWorkspaceRoots.tsx:3
-- ./ui | webview/src/components/ComposerWorkspaceRoots.tsx:4
-- lucide-react | webview/src/components/ComposerWorkspaceRoots.tsx:1
-
+导出 ComposerWorkspaceRootsProps、ComposerWorkspaceRoots；props 含 workspaceRoots、send。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerWorkspaceRoots.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+roots 少于等于 1 返回 null；至少保留一个选中根；选择通过 setSessionRoots 发回宿主。

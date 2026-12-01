@@ -1,32 +1,11 @@
-# 模块 test/host-message-bus.test.ts
-
-- 路径: test/host-message-bus.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/host-message-bus.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 webview host message bus 的订阅失败隔离与退订行为。
 
 ## Coupled files
-
-- ../shared/messages (test/host-message-bus.test.ts:3)
-- vitest (test/host-message-bus.test.ts:2)
+webview/src/host-message-bus、shared/messages。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/host-message-bus.test.ts:3
-- vitest | test/host-message-bus.test.ts:2
+每个用例重置模块；订阅 toast 消息；失败订阅记录 console.error。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/host-message-bus.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+一个订阅抛错不阻断下一个；同消息按注册顺序投递；退订后不再调用。

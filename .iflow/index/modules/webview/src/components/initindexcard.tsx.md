@@ -1,44 +1,11 @@
-# 模块 webview/src/components/initindexcard.tsx
-
-- 路径: webview/src/components/InitIndexCard.tsx
-- 符号数: 3
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/InitIndexCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+`/init` 索引进度卡片。展示进行中、跳过、完成、失败状态与阶段行。提供 `useInitIndexProgress` 订阅进度。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/InitIndexCard.tsx:3)
-- ../i18n (webview/src/components/InitIndexCard.tsx:4)
-- ../store (webview/src/components/InitIndexCard.tsx:5)
-- ../use-host-message (webview/src/components/InitIndexCard.tsx:6)
-- ./ui (webview/src/components/InitIndexCard.tsx:7)
-- lucide-react (webview/src/components/InitIndexCard.tsx:2)
-- react (webview/src/components/InitIndexCard.tsx:1)
+- `webview/src/components/MessageList.tsx`：渲染该卡片。
 
 ## Contract
-
-### 关键导出
-
-- InitIndexCard | function | export function InitIndexCard({
-- InitIndexProgress | type | export type InitIndexProgress = Extract<HostToWebview, { type: "initIndexProgress" }>;
-- useInitIndexProgress | function | export function useInitIndexProgress(): InitIndexProgress | null {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/InitIndexCard.tsx:3
-- ../i18n | webview/src/components/InitIndexCard.tsx:4
-- ../store | webview/src/components/InitIndexCard.tsx:5
-- ../use-host-message | webview/src/components/InitIndexCard.tsx:6
-- ./ui | webview/src/components/InitIndexCard.tsx:7
-- lucide-react | webview/src/components/InitIndexCard.tsx:2
-- react | webview/src/components/InitIndexCard.tsx:1
+导出 `InitIndexCard` 与 `useInitIndexProgress`。接受可选 `progress` prop；未传时订阅 host 消息。按 `sessionId` 重置进度。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/InitIndexCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+完成态常驻显示。失败态保留。进度百分比不超过 100。计数短语交给 chip。

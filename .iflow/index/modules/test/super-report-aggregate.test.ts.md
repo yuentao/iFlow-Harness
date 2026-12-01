@@ -1,32 +1,7 @@
-# 模块 test/super-report-aggregate.test.ts
-
-- 路径: test/super-report-aggregate.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-report-aggregate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证 `buildSuperReportPrompt` 的 wave 分组、头部 counts/usage 摘要与失败简述。
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-report-aggregate.test.ts:13)
-- vitest (test/super-report-aggregate.test.ts:6)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-report-aggregate.test.ts:13
-- vitest | test/super-report-aggregate.test.ts:6
-
+断言汇报按 wave 分组、汇总 tokens/usage、lastError.kind 简述；pendingCount 三支结尾语义保持。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-report-aggregate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+pendingCount>0 时不做最终汇报；finalOverride 强制最终汇报。

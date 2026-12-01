@@ -1,8 +1,11 @@
 ## Responsibility
-资产卡「AI 生成」的纯文本辅助：构造 prompt、清洗模型输出并补全 frontmatter。
+资产卡「AI 生成」按钮的纯逻辑：构建单条生成提示，并规范化模型返回的资产文本。
+
 ## Coupled files
-`prompts/index.js`；`shared/messages.js`；`prompts/asset-gen.md`。
+- shared/messages.ts — AssetKind 类型来源。
+
 ## Contract
-导出 `buildAssetGenPrompt(kind, name, requirement)` 与 `normalizeGeneratedAsset(raw, kind, name)`；按 `AssetKind` 生成或补齐 frontmatter。
+导出 buildAssetGenPrompt(kind, name, requirement) 与 normalizeGeneratedAsset(raw, kind, name)。
+
 ## Invariants
-生成走直连网关，不进 CLI 会话；输出只含 frontmatter 与正文，无围栏或解释。
+生成结果先去代码围栏，再补齐 command/agent/skill 各自必需的 frontmatter；空回答回退到合法模板。

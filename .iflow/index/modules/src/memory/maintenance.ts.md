@@ -1,56 +1,12 @@
-# 模块 src/memory/maintenance.ts
-
-- 路径: src/memory/maintenance.ts
-- 符号数: 15
-
 ## Responsibility
-
-- 由源文件 `src/memory/maintenance.ts` 静态提取生成；语义摘要待 LLM 补全。
+执行一轮记忆整理：L1 确定性动作与 L2 语义合并建议，输出报告与事件日志。
 
 ## Coupled files
-
-- ../../shared/memory-curate.js (src/memory/maintenance.ts:11)
-- ../../shared/messages.js (src/memory/maintenance.ts:3)
-- ./backup.js (src/memory/maintenance.ts:17)
-- ./curate-llm.js (src/memory/maintenance.ts:16)
-- ./maintenance-meta.js (src/memory/maintenance.ts:26)
-- node:fs/promises (src/memory/maintenance.ts:1)
-- node:path (src/memory/maintenance.ts:2)
+- src/memory/maintenance-meta.ts
+- src/memory/maintenance-scheduler.ts
 
 ## Contract
-
-### 关键导出
-
-- DEFAULT_GLOBAL_BUDGET_TOKENS | const | export const DEFAULT_GLOBAL_BUDGET_TOKENS = 4_000;
-- DEFAULT_PROJECT_BUDGET_TOKENS | const | export const DEFAULT_PROJECT_BUDGET_TOKENS = 2_500;
-- MAINTENANCE_EVENTS_FILE | const | export const MAINTENANCE_EVENTS_FILE = "events.ndjson";
-- MaintenanceBudgets | interface | export interface MaintenanceBudgets {
-- MaintenanceConflictError | class | export class MaintenanceConflictError extends Error {
-- MaintenanceDeps | interface | export interface MaintenanceDeps {
-- MaintenanceFileContent | interface | export interface MaintenanceFileContent {
-- MaintenanceFileRef | interface | export interface MaintenanceFileRef {
-- MaintenanceFileReport | interface | export interface MaintenanceFileReport {
-- MaintenanceFileStatus | type | export type MaintenanceFileStatus = "applied" | "skipped" | "conflict" | "error";
-- MaintenanceL2State | type | export type MaintenanceL2State = "disabled" | "skipped-report" | "ran" | "failed";
-- MaintenanceLogLevel | type | export type MaintenanceLogLevel = "info" | "warn" | "error";
-- MaintenanceRejectedMerge | interface | export interface MaintenanceRejectedMerge {
-- MaintenanceReport | interface | export interface MaintenanceReport {
-- runMaintenance | function | export async function runMaintenance(
-
-### 显著依赖
-
-- ../../shared/memory-curate.js | src/memory/maintenance.ts:11
-- ../../shared/messages.js | src/memory/maintenance.ts:3
-- ./backup.js | src/memory/maintenance.ts:17
-- ./curate-llm.js | src/memory/maintenance.ts:16
-- ./maintenance-meta.js | src/memory/maintenance.ts:26
-- node:fs/promises | src/memory/maintenance.ts:1
-- node:path | src/memory/maintenance.ts:2
+导出 runMaintenance、MaintenanceConflictError、DEFAULT_GLOBAL_BUDGET_TOKENS、DEFAULT_PROJECT_BUDGET_TOKENS、MAINTENANCE_EVENTS_FILE。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/memory/maintenance.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+只改写 `## iFlow Added Memories` 托管区块。L1 与 L2 动作占用行不得冲突。预算缺省时按 scope 回退默认值。

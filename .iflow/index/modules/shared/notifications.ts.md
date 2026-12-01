@@ -1,8 +1,8 @@
 ## Responsibility
-Pure OS notification gating for approval, question, completion, child-done, and super-report events.
+纯函数 OS 通知门控：设置、焦点、节流、内容冷却与重复判定。
 ## Coupled files
-No coupled paths confirmed in provided outline.
+输入未列出 import 目标；未确认其他耦合文件。
 ## Contract
-Exports event/gate types, throttle/cooldown constants, `osNotifyAllowed`, `gateOsNotification`.
+导出 `OsNotifyEvent`、`OsNotifyGate`、`initOsNotifyGate`、`gateOsNotification`、`osNotifyAllowed`、`isUserWatching`。
 ## Invariants
-Approval and question are approval-tier events; focus and duplicate checks block toasts.
+节流 5,000ms；内容冷却 60,000ms；审批/提问走审批层；完成类受焦点门控。

@@ -1,11 +1,11 @@
 ## Responsibility
-Mode notice activating turbo behaviour: fast runnable results, reduced exploration and confirmation overhead.
+Activates turbo mode: prioritise quickly runnable results and cut exploration and confirmation overhead.
 
 ## Coupled files
-`prompts/efficiency-steady.md` — restores the default rules after turbo.
+prompts/efficiency-steady.md restores the default rules that this text suspends.
 
 ## Contract
-Header `[Turbo mode active from this turn]` plus seven numbered rules and a closing constraints paragraph.
+Header line plus seven numbered rules covering search, batching, assumptions, verification, scope, explanation and stopping. No placeholders.
 
 ## Invariants
-Verification reported faithfully; unrun checks never claimed passed. Destructive or out-of-scope writes need confirmation.
+Verification results are reported faithfully. Destructive operations and out-of-scope writes still need confirmation first.

@@ -1,31 +1,11 @@
-# 模块 webview/src/components/settings-types.ts
-
-- 路径: webview/src/components/settings-types.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/settings-types.ts` 静态提取生成；语义摘要待 LLM 补全。
+定义设置面板分区标题覆盖的类型契约，避免子分区反向导入设置外壳。
 
 ## Coupled files
-
-- webview/src/components/settings-types.ts
+无本地 import；由设置外壳与各分区组件共同引用。
 
 ## Contract
-
-### 关键导出
-
-- SectionHeader | interface | export interface SectionHeader {
-- SectionHeaderSetter | type | export type SectionHeaderSetter = (header: SectionHeader | null) => void;
-
-### 显著依赖
-
-- (none)
+导出 `SectionHeader`（`back`、`title`）与 `SectionHeaderSetter`；setter 接受 `{ back, title }` 或 `null`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/settings-types.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+子分区不得导入父外壳；清除覆盖只用 `null`。

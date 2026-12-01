@@ -1,11 +1,11 @@
 ## Responsibility
-Pure reducers and JSON index helpers for turn-level checkpoints anchored to user block ids.
+轮次级 checkpoint 的纯 reducer 与磁盘索引的序列化、解析与保留规划。
 
 ## Coupled files
-Coupled to the messages module for `CheckpointUi` and `normalizeUserPromptText`.
+- shared/messages.ts — CheckpointUi 类型与 normalizeUserPromptText。
 
 ## Contract
-Exports label/upsert/prune/reanchor helpers plus `CheckpointIndexFile`, JSON serialize/parse, and retention planning.
+导出 upsertCheckpoint、pruneCheckpointsForBlocks、reanchorCheckpoints、planCheckpointRetention 及索引序列化/解析。
 
 ## Invariants
-Reducers return new arrays; upsert is idempotent per `userBlockId`; pruning drops entries whose user block id is absent.
+每轮一个 checkpoint，以用户块 id 为锚；reducer 不可变，返回新数组；标签取首行并截断到 30 字符。

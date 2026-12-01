@@ -1,32 +1,11 @@
-# 模块 src/qq/lease-host.ts
-
-- 路径: src/qq/lease-host.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `src/qq/lease-host.ts` 静态提取生成；语义摘要待 LLM 补全。
+把 globalState Memento 适配为 QQ 单活租约存储，并归一化脏租约。
 
 ## Coupled files
-
-- ../../shared/qq-lease.js (src/qq/lease-host.ts:12)
-- vscode (src/qq/lease-host.ts:7)
+输入未列出可确认的耦合文件路径。
 
 ## Contract
-
-### 关键导出
-
-- createQqMementoLeaseStore | function | export function createQqMementoLeaseStore(memento: vscode.Memento): QqLeaseStore {
-
-### 显著依赖
-
-- ../../shared/qq-lease.js | src/qq/lease-host.ts:12
-- vscode | src/qq/lease-host.ts:7
+导出 createQqMementoLeaseStore；返回 get/set，读写 QQ_LEASE_KEY。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/qq/lease-host.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+update(key, undefined) 删除租约；不先 unlink 再写，避免空窗覆盖。

@@ -1,38 +1,8 @@
-# 模块 test/init-index-card-lifecycle.test.tsx
-
-- 路径: test/init-index-card-lifecycle.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-card-lifecycle.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+测试 InitIndexCard 生命周期：完成/失败态常驻，新会话重置，新一轮 init 出现。
 ## Coupled files
-
-- ../webview/src/components/InitIndexCard (test/init-index-card-lifecycle.test.tsx:5)
-- ./helpers/store-mock (test/init-index-card-lifecycle.test.tsx:6)
-- react (test/init-index-card-lifecycle.test.tsx:2)
-- react-dom/client (test/init-index-card-lifecycle.test.tsx:3)
-- vitest (test/init-index-card-lifecycle.test.tsx:4)
-
+test/helpers/store-mock；webview/src/components/InitIndexCard；webview/src/store。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/InitIndexCard | test/init-index-card-lifecycle.test.tsx:5
-- ./helpers/store-mock | test/init-index-card-lifecycle.test.tsx:6
-- react | test/init-index-card-lifecycle.test.tsx:2
-- react-dom/client | test/init-index-card-lifecycle.test.tsx:3
-- vitest | test/init-index-card-lifecycle.test.tsx:4
-
+用 jsdom 渲染卡片并投递 initIndexProgress；断言完成/失败不自动消失，新会话清空。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-card-lifecycle.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+测试依赖 store mock 与假定时器；状态由 initIndexProgress 驱动。

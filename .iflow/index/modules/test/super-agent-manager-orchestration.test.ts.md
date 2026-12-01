@@ -1,52 +1,10 @@
-# 模块 test/super-agent-manager-orchestration.test.ts
-
-- 路径: test/super-agent-manager-orchestration.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-orchestration.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 SuperAgentManager 编排、权限回调、计划退出与用户问答。覆盖取消、队列与 dispose。
 
 ## Coupled files
 
-- ../shared/messages.js (test/super-agent-manager-orchestration.test.ts:31)
-- ../shared/super-agent.js (test/super-agent-manager-orchestration.test.ts:30)
-- ../src/acp/client.js (test/super-agent-manager-orchestration.test.ts:22)
-- ../src/acp/protocol.js (test/super-agent-manager-orchestration.test.ts:23)
-- ../src/panel/super-agent.js (test/super-agent-manager-orchestration.test.ts:15)
-- ../src/panel/worktree.js (test/super-agent-manager-orchestration.test.ts:20)
-- ./helpers/temp-dir (test/super-agent-manager-orchestration.test.ts:10)
-- node:child_process (test/super-agent-manager-orchestration.test.ts:6)
-- node:fs (test/super-agent-manager-orchestration.test.ts:7)
-- node:os (test/super-agent-manager-orchestration.test.ts:8)
-- node:path (test/super-agent-manager-orchestration.test.ts:9)
-- vitest (test/super-agent-manager-orchestration.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-orchestration.test.ts:31
-- ../shared/super-agent.js | test/super-agent-manager-orchestration.test.ts:30
-- ../src/acp/client.js | test/super-agent-manager-orchestration.test.ts:22
-- ../src/acp/protocol.js | test/super-agent-manager-orchestration.test.ts:23
-- ../src/panel/super-agent.js | test/super-agent-manager-orchestration.test.ts:15
-- ../src/panel/worktree.js | test/super-agent-manager-orchestration.test.ts:20
-- ./helpers/temp-dir | test/super-agent-manager-orchestration.test.ts:10
-- node:child_process | test/super-agent-manager-orchestration.test.ts:6
-- node:fs | test/super-agent-manager-orchestration.test.ts:7
-- node:os | test/super-agent-manager-orchestration.test.ts:8
-- node:path | test/super-agent-manager-orchestration.test.ts:9
-- vitest | test/super-agent-manager-orchestration.test.ts:1
+验证 onRequestPermission 与 onExitPlanMode 回调。验证 onUserQuestions 与 respond。验证 cancel 与并发队列。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-orchestration.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+cancel 对未知 id 返回失败。respond 只接受待答会话。dispose 清理临时 worktree。

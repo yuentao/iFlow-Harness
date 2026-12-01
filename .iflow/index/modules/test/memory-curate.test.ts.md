@@ -1,32 +1,11 @@
-# 模块 test/memory-curate.test.ts
-
-- 路径: test/memory-curate.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-curate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `shared/memory-curate` 的事实解析、指纹归一、整理计划、应用与调度判断。
 
 ## Coupled files
-
-- ../shared/memory-curate.js (test/memory-curate.test.ts:13)
-- vitest (test/memory-curate.test.ts:1)
+`shared/memory-curate.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/memory-curate.js | test/memory-curate.test.ts:13
-- vitest | test/memory-curate.test.ts:1
+`parseManagedFacts` 仅取托管区条目；`planCuration` 生成 dedupe 等动作；`applyCurationPlan` 保留未选条目。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-curate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+围栏代码块与 `@path` 导入不得误判；指纹忽略大小写、空白与标点；预算控制影响计划。

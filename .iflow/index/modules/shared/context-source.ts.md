@@ -1,8 +1,11 @@
 ## Responsibility
-组装上下文引用区块、文件夹列表、诊断/终端/git 报告，并解析 HTML/URL 文本。
+把各类上下文来源（文件、文件夹、诊断、终端、git、网页）格式化为提示段落。
+
 ## Coupled files
-`shared/messages.js`（`ContextRefUi`）。
+- shared/messages.ts — ContextRefUi 类型来源。
+
 ## Contract
-导出上下文格式化、文件夹列表、诊断/终端/git 报告及 HTML/URL 解析函数；上限常量 `CONTEXT_CHAR_LIMITS`、`FOLDER_LISTING_MAX`。
+导出 formatContextSection、assembleContextSections、buildFolderListing 与各来源报告构建函数。
+
 ## Invariants
-按 kind 截断上下文；文件夹列表上限 200；代码围栏长度自适应反引号。
+正文按 kind 限额截断；围栏长度随正文反引号自适应；文件夹列表上限 200 项。

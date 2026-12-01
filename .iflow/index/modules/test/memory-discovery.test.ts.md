@@ -1,38 +1,11 @@
-# 模块 test/memory-discovery.test.ts
-
-- 路径: test/memory-discovery.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-discovery.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `discoverMemoryFiles` 的全局、项目祖先、递归匹配与 legacy 文件发现顺序。
 
 ## Coupled files
-
-- ../src/memory/discovery.js (test/memory-discovery.test.ts:5)
-- node:fs (test/memory-discovery.test.ts:2)
-- node:os (test/memory-discovery.test.ts:3)
-- node:path (test/memory-discovery.test.ts:4)
-- vitest (test/memory-discovery.test.ts:1)
+`src/memory/discovery.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/discovery.js | test/memory-discovery.test.ts:5
-- node:fs | test/memory-discovery.test.ts:2
-- node:os | test/memory-discovery.test.ts:3
-- node:path | test/memory-discovery.test.ts:4
-- vitest | test/memory-discovery.test.ts:1
+返回项区分 `scope`、`role`、`injected`、`editable`；全局顺序为 AGENTS.md、IFLOW.md、memory.md。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-discovery.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+项目祖先按根到 cwd 排序；递归匹配受 `maxRecursiveFiles` 限制。

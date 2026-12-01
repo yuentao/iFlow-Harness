@@ -1,11 +1,11 @@
 ## Responsibility
-多模态模型识别规则配置，声明直接多模态模型、匹配模式与非多模态模型。
+定义 OpenAI 兼容 API 模式下的多模态模型识别规则模板。
 
 ## Coupled files
-scripts/vendor-cli.mjs
+scripts/vendor-cli.mjs 负责同步该默认配置。
 
 ## Contract
-JSON 字段：version、directMultimodal、multimodalModels、multimodalPatterns、nonMultimodalModels、descriptionModel、descriptionModelConfig。
+提供 directMultimodal、multimodalModels、multimodalPatterns 等字段。
 
 ## Invariants
-version=1；directMultimodal=true；descriptionModelConfig.temperature=0.1，max_tokens=2000。
+version 为 1；模型名与模式按数组配置。

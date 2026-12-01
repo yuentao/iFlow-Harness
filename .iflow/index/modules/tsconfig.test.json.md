@@ -1,30 +1,11 @@
-# 模块 tsconfig.test.json
-
-- 路径: tsconfig.test.json
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `tsconfig.test.json` 静态提取生成；语义摘要待 LLM 补全。
+测试用 TypeScript 配置，继承 tsconfig.json 并禁用输出。
 
 ## Coupled files
-
-- tsconfig.test.json
+继承 tsconfig.json；包含 src、test、scripts、prompts。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+使用 ESNext/Bundler、DOM 库与 react-jsx，types 为 vite/client 和 node。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `tsconfig.test.json` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+noEmit 为 true；outDir 置空；rootDir 为 .。

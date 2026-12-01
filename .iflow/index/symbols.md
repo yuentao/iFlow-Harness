@@ -20,7 +20,7 @@
 - AgentInfo | interface | src/acp/protocol.ts#agentinfo:interface | export interface AgentInfo { | src/acp/protocol.ts:65
 - AgentStatus | type | shared/messages.ts#agentstatus:type | export type AgentStatus = "connecting" | "idle" | "streaming" | "error"; | shared/messages.ts:581
 - AiMetadataStampEntry | interface | src/panel/usage-provenance-service.ts#aimetadatastampentry:interface | export interface AiMetadataStampEntry { | src/panel/usage-provenance-service.ts:39
-- AliasMap | type | shared/init-index.ts#aliasmap:type | export type AliasMap = Record<string, string>; | shared/init-index.ts:235
+- AliasMap | type | shared/init-index.ts#aliasmap:type | export type AliasMap = Record<string, string>; | shared/init-index.ts:243
 - App | function | webview/src/app.tsx#app:function | export function App() { | webview/src/App.tsx:251
 - ApprovalCard | function | webview/src/components/approvalcard.tsx#approvalcard:function | export function ApprovalCard({ | webview/src/components/ApprovalCard.tsx:64
 - ArchiveFactsResult | interface | src/memory/service.ts#archivefactsresult:interface | export interface ArchiveFactsResult { | src/memory/service.ts:126
@@ -62,7 +62,7 @@
 - BlockBase | interface | shared/messages.ts#blockbase:interface | export interface BlockBase { | shared/messages.ts:78
 - BlockChrome | type | webview/src/components/messagelist.tsx#blockchrome:type | export type BlockChrome = "card" | "flat"; | webview/src/components/MessageList.tsx:250
 - BlockView | const | webview/src/components/messagelist.tsx#blockview:const | export const BlockView = memo(function BlockView({ | webview/src/components/MessageList.tsx:1708
-- BudgetCheck | interface | shared/init-index.ts#budgetcheck:interface | export interface BudgetCheck { | shared/init-index.ts:806
+- BudgetCheck | interface | shared/init-index.ts#budgetcheck:interface | export interface BudgetCheck { | shared/init-index.ts:814
 - BuildAcpCommandOptions | interface | src/acp/cli-locator.ts#buildacpcommandoptions:interface | export interface BuildAcpCommandOptions { | src/acp/cli-locator.ts:125
 - BuildQqTaskResultInput | interface | shared/qq-task.ts#buildqqtaskresultinput:interface | export interface BuildQqTaskResultInput { | shared/qq-task.ts:730
 - Button | function | webview/src/components/ui.tsx#button:function | export function Button({ | webview/src/components/ui.tsx:1567
@@ -81,8 +81,8 @@
 - COST_TABLE | const | shared/context-window.ts#cost_table:const | export const COST_TABLE: Readonly<Record<string, { input: number; output: number }>> = { | shared/context-window.ts:136
 - CREATE_BIND_TASK_URL | const | src/qq/qqbot/protocol-client.ts#create_bind_task_url:const | export const CREATE_BIND_TASK_URL = "https://q.qq.com/lite/create_bind_task"; | src/qq/qqbot/protocol-client.ts:37
 - CancellationTokenSource | class | test/vscode-stub.ts#cancellationtokensource:class | export class CancellationTokenSource { | test/vscode-stub.ts:65
-- CardSanitizeResult | interface | shared/init-index.ts#cardsanitizeresult:interface | export interface CardSanitizeResult { | shared/init-index.ts:398
-- CentralityEdge | interface | shared/init-index.ts#centralityedge:interface | export interface CentralityEdge { | shared/init-index.ts:303
+- CardSanitizeResult | interface | shared/init-index.ts#cardsanitizeresult:interface | export interface CardSanitizeResult { | shared/init-index.ts:406
+- CentralityEdge | interface | shared/init-index.ts#centralityedge:interface | export interface CentralityEdge { | shared/init-index.ts:311
 - ChannelAdapter | interface | src/qq/adapter/types.ts#channeladapter:interface | export interface ChannelAdapter { | src/qq/adapter/types.ts:96
 - ChannelHealth | interface | src/qq/adapter/types.ts#channelhealth:interface | export interface ChannelHealth { | src/qq/adapter/types.ts:84
 - ChatPanel | class | src/panel/panel.ts#chatpanel:class | export class ChatPanel implements vscode.Disposable { | src/panel/panel.ts:1046
@@ -140,7 +140,7 @@
 - ConfigurationTarget | enum | test/vscode-stub.ts#configurationtarget:enum | export enum ConfigurationTarget { | test/vscode-stub.ts:139
 - ConfirmDialog | function | webview/src/components/ui.tsx#confirmdialog:function | export function ConfirmDialog({ | webview/src/components/ui.tsx:734
 - ContentBlock | type | src/acp/protocol.ts#contentblock:type | export type ContentBlock = | src/acp/protocol.ts:233
-- ContentHasher | type | shared/init-index.ts#contenthasher:type | export type ContentHasher = (content: string) => string; | shared/init-index.ts:545
+- ContentHasher | type | shared/init-index.ts#contenthasher:type | export type ContentHasher = (content: string) => string; | shared/init-index.ts:553
 - ContextKind | type | shared/messages.ts#contextkind:type | export type ContextKind = "code" | "folder" | "problems" | "git" | "url" | "terminal"; | shared/messages.ts:729
 - ContextRefUi | interface | shared/messages.ts#contextrefui:interface | export interface ContextRefUi { | shared/messages.ts:737
 - ContextWindowAuthority | interface | shared/context-window.ts#contextwindowauthority:interface | export interface ContextWindowAuthority { | shared/context-window.ts:319
@@ -214,7 +214,7 @@
 - Dropdown | function | webview/src/components/ui.tsx#dropdown:function | export function Dropdown({ | webview/src/components/ui.tsx:1021
 - EFFICIENCY_STEADY_PROMPT | const | prompts/index.ts#efficiency_steady_prompt:const | export const EFFICIENCY_STEADY_PROMPT = templates["efficiency-steady"]!; | prompts/index.ts:136
 - EFFICIENCY_TURBO_PROMPT | const | prompts/index.ts#efficiency_turbo_prompt:const | export const EFFICIENCY_TURBO_PROMPT = templates["efficiency-turbo"]!; | prompts/index.ts:135
-- ENRICHMENT_TIME_BUDGET_MS | const | src/memory/init-index.ts#enrichment_time_budget_ms:const | export const ENRICHMENT_TIME_BUDGET_MS = 10 * 60 * 1000; | src/memory/init-index.ts:153
+- ENRICHMENT_TIME_BUDGET_MS | const | src/memory/init-index.ts#enrichment_time_budget_ms:const | export const ENRICHMENT_TIME_BUDGET_MS = Number.POSITIVE_INFINITY; | src/memory/init-index.ts:154
 - ENRICH_BATCH_MAX_CHARS | const | src/memory/init-index.ts#enrich_batch_max_chars:const | export const ENRICH_BATCH_MAX_CHARS = 48_000; | src/memory/init-index.ts:120
 - ENRICH_BATCH_MAX_FILES | const | src/memory/init-index.ts#enrich_batch_max_files:const | export const ENRICH_BATCH_MAX_FILES = 8; | src/memory/init-index.ts:121
 - ENRICH_BATCH_MAX_OUTPUT_TOKENS | const | src/memory/init-index.ts#enrich_batch_max_output_tokens:const | export const ENRICH_BATCH_MAX_OUTPUT_TOKENS = INDEX_TOKEN_BUDGETS.llmWrite; | src/memory/init-index.ts:122
@@ -226,10 +226,10 @@
 - EVICT_KEEP_BLOCKS | const | shared/messages.ts#evict_keep_blocks:const | export const EVICT_KEEP_BLOCKS = 200; | shared/messages.ts:1466
 - EVICT_MIN_KEEP | const | shared/messages.ts#evict_min_keep:const | export const EVICT_MIN_KEEP = 20; | shared/messages.ts:1470
 - EmptyState | function | webview/src/components/ui.tsx#emptystate:function | export function EmptyState({ | webview/src/components/ui.tsx:2151
-- EnrichmentBatch | interface | src/memory/init-index.ts#enrichmentbatch:interface | export interface EnrichmentBatch { | src/memory/init-index.ts:379
-- EnrichmentBatchProgress | interface | src/memory/init-index.ts#enrichmentbatchprogress:interface | export interface EnrichmentBatchProgress { | src/memory/init-index.ts:253
-- EnrichmentStopReason | type | src/memory/init-index.ts#enrichmentstopreason:type | export type EnrichmentStopReason = | src/memory/init-index.ts:291
-- EnvelopeParseResult | type | src/memory/init-index.ts#envelopeparseresult:type | export type EnvelopeParseResult = | src/memory/init-index.ts:1146
+- EnrichmentBatch | interface | src/memory/init-index.ts#enrichmentbatch:interface | export interface EnrichmentBatch { | src/memory/init-index.ts:387
+- EnrichmentBatchProgress | interface | src/memory/init-index.ts#enrichmentbatchprogress:interface | export interface EnrichmentBatchProgress { | src/memory/init-index.ts:260
+- EnrichmentStopReason | type | src/memory/init-index.ts#enrichmentstopreason:type | export type EnrichmentStopReason = | src/memory/init-index.ts:298
+- EnvelopeParseResult | type | src/memory/init-index.ts#envelopeparseresult:type | export type EnvelopeParseResult = | src/memory/init-index.ts:1154
 - ErrorAdviceUi | interface | shared/messages.ts#erroradviceui:interface | export interface ErrorAdviceUi { | shared/messages.ts:1262
 - ErrorBoundary | class | webview/src/components/errorboundary.tsx#errorboundary:class | export class ErrorBoundary extends Component<Props, State> { | webview/src/components/ErrorBoundary.tsx:45
 - ExistingMetadata | interface | shared/model-metadata.ts#existingmetadata:interface | export interface ExistingMetadata { | shared/model-metadata.ts:349
@@ -281,7 +281,7 @@
 - INDEX_RETRY_MAX_DEPTH | const | src/memory/init-index.ts#index_retry_max_depth:const | export const INDEX_RETRY_MAX_DEPTH = 3; | src/memory/init-index.ts:144
 - INDEX_ROOT_CARD | const | src/memory/init-index.ts#index_root_card:const | export const INDEX_ROOT_CARD = `${INDEX_DIR}/root.md`; | src/memory/init-index.ts:68
 - INDEX_SCOPE_CONFIG | const | src/memory/init-index.ts#index_scope_config:const | export const INDEX_SCOPE_CONFIG = ".iflow/index-scope.json"; | src/memory/init-index.ts:72
-- INDEX_TOKEN_BUDGETS | const | shared/init-index.ts#index_token_budgets:const | export const INDEX_TOKEN_BUDGETS = { | shared/init-index.ts:66
+- INDEX_TOKEN_BUDGETS | const | shared/init-index.ts#index_token_budgets:const | export const INDEX_TOKEN_BUDGETS = { | shared/init-index.ts:68
 - INIT_INDEX_SCHEMA_VERSION | const | shared/init-index.ts#init_index_schema_version:const | export const INIT_INDEX_SCHEMA_VERSION = 2 as const; | shared/init-index.ts:30
 - INIT_INDEX_SKIP_BUTTON_DELAY_MS | const | shared/panel-constants.ts#init_index_skip_button_delay_ms:const | export const INIT_INDEX_SKIP_BUTTON_DELAY_MS = 30_000; | shared/panel-constants.ts:50
 - INTERNAL_PROMPT_IDLE_MS | const | shared/panel-constants.ts#internal_prompt_idle_ms:const | export const INTERNAL_PROMPT_IDLE_MS = 90_000; | shared/panel-constants.ts:30
@@ -292,28 +292,28 @@
 - ImageLightbox | function | webview/src/components/ui.tsx#imagelightbox:function | export function ImageLightbox({ | webview/src/components/ui.tsx:816
 - InboundAttachment | interface | src/qq/adapter/types.ts#inboundattachment:interface | export interface InboundAttachment { | src/qq/adapter/types.ts:19
 - InboundMessage | interface | src/qq/adapter/types.ts#inboundmessage:interface | export interface InboundMessage { | src/qq/adapter/types.ts:32
-- IndexBudgetExceeded | interface | shared/init-index.ts#indexbudgetexceeded:interface | export interface IndexBudgetExceeded { | shared/init-index.ts:88
-- IndexBudgetKind | type | shared/init-index.ts#indexbudgetkind:type | export type IndexBudgetKind = keyof typeof INDEX_TOKEN_BUDGETS; | shared/init-index.ts:81
-- IndexCompletion | type | src/memory/init-index.ts#indexcompletion:type | export type IndexCompletion = ( | src/memory/init-index.ts:192
-- IndexDrift | interface | shared/init-index.ts#indexdrift:interface | export interface IndexDrift { | shared/init-index.ts:620
-- IndexFs | interface | src/memory/init-index.ts#indexfs:interface | export interface IndexFs { | src/memory/init-index.ts:178
-- IndexGenerationDeps | interface | src/memory/init-index.ts#indexgenerationdeps:interface | export interface IndexGenerationDeps { | src/memory/init-index.ts:264
-- IndexGenerationOptions | interface | src/memory/init-index.ts#indexgenerationoptions:interface | export interface IndexGenerationOptions { | src/memory/init-index.ts:199
-- IndexGenerationResult | interface | src/memory/init-index.ts#indexgenerationresult:interface | export interface IndexGenerationResult { | src/memory/init-index.ts:295
-- IndexMode | type | src/memory/init-index.ts#indexmode:type | export type IndexMode = "full" | "incremental"; | src/memory/init-index.ts:197
-- IndexRootGroup | interface | shared/init-index.ts#indexrootgroup:interface | export interface IndexRootGroup { | shared/init-index.ts:268
-- IndexScope | type | shared/init-index.ts#indexscope:type | export type IndexScope = "index" | "observe"; | shared/init-index.ts:108
-- IndexScopeConfig | interface | shared/init-index.ts#indexscopeconfig:interface | export interface IndexScopeConfig { | shared/init-index.ts:111
-- IndexScopeConfigIssue | type | shared/init-index.ts#indexscopeconfigissue:type | export type IndexScopeConfigIssue = | shared/init-index.ts:117
-- IndexScopeConfigResult | interface | shared/init-index.ts#indexscopeconfigresult:interface | export interface IndexScopeConfigResult { | shared/init-index.ts:123
-- IndexSourceFile | interface | src/memory/init-index.ts#indexsourcefile:interface | export interface IndexSourceFile { | src/memory/init-index.ts:164
+- IndexBudgetExceeded | interface | shared/init-index.ts#indexbudgetexceeded:interface | export interface IndexBudgetExceeded { | shared/init-index.ts:96
+- IndexBudgetKind | type | shared/init-index.ts#indexbudgetkind:type | export type IndexBudgetKind = keyof typeof INDEX_TOKEN_BUDGETS; | shared/init-index.ts:89
+- IndexCompletion | type | src/memory/init-index.ts#indexcompletion:type | export type IndexCompletion = ( | src/memory/init-index.ts:193
+- IndexDrift | interface | shared/init-index.ts#indexdrift:interface | export interface IndexDrift { | shared/init-index.ts:628
+- IndexFs | interface | src/memory/init-index.ts#indexfs:interface | export interface IndexFs { | src/memory/init-index.ts:179
+- IndexGenerationDeps | interface | src/memory/init-index.ts#indexgenerationdeps:interface | export interface IndexGenerationDeps { | src/memory/init-index.ts:271
+- IndexGenerationOptions | interface | src/memory/init-index.ts#indexgenerationoptions:interface | export interface IndexGenerationOptions { | src/memory/init-index.ts:200
+- IndexGenerationResult | interface | src/memory/init-index.ts#indexgenerationresult:interface | export interface IndexGenerationResult { | src/memory/init-index.ts:302
+- IndexMode | type | src/memory/init-index.ts#indexmode:type | export type IndexMode = "full" | "incremental"; | src/memory/init-index.ts:198
+- IndexRootGroup | interface | shared/init-index.ts#indexrootgroup:interface | export interface IndexRootGroup { | shared/init-index.ts:276
+- IndexScope | type | shared/init-index.ts#indexscope:type | export type IndexScope = "index" | "observe"; | shared/init-index.ts:116
+- IndexScopeConfig | interface | shared/init-index.ts#indexscopeconfig:interface | export interface IndexScopeConfig { | shared/init-index.ts:119
+- IndexScopeConfigIssue | type | shared/init-index.ts#indexscopeconfigissue:type | export type IndexScopeConfigIssue = | shared/init-index.ts:125
+- IndexScopeConfigResult | interface | shared/init-index.ts#indexscopeconfigresult:interface | export interface IndexScopeConfigResult { | shared/init-index.ts:131
+- IndexSourceFile | interface | src/memory/init-index.ts#indexsourcefile:interface | export interface IndexSourceFile { | src/memory/init-index.ts:165
 - InitIndexCard | function | webview/src/components/initindexcard.tsx#initindexcard:function | export function InitIndexCard({ | webview/src/components/InitIndexCard.tsx:49
-- InitIndexDiff | interface | shared/init-index.ts#initindexdiff:interface | export interface InitIndexDiff { | shared/init-index.ts:569
-- InitIndexEntry | interface | shared/init-index.ts#initindexentry:interface | export interface InitIndexEntry { | shared/init-index.ts:192
-- InitIndexManifest | interface | shared/init-index.ts#initindexmanifest:interface | export interface InitIndexManifest { | shared/init-index.ts:237
-- InitIndexPartialBatch | interface | shared/init-index.ts#initindexpartialbatch:interface | export interface InitIndexPartialBatch { | shared/init-index.ts:202
+- InitIndexDiff | interface | shared/init-index.ts#initindexdiff:interface | export interface InitIndexDiff { | shared/init-index.ts:577
+- InitIndexEntry | interface | shared/init-index.ts#initindexentry:interface | export interface InitIndexEntry { | shared/init-index.ts:200
+- InitIndexManifest | interface | shared/init-index.ts#initindexmanifest:interface | export interface InitIndexManifest { | shared/init-index.ts:245
+- InitIndexPartialBatch | interface | shared/init-index.ts#initindexpartialbatch:interface | export interface InitIndexPartialBatch { | shared/init-index.ts:210
 - InitIndexProgress | type | webview/src/components/initindexcard.tsx#initindexprogress:type | export type InitIndexProgress = Extract<HostToWebview, { type: "initIndexProgress" }>; | webview/src/components/InitIndexCard.tsx:9
-- InitIndexStats | interface | shared/init-index.ts#initindexstats:interface | export interface InitIndexStats { | shared/init-index.ts:211
+- InitIndexStats | interface | shared/init-index.ts#initindexstats:interface | export interface InitIndexStats { | shared/init-index.ts:219
 - InitializeRequest | interface | src/acp/protocol.ts#initializerequest:interface | export interface InitializeRequest { | src/acp/protocol.ts:53
 - InitializeResponse | interface | src/acp/protocol.ts#initializeresponse:interface | export interface InitializeResponse { | src/acp/protocol.ts:82
 - InitializingReason | type | shared/messages.ts#initializingreason:type | export type InitializingReason = | shared/messages.ts:963
@@ -412,8 +412,8 @@
 - ManagedBlockMergeSuccess | interface | src/panel/worktree.ts#managedblockmergesuccess:interface | export interface ManagedBlockMergeSuccess { | src/panel/worktree.ts:1819
 - ManagedFact | interface | shared/memory-curate.ts#managedfact:interface | export interface ManagedFact { | shared/memory-curate.ts:37
 - ManagedStatusMessage | type | src/panel/qqbot-host.ts#managedstatusmessage:type | export type ManagedStatusMessage = Extract<HostToWebview, { type: "qqManagedStatus" }>; | src/panel/qqbot-host.ts:49
-- ManifestParseFailure | type | shared/init-index.ts#manifestparsefailure:type | export type ManifestParseFailure = "empty" | "invalid-json" | "invalid-shape" | "unknown-version"; | shared/init-index.ts:843
-- ManifestParseResult | type | shared/init-index.ts#manifestparseresult:type | export type ManifestParseResult = | shared/init-index.ts:845
+- ManifestParseFailure | type | shared/init-index.ts#manifestparsefailure:type | export type ManifestParseFailure = "empty" | "invalid-json" | "invalid-shape" | "unknown-version"; | shared/init-index.ts:851
+- ManifestParseResult | type | shared/init-index.ts#manifestparseresult:type | export type ManifestParseResult = | shared/init-index.ts:853
 - Markdown | const | webview/src/components/markdown.tsx#markdown:const | export const Markdown = memo(MarkdownImpl, (a, b) => | webview/src/components/Markdown.tsx:495
 - MarkdownProps | interface | webview/src/components/markdown.tsx#markdownprops:interface | export interface MarkdownProps { | webview/src/components/Markdown.tsx:189
 - McpBroker | class | src/acp/mcp-broker.ts#mcpbroker:class | export class McpBroker { | src/acp/mcp-broker.ts:1228
@@ -495,7 +495,7 @@
 - OsNotifyEvent | type | shared/notifications.ts#osnotifyevent:type | export type OsNotifyEvent = | shared/notifications.ts:61
 - OsNotifyGate | interface | shared/notifications.ts#osnotifygate:interface | export interface OsNotifyGate { | shared/notifications.ts:98
 - OutboundMessage | interface | src/qq/adapter/types.ts#outboundmessage:interface | export interface OutboundMessage { | src/qq/adapter/types.ts:50
-- OverBudgetCard | interface | src/memory/init-index.ts#overbudgetcard:interface | export interface OverBudgetCard { | src/memory/init-index.ts:1108
+- OverBudgetCard | interface | src/memory/init-index.ts#overbudgetcard:interface | export interface OverBudgetCard { | src/memory/init-index.ts:1116
 - PENDING_TIMEOUT_MS | const | webview/src/store/runtime.ts#pending_timeout_ms:const | export const PENDING_TIMEOUT_MS = 10_000; | webview/src/store/runtime.ts:77
 - POLL_BIND_RESULT_URL | const | src/qq/qqbot/protocol-client.ts#poll_bind_result_url:const | export const POLL_BIND_RESULT_URL = "https://q.qq.com/lite/poll_bind_result"; | src/qq/qqbot/protocol-client.ts:39
 - PRIMARY_SOFT | const | webview/src/components/ui.tsx#primary_soft:const | export const PRIMARY_SOFT = | webview/src/components/ui.tsx:555
@@ -506,7 +506,7 @@
 - ParseCandidateOptions | interface | src/memory/extract.ts#parsecandidateoptions:interface | export interface ParseCandidateOptions extends ExtractLimits { | src/memory/extract.ts:51
 - ParsedEditArgs | interface | shared/session-state.ts#parsededitargs:interface | export interface ParsedEditArgs { | shared/session-state.ts:1354
 - ParsedFrontmatter | interface | shared/skill-scan.ts#parsedfrontmatter:interface | export interface ParsedFrontmatter { | shared/skill-scan.ts:94
-- ParsedIndexEnvelope | interface | src/memory/init-index.ts#parsedindexenvelope:interface | export interface ParsedIndexEnvelope { | src/memory/init-index.ts:1115
+- ParsedIndexEnvelope | interface | src/memory/init-index.ts#parsedindexenvelope:interface | export interface ParsedIndexEnvelope { | src/memory/init-index.ts:1123
 - ParsedMemoryFact | interface | src/memory/files.ts#parsedmemoryfact:interface | export interface ParsedMemoryFact { | src/memory/files.ts:49
 - PathBoundaryError | class | src/acp/client.ts#pathboundaryerror:class | export class PathBoundaryError extends Error { | src/acp/client.ts:94
 - PendingApprovalUi | interface | shared/messages.ts#pendingapprovalui:interface | export interface PendingApprovalUi { | shared/messages.ts:591
@@ -524,7 +524,7 @@
 - PlanBlock | interface | shared/messages.ts#planblock:interface | export interface PlanBlock extends BlockBase { | shared/messages.ts:335
 - PlanEntry | interface | src/acp/protocol.ts#planentry:interface | export interface PlanEntry { | src/acp/protocol.ts:336
 - PlanEntryUi | interface | shared/messages.ts#planentryui:interface | export interface PlanEntryUi { | shared/messages.ts:340
-- PointerCheck | interface | shared/init-index.ts#pointercheck:interface | export interface PointerCheck { | shared/init-index.ts:741
+- PointerCheck | interface | shared/init-index.ts#pointercheck:interface | export interface PointerCheck { | shared/init-index.ts:749
 - PollBindResult | interface | src/qq/qqbot/protocol-client.ts#pollbindresult:interface | export interface PollBindResult { | src/qq/qqbot/protocol-client.ts:84
 - PreEditSnapshot | interface | shared/session-state.ts#preeditsnapshot:interface | export interface PreEditSnapshot { | shared/session-state.ts:1328
 - ProfileMap | type | src/acp/auth.ts#profilemap:type | export type ProfileMap = Record<string, StoredProfile>; | src/acp/auth.ts:77
@@ -1050,7 +1050,7 @@
 - ToastSlice | interface | webview/src/store/slices/toast.ts#toastslice:interface | export interface ToastSlice { | webview/src/store/slices/toast.ts:5
 - ToastStack | function | webview/src/components/ui.tsx#toaststack:function | export function ToastStack({ | webview/src/components/ui.tsx:2965
 - ToggleChip | function | webview/src/components/ui.tsx#togglechip:function | export function ToggleChip({ | webview/src/components/ui.tsx:2388
-- Tokenizer | type | shared/init-index.ts#tokenizer:type | export type Tokenizer = (text: string) => number; | shared/init-index.ts:785
+- Tokenizer | type | shared/init-index.ts#tokenizer:type | export type Tokenizer = (text: string) => number; | shared/init-index.ts:793
 - TokensLimitLookupKeyOptions | interface | src/acp/cli-tokens-limit.ts#tokenslimitlookupkeyoptions:interface | export interface TokensLimitLookupKeyOptions { | src/acp/cli-tokens-limit.ts:82
 - ToolBlock | interface | shared/messages.ts#toolblock:interface | export interface ToolBlock extends BlockBase { | shared/messages.ts:199
 - ToolCallBase | interface | src/acp/protocol.ts#toolcallbase:interface | export interface ToolCallBase { | src/acp/protocol.ts:307
@@ -1136,7 +1136,7 @@
 - appendSystemStatus | function | shared/session-state.ts#appendsystemstatus:function | export function appendSystemStatus(state: SessionState, text: string, systemKind?: "init-index"): number { | shared/session-state.ts:3170
 - applyBlockPatch | function | shared/messages.ts#applyblockpatch:function | export function applyBlockPatch( | shared/messages.ts:1418
 - applyCurationPlan | function | shared/memory-curate.ts#applycurationplan:function | export function applyCurationPlan(markdown: string, plan: CurationPlan): string { | shared/memory-curate.ts:334
-- applyIndexPointers | function | src/memory/init-index.ts#applyindexpointers:function | export async function applyIndexPointers( | src/memory/init-index.ts:1668
+- applyIndexPointers | function | src/memory/init-index.ts#applyindexpointers:function | export async function applyIndexPointers( | src/memory/init-index.ts:1676
 - applyQqSettingsPatch | function | src/qq/settings-host.ts#applyqqsettingspatch:function | export async function applyQqSettingsPatch( | src/qq/settings-host.ts:359
 - applySessionUpdate | function | shared/session-state.ts#applysessionupdate:function | export function applySessionUpdate( | shared/session-state.ts:1155
 - applySuperDiagnostic | function | shared/super-agent.ts#applysuperdiagnostic:function | export function applySuperDiagnostic( | shared/super-agent.ts:1006
@@ -1174,7 +1174,7 @@
 - buildConfirmedQrMessage | function | src/panel/qqbot-host.ts#buildconfirmedqrmessage:function | export function buildConfirmedQrMessage(): QrLoginMessage { | src/panel/qqbot-host.ts:90
 - buildConnectUrl | function | src/qq/qqbot/protocol-client.ts#buildconnecturl:function | export function buildConnectUrl(taskId: string, source: string = DEFAULT_QQBOT_SOURCE): string { | src/qq/qqbot/protocol-client.ts:320
 - buildDelegatedUserTurnPrompt | function | shared/super-agent.ts#builddelegateduserturnprompt:function | export function buildDelegatedUserTurnPrompt(input: { | shared/super-agent.ts:4890
-- buildEnrichmentOutline | function | src/memory/init-index.ts#buildenrichmentoutline:function | export function buildEnrichmentOutline( | src/memory/init-index.ts:960
+- buildEnrichmentOutline | function | src/memory/init-index.ts#buildenrichmentoutline:function | export function buildEnrichmentOutline( | src/memory/init-index.ts:968
 - buildExtractionConversation | function | src/memory/extract.ts#buildextractionconversation:function | export function buildExtractionConversation( | src/memory/extract.ts:27
 - buildFolderListing | function | shared/context-source.ts#buildfolderlisting:function | export function buildFolderListing(rels: readonly string[], folderRel: string): string { | shared/context-source.ts:98
 - buildFollowupPrompt | function | shared/turn-followup.ts#buildfollowupprompt:function | export function buildFollowupPrompt(input: FollowupInput, options: FollowupPromptOptions = {}): string { | shared/turn-followup.ts:180
@@ -1218,13 +1218,13 @@
 - capReportTail | function | shared/super-agent.ts#capreporttail:function | export function capReportTail( | shared/super-agent.ts:4167
 - capTail | function | src/panel/super-agent.ts#captail:function | export function capTail(text: string, max: number): string { | src/panel/super-agent.ts:5215
 - capacityCooldownMs | function | src/memory/maintenance-scheduler.ts#capacitycooldownms:function | export function capacityCooldownMs(intervalDays: number): number { | src/memory/maintenance-scheduler.ts:55
-- cardIndexPath | function | src/memory/init-index.ts#cardindexpath:function | export function cardIndexPath(moduleId: string): string { | src/memory/init-index.ts:685
-- cardSectionTitles | function | shared/init-index.ts#cardsectiontitles:function | export function cardSectionTitles(content: string): Set<string> { | shared/init-index.ts:370
+- cardIndexPath | function | src/memory/init-index.ts#cardindexpath:function | export function cardIndexPath(moduleId: string): string { | src/memory/init-index.ts:693
+- cardSectionTitles | function | shared/init-index.ts#cardsectiontitles:function | export function cardSectionTitles(content: string): Set<string> { | shared/init-index.ts:378
 - catalogFieldLabel | function | shared/mcp-catalog.ts#catalogfieldlabel:function | export function catalogFieldLabel(entry: McpCatalogEntry, key: string): string { | shared/mcp-catalog.ts:146
-- checkManagedPointers | function | shared/init-index.ts#checkmanagedpointers:function | export function checkManagedPointers(content: string, files: readonly string[]): PointerCheck { | shared/init-index.ts:769
-- checkPointerReachability | function | shared/init-index.ts#checkpointerreachability:function | export function checkPointerReachability( | shared/init-index.ts:749
+- checkManagedPointers | function | shared/init-index.ts#checkmanagedpointers:function | export function checkManagedPointers(content: string, files: readonly string[]): PointerCheck { | shared/init-index.ts:777
+- checkPointerReachability | function | shared/init-index.ts#checkpointerreachability:function | export function checkPointerReachability( | shared/init-index.ts:757
 - checkQqStartupGate | function | src/qq/config.ts#checkqqstartupgate:function | export function checkQqStartupGate( | src/qq/config.ts:408
-- checkTokenBudget | function | shared/init-index.ts#checktokenbudget:function | export function checkTokenBudget( | shared/init-index.ts:815
+- checkTokenBudget | function | shared/init-index.ts#checktokenbudget:function | export function checkTokenBudget( | shared/init-index.ts:823
 - checkpointLabelFromText | function | shared/checkpoints.ts#checkpointlabelfromtext:function | export function checkpointLabelFromText(text: string): string { | shared/checkpoints.ts:23
 - chooseOwner | function | shared/qq-lease.ts#chooseowner:function | export function chooseOwner( | shared/qq-lease.ts:130
 - chunkFacts | function | src/memory/curate-llm.ts#chunkfacts:function | export function chunkFacts(facts: readonly string[], size: number = MAX_MERGE_FACTS): string[][] { | src/memory/curate-llm.ts:197
@@ -1263,13 +1263,13 @@
 - commands | const | test/vscode-stub.ts#commands:const | export const commands = { | test/vscode-stub.ts:428
 - commitWorktree | function | src/panel/worktree.ts#commitworktree:function | export async function commitWorktree(options: { | src/panel/worktree.ts:1210
 - comparisonPathKey | function | src/panel/worktree.ts#comparisonpathkey:function | export async function comparisonPathKey(p: string): Promise<string> { | src/panel/worktree.ts:1323
-- compileIgnoreRules | function | src/memory/init-index.ts#compileignorerules:function | export function compileIgnoreRules(lines: readonly string[]): IgnoreRule[] { | src/memory/init-index.ts:476
+- compileIgnoreRules | function | src/memory/init-index.ts#compileignorerules:function | export function compileIgnoreRules(lines: readonly string[]): IgnoreRule[] { | src/memory/init-index.ts:484
 - completePrompt | function | shared/session-state.ts#completeprompt:function | export function completePrompt( | shared/session-state.ts:2372
 - compressQqChunk | function | src/qq/service.ts#compressqqchunk:function | export function compressQqChunk(chunk: string, profile: QqDetailProfile): string { | src/qq/service.ts:707
 - computeHunks | function | shared/hunks.ts#computehunks:function | export function computeHunks(oldText: string, newText: string): DiffHunkUi[] | null { | shared/hunks.ts:93
-- computeInDegreeMap | function | shared/init-index.ts#computeindegreemap:function | export function computeInDegreeMap(edges: readonly CentralityEdge[]): Map<string, number> { | shared/init-index.ts:314
-- computeIndexDrift | function | shared/init-index.ts#computeindexdrift:function | export function computeIndexDrift(args: { | shared/init-index.ts:650
-- computeInputFingerprint | function | shared/init-index.ts#computeinputfingerprint:function | export function computeInputFingerprint( | shared/init-index.ts:560
+- computeInDegreeMap | function | shared/init-index.ts#computeindegreemap:function | export function computeInDegreeMap(edges: readonly CentralityEdge[]): Map<string, number> { | shared/init-index.ts:322
+- computeIndexDrift | function | shared/init-index.ts#computeindexdrift:function | export function computeIndexDrift(args: { | shared/init-index.ts:658
+- computeInputFingerprint | function | shared/init-index.ts#computeinputfingerprint:function | export function computeInputFingerprint( | shared/init-index.ts:568
 - computeNextPlanAt | function | shared/memory-curate.ts#computenextplanat:function | export function computeNextPlanAt(lastRunAt: string | undefined, intervalDays: number): string { | shared/memory-curate.ts:448
 - computeSuperTimelineEdgeHints | function | shared/super-timeline.ts#computesupertimelineedgehints:function | export function computeSuperTimelineEdgeHints(params: { | shared/super-timeline.ts:506
 - computeSuperTimelineTranslateX | function | shared/super-timeline.ts#computesupertimelinetranslatex:function | export function computeSuperTimelineTranslateX(params: { | shared/super-timeline.ts:419
@@ -1278,7 +1278,7 @@
 - copyText | function | webview/src/components/markdown.tsx#copytext:function | export function copyText(text: string): Promise<void> { | webview/src/components/Markdown.tsx:164
 - countSuperBoardSessions | function | shared/super-board.ts#countsuperboardsessions:function | export function countSuperBoardSessions(sessions: readonly SuperBoardSession[]): SuperBoardCounts { | shared/super-board.ts:175
 - countTokens | function | shared/gpt-tokenizer.d.ts#counttokens:function | export function countTokens(text: string): number; | shared/gpt-tokenizer.d.ts:6
-- createAliasMap | function | shared/init-index.ts#createaliasmap:function | export function createAliasMap(entries: readonly InitIndexEntry[]): AliasMap { | shared/init-index.ts:479
+- createAliasMap | function | shared/init-index.ts#createaliasmap:function | export function createAliasMap(entries: readonly InitIndexEntry[]): AliasMap { | shared/init-index.ts:487
 - createBackup | function | src/memory/backup.ts#createbackup:function | export async function createBackup( | src/memory/backup.ts:57
 - createBindTask | function | src/qq/qqbot/protocol-client.ts#createbindtask:function | export async function createBindTask(http: QqBotHttp, key: string): Promise<CreateBindTaskResult> { | src/qq/qqbot/protocol-client.ts:325
 - createFenceState | function | shared/memory-format.ts#createfencestate:function | export function createFenceState(): FenceState { | shared/memory-format.ts:19
@@ -1304,7 +1304,7 @@
 - createSuperSlice | const | webview/src/store/slices/super.ts#createsuperslice:const | export const createSuperSlice: StateCreator<ChatStore, [], [], SuperSlice> = (set, get) => ({ | webview/src/store/slices/super.ts:27
 - createToastSlice | const | webview/src/store/slices/toast.ts#createtoastslice:const | export const createToastSlice: StateCreator<ChatStore, [], [], ToastSlice> = (set, get) => ({ | webview/src/store/slices/toast.ts:12
 - createUiSlice | const | webview/src/store/slices/ui.ts#createuislice:const | export const createUiSlice: StateCreator<ChatStore, [], [], UiSlice> = (set) => ({ | webview/src/store/slices/ui.ts:27
-- createVscodeIndexFs | function | src/memory/init-index.ts#createvscodeindexfs:function | export function createVscodeIndexFs(workspaceRoot: string): IndexFs { | src/memory/init-index.ts:394
+- createVscodeIndexFs | function | src/memory/init-index.ts#createvscodeindexfs:function | export function createVscodeIndexFs(workspaceRoot: string): IndexFs { | src/memory/init-index.ts:402
 - createVscodeQqSettingsIo | function | src/qq/settings-host.ts#createvscodeqqsettingsio:function | export function createVscodeQqSettingsIo(secrets: QqSecretStorageLike): QqSettingsIo { | src/qq/settings-host.ts:460
 - createWorktree | function | src/panel/worktree.ts#createworktree:function | export async function createWorktree(options: { | src/panel/worktree.ts:1102
 - currentBranch | function | src/panel/worktree.ts#currentbranch:function | export async function currentBranch(repoRoot: string): Promise<string | null> { | src/panel/worktree.ts:2496
@@ -1315,7 +1315,7 @@
 - decodeResponseText | function | shared/context-source.ts#decoderesponsetext:function | export function decodeResponseText(bytes: Uint8Array, contentType: string): string { | shared/context-source.ts:304
 - decryptBotSecret | function | src/qq/qqbot/protocol-client.ts#decryptbotsecret:function | export function decryptBotSecret( | src/qq/qqbot/protocol-client.ts:309
 - deepMergeExtraBody | function | src/acp/complete.ts#deepmergeextrabody:function | export function deepMergeExtraBody( | src/acp/complete.ts:100
-- defaultContentHasher | function | shared/init-index.ts#defaultcontenthasher:function | export function defaultContentHasher(content: string): string { | shared/init-index.ts:548
+- defaultContentHasher | function | shared/init-index.ts#defaultcontenthasher:function | export function defaultContentHasher(content: string): string { | shared/init-index.ts:556
 - defaultQqPidProbe | function | shared/qq-lease.ts#defaultqqpidprobe:function | export function defaultQqPidProbe(pid: number): boolean { | shared/qq-lease.ts:50
 - deleteFacts | function | src/memory/files.ts#deletefacts:function | export function deleteFacts(content: string, ids: readonly string[]): string { | src/memory/files.ts:116
 - deleteKernelApiProfile | function | src/acp/api-profiles.ts#deletekernelapiprofile:function | export function deleteKernelApiProfile(name: string, settingsPath?: string): boolean { | src/acp/api-profiles.ts:74
@@ -1333,7 +1333,7 @@
 - detectInProgress | function | src/panel/worktree.ts#detectinprogress:function | export async function detectInProgress( | src/panel/worktree.ts:2432
 - diagnoseMcpServer | function | shared/mcp-diagnosis.ts#diagnosemcpserver:function | export function diagnoseMcpServer(input: McpDiagnosisInput): McpDiagnosis { | shared/mcp-diagnosis.ts:86
 - diagnosticKindLabel | function | webview/src/format.ts#diagnostickindlabel:function | export function diagnosticKindLabel(kind: string): string { | webview/src/format.ts:87
-- diffIndexEntries | function | shared/init-index.ts#diffindexentries:function | export function diffIndexEntries( | shared/init-index.ts:583
+- diffIndexEntries | function | shared/init-index.ts#diffindexentries:function | export function diffIndexEntries( | shared/init-index.ts:591
 - diffKnowledgeSources | function | src/memory/knowledge.ts#diffknowledgesources:function | export function diffKnowledgeSources( | src/memory/knowledge.ts:71
 - diffRows | function | shared/hunks.ts#diffrows:function | export function diffRows(oldLines: string[], newLines: string[]): DiffOp[] { | shared/hunks.ts:44
 - digObject | function | shared/json-extract.ts#digobject:function | export function digObject(raw: string): Record<string, unknown> | null { | shared/json-extract.ts:95
@@ -1347,8 +1347,8 @@
 - dropSessionUpdate | function | shared/session-state.ts#dropsessionupdate:function | export function dropSessionUpdate(args: { | shared/session-state.ts:3214
 - effectiveMcpServerNames | function | shared/super-tool-policy.ts#effectivemcpservernames:function | export function effectiveMcpServerNames( | shared/super-tool-policy.ts:61
 - effectiveMcpServerNamesForTrust | function | shared/super-tool-policy.ts#effectivemcpservernamesfortrust:function | export function effectiveMcpServerNamesForTrust( | shared/super-tool-policy.ts:95
-- emptyIndexDrift | function | shared/init-index.ts#emptyindexdrift:function | export function emptyIndexDrift(): IndexDrift { | shared/init-index.ts:631
-- emptyIndexScopeConfig | function | shared/init-index.ts#emptyindexscopeconfig:function | export function emptyIndexScopeConfig(): IndexScopeConfig { | shared/init-index.ts:185
+- emptyIndexDrift | function | shared/init-index.ts#emptyindexdrift:function | export function emptyIndexDrift(): IndexDrift { | shared/init-index.ts:639
+- emptyIndexScopeConfig | function | shared/init-index.ts#emptyindexscopeconfig:function | export function emptyIndexScopeConfig(): IndexScopeConfig { | shared/init-index.ts:193
 - emptyMeta | function | src/memory/maintenance-meta.ts#emptymeta:function | export function emptyMeta(): MemoryMaintenanceMeta { | src/memory/maintenance-meta.ts:38
 - emptySessionUsage | function | shared/messages.ts#emptysessionusage:function | export function emptySessionUsage(): SessionUsageUi { | shared/messages.ts:1356
 - enableConfigUpdateRecording | function | test/vscode-stub.ts#enableconfigupdaterecording:function | export function enableConfigUpdateRecording(): void { | test/vscode-stub.ts:185
@@ -1367,37 +1367,37 @@
 - errorMessage | function | src/acp/jsonrpc.ts#errormessage:function | export function errorMessage(error: unknown): string { | src/acp/jsonrpc.ts:74
 - escapeHtml | const | webview/src/highlight.ts#escapehtml:const | export const escapeHtml = (s: string): string => | webview/src/highlight.ts:14
 - estimateCost | function | shared/context-window.ts#estimatecost:function | export function estimateCost( | shared/context-window.ts:243
-- estimateEntryTokens | function | shared/init-index.ts#estimateentrytokens:function | export function estimateEntryTokens(entry: InitIndexEntry, tokenizer?: Tokenizer): number { | shared/init-index.ts:798
-- estimateIndexTokens | function | shared/init-index.ts#estimateindextokens:function | export function estimateIndexTokens(text: string, tokenizer: Tokenizer = heuristicIndexTokens): number { | shared/init-index.ts:789
-- estimateManifestTokens | function | shared/init-index.ts#estimatemanifesttokens:function | export function estimateManifestTokens(manifest: InitIndexManifest, tokenizer?: Tokenizer): number { | shared/init-index.ts:802
+- estimateEntryTokens | function | shared/init-index.ts#estimateentrytokens:function | export function estimateEntryTokens(entry: InitIndexEntry, tokenizer?: Tokenizer): number { | shared/init-index.ts:806
+- estimateIndexTokens | function | shared/init-index.ts#estimateindextokens:function | export function estimateIndexTokens(text: string, tokenizer: Tokenizer = heuristicIndexTokens): number { | shared/init-index.ts:797
+- estimateManifestTokens | function | shared/init-index.ts#estimatemanifesttokens:function | export function estimateManifestTokens(manifest: InitIndexManifest, tokenizer?: Tokenizer): number { | shared/init-index.ts:810
 - estimateMarkdownTokens | function | shared/memory-curate.ts#estimatemarkdowntokens:function | export function estimateMarkdownTokens(markdown: string): number { | shared/memory-curate.ts:177
 - estimateMcpContextTokens | function | shared/session-state.ts#estimatemcpcontexttokens:function | export function estimateMcpContextTokens(tools: McpToolView[]): number { | shared/session-state.ts:1990
 - estimateSessionUsage | function | shared/session-state.ts#estimatesessionusage:function | export function estimateSessionUsage(blocks: Block[]): SessionUsageUi { | shared/session-state.ts:2156
 - estimateSuperTimelineGeometry | function | shared/super-timeline.ts#estimatesupertimelinegeometry:function | export function estimateSuperTimelineGeometry( | shared/super-timeline.ts:391
 - estimateTokens | function | shared/session-state.ts#estimatetokens:function | export function estimateTokens(text: string): number { | shared/session-state.ts:1930
 - estimateTokensChunked | function | shared/session-state.ts#estimatetokenschunked:function | export async function estimateTokensChunked( | shared/session-state.ts:1950
-- evaluateCardOutputBudget | function | shared/init-index.ts#evaluatecardoutputbudget:function | export function evaluateCardOutputBudget(text: string, tokenizer?: Tokenizer): BudgetCheck { | shared/init-index.ts:837
-- evaluateRootIndexBudget | function | shared/init-index.ts#evaluaterootindexbudget:function | export function evaluateRootIndexBudget( | shared/init-index.ts:829
+- evaluateCardOutputBudget | function | shared/init-index.ts#evaluatecardoutputbudget:function | export function evaluateCardOutputBudget(text: string, tokenizer?: Tokenizer): BudgetCheck { | shared/init-index.ts:845
+- evaluateRootIndexBudget | function | shared/init-index.ts#evaluaterootindexbudget:function | export function evaluateRootIndexBudget( | shared/init-index.ts:837
 - evictBlockPayloads | function | shared/messages.ts#evictblockpayloads:function | export function evictBlockPayloads( | shared/messages.ts:1613
 - externalSuperWorktreeRoot | function | src/panel/worktree.ts#externalsuperworktreeroot:function | export function externalSuperWorktreeRoot(repoRoot: string): string { | src/panel/worktree.ts:166
 - extractCorePrompt | function | shared/messages.ts#extractcoreprompt:function | export function extractCorePrompt(text: string): string { | shared/messages.ts:551
-- extractDependencies | function | src/memory/init-index.ts#extractdependencies:function | export function extractDependencies(doc: SourceDoc): DepEdge[] { | src/memory/init-index.ts:641
+- extractDependencies | function | src/memory/init-index.ts#extractdependencies:function | export function extractDependencies(doc: SourceDoc): DepEdge[] { | src/memory/init-index.ts:649
 - extractDiff | function | shared/session-state.ts#extractdiff:function | export function extractDiff(content: unknown): ToolDiffUi | null { | shared/session-state.ts:1281
 - extractHtmlText | function | shared/context-source.ts#extracthtmltext:function | export function extractHtmlText(html: string): string { | shared/context-source.ts:234
 - extractJsonCandidate | function | shared/reasoning-salvage.ts#extractjsoncandidate:function | export function extractJsonCandidate(text: string): string | null { | shared/reasoning-salvage.ts:106
 - extractMetaFallback | function | shared/context-source.ts#extractmetafallback:function | export function extractMetaFallback(html: string): string { | shared/context-source.ts:278
-- extractPointers | function | shared/init-index.ts#extractpointers:function | export function extractPointers(content: string): string[] { | shared/init-index.ts:730
+- extractPointers | function | shared/init-index.ts#extractpointers:function | export function extractPointers(content: string): string[] { | shared/init-index.ts:738
 - extractRerunnableCommand | function | shared/session-state.ts#extractrerunnablecommand:function | export function extractRerunnableCommand(input: string | null | undefined): string | null { | shared/session-state.ts:257
 - extractShellCommand | function | shared/super-agent-guard.ts#extractshellcommand:function | export function extractShellCommand(toolCall: { | shared/super-agent-guard.ts:499
 - extractSuperActions | function | shared/super-agent.ts#extractsuperactions:function | export function extractSuperActions(text: string, fromOffset = 0): SuperActionScan { | shared/super-agent.ts:4605
 - extractSuperDirectives | function | shared/super-agent.ts#extractsuperdirectives:function | export function extractSuperDirectives( | shared/super-agent.ts:2246
-- extractSymbols | function | src/memory/init-index.ts#extractsymbols:function | export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] { | src/memory/init-index.ts:619
+- extractSymbols | function | src/memory/init-index.ts#extractsymbols:function | export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] { | src/memory/init-index.ts:627
 - extractTextOutput | function | shared/session-state.ts#extracttextoutput:function | export function extractTextOutput(content: unknown): string { | shared/session-state.ts:1269
 - factFingerprint | function | shared/memory-curate.ts#factfingerprint:function | export function factFingerprint(text: string): string { | shared/memory-curate.ts:104
 - factFingerprint | function | src/memory/maintenance-meta.ts#factfingerprint:function | export function factFingerprint(text: string): string { | src/memory/maintenance-meta.ts:56
 - failureKindLabel | function | webview/src/format.ts#failurekindlabel:function | export function failureKindLabel(kind: SuperBoardFailureKind): string { | webview/src/format.ts:133
 - fetchPageText | function | src/acp/web-search.ts#fetchpagetext:function | export async function fetchPageText( | src/acp/web-search.ts:207
-- filterIndexFiles | function | src/memory/init-index.ts#filterindexfiles:function | export function filterIndexFiles( | src/memory/init-index.ts:527
+- filterIndexFiles | function | src/memory/init-index.ts#filterindexfiles:function | export function filterIndexFiles( | src/memory/init-index.ts:535
 - findCliHistoryCut | function | shared/session-state.ts#findclihistorycut:function | export function findCliHistoryCut( | shared/session-state.ts:3443
 - findCommandPreexec | function | shared/command-preexec.ts#findcommandpreexec:function | export async function findCommandPreexec(input: { | shared/command-preexec.ts:110
 - findManagedBlockOnlyPaths | function | src/panel/worktree.ts#findmanagedblockonlypaths:function | export async function findManagedBlockOnlyPaths( | src/panel/worktree.ts:1793
@@ -1409,7 +1409,7 @@
 - fingerprintText | function | src/qq/service.ts#fingerprinttext:function | export function fingerprintText(text: string): string { | src/qq/service.ts:907
 - fireWorkspaceFoldersChanged | function | test/vscode-stub.ts#fireworkspacefolderschanged:function | export function fireWorkspaceFoldersChanged(): void { | test/vscode-stub.ts:315
 - fmtTokens | function | webview/src/format.ts#fmttokens:function | export function fmtTokens(n: number): string { | webview/src/format.ts:22
-- fnv1a32 | function | shared/init-index.ts#fnv1a32:function | export function fnv1a32(content: string): number { | shared/init-index.ts:536
+- fnv1a32 | function | shared/init-index.ts#fnv1a32:function | export function fnv1a32(content: string): number { | shared/init-index.ts:544
 - formatAck | function | shared/qq-command.ts#formatack:function | export function formatAck(intent: QqCommandIntent): string { | shared/qq-command.ts:348
 - formatContextSection | function | shared/context-source.ts#formatcontextsection:function | export function formatContextSection(ctx: ContextRefUi, title: string): string { | shared/context-source.ts:50
 - formatContextWindowRow | function | shared/context-window-overrides.ts#formatcontextwindowrow:function | export function formatContextWindowRow(model: string, window: number): string { | shared/context-window-overrides.ts:49
@@ -1433,7 +1433,7 @@
 - getTerminalRecorder | function | src/panel/terminal.ts#getterminalrecorder:function | export function getTerminalRecorder(): TerminalRecorder { | src/panel/terminal.ts:213
 - getUnregisteredConfigKeys | function | test/vscode-stub.ts#getunregisteredconfigkeys:function | export function getUnregisteredConfigKeys(): string[] { | test/vscode-stub.ts:282
 - ghAvailable | function | src/panel/worktree.ts#ghavailable:function | export function ghAvailable(deps?: GhProbeDeps): Promise<boolean> { | src/panel/worktree.ts:2544
-- groupEntriesByTopDir | function | shared/init-index.ts#groupentriesbytopdir:function | export function groupEntriesByTopDir(entries: readonly InitIndexEntry[]): IndexRootGroup[] { | shared/init-index.ts:283
+- groupEntriesByTopDir | function | shared/init-index.ts#groupentriesbytopdir:function | export function groupEntriesByTopDir(entries: readonly InitIndexEntry[]): IndexRootGroup[] { | shared/init-index.ts:291
 - groupSuperBoardSessions | function | shared/super-board.ts#groupsuperboardsessions:function | export function groupSuperBoardSessions( | shared/super-board.ts:358
 - groupSuperReportsByWave | function | shared/super-agent.ts#groupsuperreportsbywave:function | export function groupSuperReportsByWave<T>( | shared/super-agent.ts:4023
 - groupSuperSessionsForBoard | function | shared/super-agent.ts#groupsupersessionsforboard:function | export function groupSuperSessionsForBoard(sessions: readonly SuperSessionUi[]): SuperBoardGroups { | shared/super-agent.ts:4121
@@ -1446,13 +1446,13 @@
 - handleUiMessage | const | webview/src/store/handlers/ui.ts#handleuimessage:const | export const handleUiMessage: HostMessageHandler = (ctx, msg) => { | webview/src/store/handlers/ui.ts:6
 - hasActiveSuperSession | function | shared/super-agent.ts#hasactivesupersession:function | export function hasActiveSuperSession(sessions: readonly SuperSessionUi[] | undefined): boolean { | shared/super-agent.ts:122
 - hasAgentAttachmentBlock | function | shared/messages.ts#hasagentattachmentblock:function | export function hasAgentAttachmentBlock(text: string): boolean { | shared/messages.ts:3164
-- hasCentrality | function | shared/init-index.ts#hascentrality:function | export function hasCentrality( | shared/init-index.ts:358
+- hasCentrality | function | shared/init-index.ts#hascentrality:function | export function hasCentrality( | shared/init-index.ts:366
 - hasCommandPreexec | function | shared/command-preexec.ts#hascommandpreexec:function | export function hasCommandPreexec(content: string): boolean { | shared/command-preexec.ts:54
-- hasIndexChanges | function | shared/init-index.ts#hasindexchanges:function | export function hasIndexChanges(diff: InitIndexDiff): boolean { | shared/init-index.ts:611
-- hasIndexDrift | function | shared/init-index.ts#hasindexdrift:function | export function hasIndexDrift(drift: IndexDrift): boolean { | shared/init-index.ts:635
+- hasIndexChanges | function | shared/init-index.ts#hasindexchanges:function | export function hasIndexChanges(diff: InitIndexDiff): boolean { | shared/init-index.ts:619
+- hasIndexDrift | function | shared/init-index.ts#hasindexdrift:function | export function hasIndexDrift(drift: IndexDrift): boolean { | shared/init-index.ts:643
 - hasKnowledgeChanges | function | src/memory/knowledge.ts#hasknowledgechanges:function | export function hasKnowledgeChanges(change: KnowledgeChange): boolean { | src/memory/knowledge.ts:92
-- hashContent | function | shared/init-index.ts#hashcontent:function | export function hashContent(content: string, hasher: ContentHasher = defaultContentHasher): string { | shared/init-index.ts:555
-- heuristicIndexTokens | function | shared/init-index.ts#heuristicindextokens:function | export function heuristicIndexTokens(text: string): number { | shared/init-index.ts:778
+- hashContent | function | shared/init-index.ts#hashcontent:function | export function hashContent(content: string, hasher: ContentHasher = defaultContentHasher): string { | shared/init-index.ts:563
+- heuristicIndexTokens | function | shared/init-index.ts#heuristicindextokens:function | export function heuristicIndexTokens(text: string): number { | shared/init-index.ts:786
 - homeSuperWorktreeRoot | function | src/panel/worktree.ts#homesuperworktreeroot:function | export function homeSuperWorktreeRoot( | src/panel/worktree.ts:196
 - hostMessageHandlers | const | webview/src/store/handlers/index.ts#hostmessagehandlers:const | export const hostMessageHandlers: HostMessageHandler[] = [ | webview/src/store/handlers/index.ts:16
 - identityTranslate | const | src/qq/translate.ts#identitytranslate:const | export const identityTranslate: QqTranslate = (message, ...args) => { | src/qq/translate.ts:16
@@ -1470,7 +1470,7 @@
 - isCriticalTimelineNode | function | shared/super-timeline.ts#iscriticaltimelinenode:function | export function isCriticalTimelineNode(node: SuperTimelineNode): boolean { | shared/super-timeline.ts:324
 - isDuplicateNotificationBlock | function | shared/notifications.ts#isduplicatenotificationblock:function | export function isDuplicateNotificationBlock(reason: OsNotifyBlockReason | undefined): boolean { | shared/notifications.ts:145
 - isHttpUrl | function | shared/context-source.ts#ishttpurl:function | export function isHttpUrl(raw: string): boolean { | shared/context-source.ts:289
-- isIgnoredByRules | function | src/memory/init-index.ts#isignoredbyrules:function | export function isIgnoredByRules(rel: string, rules: readonly IgnoreRule[]): boolean { | src/memory/init-index.ts:521
+- isIgnoredByRules | function | src/memory/init-index.ts#isignoredbyrules:function | export function isIgnoredByRules(rel: string, rules: readonly IgnoreRule[]): boolean { | src/memory/init-index.ts:529
 - isInitIndexStatusText | function | shared/session-state.ts#isinitindexstatustext:function | export function isInitIndexStatusText(text: string): boolean { | shared/session-state.ts:169
 - isKnownHostMessageType | function | webview/src/host-message-bus.ts#isknownhostmessagetype:function | export function isKnownHostMessageType(type: string): boolean { | webview/src/host-message-bus.ts:65
 - isLatestTurn | function | shared/turn-changes.ts#islatestturn:function | export function isLatestTurn(blocks: readonly Block[], userBlockId: string): boolean { | shared/turn-changes.ts:149
@@ -1529,8 +1529,8 @@
 - maintenanceDir | function | src/memory/maintenance-meta.ts#maintenancedir:function | export function maintenanceDir(home: string): string { | src/memory/maintenance-meta.ts:42
 - maintenanceMetaPath | function | src/memory/maintenance-meta.ts#maintenancemetapath:function | export function maintenanceMetaPath(home: string): string { | src/memory/maintenance-meta.ts:46
 - makeIdempotencyKey | function | shared/qq-task.ts#makeidempotencykey:function | export function makeIdempotencyKey(adapter: string, msgId: string): string { | shared/qq-task.ts:335
-- makeModuleId | function | shared/init-index.ts#makemoduleid:function | export function makeModuleId(value: string): string { | shared/init-index.ts:469
-- makeSymbolId | function | shared/init-index.ts#makesymbolid:function | export function makeSymbolId(moduleId: string, name: string, kind: string): string { | shared/init-index.ts:474
+- makeModuleId | function | shared/init-index.ts#makemoduleid:function | export function makeModuleId(value: string): string { | shared/init-index.ts:477
+- makeSymbolId | function | shared/init-index.ts#makesymbolid:function | export function makeSymbolId(moduleId: string, name: string, kind: string): string { | shared/init-index.ts:482
 - markSubAgentStopped | function | shared/session-state.ts#marksubagentstopped:function | export function markSubAgentStopped(state: SessionState, agentId: string, now = Date.now()): number | null { | shared/session-state.ts:2348
 - markToolHunkDecisions | function | shared/session-state.ts#marktoolhunkdecisions:function | export function markToolHunkDecisions( | shared/session-state.ts:3309
 - markToolReverted | function | shared/session-state.ts#marktoolreverted:function | export function markToolReverted(state: SessionState, toolCallId: string): number | null { | shared/session-state.ts:3283
@@ -1546,8 +1546,8 @@
 - mergeBranchWithManagedBlock | function | src/panel/worktree.ts#mergebranchwithmanagedblock:function | export async function mergeBranchWithManagedBlock(options: { | src/panel/worktree.ts:1830
 - mergeThinkingRulesIntoFile | function | src/acp/models-query.ts#mergethinkingrulesintofile:function | export function mergeThinkingRulesIntoFile( | src/acp/models-query.ts:665
 - migrateKernelApiProfiles | function | src/acp/api-profiles.ts#migratekernelapiprofiles:function | export function migrateKernelApiProfiles(legacy: ProfileMap, settingsPath?: string): string[] { | src/acp/api-profiles.ts:108
-- migrateManifest | function | shared/init-index.ts#migratemanifest:function | export function migrateManifest(value: unknown): ManifestParseResult { | shared/init-index.ts:865
-- missingCardSections | function | shared/init-index.ts#missingcardsections:function | export function missingCardSections(content: string): string[] { | shared/init-index.ts:381
+- migrateManifest | function | shared/init-index.ts#migratemanifest:function | export function migrateManifest(value: unknown): ManifestParseResult { | shared/init-index.ts:873
+- missingCardSections | function | shared/init-index.ts#missingcardsections:function | export function missingCardSections(content: string): string[] { | shared/init-index.ts:389
 - moveQueued | function | shared/queue.ts#movequeued:function | export function moveQueued(queue: readonly QueuedPromptUi[], id: string, delta: number): QueuedPromptUi[] { | shared/queue.ts:38
 - newSessionState | function | shared/session-state.ts#newsessionstate:function | export function newSessionState(state: SessionState): SessionState { | shared/session-state.ts:2683
 - nextBlockId | function | shared/session-state.ts#nextblockid:function | export function nextBlockId(): string { | shared/session-state.ts:57
@@ -1571,7 +1571,7 @@
 - normalizeQqBotEvent | function | src/qq/qqbot/protocol.ts#normalizeqqbotevent:function | export function normalizeQqBotEvent(raw: unknown): InboundMessage | null { | src/qq/qqbot/protocol.ts:159
 - normalizeQqConfig | function | src/qq/config.ts#normalizeqqconfig:function | export function normalizeQqConfig(raw: Record<string, unknown>): QqNormalizeResult { | src/qq/config.ts:128
 - normalizeQqOutboundText | function | src/qq/service.ts#normalizeqqoutboundtext:function | export function normalizeQqOutboundText(text: string): string { | src/qq/service.ts:922
-- normalizeRepoPath | function | shared/init-index.ts#normalizerepopath:function | export function normalizeRepoPath(value: string): string { | shared/init-index.ts:256
+- normalizeRepoPath | function | shared/init-index.ts#normalizerepopath:function | export function normalizeRepoPath(value: string): string { | shared/init-index.ts:264
 - normalizeSelection | function | src/panel/workspace-roots.ts#normalizeselection:function | export function normalizeSelection( | src/panel/workspace-roots.ts:113
 - normalizeSuperStatus | function | shared/super-status.ts#normalizesuperstatus:function | export function normalizeSuperStatus(status: string | null | undefined): string { | shared/super-status.ts:79
 - normalizeSuperTitle | function | shared/super-agent.ts#normalizesupertitle:function | export function normalizeSuperTitle(raw: string, fallback = "超流体"): string { | shared/super-agent.ts:1913
@@ -1581,7 +1581,7 @@
 - openInTerminal | function | src/panel/terminal.ts#openinterminal:function | export function openInTerminal(command: string, cwd: string | undefined, execute: boolean): void { | src/panel/terminal.ts:269
 - osNotifyAllowed | function | shared/notifications.ts#osnotifyallowed:function | export function osNotifyAllowed(event: OsNotifyEvent, setting: string): boolean { | shared/notifications.ts:92
 - parseAccessTokenResponse | function | src/qq/qqbot/protocol.ts#parseaccesstokenresponse:function | export function parseAccessTokenResponse(raw: unknown): QqBotAccessToken | null { | src/qq/qqbot/protocol.ts:232
-- parseAliases | function | shared/init-index.ts#parsealiases:function | export function parseAliases(raw: string | null): AliasMap { | shared/init-index.ts:514
+- parseAliases | function | shared/init-index.ts#parsealiases:function | export function parseAliases(raw: string | null): AliasMap { | shared/init-index.ts:522
 - parseBingResults | function | src/acp/web-search.ts#parsebingresults:function | export function parseBingResults(html: string, limit = DEFAULT_LIMIT, snippetChars = DEFAULT_SNIPPET_CHARS): WebSearc... | src/acp/web-search.ts:92
 - parseCandidates | function | src/memory/extract.ts#parsecandidates:function | export function parseCandidates(raw: string, options: ParseCandidateOptions = {}): MemoryCandidateUi[] { | src/memory/extract.ts:62
 - parseCheckpointIndex | function | shared/checkpoints.ts#parsecheckpointindex:function | export function parseCheckpointIndex(raw: string): CheckpointUi[] | null { | shared/checkpoints.ts:96
@@ -1596,12 +1596,12 @@
 - parseFacts | function | src/memory/files.ts#parsefacts:function | export function parseFacts(content: string): ParsedMemoryFact[] { | src/memory/files.ts:89
 - parseFollowupResponse | function | shared/turn-followup.ts#parsefollowupresponse:function | export function parseFollowupResponse( | shared/turn-followup.ts:356
 - parseFrontmatter | function | shared/skill-scan.ts#parsefrontmatter:function | export function parseFrontmatter(text: string): ParsedFrontmatter { | shared/skill-scan.ts:116
-- parseIndexEnvelope | function | src/memory/init-index.ts#parseindexenvelope:function | export function parseIndexEnvelope( | src/memory/init-index.ts:1431
-- parseIndexScopeConfig | function | shared/init-index.ts#parseindexscopeconfig:function | export function parseIndexScopeConfig(raw: string | null): IndexScopeConfigResult { | shared/init-index.ts:158
+- parseIndexEnvelope | function | src/memory/init-index.ts#parseindexenvelope:function | export function parseIndexEnvelope( | src/memory/init-index.ts:1439
+- parseIndexScopeConfig | function | shared/init-index.ts#parseindexscopeconfig:function | export function parseIndexScopeConfig(raw: string | null): IndexScopeConfigResult { | shared/init-index.ts:166
 - parseJsonLoose | function | shared/super-agent.ts#parsejsonloose:function | export function parseJsonLoose(text: string): { ok: true; value: unknown } | { ok: false } { | shared/super-agent.ts:3150
 - parseKnowledgeManifest | function | src/memory/knowledge.ts#parseknowledgemanifest:function | export function parseKnowledgeManifest(raw: string | null): KnowledgeManifest | null { | src/memory/knowledge.ts:112
 - parseManagedFacts | function | shared/memory-curate.ts#parsemanagedfacts:function | export function parseManagedFacts(markdown: string): ManagedFact[] { | shared/memory-curate.ts:136
-- parseManifest | function | shared/init-index.ts#parsemanifest:function | export function parseManifest(raw: string | null): ManifestParseResult { | shared/init-index.ts:854
+- parseManifest | function | shared/init-index.ts#parsemanifest:function | export function parseManifest(raw: string | null): ManifestParseResult { | shared/init-index.ts:862
 - parseMergeResponse | function | src/memory/curate-llm.ts#parsemergeresponse:function | export function parseMergeResponse(raw: string, facts: readonly string[]): MergeParseResult { | src/memory/curate-llm.ts:124
 - parseModelMetadata | function | shared/model-metadata.ts#parsemodelmetadata:function | export function parseModelMetadata( | shared/model-metadata.ts:142
 - parseModelsResponse | function | src/acp/models-query.ts#parsemodelsresponse:function | export function parseModelsResponse(payload: unknown): string[] { | src/acp/models-query.ts:472
@@ -1617,7 +1617,7 @@
 - parseToolFilePath | function | shared/session-state.ts#parsetoolfilepath:function | export function parseToolFilePath(args: unknown): string | null { | shared/session-state.ts:1321
 - parseTranscriptJsonl | function | shared/session-state.ts#parsetranscriptjsonl:function | export function parseTranscriptJsonl(text: string): { blocks: Block[]; firstUserText: string | null } { | shared/session-state.ts:2924
 - parseUploadResponse | function | src/qq/qqbot/protocol.ts#parseuploadresponse:function | export function parseUploadResponse(raw: unknown): string | undefined { | src/qq/qqbot/protocol.ts:441
-- partitionEnrichmentBatches | function | src/memory/init-index.ts#partitionenrichmentbatches:function | export function partitionEnrichmentBatches( | src/memory/init-index.ts:1025
+- partitionEnrichmentBatches | function | src/memory/init-index.ts#partitionenrichmentbatches:function | export function partitionEnrichmentBatches( | src/memory/init-index.ts:1033
 - payloadChars | function | shared/messages.ts#payloadchars:function | export function payloadChars(block: Block): number { | shared/messages.ts:1478
 - peekQueued | function | shared/queue.ts#peekqueued:function | export function peekQueued(queue: readonly QueuedPromptUi[]): QueuedPromptUi | null { | shared/queue.ts:50
 - pickChildPermissionOption | function | shared/super-agent-guard.ts#pickchildpermissionoption:function | export function pickChildPermissionOption<T extends { kind: string }>( | shared/super-agent-guard.ts:539
@@ -1658,7 +1658,7 @@
 - qrProgressMessage | function | src/panel/qqbot-host.ts#qrprogressmessage:function | export function qrProgressMessage(phase: QrProgressPhase): ManagedStatusMessage { | src/panel/qqbot-host.ts:333
 - qrReadyMessage | function | src/panel/qqbot-host.ts#qrreadymessage:function | export function qrReadyMessage(dataUrl: string, expiresAt: number): QrLoginMessage { | src/panel/qqbot-host.ts:328
 - queryModelIds | function | src/acp/models-query.ts#querymodelids:function | export async function queryModelIds(endpoint: ActiveEndpoint, timeoutMs = 10_000): Promise<string[]> { | src/acp/models-query.ts:521
-- rankPathsByCentrality | function | shared/init-index.ts#rankpathsbycentrality:function | export function rankPathsByCentrality( | shared/init-index.ts:334
+- rankPathsByCentrality | function | shared/init-index.ts#rankpathsbycentrality:function | export function rankPathsByCentrality( | shared/init-index.ts:342
 - readActiveEndpoint | function | src/acp/models-query.ts#readactiveendpoint:function | export function readActiveEndpoint(settingsPath?: string): ActiveEndpoint | null { | src/acp/models-query.ts:448
 - readBackup | function | src/memory/backup.ts#readbackup:function | export async function readBackup(filePath: string): Promise<string | null> { | src/memory/backup.ts:149
 - readCliSettings | function | src/acp/models-query.ts#readclisettings:function | export function readCliSettings(settingsPath?: string): CliSettingsShape | null { | src/acp/models-query.ts:204
@@ -1666,7 +1666,7 @@
 - readIfExists | function | src/memory/files.ts#readifexists:function | export async function readIfExists(file: string): Promise<string | null> { | src/memory/files.ts:129
 - readKernelApiProfiles | function | src/acp/api-profiles.ts#readkernelapiprofiles:function | export function readKernelApiProfiles(settingsPath?: string): ProfileMap { | src/acp/api-profiles.ts:23
 - readKernelTokensLimits | function | src/acp/cli-tokens-limit.ts#readkerneltokenslimits:function | export function readKernelTokensLimits(settingsPath?: string): KernelTokensLimits { | src/acp/cli-tokens-limit.ts:217
-- readManagedIndexPointers | function | src/memory/init-index.ts#readmanagedindexpointers:function | export function readManagedIndexPointers(content: string): string[] { | src/memory/init-index.ts:1586
+- readManagedIndexPointers | function | src/memory/init-index.ts#readmanagedindexpointers:function | export function readManagedIndexPointers(content: string): string[] { | src/memory/init-index.ts:1594
 - readManagedKnowledgeImports | function | src/memory/knowledge.ts#readmanagedknowledgeimports:function | export function readManagedKnowledgeImports(content: string): string[] { | src/memory/knowledge.ts:152
 - readMcpServers | function | src/acp/models-query.ts#readmcpservers:function | export function readMcpServers(file: string | null): Record<string, unknown> | null { | src/acp/models-query.ts:68
 - readQqBotCredentials | function | src/panel/qqbot-host.ts#readqqbotcredentials:function | export async function readQqBotCredentials( | src/panel/qqbot-host.ts:151
@@ -1682,8 +1682,8 @@
 - redactSecrets | function | src/qq/qqbot/protocol-client.ts#redactsecrets:function | export function redactSecrets(text: string): string { | src/qq/qqbot/protocol-client.ts:135
 - redactWireValue | function | src/panel/wire-log.ts#redactwirevalue:function | export function redactWireValue(value: unknown): unknown { | src/panel/wire-log.ts:44
 - refreshSessionUsage | function | shared/session-state.ts#refreshsessionusage:function | export function refreshSessionUsage(state: SessionState, usageCtx?: UsageContext | null): void { | shared/session-state.ts:2463
-- registerAlias | function | shared/init-index.ts#registeralias:function | export function registerAlias(aliases: AliasMap, path: string, id: string): AliasMap { | shared/init-index.ts:488
-- registerRename | function | shared/init-index.ts#registerrename:function | export function registerRename(aliases: AliasMap, oldPath: string, newPath: string): AliasMap { | shared/init-index.ts:496
+- registerAlias | function | shared/init-index.ts#registeralias:function | export function registerAlias(aliases: AliasMap, path: string, id: string): AliasMap { | shared/init-index.ts:496
+- registerRename | function | shared/init-index.ts#registerrename:function | export function registerRename(aliases: AliasMap, oldPath: string, newPath: string): AliasMap { | shared/init-index.ts:504
 - remoteOriginUrl | function | src/panel/worktree.ts#remoteoriginurl:function | export async function remoteOriginUrl(repoRoot: string): Promise<string | null> { | src/panel/worktree.ts:2507
 - removeQqTask | function | shared/session-state.ts#removeqqtask:function | export function removeQqTask(state: SessionState, taskId: string): boolean { | shared/session-state.ts:1793
 - removeQueued | function | shared/queue.ts#removequeued:function | export function removeQueued(queue: readonly QueuedPromptUi[], id: string): QueuedPromptUi[] { | shared/queue.ts:31
@@ -1706,7 +1706,7 @@
 - resetWorkspaceFoldersStub | function | test/vscode-stub.ts#resetworkspacefoldersstub:function | export function resetWorkspaceFoldersStub(): void { | test/vscode-stub.ts:326
 - resolve | function | test/fixtures/vscode-stub-loader.mjs#resolve:function | export function resolve(specifier, context, nextResolve) { | test/fixtures/vscode-stub-loader.mjs:17
 - resolveActiveProfileName | function | src/acp/models-query.ts#resolveactiveprofilename:function | export function resolveActiveProfileName( | src/acp/models-query.ts:220
-- resolveAlias | function | shared/init-index.ts#resolvealias:function | export function resolveAlias(aliases: AliasMap, pathOrId: string): string | undefined { | shared/init-index.ts:502
+- resolveAlias | function | shared/init-index.ts#resolvealias:function | export function resolveAlias(aliases: AliasMap, pathOrId: string): string | undefined { | shared/init-index.ts:510
 - resolveCliTokensLimit | function | src/acp/cli-tokens-limit.ts#resolveclitokenslimit:function | export function resolveCliTokensLimit( | src/acp/cli-tokens-limit.ts:271
 - resolveContextFileNames | function | src/memory/files.ts#resolvecontextfilenames:function | export function resolveContextFileNames(contextFileName?: string | string[] | null): string[] { | src/memory/files.ts:34
 - resolveContextWindow | function | shared/context-window.ts#resolvecontextwindow:function | export function resolveContextWindow( | shared/context-window.ts:200
@@ -1715,7 +1715,7 @@
 - resolveCost | function | shared/context-window.ts#resolvecost:function | export function resolveCost( | shared/context-window.ts:231
 - resolveCostWithSource | function | shared/context-window.ts#resolvecostwithsource:function | export function resolveCostWithSource( | shared/context-window.ts:408
 - resolveFollowupTitle | function | shared/turn-followup.ts#resolvefollowuptitle:function | export async function resolveFollowupTitle( | shared/turn-followup.ts:256
-- resolveIndexPath | function | src/memory/init-index.ts#resolveindexpath:function | export function resolveIndexPath(workspaceRoot: string, rel: string): string { | src/memory/init-index.ts:1241
+- resolveIndexPath | function | src/memory/init-index.ts#resolveindexpath:function | export function resolveIndexPath(workspaceRoot: string, rel: string): string { | src/memory/init-index.ts:1249
 - resolvePermissionResponse | function | src/panel/super-agent.ts#resolvepermissionresponse:function | export function resolvePermissionResponse( | src/panel/super-agent.ts:526
 - resolveSkill | function | src/skills/service.ts#resolveskill:function | export async function resolveSkill( | src/skills/service.ts:79
 - resolveSpawnPolicy | function | src/panel/super-agent.ts#resolvespawnpolicy:function | export function resolveSpawnPolicy( | src/panel/super-agent.ts:365
@@ -1733,15 +1733,15 @@
 - retrySuperSession | function | shared/super-agent.ts#retrysupersession:function | export function retrySuperSession(session: SuperSessionUi, at: number): SuperSessionUi { | shared/super-agent.ts:872
 - rewriteRootMentions | function | src/panel/workspace-roots.ts#rewriterootmentions:function | export function rewriteRootMentions( | src/panel/workspace-roots.ts:227
 - rmTempDir | function | test/rm-temp-dir.ts#rmtempdir:function | export async function rmTempDir(dir: string): Promise<void> { | test/rm-temp-dir.ts:11
-- rootGroupIndexPath | function | src/memory/init-index.ts#rootgroupindexpath:function | export function rootGroupIndexPath(dir: string): string { | src/memory/init-index.ts:746
+- rootGroupIndexPath | function | src/memory/init-index.ts#rootgroupindexpath:function | export function rootGroupIndexPath(dir: string): string { | src/memory/init-index.ts:754
 - rovingTabKeyDown | function | webview/src/components/ui.tsx#rovingtabkeydown:function | export function rovingTabKeyDown<T extends string>( | webview/src/components/ui.tsx:2633
 - rt | const | webview/src/store/runtime.ts#rt:const | export const rt = { | webview/src/store/runtime.ts:89
-- runIndexGeneration | function | src/memory/init-index.ts#runindexgeneration:function | export async function runIndexGeneration(input: { | src/memory/init-index.ts:1965
+- runIndexGeneration | function | src/memory/init-index.ts#runindexgeneration:function | export async function runIndexGeneration(input: { | src/memory/init-index.ts:2029
 - runMaintenance | function | src/memory/maintenance.ts#runmaintenance:function | export async function runMaintenance( | src/memory/maintenance.ts:459
 - runQuiet | function | src/acp/os-notify.ts#runquiet:function | export function runQuiet(exe: string, args: string[]): Promise<number> { | src/acp/os-notify.ts:130
 - salvageSuperTasks | function | shared/super-agent.ts#salvagesupertasks:function | export function salvageSuperTasks(body: string): SuperDirectiveTask[] { | shared/super-agent.ts:3802
 - sameMcpServers | function | webview/src/components/mcp-servers.ts#samemcpservers:function | export function sameMcpServers(a: Record<string, unknown>, b: Record<string, unknown>): boolean { | webview/src/components/mcp-servers.ts:25
-- sanitizeCardPathRefs | function | shared/init-index.ts#sanitizecardpathrefs:function | export function sanitizeCardPathRefs( | shared/init-index.ts:413
+- sanitizeCardPathRefs | function | shared/init-index.ts#sanitizecardpathrefs:function | export function sanitizeCardPathRefs( | shared/init-index.ts:421
 - sanitizeGeneratedMarkdown | function | src/memory/knowledge.ts#sanitizegeneratedmarkdown:function | export function sanitizeGeneratedMarkdown(raw: string): string { | src/memory/knowledge.ts:340
 - sanitizeNotifyText | function | src/acp/os-notify.ts#sanitizenotifytext:function | export function sanitizeNotifyText(text: string): string { | src/acp/os-notify.ts:57
 - sanitizeQqReportFallback | function | src/panel/qq-host.ts#sanitizeqqreportfallback:function | export function sanitizeQqReportFallback(raw: string | undefined): string { | src/panel/qq-host.ts:289
@@ -1760,9 +1760,9 @@
 - scopeLabel | function | webview/src/format.ts#scopelabel:function | export function scopeLabel(scope: MemoryScope | AssetScope, long = false): string { | webview/src/format.ts:53
 - searchWeb | function | src/acp/web-search.ts#searchweb:function | export async function searchWeb(query: string, opts: WebSearchOptions = {}): Promise<WebSearchHit[]> { | src/acp/web-search.ts:304
 - sendOsNotification | function | src/acp/os-notify.ts#sendosnotification:function | export async function sendOsNotification(extensionPath: string, rawTitle: string, rawMessage: string): Promise<boolea... | src/acp/os-notify.ts:172
-- serializeAliases | function | shared/init-index.ts#serializealiases:function | export function serializeAliases(aliases: AliasMap): string { | shared/init-index.ts:507
+- serializeAliases | function | shared/init-index.ts#serializealiases:function | export function serializeAliases(aliases: AliasMap): string { | shared/init-index.ts:515
 - serializeCheckpointIndex | function | shared/checkpoints.ts#serializecheckpointindex:function | export function serializeCheckpointIndex(checkpoints: readonly CheckpointUi[]): string { | shared/checkpoints.ts:90
-- serializeManifest | function | shared/init-index.ts#serializemanifest:function | export function serializeManifest(manifest: InitIndexManifest): string { | shared/init-index.ts:958
+- serializeManifest | function | shared/init-index.ts#serializemanifest:function | export function serializeManifest(manifest: InitIndexManifest): string { | shared/init-index.ts:966
 - serializeQqAllowEntries | function | shared/qq-access.ts#serializeqqallowentries:function | export function serializeQqAllowEntries( | shared/qq-access.ts:137
 - serversToEntries | function | webview/src/components/mcp-servers.ts#serverstoentries:function | export function serversToEntries(servers: Record<string, unknown> | null | undefined): McpEntry[] { | webview/src/components/mcp-servers.ts:5
 - setActiveProfileName | function | src/acp/auth.ts#setactiveprofilename:function | export async function setActiveProfileName(secrets: SecretStore, name: string): Promise<void> { | src/acp/auth.ts:109
@@ -1771,7 +1771,7 @@
 - setKernelActiveProfile | function | src/acp/api-profiles.ts#setkernelactiveprofile:function | export function setKernelActiveProfile(name: string | null, settingsPath?: string): boolean { | src/acp/api-profiles.ts:89
 - setLocale | function | scripts/gen-l10n.mjs#setlocale:function | export function setLocale(locale: Locale): void { | scripts/gen-l10n.mjs:44
 - setLocale | function | webview/src/i18n.ts#setlocale:function | export function setLocale(locale: Locale): void { | webview/src/i18n.ts:16
-- setManagedIndexBlock | function | src/memory/init-index.ts#setmanagedindexblock:function | export function setManagedIndexBlock(content: string, pointers: readonly string[]): string { | src/memory/init-index.ts:1603
+- setManagedIndexBlock | function | src/memory/init-index.ts#setmanagedindexblock:function | export function setManagedIndexBlock(content: string, pointers: readonly string[]): string { | src/memory/init-index.ts:1611
 - setManagedKnowledgeBlock | function | src/memory/knowledge.ts#setmanagedknowledgeblock:function | export function setManagedKnowledgeBlock(content: string, imports: readonly string[]): string { | src/memory/knowledge.ts:174
 - setMergeBackupRootForTests | function | src/panel/worktree.ts#setmergebackuprootfortests:function | export function setMergeBackupRootForTests( | src/panel/worktree.ts:1932
 - setMeta | function | shared/session-state.ts#setmeta:function | export function setMeta( | shared/session-state.ts:2573
@@ -1802,7 +1802,7 @@
 - skillRoots | function | shared/skill-scan.ts#skillroots:function | export function skillRoots(home: string, cwd: string | null): SkillRoot[] { | shared/skill-scan.ts:60
 - skillVisibility | function | shared/skill-scan.ts#skillvisibility:function | export function skillVisibility( | shared/skill-scan.ts:183
 - snapshotEditDiff | function | shared/session-state.ts#snapshoteditdiff:function | export function snapshotEditDiff(pre: PreEditSnapshot, postContent: string | null): ToolDiffUi | null { | shared/session-state.ts:1339
-- sortAndDedupEntries | function | shared/init-index.ts#sortanddedupentries:function | export function sortAndDedupEntries(entries: readonly InitIndexEntry[]): InitIndexEntry[] { | shared/init-index.ts:713
+- sortAndDedupEntries | function | shared/init-index.ts#sortanddedupentries:function | export function sortAndDedupEntries(entries: readonly InitIndexEntry[]): InitIndexEntry[] { | shared/init-index.ts:721
 - sortSessionSummaries | function | shared/session-state.ts#sortsessionsummaries:function | export function sortSessionSummaries(sessions: readonly SessionSummaryUi[]): SessionSummaryUi[] { | shared/session-state.ts:2648
 - splitReportedContextSections | function | shared/messages.ts#splitreportedcontextsections:function | export function splitReportedContextSections(text: string): ReportedContextSection[] { | shared/messages.ts:501
 - splitSuperDirectiveSegments | function | shared/super-agent.ts#splitsuperdirectivesegments:function | export function splitSuperDirectiveSegments(text: string): SuperDirectiveSegment[] { | shared/super-agent.ts:5416
@@ -1868,7 +1868,7 @@
 - toSuperBoardSession | function | shared/super-agent.ts#tosuperboardsession:function | export function toSuperBoardSession(session: SuperSessionUi): SuperSessionUi { | shared/super-agent.ts:4318
 - toSuperPermissionRequest | function | src/panel/super-agent.ts#tosuperpermissionrequest:function | export function toSuperPermissionRequest(request: RequestPermissionRequest): SuperPermissionRequest { | src/panel/super-agent.ts:545
 - tokensLimitEnvFromSettings | function | src/acp/cli-tokens-limit.ts#tokenslimitenvfromsettings:function | export function tokensLimitEnvFromSettings( | src/acp/cli-tokens-limit.ts:301
-- topCentralityPaths | function | shared/init-index.ts#topcentralitypaths:function | export function topCentralityPaths( | shared/init-index.ts:344
+- topCentralityPaths | function | shared/init-index.ts#topcentralitypaths:function | export function topCentralityPaths( | shared/init-index.ts:352
 - touchFact | function | src/memory/maintenance-meta.ts#touchfact:function | export function touchFact( | src/memory/maintenance-meta.ts:104
 - transcriptToJson | function | shared/export.ts#transcripttojson:function | export function transcriptToJson(args: { | shared/export.ts:149
 - transcriptToMarkdown | function | shared/export.ts#transcripttomarkdown:function | export function transcriptToMarkdown(args: { | shared/export.ts:113
@@ -1893,7 +1893,7 @@
 - validateAuthForm | function | shared/messages.ts#validateauthform:function | export function validateAuthForm(input: { | shared/messages.ts:1293
 - validateContextWindowDraft | function | shared/context-window-overrides.ts#validatecontextwindowdraft:function | export function validateContextWindowDraft( | shared/context-window-overrides.ts:61
 - validateCredentials | function | src/acp/auth.ts#validatecredentials:function | export function validateCredentials(input: { | src/acp/auth.ts:122
-- validateIndexCardPath | function | src/memory/init-index.ts#validateindexcardpath:function | export function validateIndexCardPath(raw: unknown): string | null { | src/memory/init-index.ts:1153
+- validateIndexCardPath | function | src/memory/init-index.ts#validateindexcardpath:function | export function validateIndexCardPath(raw: unknown): string | null { | src/memory/init-index.ts:1161
 - validateQqConfig | function | src/qq/config.ts#validateqqconfig:function | export function validateQqConfig( | src/qq/config.ts:301
 - validateQqTaskRequest | function | shared/qq-task.ts#validateqqtaskrequest:function | export function validateQqTaskRequest( | shared/qq-task.ts:650
 - waitForChildMcpReady | function | src/panel/super-agent.ts#waitforchildmcpready:function | export async function waitForChildMcpReady(options: { | src/panel/super-agent.ts:466

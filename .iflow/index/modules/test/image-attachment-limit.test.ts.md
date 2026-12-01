@@ -1,46 +1,11 @@
-# 模块 test/image-attachment-limit.test.ts
-
-- 路径: test/image-attachment-limit.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/image-attachment-limit.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证图片附件 8MB 打开上限与 5MB 降级上限按原图字节计算。
 
 ## Coupled files
-
-- ../src/panel/attachments.js (test/image-attachment-limit.test.ts:10)
-- ../src/panel/panel.js (test/image-attachment-limit.test.ts:8)
-- ./vscode-stub.js (test/image-attachment-limit.test.ts:11)
-- node:fs (test/image-attachment-limit.test.ts:2)
-- node:os (test/image-attachment-limit.test.ts:3)
-- node:path (test/image-attachment-limit.test.ts:4)
-- node:url (test/image-attachment-limit.test.ts:5)
-- vitest (test/image-attachment-limit.test.ts:1)
-- vscode (test/image-attachment-limit.test.ts:6)
+src/panel/panel.js、src/panel/attachments.js、test/vscode-stub.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/attachments.js | test/image-attachment-limit.test.ts:10
-- ../src/panel/panel.js | test/image-attachment-limit.test.ts:8
-- ./vscode-stub.js | test/image-attachment-limit.test.ts:11
-- node:fs | test/image-attachment-limit.test.ts:2
-- node:os | test/image-attachment-limit.test.ts:3
-- node:path | test/image-attachment-limit.test.ts:4
-- node:url | test/image-attachment-limit.test.ts:5
-- vitest | test/image-attachment-limit.test.ts:1
-- vscode | test/image-attachment-limit.test.ts:6
+使用 ChatPanel、base64DecodedByteLength、setConfigOverrides；构造真实 base64 边界数据。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/image-attachment-limit.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+openImage 拒绝超过 8MB；挑选图超过 5MB 降级为文件附件；toast 口径为解码后字节。

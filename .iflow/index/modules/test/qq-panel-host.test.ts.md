@@ -1,40 +1,10 @@
-# 模块 test/qq-panel-host.test.ts
-
-- 路径: test/qq-panel-host.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-panel-host.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 QQ 面板宿主适配层 createQqServiceHost 的派发、等待、取消、合并、丢弃、解绑与交付。
 
 ## Coupled files
 
-- ../shared/qq-task.js (test/qq-panel-host.test.ts:20)
-- ../src/panel/super-agent.js (test/qq-panel-host.test.ts:19)
-- ../src/qq/panel-host.js (test/qq-panel-host.test.ts:12)
-- ../src/qq/pending-users.js (test/qq-panel-host.test.ts:18)
-- ../src/qq/service.js (test/qq-panel-host.test.ts:17)
-- vitest (test/qq-panel-host.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-panel-host.test.ts:20
-- ../src/panel/super-agent.js | test/qq-panel-host.test.ts:19
-- ../src/qq/panel-host.js | test/qq-panel-host.test.ts:12
-- ../src/qq/pending-users.js | test/qq-panel-host.test.ts:18
-- ../src/qq/service.js | test/qq-panel-host.test.ts:17
-- vitest | test/qq-panel-host.test.ts:1
+使用假端口记录 spawn/wait/cancel/merge/discard/note/deliver/pending/unbind；断言超时、缺失摘要与权限决策。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-panel-host.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+不触磁盘/进程；QQ_DEFAULT_SETTLE_TIMEOUT_MS、QQ_MISSING_SUMMARY_TEXT、QqSettleTimeoutError 语义保持。

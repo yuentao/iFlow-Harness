@@ -1,39 +1,8 @@
-# 模块 webview/src/components/questionbody.tsx
-
-- 路径: webview/src/components/QuestionBody.tsx
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/QuestionBody.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+提问卡主体：按 `header` 渲染单选/多选选项、自由文本「其他」，并上报答案表。
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/QuestionBody.tsx:3)
-- ../i18n (webview/src/components/QuestionBody.tsx:4)
-- ./ui (webview/src/components/QuestionBody.tsx:5)
-- lucide-react (webview/src/components/QuestionBody.tsx:2)
-- react (webview/src/components/QuestionBody.tsx:1)
-
+被 `webview/src/components/QuestionCard.tsx` 与 `webview/src/components/SuperAgentBoard.tsx` 复用。
 ## Contract
-
-### 关键导出
-
-- QuestionAnswerMap | type | export type QuestionAnswerMap = Record<string, string | string[]>;
-- QuestionBody | function | export function QuestionBody({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/QuestionBody.tsx:3
-- ../i18n | webview/src/components/QuestionBody.tsx:4
-- ./ui | webview/src/components/QuestionBody.tsx:5
-- lucide-react | webview/src/components/QuestionBody.tsx:2
-- react | webview/src/components/QuestionBody.tsx:1
-
+导出 `QuestionBody`、`QuestionAnswerMap`；接收 `questions`、`disabled`、`onAnswersChange`、`onSubmit`；答案键为 `header`。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/QuestionBody.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+自由文本优先于勾选；选项副文案超过 30 字符时改为单列；单选/多选使用 `OptionGroup` 的 radiogroup/checkboxgroup 语义。

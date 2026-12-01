@@ -1,34 +1,10 @@
-# 模块 test/qq-service-command.test.ts
-
-- 路径: test/qq-service-command.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-command.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 QqService 命令处理：help、未知子命令、status 列表与短 id 解析、绑定/验证码/刷新回执。
 
 ## Coupled files
 
-- ../shared/qq-task.js (test/qq-service-command.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-command.test.ts:2)
-- vitest (test/qq-service-command.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-command.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-command.test.ts:2
-- vitest | test/qq-service-command.test.ts:1
+断言 status 无编号只回最近 5 条并按 updatedAt 倒序；短 id 唯一命中、歧义、未找到；五次点击单消息。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-command.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+已送达任务不因 start() 重启补发结果摘要；短 id 展示与命令参数分离。

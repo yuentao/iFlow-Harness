@@ -1,41 +1,11 @@
-# 模块 shared/super-profile.ts
-
-- 路径: shared/super-profile.ts
-- 符号数: 12
-
 ## Responsibility
-
-- 由源文件 `shared/super-profile.ts` 静态提取生成；语义摘要待 LLM 补全。
+解析超流体独立 API 端点与模型；纯逻辑，无 VSCode/IO 依赖。
 
 ## Coupled files
-
-- shared/super-profile.ts
+宿主设置写入见 src/panel/settings-write-service.ts。
 
 ## Contract
-
-### 关键导出
-
-- SuperApiProfile | interface | export interface SuperApiProfile {
-- SuperApiSpec | interface | export interface SuperApiSpec {
-- SuperApiSpecInput | interface | export interface SuperApiSpecInput extends SuperEndpointInput, SuperModelInput {}
-- SuperEndpoint | interface | export interface SuperEndpoint {
-- SuperEndpointInput | interface | export interface SuperEndpointInput {
-- SuperEndpointSource | type | export type SuperEndpointSource =
-- SuperModelInput | interface | export interface SuperModelInput {
-- SuperModelResolution | interface | export interface SuperModelResolution {
-- SuperModelSource | type | export type SuperModelSource =
-- resolveSuperApiSpec | function | export function resolveSuperApiSpec(input: SuperApiSpecInput): SuperApiSpec {
-- resolveSuperEndpoint | function | export function resolveSuperEndpoint(input: SuperEndpointInput): SuperEndpoint | null {
-- resolveSuperModel | function | export function resolveSuperModel(input: SuperModelInput): SuperModelResolution {
-
-### 显著依赖
-
-- (none)
+导出 resolveSuperEndpoint、resolveSuperModel、resolveSuperApiSpec 及 SuperApiProfile 等类型。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `shared/super-profile.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+不新增 SecretStorage key，不写盘；端点按任务 profileId、iflow.superAgentProfile、iflow.workspaceActiveProfile、活动凭据顺序解析。

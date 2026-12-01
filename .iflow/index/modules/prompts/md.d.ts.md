@@ -1,8 +1,8 @@
 ## Responsibility
-Ambient TypeScript declaration for importing .md files as text strings.
+Ambient TypeScript declaration for importing .md files as text.
 ## Coupled files
-Used by prompts/index.ts imports; build loader configured in esbuild.mjs and vitest.config.ts.
+prompts/index.ts, vitest.config.ts, esbuild.mjs
 ## Contract
 Declares module "*.md" with default export text: string.
 ## Invariants
-tsc Node16 resolution needs this declaration; runtime inlining is host build concern.
+Satisfies tsc for .md imports. Runtime inlining is handled by esbuild and vitest.

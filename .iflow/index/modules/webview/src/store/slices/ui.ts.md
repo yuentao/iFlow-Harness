@@ -1,33 +1,8 @@
-# 模块 webview/src/store/slices/ui.ts
-
-- 路径: webview/src/store/slices/ui.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/slices/ui.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+提供 UI slice：管理 initIndexRunning、editorTheme、headerScrolled、focusMode 与草稿请求。
 ## Coupled files
-
-- ../types (webview/src/store/slices/ui.ts:2)
-- zustand (webview/src/store/slices/ui.ts:1)
-
+webview/src/store/types.ts
 ## Contract
-
-### 关键导出
-
-- UiSlice | interface | export interface UiSlice {
-- createUiSlice | const | export const createUiSlice: StateCreator<ChatStore, [], [], UiSlice> = (set) => ({
-
-### 显著依赖
-
-- ../types | webview/src/store/slices/ui.ts:2
-- zustand | webview/src/store/slices/ui.ts:1
-
+导出 UiSlice 与 createUiSlice；requestDraft 和 requestMemoryDraft 以递增 seq 触发一次性请求。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/slices/ui.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+clearDraftRequest 与 clearMemoryDraft 仅在 seq 匹配时清空；toggleFocusMode 取反 focusMode。

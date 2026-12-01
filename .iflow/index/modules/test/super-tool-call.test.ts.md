@@ -1,34 +1,8 @@
-# 模块 test/super-tool-call.test.ts
-
-- 路径: test/super-tool-call.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-tool-call.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests structured tool-call fallback parsing.
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-tool-call.test.ts:19)
-- ../shared/super-tool-call.js (test/super-tool-call.test.ts:18)
-- vitest (test/super-tool-call.test.ts:11)
-
+shared/super-tool-call.js, shared/super-agent.js
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-tool-call.test.ts:19
-- ../shared/super-tool-call.js | test/super-tool-call.test.ts:18
-- vitest | test/super-tool-call.test.ts:11
-
+Covers classifySuperToolName, parseSuperToolCall, synthesizeSuperToolCallBlock, parseSuperDelegationTasks and kind resolution.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-tool-call.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Names normalized whole-string; namespaced prefixes accepted; args object or JSON string; invalid/scalar null; fence reuses existing parser.

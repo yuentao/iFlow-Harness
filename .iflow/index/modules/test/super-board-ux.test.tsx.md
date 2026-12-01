@@ -1,38 +1,11 @@
-# 模块 test/super-board-ux.test.tsx
-
-- 路径: test/super-board-ux.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-ux.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom UX 回归：needsAction 可见性、确认与忙态色调、术语、窄屏收缩、排队耗时口径、重试 tooltip。
 
 ## Coupled files
-
-- ../shared/super-agent (test/super-board-ux.test.tsx:12)
-- ../webview/src/components/SuperAgentBoard (test/super-board-ux.test.tsx:13)
-- react (test/super-board-ux.test.tsx:9)
-- react-dom/client (test/super-board-ux.test.tsx:10)
-- vitest (test/super-board-ux.test.tsx:11)
+webview/src/components/SuperAgentBoard.tsx；shared/super-agent.ts；test/super-board-surface.test.tsx
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent | test/super-board-ux.test.tsx:12
-- ../webview/src/components/SuperAgentBoard | test/super-board-ux.test.tsx:13
-- react | test/super-board-ux.test.tsx:9
-- react-dom/client | test/super-board-ux.test.tsx:10
-- vitest | test/super-board-ux.test.tsx:11
+与 super-board-surface.test.tsx 共用同一套 store / i18n mock；只钉语义不钉像素；对话框按 aria-label 定位。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-ux.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+通知区使用 aria-live="polite"；确认与中断对话框各自可定位；忙态与确认态色调可区分。

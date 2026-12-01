@@ -1,32 +1,8 @@
-# 模块 test/fixtures/probe-agent-cancel.mjs
-
-- 路径: test/fixtures/probe-agent-cancel.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-agent-cancel.mjs` 静态提取生成；语义摘要待 LLM 补全。
-
+E2E 探针：验证 _iflow/agent/cancel 对未知 agentId 返回 not_found，并能取消真实子代理。
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-agent-cancel.mjs:4)
-- node:readline (test/fixtures/probe-agent-cancel.mjs:5)
-
+无仓库内耦合；依赖外部 CLI bundle。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-agent-cancel.mjs:4
-- node:readline | test/fixtures/probe-agent-cancel.mjs:5
-
+stdio 启动 --experimental-acp --stream；JSON-RPC 2.0；调用 session/new、session/prompt、_iflow/agent/cancel；回答权限、问题、计划退出请求。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-agent-cancel.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+未知 agentId 必须返回 {stopped:false,reason:"not_found"}；真实子代理取消后返回 stopped:true；超时使用 Promise.race。

@@ -1,32 +1,11 @@
-# 模块 test/web-search.test.ts
-
-- 路径: test/web-search.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/web-search.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+web-search 解析器单测：Bing/DDG 结果块、数量与摘要上限、HTML 实体解码。
 
 ## Coupled files
-
-- ../src/acp/web-search.js (test/web-search.test.ts:2)
-- vitest (test/web-search.test.ts:1)
+src/acp/web-search.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/web-search.js | test/web-search.test.ts:2
-- vitest | test/web-search.test.ts:1
+调用 parseBingResults、parseDdgResults、decodeHtmlEntities，断言 title/url/snippet 字段与 limit 生效。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/web-search.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+无结果块的页面返回空数组；DDG 跳转链接解出 uddg 目标；实体如 &amp; 与 &#x2F; 被解码。

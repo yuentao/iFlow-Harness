@@ -1,31 +1,8 @@
-# 模块 shared/swallow.ts
-
-- 路径: shared/swallow.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `shared/swallow.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+统一吞错助手，把 best-effort 失败写入 output channel，绝不抛出。
 ## Coupled files
-
-- shared/swallow.ts
-
+无确认的仓库内依赖；调用方提供 SwallowLogger。
 ## Contract
-
-### 关键导出
-
-- SwallowLogger | interface | export interface SwallowLogger {
-- swallow | function | export function swallow(log: SwallowLogger, tag: string, err: unknown): void {
-
-### 显著依赖
-
-- (none)
-
+导出 SwallowLogger 与 swallow(log, tag, err)。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `shared/swallow.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+日志通道损坏时保持沉默；describeError 提取真实错误描述。

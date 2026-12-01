@@ -1,38 +1,13 @@
-# 模块 test/mcp-card.test.tsx
-
-- 路径: test/mcp-card.test.tsx
-- 符号数: 0
+# test/mcp-card.test.tsx
 
 ## Responsibility
-
-- 由源文件 `test/mcp-card.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom tests for the `McpSection` card: server add/save, catalog templates, scope switching, truncation and error alerts.
 
 ## Coupled files
-
-- ../webview/src/components/McpCard (test/mcp-card.test.tsx:5)
-- ../webview/src/components/mcp-servers (test/mcp-card.test.tsx:6)
-- react (test/mcp-card.test.tsx:2)
-- react-dom/client (test/mcp-card.test.tsx:3)
-- vitest (test/mcp-card.test.tsx:4)
+`webview/src/components/McpCard.tsx`, `webview/src/components/mcp-servers.ts`, mocked `webview/src/store.ts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/McpCard | test/mcp-card.test.tsx:5
-- ../webview/src/components/mcp-servers | test/mcp-card.test.tsx:6
-- react | test/mcp-card.test.tsx:2
-- react-dom/client | test/mcp-card.test.tsx:3
-- vitest | test/mcp-card.test.tsx:4
+Asserts `saveMcpServers` payloads, `__proto__` and `constructor` name handling, tab headings and `role="alert"`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mcp-card.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+A `ResizeObserver` stub replaces the missing jsdom global. Disk-truth replies arrive as `mcpServers` window messages.

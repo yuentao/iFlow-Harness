@@ -1,36 +1,8 @@
-# 模块 test/qq-managed-ui.test.tsx
-
-- 路径: test/qq-managed-ui.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-managed-ui.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests webview wiring for QQ managed login QR and managed status in settings modal.
 ## Coupled files
-
-- ../shared/messages (test/qq-managed-ui.test.tsx:13)
-- react (test/qq-managed-ui.test.tsx:10)
-- react-dom/client (test/qq-managed-ui.test.tsx:11)
-- vitest (test/qq-managed-ui.test.tsx:12)
-
+Imports webview store, SettingsModal, shared/messages; uses React and Vitest jsdom.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-managed-ui.test.tsx:13
-- react | test/qq-managed-ui.test.tsx:10
-- react-dom/client | test/qq-managed-ui.test.tsx:11
-- vitest | test/qq-managed-ui.test.tsx:12
-
+Asserts qqLoginQr and qqManagedStatus receipts survive snapshots; buttons post correct messages; QR image guarded.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-managed-ui.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Only isQrDataUrl-approved PNG data URLs reach img src; forbidden SVG data URL never renders.

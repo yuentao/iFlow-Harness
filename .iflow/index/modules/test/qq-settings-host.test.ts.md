@@ -1,40 +1,14 @@
-# 模块 test/qq-settings-host.test.ts
-
-- 路径: test/qq-settings-host.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-settings-host.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+用例覆盖 settings-host：读取设置、应用补丁、secret 兜底与作用域遮蔽提示。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qq-settings-host.test.ts:16)
-- ../src/qq/config.js (test/qq-settings-host.test.ts:15)
-- ../src/qq/settings-host.js (test/qq-settings-host.test.ts:14)
-- ./vscode-stub.js (test/qq-settings-host.test.ts:25)
-- vitest (test/qq-settings-host.test.ts:1)
-- vscode (test/qq-settings-host.test.ts:26)
+src/qq/settings-host.ts
+src/qq/config.ts
+shared/messages.ts
+test/vscode-stub.ts
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qq-settings-host.test.ts:16
-- ../src/qq/config.js | test/qq-settings-host.test.ts:15
-- ../src/qq/settings-host.js | test/qq-settings-host.test.ts:14
-- ./vscode-stub.js | test/qq-settings-host.test.ts:25
-- vitest | test/qq-settings-host.test.ts:1
-- vscode | test/qq-settings-host.test.ts:26
+readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、readEffectiveQqSettings、createShadowedOverrideNotice 的返回值与写入记录。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-host.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+空白 secret 视作未设置。非法补丁返回拒绝结果。遮蔽提示只在 workspace 覆盖 Global 时触发。

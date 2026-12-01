@@ -1,56 +1,11 @@
-# 模块 test/panel-qq-wiring.test.ts
-
-- 路径: test/panel-qq-wiring.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-qq-wiring.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQ 通道面板接线单测：停止流程、配置动作、健康判断、任务投影截断与设置变更同步。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-qq-wiring.test.ts:19)
-- ../shared/qq-access.js (test/panel-qq-wiring.test.ts:20)
-- ../src/panel/panel.js (test/panel-qq-wiring.test.ts:15)
-- ../src/qq/config.js (test/panel-qq-wiring.test.ts:18)
-- ../src/qq/panel-host.js (test/panel-qq-wiring.test.ts:21)
-- ../src/qq/pending-users.js (test/panel-qq-wiring.test.ts:22)
-- ../src/qq/settings-host.js (test/panel-qq-wiring.test.ts:17)
-- ./vscode-stub.js (test/panel-qq-wiring.test.ts:23)
-- node:fs (test/panel-qq-wiring.test.ts:10)
-- node:os (test/panel-qq-wiring.test.ts:11)
-- node:path (test/panel-qq-wiring.test.ts:12)
-- node:url (test/panel-qq-wiring.test.ts:13)
-- vitest (test/panel-qq-wiring.test.ts:9)
-- vscode (test/panel-qq-wiring.test.ts:14)
+依赖 `src/panel/panel.js` 的 ChatPanel、capQqTaskProjection、isQqHealthHealthy、`src/qq/config.js` 的 QqConfig、`src/qq/settings-host.js` 的 QqSettingsIo、`test/vscode-stub.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-qq-wiring.test.ts:19
-- ../shared/qq-access.js | test/panel-qq-wiring.test.ts:20
-- ../src/panel/panel.js | test/panel-qq-wiring.test.ts:15
-- ../src/qq/config.js | test/panel-qq-wiring.test.ts:18
-- ../src/qq/panel-host.js | test/panel-qq-wiring.test.ts:21
-- ../src/qq/pending-users.js | test/panel-qq-wiring.test.ts:22
-- ../src/qq/settings-host.js | test/panel-qq-wiring.test.ts:17
-- ./vscode-stub.js | test/panel-qq-wiring.test.ts:23
-- node:fs | test/panel-qq-wiring.test.ts:10
-- node:os | test/panel-qq-wiring.test.ts:11
-- node:path | test/panel-qq-wiring.test.ts:12
-- node:url | test/panel-qq-wiring.test.ts:13
-- vitest | test/panel-qq-wiring.test.ts:9
-- vscode | test/panel-qq-wiring.test.ts:14
+经 handleWebviewMessage 驱动 qqConfigAction 等消息；makeIo 假实现记录 settings 写入；断言 toast 与 pushSnapshot 调用。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-qq-wiring.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+注入 vscode-stub 的 ExtensionContext；不联网、不 spawn；每个用例独立临时 storageDir。

@@ -1,36 +1,8 @@
-# 模块 test/qq-service-delivery-regression.test.ts
-
-- 路径: test/qq-service-delivery-regression.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-delivery-regression.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+覆盖 QqService 回包可靠性缺口回归：运行中刷新、终态送达、重试、分片指纹与恢复。
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-delivery-regression.test.ts:4)
-- ../src/qq/service.js (test/qq-service-delivery-regression.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-delivery-regression.test.ts:2)
-- vitest (test/qq-service-delivery-regression.test.ts:1)
-
+依赖共享夹具 `test/qq-service.fixtures.ts`；通过它使用 QqService 与 QqTask 类型。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-delivery-regression.test.ts:4
-- ../src/qq/service.js | test/qq-service-delivery-regression.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-delivery-regression.test.ts:2
-- vitest | test/qq-service-delivery-regression.test.ts:1
-
+验证运行中刷新只回进度、终态结果只送一次、失败重试与分片指纹恢复。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-delivery-regression.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+运行中刷新不写中间 result；终态回包不重复；同一正文指纹去重。

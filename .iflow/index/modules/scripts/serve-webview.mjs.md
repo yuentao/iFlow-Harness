@@ -1,12 +1,11 @@
 ## Responsibility
-本地静态服务器，为 webview/dist 提供 HTTP 调试入口。
+为 webview 构建产物提供本地静态 HTTP 调试服务器。
 
 ## Coupled files
-package.json
-webview/src/store.ts
+webview/src/store.ts 的 createMockHost() 装载 demo 快照。
 
 ## Contract
-参数为端口与目录；默认 8791 与 webview/dist；服务 index.html；MIME 表覆盖常见前端资源；响应 no-store。
+默认端口 8791，默认目录 webview/dist；仅本地只读调试。
 
 ## Invariants
-端口须为 1-65535 整数；目录须含 index.html；仅本地调试，无鉴权与目录穿越防护。
+响应头 no-store；无鉴权与目录穿越防护，不应对外暴露端口。

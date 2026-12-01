@@ -1,36 +1,11 @@
-# 模块 test/memory-curate-llm.test.ts
-
-- 路径: test/memory-curate-llm.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-curate-llm.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `curate-llm` 的合并提示词构建、响应解析、动作转换与分块常量。
 
 ## Coupled files
-
-- ../src/memory/curate-llm.js (test/memory-curate-llm.test.ts:11)
-- node:fs (test/memory-curate-llm.test.ts:1)
-- node:url (test/memory-curate-llm.test.ts:2)
-- vitest (test/memory-curate-llm.test.ts:3)
+`src/memory/curate-llm.js`、`prompts/memory-curate.md`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/curate-llm.js | test/memory-curate-llm.test.ts:11
-- node:fs | test/memory-curate-llm.test.ts:1
-- node:url | test/memory-curate-llm.test.ts:2
-- vitest | test/memory-curate-llm.test.ts:3
+`buildMergePrompt` 插入编号事实；`parseMergeResponse` 容错解析并拒绝非法合并。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-curate-llm.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+模板必须含 `{{facts}}`；事实中的 `$&`、`$1` 按字面量保留；`MAX_MERGE_FACTS` 控制分块。

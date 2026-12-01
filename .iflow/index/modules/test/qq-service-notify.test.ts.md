@@ -1,36 +1,8 @@
-# 模块 test/qq-service-notify.test.ts
-
-- 路径: test/qq-service-notify.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-notify.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+覆盖 QqService 主会话中间正文轮同步与通知去重。
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-notify.test.ts:4)
-- ../src/qq/service.js (test/qq-service-notify.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-notify.test.ts:2)
-- vitest (test/qq-service-notify.test.ts:1)
-
+依赖共享夹具 `test/qq-service.fixtures.ts`；使用 QQ_PROGRESS_REFRESH_MIN_INTERVAL_MS 与 QqTask。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-notify.test.ts:4
-- ../src/qq/service.js | test/qq-service-notify.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-notify.test.ts:2
-- vitest | test/qq-service-notify.test.ts:1
-
+验证 deliverMainTurnText 仅投 injected main、整轮正文指纹去重、超长复用 chunkQqText。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-notify.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+终态/child/过短正文不投；标题化只作用展示位；同一段不重复发。

@@ -1,54 +1,8 @@
-# 模块 test/super-profile-models.test.ts
-
-- 路径: test/super-profile-models.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-profile-models.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证超流体链路独立 API 配置与模型协议。覆盖按 Profile 拉模型、端点不可达、设置写回与回退。
 ## Coupled files
-
-- ../shared/messages.js (test/super-profile-models.test.ts:30)
-- ../src/acp/auth.js (test/super-profile-models.test.ts:31)
-- ../src/acp/models-query.js (test/super-profile-models.test.ts:32)
-- ../src/panel/panel.js (test/super-profile-models.test.ts:28)
-- ./vscode-stub.js (test/super-profile-models.test.ts:33)
-- node:fs (test/super-profile-models.test.ts:20)
-- node:http (test/super-profile-models.test.ts:21)
-- node:net (test/super-profile-models.test.ts:25)
-- node:os (test/super-profile-models.test.ts:22)
-- node:path (test/super-profile-models.test.ts:23)
-- node:url (test/super-profile-models.test.ts:24)
-- vitest (test/super-profile-models.test.ts:19)
-- vscode (test/super-profile-models.test.ts:26)
-
+依赖 src/panel/panel.ts、shared/messages.js、src/acp/auth.js、src/acp/models-query.js 与 test/vscode-stub.js。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-profile-models.test.ts:30
-- ../src/acp/auth.js | test/super-profile-models.test.ts:31
-- ../src/acp/models-query.js | test/super-profile-models.test.ts:32
-- ../src/panel/panel.js | test/super-profile-models.test.ts:28
-- ./vscode-stub.js | test/super-profile-models.test.ts:33
-- node:fs | test/super-profile-models.test.ts:20
-- node:http | test/super-profile-models.test.ts:21
-- node:net | test/super-profile-models.test.ts:25
-- node:os | test/super-profile-models.test.ts:22
-- node:path | test/super-profile-models.test.ts:23
-- node:url | test/super-profile-models.test.ts:24
-- vitest | test/super-profile-models.test.ts:19
-- vscode | test/super-profile-models.test.ts:26
-
+用本地假 HTTP server 拉模型列表。设置写回发 setHostSettings。端点不可达返回空列表。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-profile-models.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+端点不可达不抛错且不回退内建目录。设置写入失败提示。空 Profile 解析为活动 Profile。

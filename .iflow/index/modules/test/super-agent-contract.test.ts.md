@@ -1,40 +1,11 @@
-# 模块 test/super-agent-contract.test.ts
-
-- 路径: test/super-agent-contract.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-contract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证超流体提交契约在 `system-prompt`、`super-agent-task`、子会话提示与 `buildTaskPrompt` 中逐字对齐。
 
 ## Coupled files
-
-- ../prompts/index.js (test/super-agent-contract.test.ts:5)
-- ../src/panel/super-agent.js (test/super-agent-contract.test.ts:6)
-- node:fs (test/super-agent-contract.test.ts:1)
-- node:path (test/super-agent-contract.test.ts:2)
-- node:url (test/super-agent-contract.test.ts:3)
-- vitest (test/super-agent-contract.test.ts:4)
+读取 `prompts` 下相关提示文件与 `src/panel/super-agent`；导入 `prompts/index` 与 `vitest`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/super-agent-contract.test.ts:5
-- ../src/panel/super-agent.js | test/super-agent-contract.test.ts:6
-- node:fs | test/super-agent-contract.test.ts:1
-- node:path | test/super-agent-contract.test.ts:2
-- node:url | test/super-agent-contract.test.ts:3
-- vitest | test/super-agent-contract.test.ts:4
+覆盖 `loadPrompt`、worktree/repo/directory 任务书、提交短句与子会话提示裁剪。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-contract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+关键短句逐字存在；子会话提示移除主会话编排段但保留动态 token。

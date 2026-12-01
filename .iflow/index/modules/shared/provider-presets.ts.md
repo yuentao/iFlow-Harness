@@ -1,8 +1,8 @@
 ## Responsibility
-Pure provider presets for OpenAI-compatible endpoints shared by host and webview.
+OpenAI 兼容端点的 onboarding 预设数据与 baseUrl 匹配。
 ## Coupled files
-Uses `normalizeBaseUrl` from a relative URL helper.
+`shared/url.js`（导入 `normalizeBaseUrl`）。
 ## Contract
-Exports `ProviderPreset`, `PROVIDER_PRESETS`, `matchProviderPreset`.
+导出 `ProviderPreset`、`PROVIDER_PRESETS`、`matchProviderPreset(baseUrl)`。
 ## Invariants
-Presets pre-fill values only; users may type any endpoint.
+纯数据、无 vscode 依赖；预设只是快捷填充，不是白名单；匹配前归一化端点。

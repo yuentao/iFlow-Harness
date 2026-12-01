@@ -1,32 +1,11 @@
-# 模块 test/super-agent-slash-origin.test.ts
-
-- 路径: test/super-agent-slash-origin.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-slash-origin.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 slash 回合来源标记由宿主唯一设置。
 
 ## Coupled files
-
-- ../src/panel/super-agent-host.js (test/super-agent-slash-origin.test.ts:9)
-- vitest (test/super-agent-slash-origin.test.ts:8)
+耦合路径未在输入中完整确认。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/super-agent-host.js | test/super-agent-slash-origin.test.ts:9
-- vitest | test/super-agent-slash-origin.test.ts:8
+覆盖 prepareSuperSpec 在 currentTurnOriginSlashCommand 为 true/false 时对 originSlashCommand 的处理。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-slash-origin.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+模型载荷中的 originSlashCommand 必须被丢弃。

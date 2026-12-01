@@ -1,47 +1,8 @@
-# 模块 src/acp/cli-tokens-limit.ts
-
-- 路径: src/acp/cli-tokens-limit.ts
-- 符号数: 14
-
 ## Responsibility
-
-- 由源文件 `src/acp/cli-tokens-limit.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+解析 CLI token limit，合并 profile/settings/overrides 并生成环境变量。
 ## Coupled files
-
-- ../../shared/context-window.js (src/acp/cli-tokens-limit.ts:69)
-- ./models-query.js (src/acp/cli-tokens-limit.ts:63)
-- node:fs (src/acp/cli-tokens-limit.ts:62)
-
+src/acp/models-query.ts
 ## Contract
-
-### 关键导出
-
-- CliTokensLimitResolution | interface | export interface CliTokensLimitResolution {
-- CliTokensLimitSource | type | export type CliTokensLimitSource = ContextWindowAuthoritySource;
-- KernelTokensLimits | interface | export interface KernelTokensLimits {
-- ResolveCliTokensLimitOptions | interface | export interface ResolveCliTokensLimitOptions extends TokensLimitLookupKeyOptions {
-- SuperTokensLimitOptions | interface | export interface SuperTokensLimitOptions {
-- TokensLimitLookupKeyOptions | interface | export interface TokensLimitLookupKeyOptions {
-- cliTokensLimitEnv | function | export function cliTokensLimitEnv(effective: number | undefined): { IFLOW_TOKENS_LIMIT?: string } {
-- invalidateKernelTokensLimitsCache | function | export function invalidateKernelTokensLimitsCache(): void {
-- readKernelTokensLimits | function | export function readKernelTokensLimits(settingsPath?: string): KernelTokensLimits {
-- resolveCliTokensLimit | function | export function resolveCliTokensLimit(
-- resolveSuperCliTokensLimit | function | export function resolveSuperCliTokensLimit(
-- resolveTokensLimitLookupKey | function | export function resolveTokensLimitLookupKey(
-- superTokensLimitEnv | function | export function superTokensLimitEnv(
-- tokensLimitEnvFromSettings | function | export function tokensLimitEnvFromSettings(
-
-### 显著依赖
-
-- ../../shared/context-window.js | src/acp/cli-tokens-limit.ts:69
-- ./models-query.js | src/acp/cli-tokens-limit.ts:63
-- node:fs | src/acp/cli-tokens-limit.ts:62
-
+导出 token limit 类型、resolveTokensLimitLookupKey、cliTokensLimitEnv、readKernelTokensLimits、resolveCliTokensLimit。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/acp/cli-tokens-limit.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+kernel limits 缓存按 mtime/size 失效；仅正数 token limit 被采用。

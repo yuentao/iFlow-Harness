@@ -1,40 +1,9 @@
-# 模块 test/super-prompt-schema.test.ts
-
-- 路径: test/super-prompt-schema.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-prompt-schema.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证 Super Agent 提示词模板、示例载荷与任务书占位符一致。
 ## Coupled files
-
-- ../prompts/index.js (test/super-prompt-schema.test.ts:6)
-- ../shared/super-agent.js (test/super-prompt-schema.test.ts:7)
-- node:fs (test/super-prompt-schema.test.ts:3)
-- node:path (test/super-prompt-schema.test.ts:4)
-- node:url (test/super-prompt-schema.test.ts:5)
-- vitest (test/super-prompt-schema.test.ts:2)
-
+- `prompts/system-prompt.md`
+- `prompts/super-agent-task.md`
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/super-prompt-schema.test.ts:6
-- ../shared/super-agent.js | test/super-prompt-schema.test.ts:7
-- node:fs | test/super-prompt-schema.test.ts:3
-- node:path | test/super-prompt-schema.test.ts:4
-- node:url | test/super-prompt-schema.test.ts:5
-- vitest | test/super-prompt-schema.test.ts:2
-
+断言模板包含依赖/批量示例；`parseSuperDelegationPayload` 解析成功；占位符与 `renderPrompt` 渲染一致。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-prompt-schema.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+示例字符串逐字出现在模板；CRLF/CR 归一化为 LF；循环或悬空依赖被拒绝。

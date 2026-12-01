@@ -1,11 +1,11 @@
 ## Responsibility
-定义 `.iflow/index/` 初始化协议、预算、路径归一化、别名、哈希与漂移计算。
+维护索引 schema、预算、别名、哈希与漂移检测工具。
 
 ## Coupled files
-摘录未显示导入；服务于索引初始化与增量合并流程。
+摘录未显示本地 import；无确认耦合路径。
 
 ## Contract
-导出 `INIT_INDEX_SCHEMA_VERSION`、`INDEX_TOKEN_BUDGETS`、`parseIndexScopeConfig`、`makeModuleId`、`computeInputFingerprint` 等。
+导出 `INIT_INDEX_SCHEMA_VERSION`、`parseIndexScopeConfig`、`diffIndexEntries`、`computeIndexDrift` 等。
 
 ## Invariants
-纯工具集合；模块 id 由仓库相对路径生成；行号不参与 id。
+模块 id 由 `makeModuleId` 生成；变更检测使用 FNV-1a 哈希与输入指纹。

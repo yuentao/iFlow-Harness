@@ -1,46 +1,11 @@
-# 模块 test/super-board-surface.test.tsx
-
-- 路径: test/super-board-surface.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-surface.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 回归：看板面板结构与时间线轨道布局，覆盖折叠态、视图切换与窄屏表面层断言。
 
 ## Coupled files
-
-- ../shared/super-agent (test/super-board-surface.test.tsx:33)
-- ../shared/super-timeline (test/super-board-surface.test.tsx:34)
-- ../webview/src/App (test/super-board-surface.test.tsx:35)
-- ../webview/src/components/SuperAgentBoard (test/super-board-surface.test.tsx:36)
-- node:fs (test/super-board-surface.test.tsx:28)
-- node:path (test/super-board-surface.test.tsx:29)
-- react (test/super-board-surface.test.tsx:30)
-- react-dom/client (test/super-board-surface.test.tsx:31)
-- vitest (test/super-board-surface.test.tsx:32)
+webview/src/components/SuperAgentBoard.tsx；shared/super-agent.ts
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent | test/super-board-surface.test.tsx:33
-- ../shared/super-timeline | test/super-board-surface.test.tsx:34
-- ../webview/src/App | test/super-board-surface.test.tsx:35
-- ../webview/src/components/SuperAgentBoard | test/super-board-surface.test.tsx:36
-- node:fs | test/super-board-surface.test.tsx:28
-- node:path | test/super-board-surface.test.tsx:29
-- react | test/super-board-surface.test.tsx:30
-- react-dom/client | test/super-board-surface.test.tsx:31
-- vitest | test/super-board-surface.test.tsx:32
+mock store 与 i18n；断言 control/panel/timeline 的 data 属性与 aria-label；stubTimelineLayout 固定 viewport 宽度。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-surface.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+时间线图标与标签数量一致；当前步骤带 aria-current="step"；折叠态一行仍能读出阶段文案。

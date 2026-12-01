@@ -1,3 +1,3 @@
 # 降级标注
 
-- 原因: 索引指针不可达：.iflow/index/groups/.github.md, .iflow/index/groups/.vscode.md, .iflow/index/groups/docs.md, .iflow/index/groups/l10n.md, .iflow/index/groups/media.md, .iflow/index/groups/prompts.md, .iflow/index/groups/scripts.md, .iflow/index/groups/shared.md, .iflow/index/groups/src.md, .iflow/index/groups/test.md, .iflow/index/groups/webview.md
+- 原因: 模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/panel/super-store.ts.md

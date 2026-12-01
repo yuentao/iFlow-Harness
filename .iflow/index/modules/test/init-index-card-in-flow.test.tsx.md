@@ -1,40 +1,11 @@
-# 模块 test/init-index-card-in-flow.test.tsx
-
-- 路径: test/init-index-card-in-flow.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-card-in-flow.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证统一 init 卡片出现在消息流 init 轮附近并接替隐藏气泡。
 
 ## Coupled files
-
-- ../shared/messages (test/init-index-card-in-flow.test.tsx:6)
-- ../webview/src/components/MessageList (test/init-index-card-in-flow.test.tsx:5)
-- ./helpers/store-mock (test/init-index-card-in-flow.test.tsx:7)
-- react (test/init-index-card-in-flow.test.tsx:2)
-- react-dom/client (test/init-index-card-in-flow.test.tsx:3)
-- vitest (test/init-index-card-in-flow.test.tsx:4)
+webview/src/components/MessageList、shared/messages、test/helpers/store-mock.ts。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/init-index-card-in-flow.test.tsx:6
-- ../webview/src/components/MessageList | test/init-index-card-in-flow.test.tsx:5
-- ./helpers/store-mock | test/init-index-card-in-flow.test.tsx:7
-- react | test/init-index-card-in-flow.test.tsx:2
-- react-dom/client | test/init-index-card-in-flow.test.tsx:3
-- vitest | test/init-index-card-in-flow.test.tsx:4
+使用 createStoreMock；断言卡片位置、普通模式隐藏 /init 气泡、focusMode 保留气泡。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-card-in-flow.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+锚点行无气泡且无卡片时不留空 .cv-block；普通模式不渲染 /init 气泡；focusMode 不整屏空白。

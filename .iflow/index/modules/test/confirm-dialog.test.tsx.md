@@ -1,36 +1,11 @@
-# 模块 test/confirm-dialog.test.tsx
-
-- 路径: test/confirm-dialog.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/confirm-dialog.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+回归 ConfirmDialog 默认只能由显式按钮关闭：遮罩 mousedown、ESC、头部 X 不触发 onCancel。
 
 ## Coupled files
-
-- ../webview/src/components/ui (test/confirm-dialog.test.tsx:19)
-- react (test/confirm-dialog.test.tsx:7)
-- react-dom/client (test/confirm-dialog.test.tsx:8)
-- vitest (test/confirm-dialog.test.tsx:9)
+webview/src/components/ui。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/ui | test/confirm-dialog.test.tsx:19
-- react | test/confirm-dialog.test.tsx:7
-- react-dom/client | test/confirm-dialog.test.tsx:8
-- vitest | test/confirm-dialog.test.tsx:9
+render ConfirmDialog；断言 onCancel 仅由取消按钮触发。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/confirm-dialog.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+取消按钮始终可用；静默关闭不触发 onCancel；显式取消触发一次。

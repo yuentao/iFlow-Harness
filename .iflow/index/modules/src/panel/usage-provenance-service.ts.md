@@ -1,41 +1,11 @@
-# 模块 src/panel/usage-provenance-service.ts
-
-- 路径: src/panel/usage-provenance-service.ts
-- 符号数: 4
-
 ## Responsibility
-
-- 由源文件 `src/panel/usage-provenance-service.ts` 静态提取生成；语义摘要待 LLM 补全。
+解析上下文窗口与成本的用量来源，并维护 AI 补充元数据戳。
 
 ## Coupled files
-
-- ../../shared/context-window.js (src/panel/usage-provenance-service.ts:30)
-- ../../shared/messages.js (src/panel/usage-provenance-service.ts:27)
-- ../../shared/model-metadata.js (src/panel/usage-provenance-service.ts:29)
-- ../../shared/session-state.js (src/panel/usage-provenance-service.ts:28)
-- ../acp/cli-tokens-limit.js (src/panel/usage-provenance-service.ts:26)
+依赖 shared/context-window、shared/model-metadata、shared/messages、shared/session-state 与 acp/cli-tokens-limit（摘录导入）。
 
 ## Contract
-
-### 关键导出
-
-- AiMetadataStampEntry | interface | export interface AiMetadataStampEntry {
-- UsageOverridesCache | interface | export interface UsageOverridesCache {
-- UsageProvenanceService | class | export class UsageProvenanceService {
-- UsageProvenanceServiceDeps | interface | export interface UsageProvenanceServiceDeps {
-
-### 显著依赖
-
-- ../../shared/context-window.js | src/panel/usage-provenance-service.ts:30
-- ../../shared/messages.js | src/panel/usage-provenance-service.ts:27
-- ../../shared/model-metadata.js | src/panel/usage-provenance-service.ts:29
-- ../../shared/session-state.js | src/panel/usage-provenance-service.ts:28
-- ../acp/cli-tokens-limit.js | src/panel/usage-provenance-service.ts:26
+导出 UsageProvenanceService、缓存/戳/依赖接口；读取设置、解析窗口与成本权威链、记录 AI 补充戳。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/panel/usage-provenance-service.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+服务不写设置；panel 值通过调用时回调读取；AI 戳仅内存；重启丢失戳但保留用户覆盖值。

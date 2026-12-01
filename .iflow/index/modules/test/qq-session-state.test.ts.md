@@ -1,34 +1,12 @@
-# 模块 test/qq-session-state.test.ts
-
-- 路径: test/qq-session-state.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-session-state.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vitest 用例覆盖 QQ 任务投影（Wave2-B）的会话态 reducer。
 
 ## Coupled files
-
-- ../shared/messages (test/qq-session-state.test.ts:8)
-- ../shared/session-state (test/qq-session-state.test.ts:7)
-- vitest (test/qq-session-state.test.ts:1)
+shared/messages.ts
+shared/session-state.ts
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-session-state.test.ts:8
-- ../shared/session-state | test/qq-session-state.test.ts:7
-- vitest | test/qq-session-state.test.ts:1
+initialSessionState / newSessionState 均带 qqTasks。setQqTasks 整表替换并返回行数。upsertQqTask 返回投影下标。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-session-state.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+会话切换不清空 qqTasks，与 superSessions 同语义。新任务恒从尾部追加，顺序稳定。

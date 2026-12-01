@@ -1,38 +1,11 @@
-# 模块 test/memory-files.test.ts
-
-- 路径: test/memory-files.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-files.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `files` 的托管事实追加、解析、删除、路径校验与原子写。
 
 ## Coupled files
-
-- ../src/memory/files.js (test/memory-files.test.ts:15)
-- node:fs (test/memory-files.test.ts:2)
-- node:os (test/memory-files.test.ts:3)
-- node:path (test/memory-files.test.ts:4)
-- vitest (test/memory-files.test.ts:1)
+`src/memory/files.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/files.js | test/memory-files.test.ts:15
-- node:fs | test/memory-files.test.ts:2
-- node:os | test/memory-files.test.ts:3
-- node:path | test/memory-files.test.ts:4
-- vitest | test/memory-files.test.ts:1
+`appendFact` 维护 `MEMORY_MARKER` 区块；`parseFacts`/`deleteFacts` 只处理区块内条目；`writeAtomic` 写入。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-files.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+新 marker 与已有内容空行分隔；插入位于下一标题前；`isWithin` 防越界；空事实不写入。

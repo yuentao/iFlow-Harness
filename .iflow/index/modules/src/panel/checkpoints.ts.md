@@ -1,41 +1,11 @@
-# 模块 src/panel/checkpoints.ts
-
-- 路径: src/panel/checkpoints.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `src/panel/checkpoints.ts` 静态提取生成；语义摘要待 LLM 补全。
+每个会话一个 shadow-git 仓库。按清理后的 session id 隔离仓库目录。
 
 ## Coupled files
-
-- node:child_process (src/panel/checkpoints.ts:43)
-- node:crypto (src/panel/checkpoints.ts:41)
-- node:fs/promises (src/panel/checkpoints.ts:42)
-- node:os (src/panel/checkpoints.ts:39)
-- node:path (src/panel/checkpoints.ts:40)
-- node:util (src/panel/checkpoints.ts:44)
+- src/panel/checkpoint-service.ts
 
 ## Contract
-
-### 关键导出
-
-- CheckpointLog | interface | export interface CheckpointLog {
-- CheckpointManager | class | export class CheckpointManager {
-
-### 显著依赖
-
-- node:child_process | src/panel/checkpoints.ts:43
-- node:crypto | src/panel/checkpoints.ts:41
-- node:fs/promises | src/panel/checkpoints.ts:42
-- node:os | src/panel/checkpoints.ts:39
-- node:path | src/panel/checkpoints.ts:40
-- node:util | src/panel/checkpoints.ts:44
+导出 CheckpointManager 与 CheckpointLog。用 add -A、write-tree、commit-tree 捕获轮次。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/panel/checkpoints.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+不打开用户自有仓库。git 调用异步、带超时与 windowsHide。git 缺失时禁用该会话。

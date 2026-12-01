@@ -1,42 +1,8 @@
-# 模块 test/qq-service-security.test.ts
-
-- 路径: test/qq-service-security.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-security.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+覆盖 QqService unbind 权限边界、确认码一次性与身份未知拒绝特权操作。
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-security.test.ts:7)
-- ../src/panel/super-agent.js (test/qq-service-security.test.ts:6)
-- ../src/qq/adapter/types.js (test/qq-service-security.test.ts:3)
-- ../src/qq/service.js (test/qq-service-security.test.ts:4)
-- ../src/qq/store.js (test/qq-service-security.test.ts:5)
-- ./qq-service.fixtures.js (test/qq-service-security.test.ts:2)
-- vitest (test/qq-service-security.test.ts:1)
-
+依赖共享夹具 `test/qq-service.fixtures.ts`；使用 QqService、QqTaskStore 与 SuperPermissionDecision。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-security.test.ts:7
-- ../src/panel/super-agent.js | test/qq-service-security.test.ts:6
-- ../src/qq/adapter/types.js | test/qq-service-security.test.ts:3
-- ../src/qq/service.js | test/qq-service-security.test.ts:4
-- ../src/qq/store.js | test/qq-service-security.test.ts:5
-- ./qq-service.fixtures.js | test/qq-service-security.test.ts:2
-- vitest | test/qq-service-security.test.ts:1
-
+验证非绑定者/非管理员不能解绑、管理员可发起二次确认、确认码错误不解绑。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-security.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+确认码一次性；凭据不可读时拒绝特权操作；host 不被调用。

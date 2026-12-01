@@ -1,32 +1,12 @@
-# 模块 test/qq-settings-messages.test.ts
-
-- 路径: test/qq-settings-messages.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-settings-messages.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+校验 shared/messages 的 pickQqSettingsUi 默认值、枚举回退与数字裁剪。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qq-settings-messages.test.ts:7)
-- vitest (test/qq-settings-messages.test.ts:1)
+shared/messages.ts
+src/qq/config.ts
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qq-settings-messages.test.ts:7
-- vitest | test/qq-settings-messages.test.ts:1
+空或非对象输入返回默认值。非法枚举回退 supervised / standard。数字先取整再裁剪到 RANGES 范围。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-messages.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+默认值与 src/qq/config.ts 的 DEFAULTS 一致。qqConfigAction 与 qqBindCode 不在 HostToWebview。qqSecretsWrite 不在 WebviewToHost。

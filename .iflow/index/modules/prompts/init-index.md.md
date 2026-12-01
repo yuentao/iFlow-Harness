@@ -1,8 +1,8 @@
 ## Responsibility
-Defines full .iflow index build task and output contract.
+Prompt for building the initial project index from repository inputs.
 ## Coupled files
-Loaded by prompts/index.ts; related incremental variant is prompts/init-index-incremental.md.
+prompts/index.ts
 ## Contract
-Specifies root.md, module cards, incomplete.md; forbids emitting manifest.json, symbols, deps.
+Defines output contract, FRAS card headings, stable ID rules, and root index structure.
 ## Invariants
-One card per source file; four FRAS headings; pointers stay inside .iflow/index/.
+One card per source file. symbols and deps are host-generated.

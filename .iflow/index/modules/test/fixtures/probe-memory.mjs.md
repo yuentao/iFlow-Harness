@@ -1,38 +1,8 @@
-# 模块 test/fixtures/probe-memory.mjs
-
-- 路径: test/fixtures/probe-memory.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-memory.mjs` 静态提取生成；语义摘要待 LLM 补全。
-
+Phase 0 探针：验证 CLI 全局/项目记忆加载、@relative/path 导入与 legacy memory.md 行为。
 ## Coupled files
-
-- node:fs (test/fixtures/probe-memory.mjs:24)
-- node:fs/promises (test/fixtures/probe-memory.mjs:23)
-- node:os (test/fixtures/probe-memory.mjs:25)
-- node:path (test/fixtures/probe-memory.mjs:26)
-- node:url (test/fixtures/probe-memory.mjs:27)
-
+test/fixtures/probe-memory-context.txt
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/fixtures/probe-memory.mjs:24
-- node:fs/promises | test/fixtures/probe-memory.mjs:23
-- node:os | test/fixtures/probe-memory.mjs:25
-- node:path | test/fixtures/probe-memory.mjs:26
-- node:url | test/fixtures/probe-memory.mjs:27
-
+导入 AcpClient 与 buildAcpCommand；创建临时 IFLOW_HOME 与项目；session/new 后读取 context report。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-memory.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+使用临时 home 复制 settings.json；不发送 prompt；记录 reportWritten、systemPromptChars、sessionId；dump 到 test/fixtures/probe-memory-context.txt。

@@ -1,40 +1,8 @@
-# 模块 webview/src/components/diffview.tsx
-
-- 路径: webview/src/components/DiffView.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/DiffView.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+渲染工具差异视图；支持行虚拟化、上下文折叠、hunk 保留/回退与编辑操作。
 ## Coupled files
-
-- ../../../shared/hunks (webview/src/components/DiffView.tsx:4)
-- ../../../shared/messages (webview/src/components/DiffView.tsx:3)
-- ../i18n (webview/src/components/DiffView.tsx:5)
-- ./ui (webview/src/components/DiffView.tsx:6)
-- lucide-react (webview/src/components/DiffView.tsx:2)
-- react (webview/src/components/DiffView.tsx:1)
-
+无已确认的同批文件耦合；依赖由导入声明给出。
 ## Contract
-
-### 关键导出
-
-- DiffView | function | export function DiffView({
-
-### 显著依赖
-
-- ../../../shared/hunks | webview/src/components/DiffView.tsx:4
-- ../../../shared/messages | webview/src/components/DiffView.tsx:3
-- ../i18n | webview/src/components/DiffView.tsx:5
-- ./ui | webview/src/components/DiffView.tsx:6
-- lucide-react | webview/src/components/DiffView.tsx:2
-- react | webview/src/components/DiffView.tsx:1
-
+导出 DiffView；内部缓存 DiffAlignment，限制 DIFF_CACHE_LIMIT，并计算 rows/windows。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/DiffView.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+仅 oldText/newText 均存在时可编辑；初始渲染 INITIAL_RENDER_ROWS；DOM 行上限 MAX_DOM_ROWS。

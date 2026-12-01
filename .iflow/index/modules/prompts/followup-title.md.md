@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt template that summarises a user request into a short session title in the user's language.
+Summarises the user request as a short session title.
 
 ## Coupled files
-`prompts/followup-next-steps.md`, `prompts/followup-memory.md` — sibling follow-up prompts.
+prompts/followup-keys.md carries the title string this prompt fills.
 
 ## Contract
-Placeholders {{retryInstruction}}, {{lengthConstraint}}, {{languageInstruction}}, {{request}}. Output title text only.
+Placeholders {{retryInstruction}}, {{lengthConstraint}}, {{languageInstruction}}, {{request}}. Output is the title text only, without quotes, punctuation or explanation.
 
 ## Invariants
-Output language follows the user's wording, never the English prompt. No quotes, no punctuation, no explanation.
+Title language follows the user's own wording, never the language of these instructions.

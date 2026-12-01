@@ -1,11 +1,11 @@
 ## Responsibility
-为无类型声明的 `gpt-tokenizer` 提供环境模块声明，仅覆盖 token 计数接口。
+为无类型声明的 `gpt-tokenizer` 提供环境模块声明。
 
 ## Coupled files
-被需要 token 计数的模块消费；摘录未列具体文件。
+无本地耦合文件；声明外部模块 `gpt-tokenizer`。
 
 ## Contract
-声明 `encode`、`decode`、`countTokens`、`isWithinTokenLimit`。
+导出 `encode`、`decode`、`countTokens`、`isWithinTokenLimit` 签名。
 
 ## Invariants
-仅声明 `o200k_base` 默认编码所需 API；无运行时代码。
+仅覆盖默认 `o200k_base` 编码的计数用途。

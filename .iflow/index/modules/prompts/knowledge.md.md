@@ -1,8 +1,8 @@
 ## Responsibility
-Defines project knowledge index generation task.
+Prompt for generating a project knowledge index for later sessions.
 ## Coupled files
-Loaded by prompts/index.ts; incremental variant is prompts/knowledge-incremental.md.
+prompts/index.ts
 ## Contract
-Outputs Markdown with Overview, Tech Stack, Directory Structure, Conventions, Commands.
+Fixed Markdown structure with five sections; uses {{digest}} placeholder.
 ## Invariants
-Use only tree/excerpts; mark unconfirmed facts as not confirmed from files.
+Keep 1500-2500 tokens. Write body in user's language. Mark unconfirmed facts.

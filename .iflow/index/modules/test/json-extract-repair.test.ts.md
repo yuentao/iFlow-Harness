@@ -1,32 +1,11 @@
-# 模块 test/json-extract-repair.test.ts
-
-- 路径: test/json-extract-repair.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/json-extract-repair.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins JSON repair shapes digObjectDetailed salvages from malformed LLM replies.
 
 ## Coupled files
-
-- ../shared/json-extract.js (test/json-extract-repair.test.ts:2)
-- vitest (test/json-extract-repair.test.ts:1)
+`shared/json-extract.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/json-extract.js | test/json-extract-repair.test.ts:2
-- vitest | test/json-extract-repair.test.ts:1
+Covers truncation-closed, fence-stripped, prose-trimmed, trailing-comma, single-quote repairs.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/json-extract-repair.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Truncated mid-string reply yields ok with repairs; digObject equals digObjectDetailed.value.

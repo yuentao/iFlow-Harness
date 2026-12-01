@@ -1,38 +1,11 @@
-# 模块 test/composer-image-read-error.test.tsx
-
-- 路径: test/composer-image-read-error.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/composer-image-read-error.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证图片读取失败兜底：FileReader.onerror 撤掉空占位槽并提示，不残留空 data 图片。
 
 ## Coupled files
-
-- ../shared/messages (test/composer-image-read-error.test.tsx:10)
-- ../webview/src/components/Composer (test/composer-image-read-error.test.tsx:9)
-- react (test/composer-image-read-error.test.tsx:6)
-- react-dom/client (test/composer-image-read-error.test.tsx:7)
-- vitest (test/composer-image-read-error.test.tsx:8)
+webview/src/components/Composer、shared/messages、webview/src/components/ui。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-image-read-error.test.tsx:10
-- ../webview/src/components/Composer | test/composer-image-read-error.test.tsx:9
-- react | test/composer-image-read-error.test.tsx:6
-- react-dom/client | test/composer-image-read-error.test.tsx:7
-- vitest | test/composer-image-read-error.test.tsx:8
+FakeFileReader 触发 onerror；断言占位槽移除与通知调用。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-image-read-error.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+读取失败不产生可发送图片；错误提示只触发一次；空槽不留在输入区。

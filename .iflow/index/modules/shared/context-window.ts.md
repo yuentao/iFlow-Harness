@@ -1,8 +1,11 @@
 ## Responsibility
-上下文窗口与费用的内置表、覆写解析、来源解析和 token/费用估算。
+模型上下文窗口与价格的查表、覆写解析及带来源的权威解析。
+
 ## Coupled files
-`shared/messages.js`（`ModelMetadataSource`、`SessionUsageUi`）。
+- shared/messages.ts — ModelMetadataSource、SessionUsageUi 类型来源。
+
 ## Contract
-导出默认窗口、内置表/费用表、`normalizeModelId`、覆写解析、窗口/费用解析与估算函数。
+导出 resolveContextWindow、resolveContextWindowAuthority、resolveCost、estimateCost 与 normalizeModelId。
+
 ## Invariants
-默认窗口 32768；覆写键归一化后查找；来源优先级 user > profile > settings > builtin-table；非正 token 限制被忽略。
+未命中时回退 32768；覆写优先于内置表；权威来源顺序为 user、profile、settings、builtin-table。

@@ -1,17 +1,11 @@
 ## Responsibility
-将 @yuentao/iflow-cli 打包到 vendor/iflow-cli，并同步默认配置、应用补丁与裁剪。
+将 iFlow CLI 及默认配置 vendoring 到仓库，供 VSIX 开箱使用。
 
 ## Coupled files
-scripts/iflow-defaults/multimodal-models.json
-scripts/iflow-defaults/output-token-limits.json
-scripts/iflow-defaults/stream-toolcall-repair.json
-scripts/iflow-defaults/thinking-models.json
-scripts/iflow-defaults/web-search.json
-src/acp/cli-locator.ts
-package.json
+src/acp/cli-locator.ts 解析 vendor/iflow-cli/bundle/entry.js。
 
 ## Contract
-支持 --version、--from、--from-dir、--force；读取 IFLOW_VENDOR_FORK_DIR、IFLOW_HOME；同步默认配置；应用 PATCH_LOADERS；裁剪并 chmod ripgrep。
+支持 --version、--from、--from-dir、--force；执行 npm pack/install、裁剪与补丁。
 
 ## Invariants
-运行时由 src/acp/cli-locator.ts 硬解析 vendor/iflow-cli/bundle/entry.js；NPM 包为 @yuentao/iflow-cli；裁剪项曾用 CLI 0.5.19 验证。
+运行时硬解析 vendored entry，不回退外部 CLI；裁剪项需经 ACP 流程验证。

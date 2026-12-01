@@ -1,11 +1,11 @@
 ## Responsibility
-对结构化工具 diff 做行级 LCS、分块及按块保留/回退。
+结构化工具 diff 的按 hunk 保留/回退纯函数。
 
 ## Coupled files
-从同目录 `messages` 导入 `DiffHunkUi`；与 `DiffView` 共享行对齐。
+依赖 `shared/messages.js` 的 `DiffHunkUi` 类型。
 
 ## Contract
-导出 `HUNK_MAX`、`DiffOp`、`diffRows`、`computeHunks`、`replayHunks`。
+导出 `HUNK_MAX`、`diffRows`、`computeHunks`、`replayHunks`。
 
 ## Invariants
-纯函数；同一模块用于 webview 与 Extension Host；超过 200 块由调用方降级。
+超过 200 个 hunk 时调用方降级为整文件回退；UI 与回放共用同一 LCS。

@@ -1,44 +1,11 @@
-# 模块 test/super-agent-policy.test.ts
-
-- 路径: test/super-agent-policy.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-policy.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 SuperAgent 权限、策略与合并子代理工具约束。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-agent-policy.test.ts:19)
-- ../src/acp/client.js (test/super-agent-policy.test.ts:17)
-- ../src/acp/protocol.js (test/super-agent-policy.test.ts:18)
-- ../src/panel/super-agent.js (test/super-agent-policy.test.ts:16)
-- node:fs (test/super-agent-policy.test.ts:2)
-- node:os (test/super-agent-policy.test.ts:3)
-- node:path (test/super-agent-policy.test.ts:4)
-- vitest (test/super-agent-policy.test.ts:1)
+耦合路径未在输入中完整确认。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-agent-policy.test.ts:19
-- ../src/acp/client.js | test/super-agent-policy.test.ts:17
-- ../src/acp/protocol.js | test/super-agent-policy.test.ts:18
-- ../src/panel/super-agent.js | test/super-agent-policy.test.ts:16
-- node:fs | test/super-agent-policy.test.ts:2
-- node:os | test/super-agent-policy.test.ts:3
-- node:path | test/super-agent-policy.test.ts:4
-- vitest | test/super-agent-policy.test.ts:1
+覆盖 resolveSpawnPolicy、resolvePermissionResponse、toSuperPermissionRequest、superMergeChildPolicy 与 awaitSuperPermissionDecision。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-policy.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+权限回调必须解析 allow_once/allow_always；非法策略不得放行。

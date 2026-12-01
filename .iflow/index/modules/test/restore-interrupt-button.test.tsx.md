@@ -1,38 +1,10 @@
-# 模块 test/restore-interrupt-button.test.tsx
-
-- 路径: test/restore-interrupt-button.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/restore-interrupt-button.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证恢复进行中顶栏“新会话”按钮可点，其余忙碌态仍禁用。
 
 ## Coupled files
 
-- ../shared/messages (test/restore-interrupt-button.test.tsx:14)
-- ../webview/src/App (test/restore-interrupt-button.test.tsx:13)
-- react (test/restore-interrupt-button.test.tsx:10)
-- react-dom/client (test/restore-interrupt-button.test.tsx:11)
-- vitest (test/restore-interrupt-button.test.tsx:12)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/restore-interrupt-button.test.tsx:14
-- ../webview/src/App | test/restore-interrupt-button.test.tsx:13
-- react | test/restore-interrupt-button.test.tsx:10
-- react-dom/client | test/restore-interrupt-button.test.tsx:11
-- vitest | test/restore-interrupt-button.test.tsx:12
+jsdom 环境；mock store 与 i18n；渲染 App 后断言按钮可用性与 tooltip。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/restore-interrupt-button.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+恢复中按钮必须可点；生成中、创建新会话、切换会话、等待子会话汇报仍禁用。

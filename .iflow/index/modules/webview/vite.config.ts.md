@@ -1,34 +1,9 @@
-# 模块 webview/vite.config.ts
-
-- 路径: webview/vite.config.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `webview/vite.config.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+配置 webview 的 Vite 构建：React、Tailwind 插件与 vendor chunk 拆分。
 ## Coupled files
-
-- @tailwindcss/vite (webview/vite.config.ts:3)
-- @vitejs/plugin-react (webview/vite.config.ts:2)
-- vite (webview/vite.config.ts:1)
-
+webview/src/styles.css
+webview/tsconfig.json
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- @tailwindcss/vite | webview/vite.config.ts:3
-- @vitejs/plugin-react | webview/vite.config.ts:2
-- vite | webview/vite.config.ts:1
-
+导出 defineConfig；manualChunkName 按 VENDOR_CHUNKS 返回 vendor-react、vendor-markdown、vendor-sanitize、vendor-icons。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/vite.config.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+输出目录为 dist 且 emptyOutDir 为 true；vendor 拆分保持静态导入以缩短首屏关键路径。

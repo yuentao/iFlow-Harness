@@ -1,34 +1,8 @@
-# 模块 test/super-timeline.test.ts
-
-- 路径: test/super-timeline.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-timeline.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests super session timeline derivation and geometry.
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-timeline.test.ts:9)
-- ../shared/super-timeline.js (test/super-timeline.test.ts:26)
-- vitest (test/super-timeline.test.ts:8)
-
+shared/super-timeline.js, shared/super-agent.js
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-timeline.test.ts:9
-- ../shared/super-timeline.js | test/super-timeline.test.ts:26
-- vitest | test/super-timeline.test.ts:8
-
+Covers deriveSuperTimeline, describeSuperTimelineFacts, geometry, translateX, edge hints, focus layout and constants.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-timeline.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Only real phases drawn; no fixed template; terminal status adds end node; critical nodes/hints follow geometry.

@@ -1,38 +1,11 @@
-# 模块 test/qqbot-ws-transport.test.ts
-
-- 路径: test/qqbot-ws-transport.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-ws-transport.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+node 侧真实 QQBot transport 单测：WebSocket 连接、HTTP POST、multipart 上传与错误路径。
 
 ## Coupled files
-
-- ../src/qq/qqbot/adapter.js (test/qqbot-ws-transport.test.ts:11)
-- ../src/qq/qqbot/ws-transport.js (test/qqbot-ws-transport.test.ts:16)
-- node:http (test/qqbot-ws-transport.test.ts:8)
-- node:net (test/qqbot-ws-transport.test.ts:9)
-- vitest (test/qqbot-ws-transport.test.ts:10)
+src/qq/qqbot/ws-transport.js、src/qq/qqbot/adapter.js
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/qq/qqbot/adapter.js | test/qqbot-ws-transport.test.ts:11
-- ../src/qq/qqbot/ws-transport.js | test/qqbot-ws-transport.test.ts:16
-- node:http | test/qqbot-ws-transport.test.ts:8
-- node:net | test/qqbot-ws-transport.test.ts:9
-- vitest | test/qqbot-ws-transport.test.ts:10
+覆盖 createNodeQqBotTransport 的 connect/post、超时与 maxResponseBytes、createNodeQqBotMultipartPoster 与 DEFAULT_QQBOT_HTTP_TIMEOUT_MS。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-ws-transport.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+不起真实网关、不依赖 ws 是否安装；WebSocket 用注入假实现，HTTP 用本机临时 server；access token 不打印。

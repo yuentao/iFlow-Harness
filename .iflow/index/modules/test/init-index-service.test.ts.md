@@ -1,48 +1,8 @@
-# 模块 test/init-index-service.test.ts
-
-- 路径: test/init-index-service.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-service.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+测试 init-index 服务：生成卡片/manifest、更新 memory、增量复用、解析 envelope 与清洗路径引用。
 ## Coupled files
-
-- ../shared/init-index.js (test/init-index-service.test.ts:52)
-- ../shared/panel-constants.js (test/init-index-service.test.ts:56)
-- ../src/memory/init-index.js (test/init-index-service.test.ts:36)
-- ./a.js (test/init-index-service.test.ts:2789)
-- ./b.js (test/init-index-service.test.ts:1398)
-- ./hub.js (test/init-index-service.test.ts:2530)
-- node:fs (test/init-index-service.test.ts:2)
-- node:os (test/init-index-service.test.ts:3)
-- node:path (test/init-index-service.test.ts:4)
-- vitest (test/init-index-service.test.ts:1)
-
+test/init-index-service.test.ts；摘录未给出外部导入路径。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/init-index.js | test/init-index-service.test.ts:52
-- ../shared/panel-constants.js | test/init-index-service.test.ts:56
-- ../src/memory/init-index.js | test/init-index-service.test.ts:36
-- ./a.js | test/init-index-service.test.ts:2789
-- ./b.js | test/init-index-service.test.ts:1398
-- ./hub.js | test/init-index-service.test.ts:2530
-- node:fs | test/init-index-service.test.ts:2
-- node:os | test/init-index-service.test.ts:3
-- node:path | test/init-index-service.test.ts:4
-- vitest | test/init-index-service.test.ts:1
-
+FakeIndexFs 与 scene 构造依赖；runIndexGeneration 全量/增量；检查写入、卡片、manifest 与 symbols。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-service.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+覆盖旧 manifest 无变更不重写；envelope 容错；卡片路径引用按已知路径清洗。

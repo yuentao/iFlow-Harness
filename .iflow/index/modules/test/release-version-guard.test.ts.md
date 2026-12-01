@@ -1,36 +1,12 @@
-# 模块 test/release-version-guard.test.ts
-
-- 路径: test/release-version-guard.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/release-version-guard.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+校验 package.json.version 与 CHANGELOG.md 顶部版本一致，防止发布 manifest 版本滞后。
 
 ## Coupled files
-
-- node:fs (test/release-version-guard.test.ts:2)
-- node:path (test/release-version-guard.test.ts:1)
-- node:url (test/release-version-guard.test.ts:3)
-- vitest (test/release-version-guard.test.ts:4)
+- CHANGELOG.md
+- package.json
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/release-version-guard.test.ts:2
-- node:path | test/release-version-guard.test.ts:1
-- node:url | test/release-version-guard.test.ts:3
-- vitest | test/release-version-guard.test.ts:4
+使用 vitest 的 describe/expect/it；断言 package.json.version 等于 CHANGELOG.md 顶部版本标题中的 x.y.z。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/release-version-guard.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+CHANGELOG.md 顶部必须存在版本标题；缺失时抛出错误。

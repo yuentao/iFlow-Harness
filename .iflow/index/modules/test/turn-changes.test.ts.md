@@ -1,34 +1,8 @@
-# 模块 test/turn-changes.test.ts
-
-- 路径: test/turn-changes.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/turn-changes.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Unit tests for shared/turn-changes.js: record collection, aggregation, undo eligibility, latest-turn review.
 ## Coupled files
-
-- ../shared/messages.js (test/turn-changes.test.ts:3)
-- ../shared/turn-changes.js (test/turn-changes.test.ts:2)
-- vitest (test/turn-changes.test.ts:1)
-
+Imports shared/turn-changes.js and shared/messages.js.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/turn-changes.test.ts:3
-- ../shared/turn-changes.js | test/turn-changes.test.ts:2
-- vitest | test/turn-changes.test.ts:1
-
+Covers collectTurnChanges, collectTurnToolBlocks, canReviewTurn, isLatestTurn, turnsWithChanges.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/turn-changes.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Preserves nested record order; keeps repeated files; stops at next top-level user; handles basename-only paths.

@@ -1,32 +1,11 @@
-# 模块 src/panel/status-presenter.ts
-
-- 路径: src/panel/status-presenter.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `src/panel/status-presenter.ts` 静态提取生成；语义摘要待 LLM 补全。
+状态栏项生命周期与文本、背景、Markdown tooltip 的单一渲染来源。
 
 ## Coupled files
-
-- ../../shared/messages.js (src/panel/status-presenter.ts:19)
-- vscode (src/panel/status-presenter.ts:18)
+通过 panel.ts 进入打包（摘录未给出路径）；状态类型来自 shared/messages.js。
 
 ## Contract
-
-### 关键导出
-
-- StatusPresenter | class | export class StatusPresenter {
-
-### 显著依赖
-
-- ../../shared/messages.js | src/panel/status-presenter.ts:19
-- vscode | src/panel/status-presenter.ts:18
+导出 StatusPresenter；成员 statusBar、show()、update(state)。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/panel/status-presenter.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+仅在文本/背景/提示变化时写入；文案统一走 vscode.l10n.t；replaying 优先于 compressing 与生成中。

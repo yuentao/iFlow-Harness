@@ -1,40 +1,10 @@
-# 模块 test/qq-outbound-recovery.test.ts
-
-- 路径: test/qq-outbound-recovery.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-outbound-recovery.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+回归 QQ 出站「占位烧掉真实答复」与「中间正文被节流后不补发」两个缺陷。
 
 ## Coupled files
 
-- ../shared/qq-task.js (test/qq-outbound-recovery.test.ts:35)
-- ../src/qq/adapter/types.js (test/qq-outbound-recovery.test.ts:19)
-- ../src/qq/config.js (test/qq-outbound-recovery.test.ts:20)
-- ../src/qq/service.js (test/qq-outbound-recovery.test.ts:28)
-- ../src/qq/store.js (test/qq-outbound-recovery.test.ts:34)
-- vitest (test/qq-outbound-recovery.test.ts:18)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-outbound-recovery.test.ts:35
-- ../src/qq/adapter/types.js | test/qq-outbound-recovery.test.ts:19
-- ../src/qq/config.js | test/qq-outbound-recovery.test.ts:20
-- ../src/qq/service.js | test/qq-outbound-recovery.test.ts:28
-- ../src/qq/store.js | test/qq-outbound-recovery.test.ts:34
-- vitest | test/qq-outbound-recovery.test.ts:18
+覆盖 completeMainFinalAnswer、deliverResult、deliverProgressLike；验证占位后真实最终答复仍投递，节流后中间正文可补发。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-outbound-recovery.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+不改入站/待审核队列/接管冻结语义；QQ_MAIN_FINAL_EMPTY_NOTICE 与 QQ_PROGRESS_REFRESH_MIN_INTERVAL_MS 行为受钉住。

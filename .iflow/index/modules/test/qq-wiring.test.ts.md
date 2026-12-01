@@ -1,34 +1,8 @@
-# 模块 test/qq-wiring.test.ts
-
-- 路径: test/qq-wiring.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-wiring.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证 QQ 配置接线辅助函数；终态判断、配置变更重启判断、工作区变更计划。
 ## Coupled files
-
-- ../src/qq/config.js (test/qq-wiring.test.ts:2)
-- ../src/qq/wiring.js (test/qq-wiring.test.ts:8)
-- vitest (test/qq-wiring.test.ts:1)
-
+src/qq/config.js、src/qq/wiring.js。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/qq/config.js | test/qq-wiring.test.ts:2
-- ../src/qq/wiring.js | test/qq-wiring.test.ts:8
-- vitest | test/qq-wiring.test.ts:1
-
+导入 isTerminalSuperStatus、planQqWorkspaceChange、qqWorkspaceRootsChanged、shouldRestartOnPatch；使用完整 QqConfig 基准。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-wiring.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+大小写/空白不敏感；运行态/未知值非终态；enabled 同值不重启。

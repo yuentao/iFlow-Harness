@@ -1,40 +1,11 @@
-# 模块 test/worktree-dependencies.test.ts
-
-- 路径: test/worktree-dependencies.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/worktree-dependencies.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+用真实 git 仓库测试 worktree 依赖预置、幂等复制与清理行为。
 
 ## Coupled files
-
-- ../src/panel/worktree.js (test/worktree-dependencies.test.ts:26)
-- node:child_process (test/worktree-dependencies.test.ts:6)
-- node:fs (test/worktree-dependencies.test.ts:17)
-- node:os (test/worktree-dependencies.test.ts:18)
-- node:path (test/worktree-dependencies.test.ts:19)
-- vitest (test/worktree-dependencies.test.ts:1)
+导入 src/panel/worktree.js；使用 node:child_process、node:fs、node:os、node:path。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/worktree.js | test/worktree-dependencies.test.ts:26
-- node:child_process | test/worktree-dependencies.test.ts:6
-- node:fs | test/worktree-dependencies.test.ts:17
-- node:os | test/worktree-dependencies.test.ts:18
-- node:path | test/worktree-dependencies.test.ts:19
-- vitest | test/worktree-dependencies.test.ts:1
+覆盖 createWorktree、presetWorktreeDependencies、probeGitRepo、removeWorktree、superBranchName；文件级超时 60s。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/worktree-dependencies.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+node_modules 复制保留 stat 信息；重复预置幂等；移除 worktree 后清理 junction 目标。

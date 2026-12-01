@@ -1,34 +1,11 @@
-# 模块 test/hunks.test.ts
-
-- 路径: test/hunks.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/hunks.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 per-hunk keep/revert 的 hunk 计算与重放。
 
 ## Coupled files
-
-- ../shared/hunks.js (test/hunks.test.ts:2)
-- ../shared/messages.js (test/hunks.test.ts:3)
-- vitest (test/hunks.test.ts:1)
+shared/hunks.js、shared/messages.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/hunks.js | test/hunks.test.ts:2
-- ../shared/messages.js | test/hunks.test.ts:3
-- vitest | test/hunks.test.ts:1
+使用 computeHunks、diffRows、replayHunks、HUNK_MAX；以独立 oracle 比对重放结果。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/hunks.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+无变化返回空 hunk；远距离改动可独立决定；CRLF 与 HUNK_MAX 边界受约束。

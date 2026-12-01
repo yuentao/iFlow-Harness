@@ -1,32 +1,13 @@
-# 模块 test/mcp-catalog.test.ts
-
-- 路径: test/mcp-catalog.test.ts
-- 符号数: 0
+# test/mcp-catalog.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/mcp-catalog.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Checks `MCP_CATALOG` templates and `buildCatalogConfig` arg assembly, required fields and unknown-key rejection.
 
 ## Coupled files
-
-- ../shared/mcp-catalog (test/mcp-catalog.test.ts:6)
-- vitest (test/mcp-catalog.test.ts:7)
+`shared/mcp-catalog.ts` exports `MCP_CATALOG`, `buildCatalogConfig`, `catalogFieldLabel` and the `McpCatalogEntry` type.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/mcp-catalog | test/mcp-catalog.test.ts:6
-- vitest | test/mcp-catalog.test.ts:7
+Six npx stdio templates; filesystem appends a trimmed directory; field-less templates keep base args; url transport builds.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mcp-catalog.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Unknown form keys are ignored, never spliced into args. Missing required fields are reported in `missing`.

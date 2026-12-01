@@ -1,49 +1,11 @@
-# 模块 src/panel/tool-diff-service.ts
-
-- 路径: src/panel/tool-diff-service.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `src/panel/tool-diff-service.ts` 静态提取生成；语义摘要待 LLM 补全。
+定位被编辑文件，计算编辑 diff，回退选中 hunks，并为工具块提供 diff/回退 UI。
 
 ## Coupled files
-
-- ../../shared/hunks.js (src/panel/tool-diff-service.ts:33)
-- ../../shared/messages.js (src/panel/tool-diff-service.ts:23)
-- ../../shared/session-state.js (src/panel/tool-diff-service.ts:32)
-- ../../shared/turn-changes.js (src/panel/tool-diff-service.ts:34)
-- ../acp/jsonrpc.js (src/panel/tool-diff-service.ts:22)
-- node:fs (src/panel/tool-diff-service.ts:20)
-- node:fs/promises (src/panel/tool-diff-service.ts:21)
-- node:os (src/panel/tool-diff-service.ts:18)
-- node:path (src/panel/tool-diff-service.ts:19)
-- vscode (src/panel/tool-diff-service.ts:17)
+依赖 shared/hunks、shared/turn-changes、shared/messages 与 acp/jsonrpc（摘录导入）。
 
 ## Contract
-
-### 关键导出
-
-- ToolDiffService | class | export class ToolDiffService {
-- ToolDiffServiceDeps | interface | export interface ToolDiffServiceDeps {
-
-### 显著依赖
-
-- ../../shared/hunks.js | src/panel/tool-diff-service.ts:33
-- ../../shared/messages.js | src/panel/tool-diff-service.ts:23
-- ../../shared/session-state.js | src/panel/tool-diff-service.ts:32
-- ../../shared/turn-changes.js | src/panel/tool-diff-service.ts:34
-- ../acp/jsonrpc.js | src/panel/tool-diff-service.ts:22
-- node:fs | src/panel/tool-diff-service.ts:20
-- node:fs/promises | src/panel/tool-diff-service.ts:21
-- node:os | src/panel/tool-diff-service.ts:18
-- node:path | src/panel/tool-diff-service.ts:19
-- vscode | src/panel/tool-diff-service.ts:17
+导出 ToolDiffService 与依赖接口；处理候选定位、探针、hunk 回放、回退、临时旧文件与 diff 展示。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/panel/tool-diff-service.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+跳过 node_modules/.git/dist/out/build/coverage/.iflow/.vscode；回退前校验链式编辑；临时文件写入 os.tmpdir。

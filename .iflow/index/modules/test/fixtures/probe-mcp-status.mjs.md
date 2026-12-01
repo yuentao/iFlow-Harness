@@ -1,32 +1,8 @@
-# 模块 test/fixtures/probe-mcp-status.mjs
-
-- 路径: test/fixtures/probe-mcp-status.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-mcp-status.mjs` 静态提取生成；语义摘要待 LLM 补全。
-
+E2E 探针：验证 _iflow/mcp/status 默认返回 available:true 与 discoveryState，IFLOW_MCP_STATUS=0 返回 available:false。
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-mcp-status.mjs:8)
-- node:readline (test/fixtures/probe-mcp-status.mjs:9)
-
+无仓库内耦合；依赖外部 CLI bundle。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-mcp-status.mjs:8
-- node:readline | test/fixtures/probe-mcp-status.mjs:9
-
+启动 --experimental-acp --stream；initialize 后 session/new；调用 _iflow/mcp/status；默认与禁用环境各跑一次。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-mcp-status.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+默认结果 available 必须为 true；discoveryState 必须为字符串；禁用结果 reason 必须为 disabled；硬超时 60s。

@@ -1,36 +1,8 @@
-# 模块 test/super-worktree-root.test.ts
-
-- 路径: test/super-worktree-root.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-worktree-root.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证 Super Agent worktree 根目录移出主仓目录树的安全解析与回退。
 ## Coupled files
-
-- ../src/panel/worktree.js (test/super-worktree-root.test.ts:11)
-- node:os (test/super-worktree-root.test.ts:3)
-- node:path (test/super-worktree-root.test.ts:2)
-- vitest (test/super-worktree-root.test.ts:1)
-
+src/panel/worktree.js
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/worktree.js | test/super-worktree-root.test.ts:11
-- node:os | test/super-worktree-root.test.ts:3
-- node:path | test/super-worktree-root.test.ts:2
-- vitest | test/super-worktree-root.test.ts:1
-
+覆盖 externalSuperWorktreeRoot、isSuperWorktreeRootSafe、sanitizeWorktreeName、resolveSuperWorktreeRoot。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-worktree-root.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+新根为主仓兄弟目录；祖先链标记命中判不安全；slug 截断 24；不安全回退全局目录。

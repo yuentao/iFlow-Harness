@@ -1,8 +1,8 @@
 ## Responsibility
-Builds model-metadata queries/prompts, parses metadata JSON, and plans additions with grounding checks.
+模型元数据采集：生成查询与提示、解析响应、规划增量合并。
 ## Coupled files
-Uses `digObject` from a relative JSON-extract helper.
+`shared/json-extract.js`（导入 `digObject`）。
 ## Contract
-Exports metadata types, limits, query/prompt builders, parser, and `planMetadataAdditions`.
+导出 `buildMetadataQueries`、`buildModelMetadataPrompt`、`parseModelMetadata`、`planMetadataAdditions` 与上限常量。
 ## Invariants
-Validates context windows 1,000–10,000,000 and prices ≤1,000; entries must be source-grounded.
+上限 80 条、60 个模型 ID、30 个查询；上下文窗口 1,000–10,000,000；价格 ≤1,000；条目须有来源佐证。

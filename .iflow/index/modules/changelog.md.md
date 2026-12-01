@@ -1,8 +1,30 @@
+# 模块 changelog.md
+
+- 路径: CHANGELOG.md
+- 符号数: 0
+
 ## Responsibility
-记录版本变更与发布摘要，是版本号唯一来源。
+
+- 由源文件 `CHANGELOG.md` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-package.json 由 CI 读取版本号；README.md 记录功能说明。
+
+- CHANGELOG.md
+
 ## Contract
-`## [x.y.z]` 标题定义版本；条目为对应版本发布摘要。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
+
 ## Invariants
-版本号写入 `package.json`；不在此文件外另设版本来源。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `CHANGELOG.md` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

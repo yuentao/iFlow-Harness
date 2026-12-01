@@ -1,11 +1,11 @@
 ## Responsibility
-从内部 LLM 回复中提取 JSON 对象并修复常见畸形。
+从内部 LLM 回复中提取并修复 JSON 对象。
 
 ## Coupled files
-摘录未显示导入；供各回复解析器复用。
+摘录未显示本地 import；纯字符串实现。
 
 ## Contract
-导出 `JsonRepair`、`DigObjectResult`、`digObjectDetailed`、`digObject`。
+导出 `digObjectDetailed`、`digObject` 及 `JsonRepair` 类型。
 
 ## Invariants
-纯字符串处理，无运行时依赖；按固定顺序尝试围栏、平衡扫描、引号、尾逗号、截断修复。
+修复顺序为去围栏、平衡扫描、单引号、尾逗号、截断闭合；每次修复记录在 `repairs`。

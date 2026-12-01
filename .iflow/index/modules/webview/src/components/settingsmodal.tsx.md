@@ -1,59 +1,8 @@
-# 模块 webview/src/components/settingsmodal.tsx
-
-- 路径: webview/src/components/SettingsModal.tsx
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/SettingsModal.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+设置模态框：分组标签页、QQ 设置区、Super Agent 配置、聊天/外观/运行时等设置行。
 ## Coupled files
-
-- ../../../shared/context-window-overrides (webview/src/components/SettingsModal.tsx:17)
-- ../../../shared/messages (webview/src/components/SettingsModal.tsx:11)
-- ../../../shared/provider-presets (webview/src/components/SettingsModal.tsx:13)
-- ../i18n (webview/src/components/SettingsModal.tsx:20)
-- ../store (webview/src/components/SettingsModal.tsx:18)
-- ../use-host-message (webview/src/components/SettingsModal.tsx:19)
-- ./AssetCard (webview/src/components/SettingsModal.tsx:50)
-- ./McpCard (webview/src/components/SettingsModal.tsx:48)
-- ./MemoryCard (webview/src/components/SettingsModal.tsx:49)
-- ./QqSettings (webview/src/components/SettingsModal.tsx:51)
-- ./settings-header-context (webview/src/components/SettingsModal.tsx:53)
-- ./settings-types (webview/src/components/SettingsModal.tsx:52)
-- ./ui (webview/src/components/SettingsModal.tsx:47)
-- lucide-react (webview/src/components/SettingsModal.tsx:2)
-- react (webview/src/components/SettingsModal.tsx:1)
-
+使用 `webview/src/store` 的 `useChat`；读取 `shared/messages` 的设置类型。
 ## Contract
-
-### 关键导出
-
-- SettingsModal | function | export function SettingsModal({
-- SettingsTab | type | export type SettingsTab = "api" | "chat" | "appearance" | "mcp" | "memory" | "assets" | "super" | "qq" | "runtime";
-
-### 显著依赖
-
-- ../../../shared/context-window-overrides | webview/src/components/SettingsModal.tsx:17
-- ../../../shared/messages | webview/src/components/SettingsModal.tsx:11
-- ../../../shared/provider-presets | webview/src/components/SettingsModal.tsx:13
-- ../i18n | webview/src/components/SettingsModal.tsx:20
-- ../store | webview/src/components/SettingsModal.tsx:18
-- ../use-host-message | webview/src/components/SettingsModal.tsx:19
-- ./AssetCard | webview/src/components/SettingsModal.tsx:50
-- ./McpCard | webview/src/components/SettingsModal.tsx:48
-- ./MemoryCard | webview/src/components/SettingsModal.tsx:49
-- ./QqSettings | webview/src/components/SettingsModal.tsx:51
-- ./settings-header-context | webview/src/components/SettingsModal.tsx:53
-- ./settings-types | webview/src/components/SettingsModal.tsx:52
-- ./ui | webview/src/components/SettingsModal.tsx:47
-- lucide-react | webview/src/components/SettingsModal.tsx:2
-- react | webview/src/components/SettingsModal.tsx:1
-
+导出 `SettingsModal`、`SettingsTab`；标签页含 `api`、`chat`、`appearance`、`mcp`、`memory`、`assets`、`super`、`qq`、`runtime`。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/SettingsModal.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+标签键盘导航由 `tabRefs` 管理；QQ 区读取 `qqSettings`/`qqStatus`/`qqLoginQr`；Super Agent 依赖 `superAgentProfile`/`superAgentModel`。

@@ -1,8 +1,11 @@
 ## Responsibility
-配置 Knip 的入口、项目文件、忽略依赖与 Vite 配置。
+配置 Knip 的入口、项目文件与忽略依赖，用于检测未使用导出和依赖。
+
 ## Coupled files
-webview/src/main.tsx、webview/vite.config.ts。
+package.json、webview/vite.config.ts。
+
 ## Contract
-入口 webview/src/main.tsx 与 scripts/**/*.mjs；项目覆盖 src/shared/prompts/webview；忽略 node-notifier。
+入口为 webview/src/main.tsx 与 scripts 下 mjs；项目覆盖 src、shared、prompts、webview/src。
+
 ## Invariants
-ignoreExportsUsedInFile 为 true；vite.config 指向 webview/vite.config.ts。
+忽略依赖 node-notifier；ignoreExportsUsedInFile 为 true；vite 配置指向 webview/vite.config.ts。

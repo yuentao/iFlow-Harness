@@ -1,32 +1,11 @@
-# 模块 test/fixtures/probe-usage-report.mjs
-
-- 路径: test/fixtures/probe-usage-report.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-usage-report.mjs` 静态提取生成；语义摘要待 LLM 补全。
+End-to-end probe: session/prompt returns usage.lastRequestInputTokens > 0; IFLOW_USAGE_REPORT=0 suppresses the field.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-usage-report.mjs:7)
-- node:readline (test/fixtures/probe-usage-report.mjs:8)
+Imports node:child_process and node:readline only.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-usage-report.mjs:7
-- node:readline | test/fixtures/probe-usage-report.mjs:8
+Spawns vendored CLI, prompts 'Reply with exactly: ok', asserts numeric usage; reruns with IFLOW_USAGE_REPORT=0.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-usage-report.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+ENTRY hardcoded to the vendored bundle/entry.js; hard timeout 180s; requires ~/.iflow/settings.json credentials.

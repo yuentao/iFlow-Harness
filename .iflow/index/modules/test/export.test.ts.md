@@ -1,34 +1,8 @@
-# 模块 test/export.test.ts
-
-- 路径: test/export.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/export.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Unit tests for transcript export redaction, unified diff conversion, Markdown, and JSON output.
 ## Coupled files
-
-- ../shared/export.js (test/export.test.ts:2)
-- ../shared/messages.js (test/export.test.ts:3)
-- vitest (test/export.test.ts:1)
-
+Covers shared export helpers and shared messages block types.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/export.js | test/export.test.ts:2
-- ../shared/messages.js | test/export.test.ts:3
-- vitest | test/export.test.ts:1
-
+Asserts secret redaction, old/new diff trimming, and transcript serialization across block kinds.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/export.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+sk- shaped keys are redacted; short tokens remain; JSON output parses and preserves session metadata.

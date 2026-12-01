@@ -1,36 +1,8 @@
-# 模块 webview/src/components/errorboundary.tsx
-
-- 路径: webview/src/components/ErrorBoundary.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ErrorBoundary.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+React 渲染错误边界；显示页面或内联回退，并支持自动/手动重试。
 ## Coupled files
-
-- ../i18n (webview/src/components/ErrorBoundary.tsx:3)
-- ./ui (webview/src/components/ErrorBoundary.tsx:4)
-- lucide-react (webview/src/components/ErrorBoundary.tsx:2)
-- react (webview/src/components/ErrorBoundary.tsx:1)
-
+无已确认的同批文件耦合；依赖由导入声明给出。
 ## Contract
-
-### 关键导出
-
-- ErrorBoundary | class | export class ErrorBoundary extends Component<Props, State> {
-
-### 显著依赖
-
-- ../i18n | webview/src/components/ErrorBoundary.tsx:3
-- ./ui | webview/src/components/ErrorBoundary.tsx:4
-- lucide-react | webview/src/components/ErrorBoundary.tsx:2
-- react | webview/src/components/ErrorBoundary.tsx:1
-
+导出 ErrorBoundary 类；Props 含 children、resetKey、variant；State 保存 error。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ErrorBoundary.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+同错误重试/日志按 RETRY_COOLDOWN_MS 与 LOG_THROTTLE_MS 节流；resetKey 变化触发自愈。

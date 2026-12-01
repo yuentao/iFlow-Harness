@@ -1,8 +1,8 @@
 ## Responsibility
-Defines incremental project knowledge index update task.
+Prompt for updating the project knowledge index from changes only.
 ## Coupled files
-Loaded by prompts/index.ts; uses prompts/knowledge.md structure.
+prompts/index.ts
 ## Contract
-Outputs complete Markdown with five fixed headings from current index and changes.
+Requires complete Markdown with fixed headings and placeholders {{previous}}, {{changes}}, {{tree}}, {{excerpts}}.
 ## Invariants
-Do not invent beyond tree/excerpts; keep original section structure.
+Keep unaffected sections. Do not invent beyond provided tree and excerpts.

@@ -1,11 +1,11 @@
 ## Responsibility
-主会话系统提示词（iFlow Harness / 心流·驭光）。定义核心准则、任务管理与工程工作流。
+主会话（iFlow Harness，心流·驭光）系统提示词：核心准则、任务管理、软件工程工作流与验证要求。
 
 ## Coupled files
-无：摘录未给出耦合路径。
+prompts/system-prompt-child.md（主/子会话提示词对）；命令来源 README.md、package.json；其余未确认。
 
 ## Contract
-核心准则含约定遵循、路径构造、诚实汇报。工作流为理解、计划、实现、测试与标准校验。
+用 todo_write/todo_read 跟踪进度；无依赖任务并行执行；测试与构建命令取自 README.md、package.json 等现有配置。
 
 ## Invariants
-不夸大验证结果。并行独立任务时 todo 状态数与并行工具调用数一致。
+不得假设标准测试命令；改代码后必须运行构建、lint、类型检查；验证失败须如实报告，不得弱化失败检查。

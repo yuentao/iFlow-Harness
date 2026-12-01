@@ -1,38 +1,11 @@
-# 模块 test/composer-feedback.test.tsx
-
-- 路径: test/composer-feedback.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/composer-feedback.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 Composer 输入区反馈：暂存文件、@搜索、文件夹解析、模型/思考/模式切换与停止请求的进行中状态。
 
 ## Coupled files
-
-- ../shared/messages (test/composer-feedback.test.tsx:15)
-- ../webview/src/components/Composer (test/composer-feedback.test.tsx:14)
-- react (test/composer-feedback.test.tsx:11)
-- react-dom/client (test/composer-feedback.test.tsx:12)
-- vitest (test/composer-feedback.test.tsx:13)
+webview/src/components/Composer、shared/messages、webview/src/components/ui。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-feedback.test.tsx:15
-- ../webview/src/components/Composer | test/composer-feedback.test.tsx:14
-- react | test/composer-feedback.test.tsx:11
-- react-dom/client | test/composer-feedback.test.tsx:12
-- vitest | test/composer-feedback.test.tsx:13
+mock send/notify/beginPending；断言 pending chip、Loader2 禁用态与回包恢复。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-feedback.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+进行中操作显示占位并禁用；回包后替换占位；停止态在 idle 后恢复。

@@ -1,40 +1,8 @@
-# 模块 test/fixtures/probe-main-session-tools.mjs
-
-- 路径: test/fixtures/probe-main-session-tools.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-main-session-tools.mjs` 静态提取生成；语义摘要待 LLM 补全。
-
+实测探针：用本地 mock OpenAI 端点抓取模型请求的 tools 数组，验证 disallowed_tools 门控。
 ## Coupled files
-
-- node:fs (test/fixtures/probe-main-session-tools.mjs:26)
-- node:fs/promises (test/fixtures/probe-main-session-tools.mjs:27)
-- node:http (test/fixtures/probe-main-session-tools.mjs:25)
-- node:os (test/fixtures/probe-main-session-tools.mjs:28)
-- node:path (test/fixtures/probe-main-session-tools.mjs:29)
-- node:url (test/fixtures/probe-main-session-tools.mjs:30)
-
+src/panel/panel.ts
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/fixtures/probe-main-session-tools.mjs:26
-- node:fs/promises | test/fixtures/probe-main-session-tools.mjs:27
-- node:http | test/fixtures/probe-main-session-tools.mjs:25
-- node:os | test/fixtures/probe-main-session-tools.mjs:28
-- node:path | test/fixtures/probe-main-session-tools.mjs:29
-- node:url | test/fixtures/probe-main-session-tools.mjs:30
-
+读取 panel.ts 门控清单；启动 mock /v1 端点；覆盖 A session/new+settings、B 无 settings、C session/load+settings。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-main-session-tools.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+MUST_BE_BLOCKED 含 run_shell_command、read_file、write_file、task；A/C 的 tools 不得含被禁项；B 必须含全部否则 INCONCLUSIVE。

@@ -1,46 +1,8 @@
-# 模块 test/panel-super-report.test.ts
-
-- 路径: test/panel-super-report.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-report.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+回归测试 Super Agent 汇报投递可靠性与缓冲按 attempt 键控。
 ## Coupled files
-
-- ../shared/super-agent.js (test/panel-super-report.test.ts:25)
-- ../src/panel/panel.js (test/panel-super-report.test.ts:17)
-- ./vscode-stub.js (test/panel-super-report.test.ts:19)
-- node:fs (test/panel-super-report.test.ts:12)
-- node:os (test/panel-super-report.test.ts:13)
-- node:path (test/panel-super-report.test.ts:14)
-- node:url (test/panel-super-report.test.ts:15)
-- vitest (test/panel-super-report.test.ts:11)
-- vscode (test/panel-super-report.test.ts:16)
-
+src/panel/panel.js、shared/super-agent.js、test/vscode-stub.js。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/panel-super-report.test.ts:25
-- ../src/panel/panel.js | test/panel-super-report.test.ts:17
-- ./vscode-stub.js | test/panel-super-report.test.ts:19
-- node:fs | test/panel-super-report.test.ts:12
-- node:os | test/panel-super-report.test.ts:13
-- node:path | test/panel-super-report.test.ts:14
-- node:url | test/panel-super-report.test.ts:15
-- vitest | test/panel-super-report.test.ts:11
-- vscode | test/panel-super-report.test.ts:16
-
+覆盖同 id 不同 attempt 保留、过期迟到汇报忽略、drainSettled 非破坏性与 confirm 后重投去重。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-report.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+使用 ChatPanel 与 SuperReportBuffer；投递确认前条目留在缓冲，忙或失败时下一拍重投且不重复排队。

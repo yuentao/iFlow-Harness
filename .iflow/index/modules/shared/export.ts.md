@@ -1,11 +1,11 @@
 ## Responsibility
-将 transcript 块导出为 Markdown 或 JSON，并在导出前做凭据脱敏。
+将 transcript 导出为 Markdown 或 JSON 的纯函数。
 
 ## Coupled files
-与 `shared/redact.ts` 共用 `redactSecrets`；消息类型来自同目录导入。
+依赖 `shared/messages.js` 类型与 `shared/redact.ts`。
 
 ## Contract
-导出 `unifiedFromOldNew`、`transcriptToMarkdown`、`transcriptToJson`；重导出 `redactSecrets`。
+导出 `unifiedFromOldNew`、`transcriptToMarkdown`、`transcriptToJson`。
 
 ## Invariants
-纯函数，无 VSCode 宿主依赖；Markdown 围栏按内容扩宽。
+导出前对文本做 apiKey 形态脱敏；Markdown 代码围栏会加宽。

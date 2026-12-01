@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-01T15:19:47.780Z",
+  "generatedAt": "2026-12-01T17:36:21.851Z",
   "model": "auto/deepseek-v4.1-flash",
-  "inputFingerprint": "1a55be5a",
+  "inputFingerprint": "5f130b1a",
   "modules": [
     {
       "id": ".gitattributes",
@@ -52,7 +52,7 @@
     {
       "id": "docs/init-ai-first-index-design.md",
       "path": "docs/init-ai-first-index-design.md",
-      "hash": "c7dadc04"
+      "hash": "f262f373"
     },
     {
       "id": "esbuild.mjs",
@@ -352,7 +352,7 @@
     {
       "id": "shared/init-index.ts",
       "path": "shared/init-index.ts",
-      "hash": "c08eb34e"
+      "hash": "44c4d0cd"
     },
     {
       "id": "shared/json-extract.ts",
@@ -637,7 +637,7 @@
     {
       "id": "src/memory/init-index.ts",
       "path": "src/memory/init-index.ts",
-      "hash": "214beb94"
+      "hash": "1c942367"
     },
     {
       "id": "src/memory/knowledge.ts",
@@ -1192,7 +1192,7 @@
     {
       "id": "test/init-index-service.test.ts",
       "path": "test/init-index-service.test.ts",
-      "hash": "171df657"
+      "hash": "4213c44f"
     },
     {
       "id": "test/init-index-skip-bar.test.tsx",
@@ -1202,7 +1202,7 @@
     {
       "id": "test/init-index.test.ts",
       "path": "test/init-index.test.ts",
-      "hash": "63c68b1f"
+      "hash": "27e592ac"
     },
     {
       "id": "test/initializing-chip-label.test.tsx",
@@ -3405,39 +3405,21 @@
     "webview/vite.config.ts": "webview/vite.config.ts"
   },
   "stats": {
-    "tokens": 66,
-    "calls": 21,
+    "tokens": 622,
+    "calls": 77,
     "cacheHitRate": 0,
     "incomplete": true,
-    "stopReason": "enrichmentTokenBudgetExceeded",
+    "stopReason": null,
     "batches": 75,
-    "completedBatches": 13,
-    "partialBatches": [
-      {
-        "index": 11,
-        "reason": "索引补全第 11/75 批完成：8 个文件"
-      }
-    ],
+    "completedBatches": 74,
+    "partialBatches": [],
     "degradedReasons": [
-      "索引指针不可达：.iflow/index/groups/.github.md, .iflow/index/groups/.vscode.md, .iflow/index/groups/docs.md, .iflow/index/groups/l10n.md, .iflow/index/groups/media.md, .iflow/index/groups/prompts.md, .iflow/index/groups/scripts.md, .iflow/index/groups/shared.md, .iflow/index/groups/src.md, .iflow/index/groups/test.md, .iflow/index/groups/webview.md",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/checkpoints.ts.md",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/memory-curate.ts.md, .iflow/index/modules/shared/panel-constants.ts.md",
-      "索引补全预算耗尽，剩余 6 个文件保留静态卡片",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/panel-constants.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/panel/super-store.ts.md",
       "模型结果不符合索引契约：卡片内容与文件导出符号不一致，逐卡重试后仍保留静态卡片",
-      "索引补全预算耗尽，剩余 7 个文件保留静态卡片",
-      "索引补全预算耗尽，剩余 8 个文件保留静态卡片",
-      "单卡超出 token 预算：src/acp/models-query.ts（1034 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/acp/protocol.ts（1153 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/memory/init-index.ts（1503 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/panel/panel.ts（2302 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/panel/qqbot-host.ts（1053 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/panel/super-agent-host.ts（1216 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/panel/super-agent.ts（1587 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/panel/super-store.ts（1098 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/panel/worktree.ts（2183 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：src/qq/service.ts（1736 > 1000），已回退静态骨架",
-      "单卡超出 token 预算：webview/src/components/ui.tsx（1474 > 1000），已回退静态骨架"
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/test/qq-login-messages.test.ts.md",
+      "索引指针不可达：.iflow/index/modules/webview/src/components/ComposerMentionMenu.tsx.md, .iflow/index/modules/webview/src/components/ComposerSlashMenu.tsx.md, .iflow/index/modules/webview/src/components/ComposerSuggestions.tsx.md, .iflow/index/modules/webview/src/components/ComposerToolbar.tsx.md, .iflow/index/modules/webview/src/components/ComposerUsageChip.tsx.md, .iflow/index/modules/webview/src/components/ComposerWorkspaceRoots.tsx.md, .iflow/index/modules/webview/src/components/DiffView.tsx.md, .iflow/index/modules/webview/src/components/ErrorBoundary.tsx.md",
+      "索引指针不可达：.iflow/index/modules/webview/src/components/InitIndexCard.tsx.md, .iflow/index/modules/webview/src/components/Markdown.tsx.md, .iflow/index/modules/webview/src/components/McpCard.tsx.md, .iflow/index/modules/webview/src/components/MemoryCard.tsx.md, .iflow/index/modules/webview/src/components/MemoryQuickAdd.tsx.md, .iflow/index/modules/webview/src/components/MemoryReviewDialog.tsx.md, .iflow/index/modules/webview/src/components/MessageList.tsx.md, .iflow/index/modules/webview/src/components/OnboardingWizard.tsx.md",
+      "索引指针不可达：.iflow/index/modules/webview/src/components/PendingCards.tsx.md, .iflow/index/modules/webview/src/components/ProfileSwitchCard.tsx.md, .iflow/index/modules/webview/src/components/QqSettings.tsx.md, .iflow/index/modules/webview/src/components/QuestionBody.tsx.md, .iflow/index/modules/webview/src/components/QuestionCard.tsx.md, .iflow/index/modules/webview/src/components/SettingsModal.tsx.md, .iflow/index/modules/webview/src/components/SuperAgentBoard.tsx.md"
     ]
   }
 }

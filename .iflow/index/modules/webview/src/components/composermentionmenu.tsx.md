@@ -1,38 +1,8 @@
-# 模块 webview/src/components/composermentionmenu.tsx
-
-- 路径: webview/src/components/ComposerMentionMenu.tsx
-- 符号数: 3
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerMentionMenu.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+渲染 @ 提及弹窗：源动作行与文件/文件夹命中列表；无查询返回 null。
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ComposerMentionMenu.tsx:3)
-- ../i18n (webview/src/components/ComposerMentionMenu.tsx:4)
-- lucide-react (webview/src/components/ComposerMentionMenu.tsx:2)
-- react (webview/src/components/ComposerMentionMenu.tsx:1)
-
+无已确认的同批文件耦合；依赖由导入声明给出。
 ## Contract
-
-### 关键导出
-
-- ComposerMentionMenu | function | export function ComposerMentionMenu({
-- ComposerMentionMenuProps | interface | export interface ComposerMentionMenuProps {
-- MentionSourceAction | interface | export interface MentionSourceAction {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ComposerMentionMenu.tsx:3
-- ../i18n | webview/src/components/ComposerMentionMenu.tsx:4
-- lucide-react | webview/src/components/ComposerMentionMenu.tsx:2
-- react | webview/src/components/ComposerMentionMenu.tsx:1
-
+导出 MentionSourceAction、ComposerMentionMenuProps、ComposerMentionMenu；props 含 mentionQuery、mentionHits。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerMentionMenu.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+mentionQuery 为 null 返回 null；mentionIndex 高亮行；mentionActiveRef 供父级滚动。

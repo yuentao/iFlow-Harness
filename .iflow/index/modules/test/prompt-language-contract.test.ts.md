@@ -1,32 +1,11 @@
-# 模块 test/prompt-language-contract.test.ts
-
-- 路径: test/prompt-language-contract.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/prompt-language-contract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+校验用户可见提示模板均含语言约束，机器/输入模板不得进入白名单。
 
 ## Coupled files
-
-- ../prompts/index.js (test/prompt-language-contract.test.ts:6)
-- vitest (test/prompt-language-contract.test.ts:1)
+prompts/index.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/prompt-language-contract.test.ts:6
-- vitest | test/prompt-language-contract.test.ts:1
+使用 LANGUAGE_CONSTRAINT 正则与 USER_VISIBLE_PROMPT_TEMPLATES；逐个模板断言匹配。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/prompt-language-contract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+MACHINE_ONLY_TEMPLATES 固定列表不得出现在白名单；正则覆盖多种等价措辞。

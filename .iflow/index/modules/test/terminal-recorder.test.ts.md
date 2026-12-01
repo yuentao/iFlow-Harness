@@ -1,40 +1,8 @@
-# 模块 test/terminal-recorder.test.ts
-
-- 路径: test/terminal-recorder.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/terminal-recorder.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证 TerminalRecorder 记录 shell 执行输出、截断与报告生成。
 ## Coupled files
-
-- ../shared/context-source.js (test/terminal-recorder.test.ts:17)
-- ../shared/session-state.js (test/terminal-recorder.test.ts:16)
-- ../src/panel/terminal.js (test/terminal-recorder.test.ts:13)
-- ./vscode-stub.js (test/terminal-recorder.test.ts:18)
-- vitest (test/terminal-recorder.test.ts:1)
-- vscode (test/terminal-recorder.test.ts:15)
-
+src/panel/terminal.js、shared/session-state.js、shared/context-source.js、test/vscode-stub.js
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-source.js | test/terminal-recorder.test.ts:17
-- ../shared/session-state.js | test/terminal-recorder.test.ts:16
-- ../src/panel/terminal.js | test/terminal-recorder.test.ts:13
-- ./vscode-stub.js | test/terminal-recorder.test.ts:18
-- vitest | test/terminal-recorder.test.ts:1
-- vscode | test/terminal-recorder.test.ts:15
-
+覆盖异步输出流、快照、输出上限、openInTerminal、单例与报告构建。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/terminal-recorder.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+输出超限保留头部并标记截断；记录数受 TERMINAL_RECORD_MAX 限制；报告含可重跑命令。

@@ -1,42 +1,11 @@
-# 模块 webview/src/components/memoryquickadd.tsx
-
-- 路径: webview/src/components/MemoryQuickAdd.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/MemoryQuickAdd.tsx` 静态提取生成；语义摘要待 LLM 补全。
+“记住这条”快捷添加对话框。预填助手消息文本。选择作用域并写入记忆事实。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/MemoryQuickAdd.tsx:3)
-- ../i18n (webview/src/components/MemoryQuickAdd.tsx:6)
-- ../store (webview/src/components/MemoryQuickAdd.tsx:4)
-- ../use-host-message (webview/src/components/MemoryQuickAdd.tsx:5)
-- ./ui (webview/src/components/MemoryQuickAdd.tsx:7)
-- lucide-react (webview/src/components/MemoryQuickAdd.tsx:2)
-- react (webview/src/components/MemoryQuickAdd.tsx:1)
+摘录未显示同批文件引用。
 
 ## Contract
-
-### 关键导出
-
-- MemoryQuickAdd | function | export function MemoryQuickAdd({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/MemoryQuickAdd.tsx:3
-- ../i18n | webview/src/components/MemoryQuickAdd.tsx:6
-- ../store | webview/src/components/MemoryQuickAdd.tsx:4
-- ../use-host-message | webview/src/components/MemoryQuickAdd.tsx:5
-- ./ui | webview/src/components/MemoryQuickAdd.tsx:7
-- lucide-react | webview/src/components/MemoryQuickAdd.tsx:2
-- react | webview/src/components/MemoryQuickAdd.tsx:1
+导出 `MemoryQuickAdd`。接收 `request` 与 `onClose`。通过 `appendMemoryFact` 写入。以 `requestId` 匹配 `memorySaved` 回执。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/MemoryQuickAdd.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+文本上限 2000 字符。保存超时 15 秒。失败保留对话框。其他卡片回执被忽略。

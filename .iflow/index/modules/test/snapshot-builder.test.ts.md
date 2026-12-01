@@ -1,36 +1,11 @@
-# 模块 test/snapshot-builder.test.ts
-
-- 路径: test/snapshot-builder.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/snapshot-builder.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 `buildSnapshotMessage` 的纯快照与尾块组装，固定推送线格式。
 
 ## Coupled files
-
-- ../shared/messages.js (test/snapshot-builder.test.ts:14)
-- ../shared/super-agent.js (test/snapshot-builder.test.ts:15)
-- ../src/panel/snapshot-builder.js (test/snapshot-builder.test.ts:7)
-- vitest (test/snapshot-builder.test.ts:6)
+导入 `vitest`、`src/panel/snapshot-builder`、`shared/messages`、`shared/super-agent`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/snapshot-builder.test.ts:14
-- ../shared/super-agent.js | test/snapshot-builder.test.ts:15
-- ../src/panel/snapshot-builder.js | test/snapshot-builder.test.ts:7
-- vitest | test/snapshot-builder.test.ts:6
+覆盖空会话全量快照、流式尾补丁、版本戳、语言与锚点字段。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/snapshot-builder.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+快照壳复制但 `blocks` 保持引用；版本与状态字段按输入保留。

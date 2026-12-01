@@ -1,35 +1,11 @@
-# 模块 src/panel/wire-log.ts
-
-- 路径: src/panel/wire-log.ts
-- 符号数: 4
-
 ## Responsibility
-
-- 由源文件 `src/panel/wire-log.ts` 静态提取生成；语义摘要待 LLM 补全。
+在固定容量环形缓冲区捕获 ACP wire 帧，并在导出时脱敏凭据。
 
 ## Coupled files
-
-- ../../shared/redact.js (src/panel/wire-log.ts:17)
-- ../acp/jsonrpc.js (src/panel/wire-log.ts:16)
+依赖 acp/jsonrpc 与 shared/redact（摘录导入）。
 
 ## Contract
-
-### 关键导出
-
-- WireFrame | interface | export interface WireFrame {
-- WireRingBuffer | class | export class WireRingBuffer {
-- redactWireValue | function | export function redactWireValue(value: unknown): unknown {
-- wireFrameLine | function | export function wireFrameLine(frame: WireFrame): string {
-
-### 显著依赖
-
-- ../../shared/redact.js | src/panel/wire-log.ts:17
-- ../acp/jsonrpc.js | src/panel/wire-log.ts:16
+导出 WireFrame、redactWireValue、wireFrameLine 与 WireRingBuffer；生成 NDJSON 行并导出脱敏文本。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/panel/wire-log.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+敏感键递归替换为 «redacted»；字符串匹配 SECRET_RE；缓冲区有上限；无 VSCode 依赖。

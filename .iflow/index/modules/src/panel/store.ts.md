@@ -1,38 +1,11 @@
-# 模块 src/panel/store.ts
-
-- 路径: src/panel/store.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `src/panel/store.ts` 静态提取生成；语义摘要待 LLM 补全。
+宿主会话存储：持有 SessionState，应用协议事件与 shared reducer，节流推送快照。
 
 ## Coupled files
-
-- ../../shared/error-advice.js (src/panel/store.ts:51)
-- ../../shared/messages.js (src/panel/store.ts:17)
-- ../../shared/session-state.js (src/panel/store.ts:50)
-- ../acp/protocol.js (src/panel/store.ts:6)
-- ./snapshot-builder.js (src/panel/store.ts:19)
+src/panel/snapshot-builder.ts（buildSnapshotMessage）；shared/messages.js、shared/session-state.js、shared/error-advice.js。
 
 ## Contract
-
-### 关键导出
-
-- SessionStore | class | export class SessionStore {
-
-### 显著依赖
-
-- ../../shared/error-advice.js | src/panel/store.ts:51
-- ../../shared/messages.js | src/panel/store.ts:17
-- ../../shared/session-state.js | src/panel/store.ts:50
-- ../acp/protocol.js | src/panel/store.ts:6
-- ./snapshot-builder.js | src/panel/store.ts:19
+导出 SessionStore；负责 prompt、审批、diff、super 结果与 toast 的状态变更入口。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/panel/store.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+状态只经 shared reducer 变更；快照按节流推送；toastId 单调递增。

@@ -1,8 +1,8 @@
 ## Responsibility
-QQ 访问控制纯逻辑：openid 脱敏、白名单条目归一化与序列化、ID 校验。
+QQ 访问控制名单纯逻辑：openid/群号校验、脱敏、存储格式归一。
 ## Coupled files
-`src/qq/settings-host.ts` 写回联合数组；`src/qq/service.ts` 引用审批超时常量。
+`src/qq/settings-host.ts` 写路径；`src/qq/service.ts` 引用审批超时常量。
 ## Contract
-导出 ID 长度常量、`isValidQqId`、`maskQqOpenId`、白名单归一/序列化函数与 `QQ_APPROVAL_TIMEOUT_MINUTES`。
+导出 `isValidQqId`、`maskQqOpenId`、`normalizeQqAllowEntries`、`serializeQqAllowEntries`、审批超时常量。
 ## Invariants
-脱敏串只在 UI 使用；宿主匹配用完整 openid；`isValidQqId` 拒绝含 `*` 或空白的值且不 trim。
+脱敏串只用于 UI，不可写回配置；`isValidQqId` 不 trim 且拒绝含 `*` 的值。

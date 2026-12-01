@@ -1,50 +1,11 @@
-# 模块 test/panel-qq-workspace-switch.test.ts
-
-- 路径: test/panel-qq-workspace-switch.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-qq-workspace-switch.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQ 通道工作区切换回归：根变化时重建通道，旧连接 close、新连接按新工作区重解析配置。
 
 ## Coupled files
-
-- ../src/panel/panel.js (test/panel-qq-workspace-switch.test.ts:23)
-- ../src/panel/qqbot-host.js (test/panel-qq-workspace-switch.test.ts:25)
-- ../src/qq/config.js (test/panel-qq-workspace-switch.test.ts:26)
-- ../src/qq/settings-host.js (test/panel-qq-workspace-switch.test.ts:24)
-- ./vscode-stub.js (test/panel-qq-workspace-switch.test.ts:31)
-- node:fs (test/panel-qq-workspace-switch.test.ts:18)
-- node:os (test/panel-qq-workspace-switch.test.ts:19)
-- node:path (test/panel-qq-workspace-switch.test.ts:20)
-- node:url (test/panel-qq-workspace-switch.test.ts:21)
-- vitest (test/panel-qq-workspace-switch.test.ts:17)
-- vscode (test/panel-qq-workspace-switch.test.ts:22)
+依赖 `src/panel/panel.js` 的 ChatPanel 与 PanelServices、`src/panel/qqbot-host.js` 的 QQBOT_APP_ID_SECRET_KEY、`src/qq/config.js` 的 QQ_SECRET_KEYS、`test/vscode-stub.js` 的文件夹事件钩子。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/panel.js | test/panel-qq-workspace-switch.test.ts:23
-- ../src/panel/qqbot-host.js | test/panel-qq-workspace-switch.test.ts:25
-- ../src/qq/config.js | test/panel-qq-workspace-switch.test.ts:26
-- ../src/qq/settings-host.js | test/panel-qq-workspace-switch.test.ts:24
-- ./vscode-stub.js | test/panel-qq-workspace-switch.test.ts:31
-- node:fs | test/panel-qq-workspace-switch.test.ts:18
-- node:os | test/panel-qq-workspace-switch.test.ts:19
-- node:path | test/panel-qq-workspace-switch.test.ts:20
-- node:url | test/panel-qq-workspace-switch.test.ts:21
-- vitest | test/panel-qq-workspace-switch.test.ts:17
-- vscode | test/panel-qq-workspace-switch.test.ts:22
+用 setWorkspaceFolders 与 fireWorkspaceFoldersChanged 驱动文件夹变化，经 qqbotDeps.adapterFactory 记录 adapter 建连与 close 次数。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-qq-workspace-switch.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+根未变时不重建连接；未启用时打开文件夹按新工作区读设置并自动启动；旧根与新根取自 test 目录。

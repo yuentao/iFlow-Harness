@@ -1,34 +1,11 @@
-# 模块 test/context-source.test.ts
-
-- 路径: test/context-source.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/context-source.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 context-source 组装：截断、围栏、卡片顺序、文件夹列表、诊断/Git 报告、HTML 提取与解码。
 
 ## Coupled files
-
-- ../shared/context-source.js (test/context-source.test.ts:18)
-- ../shared/messages.js (test/context-source.test.ts:19)
-- vitest (test/context-source.test.ts:1)
+shared/context-source.js、shared/messages.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-source.js | test/context-source.test.ts:18
-- ../shared/messages.js | test/context-source.test.ts:19
-- vitest | test/context-source.test.ts:1
+直接调用导出函数；断言 CONTEXT_CHAR_LIMITS、FOLDER_LISTING_MAX 等边界。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/context-source.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+组合前缀不以 / 开头；空卡片跳过；围栏长于正文反引号串。

@@ -1,36 +1,8 @@
-# 模块 test/super-profile.test.ts
-
-- 路径: test/super-profile.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-profile.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证超流体 Profile 端点与模型解析优先级链。覆盖任务级、超流体、主、内核指针与活动凭据兜底。
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-profile.test.ts:16)
-- ../shared/super-profile.js (test/super-profile.test.ts:10)
-- node:fs (test/super-profile.test.ts:2)
-- vitest (test/super-profile.test.ts:1)
-
+依赖 shared/super-agent.js、shared/super-profile.js 与 shared/super-profile.ts。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-profile.test.ts:16
-- ../shared/super-profile.js | test/super-profile.test.ts:10
-- node:fs | test/super-profile.test.ts:2
-- vitest | test/super-profile.test.ts:1
-
+resolveSuperEndpoint 按任务级 profileId、超流体指针、主、内核、活动凭据顺序解析。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-profile.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+任务级 profileId 优先于超流体指针。缺失或空值按链回退。序列化往返保留会话。

@@ -1,8 +1,8 @@
 ## Responsibility
-prompt 队列纯 reducer：入队、删除、移动、查看/弹出队首与清空。
+纯函数提示队列 reducer，操作 `QueuedPromptUi[]` 投影。
 ## Coupled files
-依赖 `QueuedPromptUi` 类型；摘录未列出其他文件级耦合。
+无已确认的仓库路径；完整载荷由宿主侧并行 map 保存。
 ## Contract
 导出 `QUEUE_MAX`、`enqueuePrompt`、`removeQueued`、`moveQueued`、`peekQueued`、`shiftQueued`、`clearQueue`。
 ## Invariants
-`QUEUE_MAX` 为 10；满队入队返回 `ok:false`；未知 id 的删除/移动为 no-op；`shiftQueued` 消费 FIFO 队首。
+所有 helper 返回新数组；未知 id 为 no-op；入队超过 `QUEUE_MAX` 失败。

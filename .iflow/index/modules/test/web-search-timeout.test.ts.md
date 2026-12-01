@@ -1,32 +1,11 @@
-# 模块 test/web-search-timeout.test.ts
-
-- 路径: test/web-search-timeout.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/web-search-timeout.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+锁定 fetchPageText 与 searchWeb 的超时路径：即使 socket 不抛 error，promise 也必须结束。
 
 ## Coupled files
-
-- ../src/acp/web-search.js (test/web-search-timeout.test.ts:2)
-- vitest (test/web-search-timeout.test.ts:1)
+src/acp/web-search.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/web-search.js | test/web-search-timeout.test.ts:2
-- vitest | test/web-search-timeout.test.ts:1
+vi.mock node:http 与 node:https 捕获 setTimeout 回调与 request 状态；统计 Promise resolve 次数。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/web-search-timeout.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+destroy() 不触发 error 时 promise 仍 resolve；resolve 只发生一次，不挂起。

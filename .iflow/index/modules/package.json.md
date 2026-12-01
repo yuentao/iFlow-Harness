@@ -1,8 +1,8 @@
 ## Responsibility
-VS Code extension manifest for iflow-harness.
+Declares iflow-harness extension metadata, activation, main entry and contributes.
 ## Coupled files
-`package-lock.json`, `package.nls.json`, `package.nls.zh-cn.json`
+package.nls.json, package.nls.zh-cn.json, package-lock.json
 ## Contract
-Activation onStartupFinished; main ./dist/extension.cjs; l10n ./l10n.
+Defines main ./dist/extension.cjs, l10n ./l10n and VS Code engine ^1.90.0.
 ## Invariants
-name iflow-harness; version 3.14.0; engines.vscode ^1.90.0.
+name iflow-harness and version 3.14.0 remain aligned with package-lock.json.

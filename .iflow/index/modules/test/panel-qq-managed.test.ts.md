@@ -1,52 +1,11 @@
-# 模块 test/panel-qq-managed.test.ts
-
-- 路径: test/panel-qq-managed.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-qq-managed.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQ 托管入口的面板编排单测：验证托管恒走 QQBot 官方扫码，推二维码、写官方凭据、建 adapter，三动作与停止收尾都收干净。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-qq-managed.test.ts:15)
-- ../src/panel/panel.js (test/panel-qq-managed.test.ts:13)
-- ../src/panel/qqbot-host.js (test/panel-qq-managed.test.ts:17)
-- ../src/qq/config.js (test/panel-qq-managed.test.ts:18)
-- ../src/qq/settings-host.js (test/panel-qq-managed.test.ts:14)
-- ./vscode-stub.js (test/panel-qq-managed.test.ts:19)
-- node:fs (test/panel-qq-managed.test.ts:8)
-- node:os (test/panel-qq-managed.test.ts:9)
-- node:path (test/panel-qq-managed.test.ts:10)
-- node:url (test/panel-qq-managed.test.ts:11)
-- vitest (test/panel-qq-managed.test.ts:7)
-- vscode (test/panel-qq-managed.test.ts:12)
+依赖 `src/panel/panel.js` 的 ChatPanel 与 PanelServices、`src/panel/qqbot-host.js` 的 QQBOT_APP_ID_SECRET_KEY、`shared/messages.js` 的 QR_DATA_URL_PREFIX、`test/vscode-stub.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-qq-managed.test.ts:15
-- ../src/panel/panel.js | test/panel-qq-managed.test.ts:13
-- ../src/panel/qqbot-host.js | test/panel-qq-managed.test.ts:17
-- ../src/qq/config.js | test/panel-qq-managed.test.ts:18
-- ../src/qq/settings-host.js | test/panel-qq-managed.test.ts:14
-- ./vscode-stub.js | test/panel-qq-managed.test.ts:19
-- node:fs | test/panel-qq-managed.test.ts:8
-- node:os | test/panel-qq-managed.test.ts:9
-- node:path | test/panel-qq-managed.test.ts:10
-- node:url | test/panel-qq-managed.test.ts:11
-- vitest | test/panel-qq-managed.test.ts:7
-- vscode | test/panel-qq-managed.test.ts:12
+构造 ChatPanel 并注入 storageDir 与 PanelServices；断言 qqManagedStatus 的 idle 相位与 qqStatus 消息序列。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-qq-managed.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+全程注入，不联网、不 spawn；storageDir 由 os.tmpdir 创建；handleQqManagedSetup 与 sendToast 被打桩。

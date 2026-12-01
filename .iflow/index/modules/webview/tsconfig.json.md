@@ -1,30 +1,10 @@
-# 模块 webview/tsconfig.json
-
-- 路径: webview/tsconfig.json
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `webview/tsconfig.json` 静态提取生成；语义摘要待 LLM 补全。
-
+配置 webview TypeScript 编译选项，覆盖 src、shared 与 prompts 类型声明。
 ## Coupled files
-
-- webview/tsconfig.json
-
+webview/src
+shared
+prompts/md.d.ts
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
-
+启用 ES2022、ESNext、Bundler、react-jsx、strict、noEmit 与 vite/client、node 类型。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/tsconfig.json` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+include 覆盖 src、shared 与 prompts/md.d.ts；skipLibCheck 为 true。

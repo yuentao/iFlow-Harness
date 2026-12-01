@@ -1,36 +1,8 @@
-# 模块 webview/src/components/composerusagechip.tsx
-
-- 路径: webview/src/components/ComposerUsageChip.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerUsageChip.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+渲染会话 token 用量 chip：上下文占用条、成本、来源与明细提示。
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ComposerUsageChip.tsx:1)
-- ../format (webview/src/components/ComposerUsageChip.tsx:2)
-- ../i18n (webview/src/components/ComposerUsageChip.tsx:3)
-- ../store (webview/src/components/ComposerUsageChip.tsx:4)
-
+被 webview/src/components/ComposerToolbar.tsx 引用（同批新增）。
 ## Contract
-
-### 关键导出
-
-- SessionUsageChip | function | export function SessionUsageChip() {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ComposerUsageChip.tsx:1
-- ../format | webview/src/components/ComposerUsageChip.tsx:2
-- ../i18n | webview/src/components/ComposerUsageChip.tsx:3
-- ../store | webview/src/components/ComposerUsageChip.tsx:4
-
+导出 SessionUsageChip；内部 useUsage 以 primitive selector 读取 useChat 的 usage 字段。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerUsageChip.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+usage 字段缺失时隐藏；contextWindow>0 才计算占用百分比；非权威估算会标注。

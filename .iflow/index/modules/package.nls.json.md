@@ -1,8 +1,8 @@
 ## Responsibility
-English NLS strings for the VS Code extension manifest and commands.
+Provides English localization strings for iflow-harness commands and settings.
 ## Coupled files
-`package.json`, `package.nls.zh-cn.json`
+package.json, package.nls.zh-cn.json
 ## Contract
-JSON object keyed by manifest placeholders such as `iflow.displayName` and `command.*`.
+Maps %iflow.* and %command.* keys to English display text.
 ## Invariants
-Keys must match placeholders used in package.json; Chinese counterpart is package.nls.zh-cn.json.
+Keys mirror package.nls.zh-cn.json and are referenced from package.json.

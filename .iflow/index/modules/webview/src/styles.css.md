@@ -1,32 +1,8 @@
-# 模块 webview/src/styles.css
-
-- 路径: webview/src/styles.css
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `webview/src/styles.css` 静态提取生成；语义摘要待 LLM 补全。
-
+定义 WebView 全局样式与固定暗色设计系统，包含 Tailwind 导入、主题变量和组件规则。
 ## Coupled files
-
-- Ask iFlow (webview/src/styles.css:1860)
-- tailwindcss (webview/src/styles.css:1)
-
+webview/vite.config.ts
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- Ask iFlow | webview/src/styles.css:1860
-- tailwindcss | webview/src/styles.css:1
-
+通过 @import 引入 tailwindcss，并用 @theme inline 暴露颜色、字体、圆角等 CSS 变量。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/styles.css` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+颜色使用 oklch；圆角层级为 inner、control、card、overlay、bubble。

@@ -1,48 +1,11 @@
-# 模块 test/panel-super-waiting.test.ts
-
-- 路径: test/panel-super-waiting.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-waiting.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖主会话等待子会话汇报期间的宿主侧状态与排队汇报行为。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-super-waiting.test.ts:27)
-- ../shared/super-agent.js (test/panel-super-waiting.test.ts:28)
-- ../src/panel/panel.js (test/panel-super-waiting.test.ts:24)
-- ./vscode-stub.js (test/panel-super-waiting.test.ts:26)
-- node:fs (test/panel-super-waiting.test.ts:19)
-- node:os (test/panel-super-waiting.test.ts:20)
-- node:path (test/panel-super-waiting.test.ts:21)
-- node:url (test/panel-super-waiting.test.ts:22)
-- vitest (test/panel-super-waiting.test.ts:18)
-- vscode (test/panel-super-waiting.test.ts:23)
+依赖 ChatPanel、PanelServices、SuperSessionUi、SuperReport、SessionState 等符号。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-super-waiting.test.ts:27
-- ../shared/super-agent.js | test/panel-super-waiting.test.ts:28
-- ../src/panel/panel.js | test/panel-super-waiting.test.ts:24
-- ./vscode-stub.js | test/panel-super-waiting.test.ts:26
-- node:fs | test/panel-super-waiting.test.ts:19
-- node:os | test/panel-super-waiting.test.ts:20
-- node:path | test/panel-super-waiting.test.ts:21
-- node:url | test/panel-super-waiting.test.ts:22
-- vitest | test/panel-super-waiting.test.ts:18
-- vscode | test/panel-super-waiting.test.ts:23
+使用临时 storageDir 与 vscode 桩构造 ChatPanel，并注入假 SuperAgentManager。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-waiting.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+等待期置 superWaiting 而不改 status；新会话被拒且排队汇报不丢。

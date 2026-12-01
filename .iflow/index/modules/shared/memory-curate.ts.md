@@ -1,11 +1,8 @@
 ## Responsibility
-Curates managed iFlow Added Memories: parses facts, plans drops/merges/archives, applies plans, schedules runs.
-
+纯函数记忆整理引擎：解析 `## iFlow Added Memories`，指纹、估算 token、规划并应用丢弃/合并/归档。
 ## Coupled files
-No coupled files confirmed by the provided outline; all behavior is local to this file.
-
+`shared/memory-format.ts`（复用 `normalizeFact`、fence 状态）。
 ## Contract
-Exports ManagedFact, CurationAction, CurationPlan, CurateOptions, ScheduleState and curation functions.
-
+导出 `ManagedFact`、`CurationPlan`、`parseManagedFacts`、`planCuration`、`applyCurationPlan`、`shouldRunCuration`、`computeNextPlanAt`。
 ## Invariants
-Managed facts live in the iFlow Added Memories section; parsing skips fenced code and keeps line-based records.
+只改托管区；围栏内不解析；归档受预算与使用次数约束；计划可重复应用。

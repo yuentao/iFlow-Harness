@@ -1,34 +1,8 @@
-# 模块 test/qq-task.test.ts
-
-- 路径: test/qq-task.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-task.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+覆盖 QQ 任务模型、状态迁移、请求校验、结果构建与文本分块/摘要格式化。
 ## Coupled files
-
-- ../shared/messages.js (test/qq-task.test.ts:23)
-- ../shared/qq-task.js (test/qq-task.test.ts:22)
-- vitest (test/qq-task.test.ts:1)
-
+大纲未列出导入路径。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qq-task.test.ts:23
-- ../shared/qq-task.js | test/qq-task.test.ts:22
-- vitest | test/qq-task.test.ts:1
-
+覆盖 createQqTask、transitionQqTask、validateQqTaskRequest、buildQqTaskResult、formatQqTaskSummary、chunkQqText。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-task.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+测试位于 test/；覆盖 QQ_TASK_TITLE_MAX_CHARS 与 DEFAULT_QQ_TASK_LIMITS。

@@ -1,11 +1,11 @@
 ## Responsibility
-网络搜索配置，定义搜索引擎、结果数与超时。
+定义 Web 搜索默认参数配置。
 
 ## Coupled files
-scripts/vendor-cli.mjs
+scripts/vendor-cli.mjs 负责同步该默认配置。
 
 ## Contract
-JSON 字段：engines、num、timeoutMs、bingHosts。
+含 engines、num、timeoutMs、bingHosts 字段。
 
 ## Invariants
-engines=iflow/bing/ddg；num=15；timeoutMs=15000；bingHosts=www.bing.com、cn.bing.com。
+engines 为 iflow、bing、ddg；num 为 15，timeoutMs 为 15000。

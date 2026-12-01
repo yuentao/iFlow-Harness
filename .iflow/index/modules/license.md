@@ -1,8 +1,30 @@
+# 模块 license
+
+- 路径: LICENSE
+- 符号数: 0
+
 ## Responsibility
-声明 MIT 许可证与版权归属。
+
+- 由源文件 `LICENSE` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-README.md 描述项目；package.json 声明包元数据。
+
+- LICENSE
+
 ## Contract
-允许使用、复制、修改、合并、发布、分发、再许可和销售软件副本。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
+
 ## Invariants
-保留版权声明与许可声明；软件按“原样”提供且不附担保。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `LICENSE` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

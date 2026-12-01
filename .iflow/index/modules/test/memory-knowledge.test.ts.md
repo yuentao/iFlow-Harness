@@ -1,32 +1,11 @@
-# 模块 test/memory-knowledge.test.ts
-
-- 路径: test/memory-knowledge.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-knowledge.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `knowledge` 的托管导入块、工作区摘要、知识提示词、增量差异与清单解析。
 
 ## Coupled files
-
-- ../src/memory/knowledge.js (test/memory-knowledge.test.ts:15)
-- vitest (test/memory-knowledge.test.ts:1)
+`src/memory/knowledge.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/knowledge.js | test/memory-knowledge.test.ts:15
-- vitest | test/memory-knowledge.test.ts:1
+`setManagedKnowledgeBlock` 仅替换 `MANAGED_START`/`MANAGED_END` 间内容；`readManagedKnowledgeImports` 去重导入。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-knowledge.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+重复设置不产生多个托管块；非导入行被忽略；生成 Markdown 去除代码围栏并限制长度。

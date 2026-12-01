@@ -1,8 +1,8 @@
 ## Responsibility
-Prompt contract describing frontmatter keys for command, agent, and skill assets.
+Documents frontmatter contracts for command, agent and skill assets.
 ## Coupled files
-`prompts/asset-gen-nouns.md`
+No coupled file is confirmed by the provided excerpts.
 ## Contract
-command needs `description`; agent needs `name`, `description`, `allowed-tools`; skill needs `name`, `description`.
+Specifies required frontmatter keys for command, agent and skill files.
 ## Invariants
-Frontmatter keys are per asset kind; body is the prompt or instructions.
+Command uses description; agent and skill require name and description; agent also allowed-tools.

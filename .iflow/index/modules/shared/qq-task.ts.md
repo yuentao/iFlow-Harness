@@ -1,8 +1,8 @@
 ## Responsibility
-QQ 远程任务领域模型：创建任务、状态迁移、请求校验、结果摘要与文本分块。
+QQ 远程任务领域模型：创建、状态迁移、校验、结果格式化与分片。
 ## Coupled files
-`shared/qq-command.ts` 解析 `/qq` 命令并复用任务摘要中的状态/日志提示。
+`shared/qq-command.ts` 共用 `/qq` 命令命名。
 ## Contract
-导出 `createQqTask`、`transitionQqTask`、`validateQqTaskRequest`、`formatQqTaskSummary`、`chunkQqText` 等函数与限制常量。
+导出 `createQqTask`、`transitionQqTask`、`validateQqTaskRequest`、`buildQqTaskResult`、`chunkQqText`。
 ## Invariants
-终态由 `TERMINAL_STATUSES` 判定；请求按 `DEFAULT_QQ_TASK_LIMITS` 校验；分块受字符/字节上限约束。
+终态由 `TERMINAL_STATUSES` 定义；标题上限 `QQ_TASK_TITLE_MAX_CHARS`；分片上限 3000 字符/12000 字节。

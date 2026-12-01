@@ -1,8 +1,8 @@
 ## Responsibility
-Maps asset generator kinds to their display nouns.
+Names the three generated asset kinds: command, agent and skill.
 ## Coupled files
-`prompts/asset-gen-contracts.md`
+No coupled file is confirmed by the provided excerpts.
 ## Contract
-Lists `command`, `agent`, and `skill` with noun labels.
+Maps command to custom slash command, agent to subagent definition, skill to skill.
 ## Invariants
-One line per asset kind; labels are custom slash command, subagent definition, skill.
+Keeps the three asset-kind labels unchanged.

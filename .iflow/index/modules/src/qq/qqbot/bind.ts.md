@@ -1,35 +1,8 @@
-# 模块 src/qq/qqbot/bind.ts
-
-- 路径: src/qq/qqbot/bind.ts
-- 符号数: 6
-
 ## Responsibility
-
-- 由源文件 `src/qq/qqbot/bind.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+官方 QQBot 扫码绑定会话；本地渲染二维码并归一凭据。
 ## Coupled files
-
-- ../../../shared/messages.js (src/qq/qqbot/bind.ts:19)
-
+src/qq/qqbot/protocol-client.ts（结构兼容 QqBotQrProtocol）。
 ## Contract
-
-### 关键导出
-
-- QqBotBindDeps | interface | export interface QqBotBindDeps {
-- QqBotBindSession | class | export class QqBotBindSession {
-- QqBotCredentials | type | export type QqBotCredentials = {
-- QqBotQrProtocolLike | interface | export interface QqBotQrProtocolLike {
-- QrProgressPhase | type | export type QrProgressPhase = "waiting_scan" | "scanned" | "confirmed";
-- QrSessionCallbacks | interface | export interface QrSessionCallbacks {
-
-### 显著依赖
-
-- ../../../shared/messages.js | src/qq/qqbot/bind.ts:19
-
+导出 QqBotBindSession、QqBotCredentials、QrProgressPhase、QrSessionCallbacks、QqBotQrProtocolLike、QqBotBindDeps。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/qq/qqbot/bind.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+appSecret 仅经 onSuccess 传出，不写字段、不进日志；失败文案脱敏；缺 appId/appSecret 即失败；不 import vscode 或 SDK。

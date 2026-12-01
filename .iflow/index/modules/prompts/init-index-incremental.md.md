@@ -1,8 +1,8 @@
 ## Responsibility
-Defines incremental .iflow index maintenance task for changed files only.
+Prompt for maintaining the project index incrementally from change sets.
 ## Coupled files
-Loaded by prompts/index.ts; complements prompts/init-index.md.
+prompts/index.ts
 ## Contract
-Instructs model to emit upsertCards, removePaths, optional root/incomplete; forbids symbols/deps keys.
+Defines incremental rules, FRAS card headings, and output JSON fields.
 ## Invariants
-Only files in change set may be re-summarised; every card uses four FRAS headings.
+Only changed files are re-summarised. symbols and deps are host-generated.

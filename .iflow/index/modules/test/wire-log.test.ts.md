@@ -1,32 +1,11 @@
-# 模块 test/wire-log.test.ts
-
-- 路径: test/wire-log.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/wire-log.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+wire-log 单测：凭据脱敏、frame 行序列化、环形缓冲容量与单行字节上限。
 
 ## Coupled files
-
-- ../src/panel/wire-log.js (test/wire-log.test.ts:2)
-- vitest (test/wire-log.test.ts:1)
+src/panel/wire-log.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/wire-log.js | test/wire-log.test.ts:2
-- vitest | test/wire-log.test.ts:1
+断言 redactWireValue 处理嵌套键与值形状密钥；wireFrameLine 输出 {ts,dir,msg}；WireRingBuffer 按最旧优先 dump NDJSON。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/wire-log.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+脱敏不改原对象；不可解析 payload 退化为字符串处理；dump 受容量与行长限制。

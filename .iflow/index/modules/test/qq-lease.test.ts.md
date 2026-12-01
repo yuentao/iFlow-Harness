@@ -1,32 +1,8 @@
-# 模块 test/qq-lease.test.ts
-
-- 路径: test/qq-lease.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-lease.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests QQ single-active lease helpers and controller behavior.
 ## Coupled files
-
-- ../shared/qq-lease.js (test/qq-lease.test.ts:13)
-- vitest (test/qq-lease.test.ts:1)
-
+Imports shared/qq-lease module; uses Vitest mocks.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-lease.js | test/qq-lease.test.ts:13
-- vitest | test/qq-lease.test.ts:1
-
+Covers isSameBot, isLeaseExpired, canRenew, chooseOwner, shouldTakeLease and createQqLeaseController.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-lease.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Empty appId is not same bot; lease expires after TTL; renewals use injected clock and pid probe.

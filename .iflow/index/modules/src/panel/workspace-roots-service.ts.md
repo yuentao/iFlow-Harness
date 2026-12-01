@@ -1,35 +1,11 @@
-# 模块 src/panel/workspace-roots-service.ts
-
-- 路径: src/panel/workspace-roots-service.ts
-- 符号数: 4
-
 ## Responsibility
-
-- 由源文件 `src/panel/workspace-roots-service.ts` 静态提取生成；语义摘要待 LLM 补全。
+管理多根工作区的会话根集合、持久化的下一会话选择，以及 UI 与 add_dirs 投影。
 
 ## Coupled files
-
-- ../../shared/messages.js (src/panel/workspace-roots-service.ts:32)
-- ./workspace-roots.js (src/panel/workspace-roots-service.ts:38)
+依赖 src/panel/workspace-roots.ts 与 shared/messages（摘录导入）。
 
 ## Contract
-
-### 关键导出
-
-- WorkspaceRootsService | class | export class WorkspaceRootsService {
-- WorkspaceRootsServiceDeps | interface | export interface WorkspaceRootsServiceDeps {
-- WorkspaceRootsState | interface | export interface WorkspaceRootsState {
-- WorkspaceRootsWorkspace | interface | export interface WorkspaceRootsWorkspace {
-
-### 显著依赖
-
-- ../../shared/messages.js | src/panel/workspace-roots-service.ts:32
-- ./workspace-roots.js | src/panel/workspace-roots-service.ts:38
+导出 WorkspaceRootsService 与接口；读取 workspaceState、计算 selected/applied/pending、构建 add_dirs。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/panel/workspace-roots-service.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+roots[0] 始终为 VSCode 首文件夹；add_dirs 的 cwd 优先 services.workspaceRoot，再 roots[0]；applied 的 undefined/null/array 三态保持。

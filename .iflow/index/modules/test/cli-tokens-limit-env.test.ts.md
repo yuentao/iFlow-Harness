@@ -1,40 +1,12 @@
-# 模块 test/cli-tokens-limit-env.test.ts
-
-- 路径: test/cli-tokens-limit-env.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/cli-tokens-limit-env.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Verifies the five-tier tokens-limit authority chain and the IFLOW_TOKENS_LIMIT env produced for the CLI.
 
 ## Coupled files
-
-- ../shared/context-window.js (test/cli-tokens-limit-env.test.ts:13)
-- ../src/acp/cli-tokens-limit.js (test/cli-tokens-limit-env.test.ts:12)
-- node:fs (test/cli-tokens-limit-env.test.ts:2)
-- node:os (test/cli-tokens-limit-env.test.ts:3)
-- node:path (test/cli-tokens-limit-env.test.ts:4)
-- vitest (test/cli-tokens-limit-env.test.ts:1)
+- src/acp/cli-tokens-limit.ts (resolvers and env builders)
+- shared/context-window.ts (parseContextWindowOverrides)
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-window.js | test/cli-tokens-limit-env.test.ts:13
-- ../src/acp/cli-tokens-limit.js | test/cli-tokens-limit-env.test.ts:12
-- node:fs | test/cli-tokens-limit-env.test.ts:2
-- node:os | test/cli-tokens-limit-env.test.ts:3
-- node:path | test/cli-tokens-limit-env.test.ts:4
-- vitest | test/cli-tokens-limit-env.test.ts:1
+Covers resolveCliTokensLimit, resolveSuperCliTokensLimit, tokensLimitEnvFromSettings, cliTokensLimitEnv, lookup-key resolution.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/cli-tokens-limit-env.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+IFLOW_HOME points at a temp dir in beforeAll and is restored after. Every case passes an explicit settingsPath.

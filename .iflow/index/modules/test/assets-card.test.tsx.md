@@ -1,36 +1,8 @@
-# 模块 test/assets-card.test.tsx
-
-- 路径: test/assets-card.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/assets-card.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests the `AssetSection` webview component for asset listing, editing, creation, refresh, and AI generation.
 ## Coupled files
-
-- ../webview/src/components/AssetCard (test/assets-card.test.tsx:5)
-- react (test/assets-card.test.tsx:2)
-- react-dom/client (test/assets-card.test.tsx:3)
-- vitest (test/assets-card.test.tsx:4)
-
+`webview/src/components/AssetCard`; `webview/src/store`; `webview/src/i18n`; `test/assets-card.test.tsx`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/AssetCard | test/assets-card.test.tsx:5
-- react | test/assets-card.test.tsx:2
-- react-dom/client | test/assets-card.test.tsx:3
-- vitest | test/assets-card.test.tsx:4
-
+Uses React DOM, jsdom, vitest mocks; asserts asset state, content, save, delete, and generated messages.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/assets-card.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Create form has body and requirement textareas. Copy raw TOML handles rejection. New and refresh buttons render.

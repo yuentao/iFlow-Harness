@@ -9,12 +9,11 @@
 - (none)
 
 ## 哈希不一致 (stale)
-- prompts/init-index-incremental.md
-- prompts/init-index.md
+- docs/init-ai-first-index-design.md
 - shared/init-index.ts
 - src/memory/init-index.ts
 - test/init-index-service.test.ts
-- test/profile-switch-choice.test.ts
+- test/init-index.test.ts
 
 ## 未纳入基线 (unbaselined)
-- test/init-index-prompt-contract.test.ts
+- (none)

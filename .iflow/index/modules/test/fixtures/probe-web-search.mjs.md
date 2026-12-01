@@ -1,32 +1,11 @@
-# 模块 test/fixtures/probe-web-search.mjs
-
-- 路径: test/fixtures/probe-web-search.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-web-search.mjs` 静态提取生成；语义摘要待 LLM 补全。
+Probe: IFLOW_WS_ENGINES=bing yields 'Searched web' returnDisplay without auth rejection; IFLOW_WEB_SEARCH=0 reverts.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-web-search.mjs:14)
-- node:readline (test/fixtures/probe-web-search.mjs:15)
+Imports node:child_process and node:readline; references test/fixtures/probe-usage-report.mjs for credential assumptions.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-web-search.mjs:14
-- node:readline | test/fixtures/probe-web-search.mjs:15
+Spawns CLI via IFLOW_CLI_ENTRY, collects session/update text, asserts search marker and absence of '90402'.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-web-search.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Hard timeout 240s. Requires ~/.iflow/settings.json credentials; engine list set by IFLOW_WS_ENGINES.

@@ -1,44 +1,11 @@
-# 模块 test/memory-curate-entry.test.tsx
-
-- 路径: test/memory-curate-entry.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-curate-entry.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证「整理记忆」入口：记忆页按钮与 Composer `/memory-curate` 复用 `curateMemoryNow`，并锁旧回包不结束新 loading。
 
 ## Coupled files
-
-- ../shared/messages (test/memory-curate-entry.test.tsx:9)
-- ../webview/src/components/Composer (test/memory-curate-entry.test.tsx:7)
-- ../webview/src/components/MemoryCard (test/memory-curate-entry.test.tsx:8)
-- node:fs (test/memory-curate-entry.test.tsx:2)
-- node:path (test/memory-curate-entry.test.tsx:3)
-- react (test/memory-curate-entry.test.tsx:4)
-- react-dom/client (test/memory-curate-entry.test.tsx:5)
-- vitest (test/memory-curate-entry.test.tsx:6)
+`webview/src/components/Composer`、`webview/src/components/MemoryCard`、`shared/messages`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/memory-curate-entry.test.tsx:9
-- ../webview/src/components/Composer | test/memory-curate-entry.test.tsx:7
-- ../webview/src/components/MemoryCard | test/memory-curate-entry.test.tsx:8
-- node:fs | test/memory-curate-entry.test.tsx:2
-- node:path | test/memory-curate-entry.test.tsx:3
-- react | test/memory-curate-entry.test.tsx:4
-- react-dom/client | test/memory-curate-entry.test.tsx:5
-- vitest | test/memory-curate-entry.test.tsx:6
+测试 Composer 命令识别、MemorySection 按钮状态、requestId 回包与失败提示。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-curate-entry.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+`curateMemoryNow` 与 `memoryCurated` 必须成对；旧 requestId 不得清除新一轮 loading。

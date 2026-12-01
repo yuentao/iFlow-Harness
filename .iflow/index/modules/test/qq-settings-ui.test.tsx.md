@@ -1,40 +1,11 @@
-# 模块 test/qq-settings-ui.test.tsx
-
-- 路径: test/qq-settings-ui.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-settings-ui.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 渲染测试 QQ 设置面板：启用开关、数字输入、策略菜单、访问名单表与确认弹窗。
 
 ## Coupled files
-
-- ../shared/messages (test/qq-settings-ui.test.tsx:5)
-- ../src/qq/settings-host.js (test/qq-settings-ui.test.tsx:10)
-- ../webview/src/components/QqSettings (test/qq-settings-ui.test.tsx:11)
-- react (test/qq-settings-ui.test.tsx:2)
-- react-dom/client (test/qq-settings-ui.test.tsx:3)
-- vitest (test/qq-settings-ui.test.tsx:4)
+大纲未提供该文件的 import 行，耦合路径无法确认。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-settings-ui.test.tsx:5
-- ../src/qq/settings-host.js | test/qq-settings-ui.test.tsx:10
-- ../webview/src/components/QqSettings | test/qq-settings-ui.test.tsx:11
-- react | test/qq-settings-ui.test.tsx:2
-- react-dom/client | test/qq-settings-ui.test.tsx:3
-- vitest | test/qq-settings-ui.test.tsx:4
+按 ARIA 标签定位控件：启用 QQ 远程任务、同时运行的任务数、每分钟任务上限、远程任务策略、允许的用户表。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-ui.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+openid 以 D754********8D11 形式掩码。编辑与删除访问条目需经确认弹窗。备注留空表示不接受该来源的任务。

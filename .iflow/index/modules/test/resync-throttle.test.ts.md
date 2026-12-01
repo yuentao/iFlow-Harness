@@ -1,32 +1,10 @@
-# 模块 test/resync-throttle.test.ts
-
-- 路径: test/resync-throttle.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/resync-throttle.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 webview resync 节流补发：首次立即 ready，窗口内二次失配在边界补发。
 
 ## Coupled files
 
-- ../shared/messages (test/resync-throttle.test.ts:8)
-- vitest (test/resync-throttle.test.ts:7)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/resync-throttle.test.ts:8
-- vitest | test/resync-throttle.test.ts:7
+使用 fake timers、resetModules 与 postMessage spy；断言 ready 次数。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/resync-throttle.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+整窗突发只补一次；窗口内不立即发；窗口边界补发。

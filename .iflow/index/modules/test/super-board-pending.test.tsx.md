@@ -1,38 +1,11 @@
-# 模块 test/super-board-pending.test.tsx
-
-- 路径: test/super-board-pending.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-pending.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 可访问性契约：看板提问区与主会话提问卡渲染一致，关键事实不依赖颜色或 hover。
 
 ## Coupled files
-
-- ../shared/super-agent (test/super-board-pending.test.tsx:20)
-- ../webview/src/components/SuperAgentBoard (test/super-board-pending.test.tsx:21)
-- react (test/super-board-pending.test.tsx:17)
-- react-dom/client (test/super-board-pending.test.tsx:18)
-- vitest (test/super-board-pending.test.tsx:19)
+webview/src/components/SuperAgentBoard.tsx；shared/super-agent.ts
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent | test/super-board-pending.test.tsx:20
-- ../webview/src/components/SuperAgentBoard | test/super-board-pending.test.tsx:21
-- react | test/super-board-pending.test.tsx:17
-- react-dom/client | test/super-board-pending.test.tsx:18
-- vitest | test/super-board-pending.test.tsx:19
+断言单选 radiogroup、多选 checkbox 语义、选项 description 副文案、自由文本入口、宿主真实截止时间倒计时。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-pending.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+「子会话免确认」常驻可见；状态用颜色+文案+形状三重编码；合并按钮禁用原因可被 aria-label/title 读出。

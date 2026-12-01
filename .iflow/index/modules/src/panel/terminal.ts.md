@@ -1,41 +1,11 @@
-# 模块 src/panel/terminal.ts
-
-- 路径: src/panel/terminal.ts
-- 符号数: 12
-
 ## Responsibility
-
-- 由源文件 `src/panel/terminal.ts` 静态提取生成；语义摘要待 LLM 补全。
+记录集成终端 shell 执行，并在受管终端中打开或重跑命令。
 
 ## Coupled files
-
-- vscode (src/panel/terminal.ts:22)
+摘录未确认其他文件路径；运行时依赖 vscode。
 
 ## Contract
-
-### 关键导出
-
-- ShellExecutionEventSource | interface | export interface ShellExecutionEventSource {
-- ShellExecutionLike | interface | export interface ShellExecutionLike {
-- TERMINAL_OUTPUT_MAX_CHARS | const | export const TERMINAL_OUTPUT_MAX_CHARS = 65_536;
-- TERMINAL_RECORD_MAX | const | export const TERMINAL_RECORD_MAX = 20;
-- TerminalCommandRecord | interface | export interface TerminalCommandRecord {
-- TerminalRecorder | class | export class TerminalRecorder {
-- disposeTerminalRecorderForTests | function | export function disposeTerminalRecorderForTests(): void {
-- disposeTerminalRecording | function | export function disposeTerminalRecording(): void {
-- getTerminalRecorder | function | export function getTerminalRecorder(): TerminalRecorder {
-- openInTerminal | function | export function openInTerminal(command: string, cwd: string | undefined, execute: boolean): void {
-- resetManagedTerminalForTests | function | export function resetManagedTerminalForTests(): void {
-- resetTerminalRecorderForTests | function | export function resetTerminalRecorderForTests(): void {
-
-### 显著依赖
-
-- vscode | src/panel/terminal.ts:22
+导出 TerminalRecorder、单例访问器、测试重置、释放函数与 openInTerminal。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/panel/terminal.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+最多保留 20 条记录；输出截断至 65536 字符；运行中命令增量读取；旧编辑器降级为不可用。

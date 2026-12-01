@@ -1,33 +1,11 @@
-# 模块 webview/src/store/handlers/context.ts
-
-- 路径: webview/src/store/handlers/context.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/handlers/context.ts` 静态提取生成；语义摘要待 LLM 补全。
+Defines the narrow store context and host-message handler type used by handler modules.
 
 ## Coupled files
-
-- ../../../../shared/messages (webview/src/store/handlers/context.ts:1)
-- ../types (webview/src/store/handlers/context.ts:2)
+webview/src/store/handlers/index.ts; shared/messages; ../types.
 
 ## Contract
-
-### 关键导出
-
-- HandlerCtx | interface | export interface HandlerCtx {
-- HostMessageHandler | type | export type HostMessageHandler = (ctx: HandlerCtx, msg: HostToWebview) => boolean;
-
-### 显著依赖
-
-- ../../../../shared/messages | webview/src/store/handlers/context.ts:1
-- ../types | webview/src/store/handlers/context.ts:2
+Exports HandlerCtx and HostMessageHandler. Handler returns true when it claims a message.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/handlers/context.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Claimed but rejected messages still return true. Unclaimed messages return false. applyHostMessage remains a dispatcher.

@@ -1,34 +1,11 @@
-# 模块 test/queue.test.ts
-
-- 路径: test/queue.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/queue.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+queue reducers 纯逻辑测试：入队上限、移除、移动、出队与清空。
 
 ## Coupled files
-
-- ../shared/messages.js (test/queue.test.ts:11)
-- ../shared/queue.js (test/queue.test.ts:10)
-- vitest (test/queue.test.ts:1)
+shared/queue.js、shared/messages.js
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/queue.test.ts:11
-- ../shared/queue.js | test/queue.test.ts:10
-- vitest | test/queue.test.ts:1
+断言 enqueue 遵守 QUEUE_MAX、未知 id 为内容等价 no-op、move 在两端 clamp、各 reducer 不修改输入。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/queue.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+输入数组保持原样；本文件仅覆盖纯 reducer，宿主接线另测。

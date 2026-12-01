@@ -1,36 +1,11 @@
-# 模块 test/super-agent-guard.test.ts
-
-- 路径: test/super-agent-guard.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-guard.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证子会话 shell 与文件写入护栏：命令分类、受保护路径、只读与合并上下文。
 
 ## Coupled files
-
-- ../shared/super-agent-guard.js (test/super-agent-guard.test.ts:10)
-- child_process (test/super-agent-guard.test.ts:245)
-- fs (test/super-agent-guard.test.ts:265)
-- vitest (test/super-agent-guard.test.ts:1)
+导入 `vitest` 与子会话护栏分类函数；覆盖 `classifyChildShellCommand`、`classifyChildToolCall`、`classifyChildFileWrite`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent-guard.js | test/super-agent-guard.test.ts:10
-- child_process | test/super-agent-guard.test.ts:245
-- fs | test/super-agent-guard.test.ts:265
-- vitest | test/super-agent-guard.test.ts:1
+覆盖允许/拒绝案例、内联脚本、工作树、仓库根、受保护文件与 git 只读操作。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-guard.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+受保护路径与危险命令被拒绝；只读搜索与合并场景按上下文放行。

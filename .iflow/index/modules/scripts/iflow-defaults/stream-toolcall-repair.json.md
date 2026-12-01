@@ -1,11 +1,11 @@
 ## Responsibility
-流式工具调用修复配置，控制解析错误处理与截断 JSON 修复。
+定义流式工具调用解析修复的默认开关配置。
 
 ## Coupled files
-scripts/vendor-cli.mjs
+scripts/vendor-cli.mjs 负责同步该默认配置。
 
 ## Contract
-JSON 字段：version、enabled、modelPatterns、onParseError、repairTruncatedJson、dropEmptyArgs、logDropped。
+含 enabled、modelPatterns、onParseError、repairTruncatedJson 等字段。
 
 ## Invariants
-version=1.0.0；enabled=true；modelPatterns=[]；onParseError=drop；repairTruncatedJson=true；dropEmptyArgs=false；logDropped=true。
+version 为 1.0.0；onParseError 为 drop，repairTruncatedJson 为 true。

@@ -1,8 +1,10 @@
 ## Responsibility
-识别自定义命令模板中的 `!{cmd}` 预执行片段，并解析命令文件候选路径。
+识别自定义命令模板中的 !{cmd} 预执行片段，并按作用域定位命令文件。
+
 ## Coupled files
-无直接文件依赖；宿主注入 `readFile`。
+
 ## Contract
-导出 `commandRoots`、`hasCommandPreexec`、`parseSlashCommandName`、`commandFileCandidates`、`findCommandPreexec` 及对应类型。
+导出 commandRoots、hasCommandPreexec、parseSlashCommandName、commandFileCandidates、findCommandPreexec。
+
 ## Invariants
-零 `node:`/`vscode` 导入；命令根 winner-first；无法解析的命令保持不阻断。
+命令根为项目优先、全局在后；命令名须匹配安全字符集；无法解析到文件的命令不阻断。

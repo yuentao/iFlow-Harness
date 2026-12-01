@@ -1,36 +1,11 @@
-# 模块 test/fixtures/repro-approval-timeout.mjs
-
-- 路径: test/fixtures/repro-approval-timeout.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/repro-approval-timeout.mjs` 静态提取生成；语义摘要待 LLM 补全。
+Repro: a delayed cancelled permission response (approval timeout) still settles session/prompt; watchdog reports non-settlement.
 
 ## Coupled files
-
-- ../../dist/src/acp/cli-locator.js (test/fixtures/repro-approval-timeout.mjs:8)
-- ../../dist/src/acp/client.js (test/fixtures/repro-approval-timeout.mjs:7)
-- node:path (test/fixtures/repro-approval-timeout.mjs:5)
-- node:url (test/fixtures/repro-approval-timeout.mjs:6)
+Imports dist/src/acp/client.js, dist/src/acp/cli-locator.js, node:path, node:url.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../../dist/src/acp/cli-locator.js | test/fixtures/repro-approval-timeout.mjs:8
-- ../../dist/src/acp/client.js | test/fixtures/repro-approval-timeout.mjs:7
-- node:path | test/fixtures/repro-approval-timeout.mjs:5
-- node:url | test/fixtures/repro-approval-timeout.mjs:6
+AcpClient with promptTimeoutMs 0; onRequestPermission delays RESPONSE_DELAY_MS then returns cancelled; WATCHDOG_MS guards settlement.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/repro-approval-timeout.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Exits 2 when resolveVendoredEntry throws (missing CLI). REPRO_DELAY_MS defaults 8000, REPRO_WATCHDOG_MS defaults 120000.

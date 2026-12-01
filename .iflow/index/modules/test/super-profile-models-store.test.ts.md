@@ -1,34 +1,8 @@
-# 模块 test/super-profile-models-store.test.ts
-
-- 路径: test/super-profile-models-store.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-profile-models-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证超流体模型下拉专用通道的 store 侧闭环。覆盖请求 id 配对、迟到回包丢弃与 Profile 指针变化。
 ## Coupled files
-
-- ../shared/messages (test/super-profile-models-store.test.ts:17)
-- ../webview/src/store (test/super-profile-models-store.test.ts:37)
-- vitest (test/super-profile-models-store.test.ts:16)
-
+耦合 useChat store 与 shared/messages 的消息类型。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/super-profile-models-store.test.ts:17
-- ../webview/src/store | test/super-profile-models-store.test.ts:37
-- vitest | test/super-profile-models-store.test.ts:16
-
+请求带自增 requestId。回包仅在 id 与最近一次请求配对时入库。空串解析为活动 Profile。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-profile-models-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+旧回包一律丢弃。Profile 指针变化立即作废旧列表。回包不落到未处理消息 warn。

@@ -1,36 +1,11 @@
-# 模块 test/host-hardening-rpc.test.ts
-
-- 路径: test/host-hardening-rpc.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/host-hardening-rpc.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 M5/M6 加固的 RPC 回复链、会话恢复与孤儿清理。
 
 ## Coupled files
-
-- ../src/acp/jsonrpc.js (test/host-hardening-rpc.test.ts:2)
-- ../src/panel/session-restore.js (test/host-hardening-rpc.test.ts:3)
-- ../src/panel/store.js (test/host-hardening-rpc.test.ts:5)
-- vitest (test/host-hardening-rpc.test.ts:1)
+src/acp/jsonrpc.js、src/panel/session-restore.js、src/panel/store.js、src/panel/super-store.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/jsonrpc.js | test/host-hardening-rpc.test.ts:2
-- ../src/panel/session-restore.js | test/host-hardening-rpc.test.ts:3
-- ../src/panel/store.js | test/host-hardening-rpc.test.ts:5
-- vitest | test/host-hardening-rpc.test.ts:1
+使用 JsonRpcPeer、SessionRestoreService、SessionStore；mock fs 与 super-store 接缝。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/host-hardening-rpc.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+孤儿清理的 rm 调用确定性失败；只走 transcript 孤儿循环；日志与持久化依赖被 mock。

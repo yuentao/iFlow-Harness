@@ -1,30 +1,11 @@
-# 模块 webview/index.html
-
-- 路径: webview/index.html
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `webview/index.html` 静态提取生成；语义摘要待 LLM 补全。
+Webview HTML 入口，挂载 root 并加载模块脚本。
 
 ## Coupled files
-
-- webview/index.html
+未在摘录中确认其他耦合文件；脚本入口见 HTML 的 module script。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+包含 id=root 挂载点与 aurora 背景层；lang 为 zh。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/index.html` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+标题为 iFlow Harness（心流·驭光）；图标使用 data:。

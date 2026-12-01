@@ -1,8 +1,8 @@
 ## Responsibility
-Single reader for model-facing prompt templates; loads and fills {{placeholders}} by name.
+Single home for model-facing prompt templates; loads and renders named templates.
 ## Coupled files
-Imports prompts/followup.md, prompts/init-index.md, prompts/knowledge.md; types from prompts/md.d.ts.
+prompts/followup.md, prompts/init-index.md, prompts/md.d.ts, vitest.config.ts, esbuild.mjs
 ## Contract
-Exports loadPrompt, renderPrompt, loadPromptKeys, promptKey, USER_VISIBLE_* and efficiency prompt constants.
+Exports loadPrompt, renderPrompt, loadPromptKeys, promptKey, USER_VISIBLE_PROMPT_TEMPLATES, USER_VISIBLE_LANGUAGE_RULE.
 ## Invariants
-Template names map to imported markdown strings; renderPrompt replaces {{name}} tokens from vars.
+Templates are imported as text and inlined at build time. Placeholders use {{name}} syntax.

@@ -1,34 +1,9 @@
-# 模块 webview/src/use-host-message.ts
-
-- 路径: webview/src/use-host-message.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/use-host-message.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+提供 React hook，按 Host→Webview 消息类型订阅 host-message-bus 并保持处理器最新。
 ## Coupled files
-
-- ../../shared/messages (webview/src/use-host-message.ts:2)
-- ./host-message-bus (webview/src/use-host-message.ts:3)
-- react (webview/src/use-host-message.ts:1)
-
+webview/src/host-message-bus.ts
+shared/messages
 ## Contract
-
-### 关键导出
-
-- useHostMessage | function | export function useHostMessage<T extends HostToWebview["type"]>(
-
-### 显著依赖
-
-- ../../shared/messages | webview/src/use-host-message.ts:2
-- ./host-message-bus | webview/src/use-host-message.ts:3
-- react | webview/src/use-host-message.ts:1
-
+导出 useHostMessage<T>(type, handler)；挂载时 subscribeHostMessage，卸载时执行 disposer。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/use-host-message.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+handler 存入 ref 并在每次渲染刷新；同一 type 的多个订阅者按注册顺序调用。

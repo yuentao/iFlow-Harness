@@ -1,34 +1,11 @@
-# 模块 test/super-board-aggregate.test.ts
-
-- 路径: test/super-board-aggregate.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-aggregate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+纯逻辑单测：shared/super-board 的按 runId 分组、按 wave 分层与诊断汇总，node 环境零 React、零 DOM。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-board-aggregate.test.ts:9)
-- ../shared/super-board.js (test/super-board-aggregate.test.ts:26)
-- vitest (test/super-board-aggregate.test.ts:8)
+shared/super-board.ts；shared/super-agent.ts
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-board-aggregate.test.ts:9
-- ../shared/super-board.js | test/super-board-aggregate.test.ts:26
-- vitest | test/super-board-aggregate.test.ts:8
+覆盖 groupSuperBoardSessions、aggregateSuperBoardWaves、buildSuperBoardAggregate、summarizeSuperBoardDiagnostics、collectSuperBoardDiagnosticTimeline、countSuperBoardSessions。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-aggregate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+纯函数不改入参；不返回可变共享引用；无 runId 归默认组；旧数据不崩溃；统计口径与 summarizeSuperSessions 一致。

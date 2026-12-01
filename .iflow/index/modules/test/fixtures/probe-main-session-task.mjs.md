@@ -1,38 +1,8 @@
-# 模块 test/fixtures/probe-main-session-task.mjs
-
-- 路径: test/fixtures/probe-main-session-task.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-main-session-task.mjs` 静态提取生成；语义摘要待 LLM 补全。
-
+实测探针：验证主会话 session/new 与 session/load 带 disallowed_tools:[task] 时拿不到 task 工具。
 ## Coupled files
-
-- node:fs (test/fixtures/probe-main-session-task.mjs:45)
-- node:fs/promises (test/fixtures/probe-main-session-task.mjs:46)
-- node:os (test/fixtures/probe-main-session-task.mjs:47)
-- node:path (test/fixtures/probe-main-session-task.mjs:48)
-- node:url (test/fixtures/probe-main-session-task.mjs:49)
-
+无仓库内耦合；依赖外部 CLI bundle。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/fixtures/probe-main-session-task.mjs:45
-- node:fs/promises | test/fixtures/probe-main-session-task.mjs:46
-- node:os | test/fixtures/probe-main-session-task.mjs:47
-- node:path | test/fixtures/probe-main-session-task.mjs:48
-- node:url | test/fixtures/probe-main-session-task.mjs:49
-
+导入 AcpClient 与 buildAcpCommand；支持 --load 与 --profile；A/B 会话统计 task 工具帧；超时 300s。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-main-session-task.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+A 的 task 调用必须为 0；B 必须 >0 否则 inconclusive；--load 加载后 task 调用必须为 0；session/load 报错即 FAIL。

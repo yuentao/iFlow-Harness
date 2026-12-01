@@ -1,8 +1,8 @@
 ## Responsibility
-Prompt template for explaining or working on a selected code range.
+Prompts the model to explain or work on selected code with path and range.
 ## Coupled files
-No coupled path confirmed in provided excerpts.
+No coupled file is confirmed by the provided excerpts.
 ## Contract
-Uses placeholders `{{path}}`, `{{range}}`, and `{{code}}`.
+Uses placeholders {{path}}, {{range}} and {{code}}.
 ## Invariants
-Code is fenced; path and range identify the selection.
+Keeps the fenced code block and all three placeholders.

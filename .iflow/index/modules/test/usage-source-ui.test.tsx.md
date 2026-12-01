@@ -1,38 +1,11 @@
-# 模块 test/usage-source-ui.test.tsx
-
-- 路径: test/usage-source-ui.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/usage-source-ui.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 验收测试：核对用量 chip 的占用条、成本、输入/输出拆分前缀与 tooltip 来源行。
 
 ## Coupled files
-
-- ../shared/messages (test/usage-source-ui.test.tsx:16)
-- ../webview/src/components/Composer (test/usage-source-ui.test.tsx:34)
-- react (test/usage-source-ui.test.tsx:13)
-- react-dom/client (test/usage-source-ui.test.tsx:14)
-- vitest (test/usage-source-ui.test.tsx:15)
+shared/messages、webview/src/components/Composer、webview/src/store、webview/src/i18n。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/usage-source-ui.test.tsx:16
-- ../webview/src/components/Composer | test/usage-source-ui.test.tsx:34
-- react | test/usage-source-ui.test.tsx:13
-- react-dom/client | test/usage-source-ui.test.tsx:14
-- vitest | test/usage-source-ui.test.tsx:15
+mock useChat 与 i18n；渲染 SessionUsageChip，断言带 [title] 的 chip 文本与 title 内容。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/usage-source-ui.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+按 UsageNumberSource 逐项用例；缺失来源显示 ? 或「来源未知」，不默认标为权威。

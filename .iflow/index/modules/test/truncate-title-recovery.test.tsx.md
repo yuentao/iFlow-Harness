@@ -1,44 +1,8 @@
-# 模块 test/truncate-title-recovery.test.tsx
-
-- 路径: test/truncate-title-recovery.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/truncate-title-recovery.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+回归截断文本 title 提示与工具输出恢复出口。
 ## Coupled files
-
-- ../shared/messages (test/truncate-title-recovery.test.tsx:29)
-- ../webview/src/components/ApprovalCard (test/truncate-title-recovery.test.tsx:19)
-- ../webview/src/components/Composer (test/truncate-title-recovery.test.tsx:20)
-- ../webview/src/components/MemoryCard (test/truncate-title-recovery.test.tsx:21)
-- ../webview/src/components/MessageList (test/truncate-title-recovery.test.tsx:22)
-- react (test/truncate-title-recovery.test.tsx:16)
-- react-dom/client (test/truncate-title-recovery.test.tsx:17)
-- vitest (test/truncate-title-recovery.test.tsx:18)
-
+webview/src/components/ApprovalCard、webview/src/components/Composer、webview/src/components/MemoryCard、webview/src/components/MessageList
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/truncate-title-recovery.test.tsx:29
-- ../webview/src/components/ApprovalCard | test/truncate-title-recovery.test.tsx:19
-- ../webview/src/components/Composer | test/truncate-title-recovery.test.tsx:20
-- ../webview/src/components/MemoryCard | test/truncate-title-recovery.test.tsx:21
-- ../webview/src/components/MessageList | test/truncate-title-recovery.test.tsx:22
-- react | test/truncate-title-recovery.test.tsx:16
-- react-dom/client | test/truncate-title-recovery.test.tsx:17
-- vitest | test/truncate-title-recovery.test.tsx:18
-
+覆盖 Composer/ApprovalCard/MemoryCard 截断文本带 title；子代理工具输出走 OutputDetails；evicted 工具卡保留查看完整输出。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/truncate-title-recovery.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+truncate 与 title 成对出现；只读子代理条目不再裸 pre；载荷释放后仍可复制全部/查看完整输出。

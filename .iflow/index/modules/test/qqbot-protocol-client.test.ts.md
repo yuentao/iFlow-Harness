@@ -1,40 +1,11 @@
-# 模块 test/qqbot-protocol-client.test.ts
-
-- 路径: test/qqbot-protocol-client.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-protocol-client.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQBot 协议客户端与绑定会话单测：扫码协议、密钥加密、HTTP 传输与上传请求构造。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qqbot-protocol-client.test.ts:24)
-- ../src/qq/qqbot/bind.js (test/qqbot-protocol-client.test.ts:3)
-- ../src/qq/qqbot/protocol-client.js (test/qqbot-protocol-client.test.ts:23)
-- ../src/qq/qqbot/protocol.js (test/qqbot-protocol-client.test.ts:32)
-- node:crypto (test/qqbot-protocol-client.test.ts:2)
-- vitest (test/qqbot-protocol-client.test.ts:1)
+摘要仅显示 vitest 导入；被测源模块路径未在摘要中给出，未确认。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qqbot-protocol-client.test.ts:24
-- ../src/qq/qqbot/bind.js | test/qqbot-protocol-client.test.ts:3
-- ../src/qq/qqbot/protocol-client.js | test/qqbot-protocol-client.test.ts:23
-- ../src/qq/qqbot/protocol.js | test/qqbot-protocol-client.test.ts:32
-- node:crypto | test/qqbot-protocol-client.test.ts:2
-- vitest | test/qqbot-protocol-client.test.ts:1
+覆盖 QqBotQrProtocol 轮询、AES-256-GCM 密钥加密、createNodeHttp 响应上限、QqBotBindSession 与 buildUploadRequest。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-protocol-client.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+错误信息须脱敏 appSecret；上传文件名中的引号与 CRLF 不得注入请求头。

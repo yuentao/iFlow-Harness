@@ -187,7 +187,7 @@
 - src/memory/files.ts | node:fs/promises | import | src/memory/files.ts:3
 - src/memory/files.ts | node:os | import | src/memory/files.ts:4
 - src/memory/files.ts | node:path | import | src/memory/files.ts:5
-- src/memory/init-index.ts | ,  | import | src/memory/init-index.ts:1309
+- src/memory/init-index.ts | ,  | import | src/memory/init-index.ts:1317
 - src/memory/init-index.ts | ../../prompts/index.js | import | src/memory/init-index.ts:19
 - src/memory/init-index.ts | ../../shared/init-index.js | import | src/memory/init-index.ts:53
 - src/memory/init-index.ts | ../../shared/json-extract.js | import | src/memory/init-index.ts:54
@@ -852,9 +852,9 @@
 - test/init-index-service.test.ts | ../shared/init-index.js | import | test/init-index-service.test.ts:52
 - test/init-index-service.test.ts | ../shared/panel-constants.js | import | test/init-index-service.test.ts:56
 - test/init-index-service.test.ts | ../src/memory/init-index.js | import | test/init-index-service.test.ts:36
-- test/init-index-service.test.ts | ./a.js | import | test/init-index-service.test.ts:2789
+- test/init-index-service.test.ts | ./a.js | import | test/init-index-service.test.ts:2936
 - test/init-index-service.test.ts | ./b.js | import | test/init-index-service.test.ts:1398
-- test/init-index-service.test.ts | ./hub.js | import | test/init-index-service.test.ts:2530
+- test/init-index-service.test.ts | ./hub.js | import | test/init-index-service.test.ts:2677
 - test/init-index-service.test.ts | node:fs | import | test/init-index-service.test.ts:2
 - test/init-index-service.test.ts | node:os | import | test/init-index-service.test.ts:3
 - test/init-index-service.test.ts | node:path | import | test/init-index-service.test.ts:4

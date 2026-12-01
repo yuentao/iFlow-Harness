@@ -1,41 +1,8 @@
-# 模块 webview/src/components/composertoolbar.tsx
-
-- 路径: webview/src/components/ComposerToolbar.tsx
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerToolbar.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+渲染输入区工具栏：模型菜单、思考等级、发送/停止、附件与效率模式等控件。
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ComposerToolbar.tsx:18)
-- ../i18n (webview/src/components/ComposerToolbar.tsx:19)
-- ./ComposerUsageChip (webview/src/components/ComposerToolbar.tsx:21)
-- ./ui (webview/src/components/ComposerToolbar.tsx:20)
-- lucide-react (webview/src/components/ComposerToolbar.tsx:17)
-- react (webview/src/components/ComposerToolbar.tsx:1)
-
+引用 webview/src/components/ComposerUsageChip.tsx（同批新增）；依赖由导入声明给出。
 ## Contract
-
-### 关键导出
-
-- ComposerToolbar | function | export function ComposerToolbar({
-- ComposerToolbarProps | interface | export interface ComposerToolbarProps {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ComposerToolbar.tsx:18
-- ../i18n | webview/src/components/ComposerToolbar.tsx:19
-- ./ComposerUsageChip | webview/src/components/ComposerToolbar.tsx:21
-- ./ui | webview/src/components/ComposerToolbar.tsx:20
-- lucide-react | webview/src/components/ComposerToolbar.tsx:17
-- react | webview/src/components/ComposerToolbar.tsx:1
-
+导出 ComposerToolbarProps、ComposerToolbar；props 含 models、currentModelId、thinkLevel、send。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerToolbar.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+MODEL_SEARCH_MIN 控制模型搜索行；THINK_LEVELS 含 auto/fast/balanced/deep；thinkUnsupported 阻止非 auto。

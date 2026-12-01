@@ -1,8 +1,8 @@
 ## Responsibility
-Defines memory curation prompt for proposing semantic duplicate merges.
+Prompt for finding semantically duplicated memory facts and proposing merges.
 ## Coupled files
-Loaded by prompts/index.ts.
+prompts/index.ts
 ## Contract
-Outputs JSON with one merges key; each item has keep, absorb, merged, reason.
+Uses {{facts}} placeholder. Requires JSON object with one key merges.
 ## Invariants
-keep and absorb copied verbatim; absorb nonempty and excludes keep; no invented facts.
+Keep and absorb entries are copied verbatim. Absorb must not contain keep. Return empty merges when none.

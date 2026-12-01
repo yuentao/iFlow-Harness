@@ -1,46 +1,11 @@
-# 模块 webview/src/components/onboardingwizard.tsx
-
-- 路径: webview/src/components/OnboardingWizard.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/OnboardingWizard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+首次运行向导。三步连接模型、选择模型、完成。校验凭据并保存。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/OnboardingWizard.tsx:3)
-- ../../../shared/provider-presets (webview/src/components/OnboardingWizard.tsx:5)
-- ../assets/iflow.svg (webview/src/components/OnboardingWizard.tsx:10)
-- ../i18n (webview/src/components/OnboardingWizard.tsx:7)
-- ../store (webview/src/components/OnboardingWizard.tsx:6)
-- ./SettingsModal (webview/src/components/OnboardingWizard.tsx:9)
-- ./ui (webview/src/components/OnboardingWizard.tsx:8)
-- lucide-react (webview/src/components/OnboardingWizard.tsx:2)
-- react (webview/src/components/OnboardingWizard.tsx:1)
+摘录未显示同批文件引用。
 
 ## Contract
-
-### 关键导出
-
-- OnboardingWizard | function | export function OnboardingWizard({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/OnboardingWizard.tsx:3
-- ../../../shared/provider-presets | webview/src/components/OnboardingWizard.tsx:5
-- ../assets/iflow.svg | webview/src/components/OnboardingWizard.tsx:10
-- ../i18n | webview/src/components/OnboardingWizard.tsx:7
-- ../store | webview/src/components/OnboardingWizard.tsx:6
-- ./SettingsModal | webview/src/components/OnboardingWizard.tsx:9
-- ./ui | webview/src/components/OnboardingWizard.tsx:8
-- lucide-react | webview/src/components/OnboardingWizard.tsx:2
-- react | webview/src/components/OnboardingWizard.tsx:1
+导出 `OnboardingWizard`。接收 `auth`、`onClose`、`onOpenSettings`。使用 `validateAuthForm` 与 `PROVIDER_PRESETS`。步骤为 `connect`、`model`、`done`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/OnboardingWizard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+每屏一个决策。模型搜索在 8 个以上显示。凭据保存前校验。完成页可打开设置外观。

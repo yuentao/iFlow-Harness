@@ -1,32 +1,11 @@
-# 模块 test/super-auto-turn-map.test.ts
-
-- 路径: test/super-auto-turn-map.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-auto-turn-map.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 Super Agent 宿主自动回合队列的派发与判空。
 
 ## Coupled files
-
-- ../src/panel/super-agent-host.js (test/super-auto-turn-map.test.ts:9)
-- vitest (test/super-auto-turn-map.test.ts:8)
+耦合路径未在输入中完整确认。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/super-agent-host.js | test/super-auto-turn-map.test.ts:9
-- vitest | test/super-auto-turn-map.test.ts:8
+覆盖 SUPER_AUTO_TURN_PRIORITY 五种 kind 与对应 drain 方法。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-auto-turn-map.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+4 种队列按 mainSessionId 判空；merges 只判非空；仲裁只调用选中 drain 并移动游标。

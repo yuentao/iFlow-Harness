@@ -1,30 +1,8 @@
-# 模块 test/mock-acp-agent.mjs
-
-- 路径: test/mock-acp-agent.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/mock-acp-agent.mjs` 静态提取生成；语义摘要待 LLM 补全。
-
+提供最小 ACP mock agent，通过 stdio NDJSON 响应集成测试脚本。
 ## Coupled files
-
-- node:fs (test/mock-acp-agent.mjs:22)
-
+无仓库内导入；仅 Node.js 标准库。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/mock-acp-agent.mjs:22
-
+支持 initialize、session/new、prompt、session/update、session/request_permission 与失败注入。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mock-acp-agent.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+可选 dump 环境变量写出 env、argv、auth、session；sandbox_escape 触发边界测试。

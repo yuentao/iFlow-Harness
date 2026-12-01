@@ -1,8 +1,8 @@
 ## Responsibility
-从模型输出中剥离思考块并提取 JSON 候选，提供纯字符串归一化工具。
+从 reasoning 字段抢救模型答案的纯字符串工具。
 ## Coupled files
-无运行时依赖；摘录未列出其他文件级耦合。
+无已确认的仓库路径。
 ## Contract
 导出 `stripThinkingBlocks`、`extractJsonCandidate`、`normalizeModelOutput`。
 ## Invariants
-完整思考块被删除；未闭合 opener 丢弃其后内容；JSON 扫描忽略字符串内括号；不依赖 VSCode/Node。
+移除完整思考块；未闭合思考块丢弃到文本末尾；JSON 候选取最后一个平衡容器。

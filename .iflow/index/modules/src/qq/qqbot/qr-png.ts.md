@@ -1,30 +1,8 @@
-# 模块 src/qq/qqbot/qr-png.ts
-
-- 路径: src/qq/qqbot/qr-png.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `src/qq/qqbot/qr-png.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+纯 TypeScript QR 码 PNG 编码器；生成 data URL。
 ## Coupled files
-
-- node:zlib (src/qq/qqbot/qr-png.ts:13)
-
+无已确认的同仓库耦合文件。
 ## Contract
-
-### 关键导出
-
-- encodeQrPng | function | export function encodeQrPng(content: string): string {
-
-### 显著依赖
-
-- node:zlib | src/qq/qqbot/qr-png.ts:13
-
+导出 encodeQrPng；内部实现 QR 版本 1-20、L 级纠错、RS 纠错、PNG 分块与 CRC32。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/qq/qqbot/qr-png.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+使用 node:zlib deflateSync；输出 data:image/png;base64；固定 4 倍像素与 4 模块静区；不依赖 vscode。

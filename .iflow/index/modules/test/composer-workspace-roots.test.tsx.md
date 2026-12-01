@@ -1,38 +1,11 @@
-# 模块 test/composer-workspace-roots.test.tsx
-
-- 路径: test/composer-workspace-roots.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/composer-workspace-roots.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证多根工作区的 Composer 根选择器：多选 ToggleChip、写回 setSessionRoots、至少保留一个根。
 
 ## Coupled files
-
-- ../shared/messages (test/composer-workspace-roots.test.tsx:11)
-- ../webview/src/components/Composer (test/composer-workspace-roots.test.tsx:10)
-- react (test/composer-workspace-roots.test.tsx:7)
-- react-dom/client (test/composer-workspace-roots.test.tsx:8)
-- vitest (test/composer-workspace-roots.test.tsx:9)
+webview/src/components/Composer、shared/messages。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-workspace-roots.test.tsx:11
-- ../webview/src/components/Composer | test/composer-workspace-roots.test.tsx:10
-- react | test/composer-workspace-roots.test.tsx:7
-- react-dom/client | test/composer-workspace-roots.test.tsx:8
-- vitest | test/composer-workspace-roots.test.tsx:9
+stateWithRoots 注入 workspaceRoots；断言 aria-pressed 与 setSessionRoots 调用。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-workspace-roots.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+至少保留一个根；pendingChange 时提示新会话生效；多根工作区才显示选择器。

@@ -1,48 +1,11 @@
-# 模块 test/super-worktree-cleanup.test.ts
-
-- 路径: test/super-worktree-cleanup.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-worktree-cleanup.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 Super Agent 隔离释放与残留清扫：无提交仍释放、失败重试、脏工作目录保留、孤儿/未并入保留。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-worktree-cleanup.test.ts:41)
-- ../src/acp/client.js (test/super-worktree-cleanup.test.ts:39)
-- ../src/acp/protocol.js (test/super-worktree-cleanup.test.ts:40)
-- ../src/panel/super-agent.js (test/super-worktree-cleanup.test.ts:37)
-- ../src/panel/worktree.js (test/super-worktree-cleanup.test.ts:38)
-- node:child_process (test/super-worktree-cleanup.test.ts:23)
-- node:fs (test/super-worktree-cleanup.test.ts:34)
-- node:os (test/super-worktree-cleanup.test.ts:35)
-- node:path (test/super-worktree-cleanup.test.ts:36)
-- vitest (test/super-worktree-cleanup.test.ts:18)
+panel super-agent、worktree 模块、acp 类型、vitest；跑真实 git。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-worktree-cleanup.test.ts:41
-- ../src/acp/client.js | test/super-worktree-cleanup.test.ts:39
-- ../src/acp/protocol.js | test/super-worktree-cleanup.test.ts:40
-- ../src/panel/super-agent.js | test/super-worktree-cleanup.test.ts:37
-- ../src/panel/worktree.js | test/super-worktree-cleanup.test.ts:38
-- node:child_process | test/super-worktree-cleanup.test.ts:23
-- node:fs | test/super-worktree-cleanup.test.ts:34
-- node:os | test/super-worktree-cleanup.test.ts:35
-- node:path | test/super-worktree-cleanup.test.ts:36
-- vitest | test/super-worktree-cleanup.test.ts:18
+验证 releaseIsolation 与 sweepStaleWorktrees 的判定和 released 标记。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-worktree-cleanup.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+释放失败不误标 released；脏工作目录不删；未并入分支保留；已并入且无独有提交可删。

@@ -1,34 +1,8 @@
-# 模块 test/auth.test.ts
-
-- 路径: test/auth.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/auth.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests credential storage, profile storage, active profile selection, masking, and form validation.
 ## Coupled files
-
-- ../shared/messages (test/auth.test.ts:14)
-- ../src/acp/auth (test/auth.test.ts:13)
-- vitest (test/auth.test.ts:1)
-
+`src/acp/auth`; `shared/messages`; `test/auth.test.ts`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/auth.test.ts:14
-- ../src/acp/auth | test/auth.test.ts:13
-- vitest | test/auth.test.ts:1
-
+Uses an in-memory `SecretStore`; asserts save/load/clear, malformed payload rejection, and credential trimming.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/auth.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Empty credentials return null. Malformed JSON returns null. Base URLs lose trailing slashes; keys and names are trimmed.

@@ -1,38 +1,11 @@
-# 模块 test/workspace-roots.test.ts
-
-- 路径: test/workspace-roots.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/workspace-roots.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+测试多仓库根列表的 realpath 去重、稳定排序、别名、@ 提及重写与投影三态。
 
 ## Coupled files
-
-- ../src/panel/workspace-roots.js (test/workspace-roots.test.ts:20)
-- node:fs (test/workspace-roots.test.ts:8)
-- node:os (test/workspace-roots.test.ts:9)
-- node:path (test/workspace-roots.test.ts:10)
-- vitest (test/workspace-roots.test.ts:11)
+导入 src/panel/workspace-roots.js；使用 node:fs、node:os、node:path。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/workspace-roots.js | test/workspace-roots.test.ts:20
-- node:fs | test/workspace-roots.test.ts:8
-- node:os | test/workspace-roots.test.ts:9
-- node:path | test/workspace-roots.test.ts:10
-- vitest | test/workspace-roots.test.ts:11
+通过注入 realpath 覆盖 collectWorkspaceRoots、aliasForRootPath、buildAddDirs、normalizeSelection、rewriteRootMentions。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/workspace-roots.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+第一个工作区文件夹保持在最前；realpath 失败回退词法路径；重复别名追加序号。

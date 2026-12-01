@@ -1,11 +1,11 @@
 ## Responsibility
-Mode-switch notice restoring the default workflow after turbo mode. Requires full exploration, verification and self-checks.
+Restores the default workflow after turbo mode ends and re-enables full exploration, verification and self-checks.
 
 ## Coupled files
-`prompts/efficiency-turbo.md` — the opposite mode notice that turbo activates.
+prompts/efficiency-turbo.md is the mode this text exits.
 
 ## Contract
-Single bracketed line `[Exited turbo mode; default rules restored]` followed by the restored default rules.
+Single bracketed notice line followed by the default-workflow instruction. No template placeholders.
 
 ## Invariants
-No placeholders in the template. Confirmation is required whenever anything is uncertain.
+Default rules require confirming before proceeding when anything is uncertain.

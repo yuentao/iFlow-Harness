@@ -1,11 +1,11 @@
 ## Responsibility
-提供网关错误文本的单一正则来源，覆盖上下文溢出与限流。
+网关错误文本模式的唯一来源，导出上下文溢出与限流正则。
 
 ## Coupled files
-`src/acp/jsonrpc.ts` 与 `shared/error-advice.ts` 消费这些正则。
+被 `src/acp/jsonrpc.ts` 与 `shared/error-advice.ts` 使用；无 import。
 
 ## Contract
-导出 `CONTEXT_OVERFLOW_RE` 与 `RATE_LIMIT_RE`；均为大小写不敏感 `RegExp`。
+导出 `CONTEXT_OVERFLOW_RE`、`RATE_LIMIT_RE`，均为不区分大小写 `RegExp`。
 
 ## Invariants
-无导入，纯 `RegExp` 构造，可同时用于宿主与 webview bundle。
+模块不引入 Node `util`，可在 webview bundle 复用。

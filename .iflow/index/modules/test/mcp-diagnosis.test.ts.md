@@ -1,32 +1,13 @@
-# 模块 test/mcp-diagnosis.test.ts
-
-- 路径: test/mcp-diagnosis.test.ts
-- 符号数: 0
+# test/mcp-diagnosis.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/mcp-diagnosis.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins `diagnoseMcpServer` advice for each `errorKind` bucket and for context-size warnings on connected servers.
 
 ## Coupled files
-
-- ../shared/mcp-diagnosis (test/mcp-diagnosis.test.ts:7)
-- vitest (test/mcp-diagnosis.test.ts:1)
+`shared/mcp-diagnosis.ts` exports `diagnoseMcpServer`, `MCP_CONTEXT_TOKENS_WARN` and the context hints.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/mcp-diagnosis | test/mcp-diagnosis.test.ts:7
-- vitest | test/mcp-diagnosis.test.ts:1
+spawn_failed → edit; timeout and network_error → refresh; protocol_error → edit; unknown keeps raw error, hint null.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mcp-diagnosis.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+Unclassified spawn ENOENT still earns command advice. Custom kinds are never guessed into a specific hint.

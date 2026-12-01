@@ -1,34 +1,11 @@
-# 模块 shared/super-tool-policy.ts
-
-- 路径: shared/super-tool-policy.ts
-- 符号数: 5
-
 ## Responsibility
-
-- 由源文件 `shared/super-tool-policy.ts` 静态提取生成；语义摘要待 LLM 补全。
+归一化子会话工具与 MCP 白名单，构造 settings 和进程级 MCP 过滤名。
 
 ## Coupled files
-
-- ../src/acp/protocol.js (shared/super-tool-policy.ts:13)
+无直接运行时文件依赖；仅引用 SessionSettings 类型。
 
 ## Contract
-
-### 关键导出
-
-- buildChildSessionSettings | function | export function buildChildSessionSettings(
-- buildChildSessionSettingsForTrust | function | export function buildChildSessionSettingsForTrust(
-- effectiveMcpServerNames | function | export function effectiveMcpServerNames(
-- effectiveMcpServerNamesForTrust | function | export function effectiveMcpServerNamesForTrust(
-- normalizeAllowlist | function | export function normalizeAllowlist(values: readonly string[] | undefined): string[] {
-
-### 显著依赖
-
-- ../src/acp/protocol.js | shared/super-tool-policy.ts:13
+导出 normalizeAllowlist、buildChildSessionSettings、effectiveMcpServerNames 及 ForTrust 变体。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `shared/super-tool-policy.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@.iflow/index/symbols.md
-@.iflow/index/deps.md
+两个白名单都空时返回 undefined；MCP 过滤走进程级参数；白名单 trim、去空串、去重并保持首次顺序。
