@@ -2,6 +2,10 @@ import type { StateCreator } from "zustand";
 import type { ChatStore } from "../types";
 
 export interface UiSlice {
+  /** 宿主 `/init` 索引是否正在进行（running 且未跳过）。由 initIndexProgress
+   * 消息投影，是新建/切换会话与发送按钮的防呆门控源；宿主未推过消息时为
+   * false（旧宿主 / 未跑 init 的新会话），保持向后兼容。 */
+  initIndexRunning: boolean;
   /** Latest editor theme from the host; null until the first `theme` message. */
   editorTheme: "light" | "dark" | null;
   /** True once the transcript is scrolled under the header (shadow at 0-crossing). */
@@ -21,6 +25,7 @@ export interface UiSlice {
 }
 
 export const createUiSlice: StateCreator<ChatStore, [], [], UiSlice> = (set) => ({
+  initIndexRunning: false,
   editorTheme: null,
   headerScrolled: false,
   setHeaderScrolled: (scrolled) => set({ headerScrolled: scrolled }),

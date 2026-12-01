@@ -58,6 +58,7 @@ import { useChat, type ToastItem } from "../store";
 import { t } from "../i18n";
 import { initializingLabel } from "../initializing-label";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { InitIndexCard } from "./InitIndexCard";
 import { Markdown, copyText } from "./Markdown";
 import { AssistantText, SuperActionsToolCallCard, SuperToolCallCard } from "./SuperDirectiveCard";
 import { DiffView } from "./DiffView";
@@ -1994,6 +1995,16 @@ function MessageListInner() {
     () => (focusMode ? state.blocks.filter((b) => b.kind === "user" || (b.kind === "text" && !b.system)) : state.blocks),
     [state.blocks, focusMode],
   );
+  // `/init` 统一卡片的锚点：第一条 init-index 说明行（宿主「正在生成项目索引…」
+  // 或 CLI「AGENTS.md 已存在…」）——卡片落在这里才与后续思考/工具连成一条流。
+  // 恢复的旧会话若没有状态行，退回 /init 用户消息本身；新会话未跑 init 则 -1。
+  const initAnchorIndex = useMemo(() => {
+    const statusIdx = visibleBlocks.findIndex(
+      (b) => b.kind === "text" && b.system === true && b.systemKind === "init-index",
+    );
+    if (statusIdx >= 0) return statusIdx;
+    return visibleBlocks.findIndex((b) => b.kind === "user" && /^\/init(?:\s|$)/i.test(b.text.trim()));
+  }, [visibleBlocks]);
   // Turn-review entry anchor: the user block that opened each rendered
   // segment. Rendered at the segment's end so the entry stays visible at the
   // bottom of the latest turn instead of scrolling away above a long reply.
@@ -2417,6 +2428,7 @@ function MessageListInner() {
                   onRemember={onRemember}
                   onEditingChange={handleEditingChange}
                 />
+                {index === initAnchorIndex && <InitIndexCard />}
                 {atTurnEnd && turnId && turnsWithDiffs.has(turnId) && canReviewTurn(state as SessionState, turnId) && (
                   <TurnChanges key={turnId} sessionId={state.sessionId!} userBlockId={turnId} />
                 )}
