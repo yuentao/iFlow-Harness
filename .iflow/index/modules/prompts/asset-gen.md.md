@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt for generating complete iFlow CLI asset files with YAML frontmatter and body.
-
+Prompt template for generating iFlow CLI asset files.
 ## Coupled files
-prompts/asset-gen-contracts.md, prompts/asset-gen-nouns.md
-
+None confirmed from provided excerpts.
 ## Contract
-Uses `{{contract}}`, `{{nameLine}}`, and `{{requirement}}`; outputs file content only.
-
+Uses `{{contract}}`, `{{nameLine}}` and `{{requirement}}` placeholders; requires complete Markdown file output.
 ## Invariants
-Starts with `---`; preserves keys, names, tools, paths, and identifiers verbatim.
+Prompt text only; no executable code.

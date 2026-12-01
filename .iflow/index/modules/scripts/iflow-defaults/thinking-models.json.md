@@ -1,8 +1,8 @@
 ## Responsibility
-Defines thinking-model rules and request transformations.
+Defines thinking-model recognition and request-shaping rules.
 ## Coupled files
-scripts/vendor-cli.mjs copies scripts/iflow-defaults into vendor defaults.
+scripts/vendor-cli.mjs
 ## Contract
-Top-level version and models array with pattern, supportsThinking, thinkingRequest, nonThinkingRequest.
+JSON config with models entries carrying pattern, supportsThinking, thinkingRequest, nonThinkingRequest, supportedReasoningLevels.
 ## Invariants
-glm patterns support thinking; qwen3.8 patterns set maxThinkingTokens 20000; Claude patterns list low, medium, high.
+glm- supports thinking; qwen3.8 and Qwen3.8 patterns set maxThinkingTokens 20000; Claude supports low, medium, high.

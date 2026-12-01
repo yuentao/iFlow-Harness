@@ -1,11 +1,8 @@
 ## Responsibility
-配置 knip 的入口、项目文件范围与依赖豁免。
-
+配置 knip 的入口、项目文件与依赖检查范围。
 ## Coupled files
-webview/src/main.tsx, webview/vite.config.ts, package.json
-
+webview/src/main.tsx, scripts/**/*.mjs, webview/vite.config.ts
 ## Contract
-entry 含 webview/src/main.tsx 与 scripts/**/*.mjs；vite 配置指向 webview/vite.config.ts。
-
+ignoreExportsUsedInFile 为 true，ignoreDependencies 包含 node-notifier。
 ## Invariants
-ignoreExportsUsedInFile 为 true；ignoreDependencies 为 ["node-notifier"]。
+vite 配置指向 webview/vite.config.ts。

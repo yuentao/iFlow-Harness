@@ -1,11 +1,11 @@
 ## Responsibility
-Model metadata compilation prompt.
+Prompt template for compiling model context window, price and thinking metadata from supplied sources only.
 
 ## Coupled files
-prompts/index.ts
+Loaded as a template by `prompts/index.ts`.
 
 ## Contract
-Outputs JSON object with `models`; each entry names a source id.
+Output is one JSON object with a single `models` array. Each entry carries a source id such as `S1`.
 
 ## Invariants
-No guessing; omit unbacked keys; prices USD per 1M tokens.
+Keys the sources do not state are omitted. No currency conversion. At most one entry per model id.

@@ -1,11 +1,34 @@
+# 模块 shared/export.ts
+
+- 路径: shared/export.ts
+- 符号数: 3
+
 ## Responsibility
-把会话块（Block）渲染为 Markdown 导出文本。
+
+- 由源文件 `shared/export.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/messages.ts、shared/redact.ts。
+
+- ./messages.js (shared/export.ts:11)
+- ./redact.js (shared/export.ts:12)
 
 ## Contract
-导出 unifiedFromOldNew；redactSecrets 由 shared/redact.ts 重导出。
+
+### 关键导出
+
+- transcriptToJson | function | export function transcriptToJson(args: {
+- transcriptToMarkdown | function | export function transcriptToMarkdown(args: {
+- unifiedFromOldNew | function | export function unifiedFromOldNew(path: string, oldText: string, newText: string): string {
+
+### 显著依赖
+
+- ./messages.js | shared/export.ts:11
+- ./redact.js | shared/export.ts:12
 
 ## Invariants
-输出统一经 redactSecrets 脱敏；工具输出超 4000 字符截断；围栏长度取最长反引号加一。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `shared/export.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

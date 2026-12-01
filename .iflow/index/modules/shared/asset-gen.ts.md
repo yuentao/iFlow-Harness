@@ -1,8 +1,8 @@
 ## Responsibility
-Builds asset-generation prompts and normalizes generated asset text.
+Pure helpers for AI-generated asset text in the asset card.
 ## Coupled files
-prompts/index.js provides promptKey and renderPrompt; messages module provides AssetKind.
+prompts/index.js, shared/messages.js
 ## Contract
-Exports buildAssetGenPrompt(kind, name, requirement) and normalizeGeneratedAsset(raw, kind, name).
+Exports buildAssetGenPrompt and normalizeGeneratedAsset; normalizeGeneratedAsset strips fences and ensures frontmatter.
 ## Invariants
-Generated text is stripped of code fences; frontmatter is checked for kind and name keys; missing frontmatter is added.
+AssetKind and name shape required frontmatter; code fences are removed before validation.

@@ -1,11 +1,8 @@
 ## Responsibility
-English localization strings for package contribution labels and settings.
-
+Default English localization strings for the iFlow extension manifest.
 ## Coupled files
-package.json
-
+`package.json` references `%...%` keys resolved by this file.
 ## Contract
-Provides values for `%key%` references in package.json.
-
+JSON object mapping `iflow.*` and `command.*` keys to display text.
 ## Invariants
-Keys align with package.nls.zh-cn.json and package.json.
+Localization data only; no executable code.

@@ -1,11 +1,11 @@
 ## Responsibility
-Session-title prompt template for follow-up sessions.
+Prompt template that summarises a user request into a short session title in the user's own language.
 
 ## Coupled files
-prompts/index.ts
+Loaded as a template by `prompts/index.ts`.
 
 ## Contract
-Uses {{request}}, {{lengthConstraint}}, {{languageInstruction}}, {{retryInstruction}}; outputs title text only.
+Placeholders `{{retryInstruction}}`, `{{lengthConstraint}}`, `{{languageInstruction}}`, `{{request}}`. Output is title text only.
 
 ## Invariants
-Language follows user wording; no quotes or punctuation.
+No quotes, punctuation or explanation. Title language follows the user's request, never the prompt language.

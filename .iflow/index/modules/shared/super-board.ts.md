@@ -1,11 +1,8 @@
 ## Responsibility
-Aggregates super sessions into board counts, waves, groups, diagnostics and usage summaries.
-
+Aggregates super-session board state, counts, diagnostics, and usage.
 ## Coupled files
-Imports SuperSessionUi, sumSuperUsage and summarizeSuperSessions from ./super-agent.js.
-
+shared/super-agent.ts
 ## Contract
-Exports countSuperBoardSessions, sumSuperBoardUsage, isSuperBoardRunning/Retrying/Blocked and failure/start helpers.
-
+Exports board defaults, failure/aggregate types, predicates, counts, and usage/diagnostic summaries.
 ## Invariants
-Default run id is default, default wave is 0, and failure kinds are retryable, terminal, blocked or interrupted.
+Board groups by run ID and wave; failure kind falls back from lastError.kind.

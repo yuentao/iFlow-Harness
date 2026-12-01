@@ -1,11 +1,8 @@
 ## Responsibility
-在 release 分支打包并发布扩展，版本号取自 CHANGELOG.md 顶部章节。
-
+在 release 分支打包并发布扩展。
 ## Coupled files
-CHANGELOG.md, package.json, .github/workflows/ci.yml
-
+CHANGELOG.md, package.json
 ## Contract
-触发为 push 到 release 与 workflow_dispatch；权限 `contents: write` 与 `id-token: write`；`vsce publish --oidc`。
-
+从 CHANGELOG.md 顶部读取版本写入 package.json，使用 vsce publish --oidc 与 gh release。
 ## Invariants
-并发按 ref 分组且 `cancel-in-progress: false`；手动触发仅限 release 分支。
+push 到 release 即发布；手动 dispatch 仅限 release；并发不取消进行中发布。

@@ -1,8 +1,8 @@
 ## Responsibility
-Defines output-token limits by model pattern.
+Defines floor limits for model output token counts.
 ## Coupled files
-scripts/vendor-cli.mjs copies scripts/iflow-defaults into vendor defaults.
+scripts/vendor-cli.mjs
 ## Contract
-Top-level version, mode floor, defaultLimit 65536, modelLimits pattern and limit rows.
+JSON config with version, mode, defaultLimit, and modelLimits pattern/limit entries.
 ## Invariants
-qwen3 rows cap at 65536; qwen2.5 rows cap at 32768.
+mode floor; defaultLimit 65536; ^qwen3 limit 65536; ^qwen2.5 limit 32768.

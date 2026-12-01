@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt notice activating turbo mode with fast, focused task-completion rules.
-
+Prompt activating turbo mode with reduced exploration and confirmation.
 ## Coupled files
-prompts/efficiency-steady.md
-
+None confirmed from provided excerpts.
 ## Contract
-Prioritizes runnable results, parallel evidence gathering, minimal verification, and limited scope.
-
+Numbered rules cover search, assumptions, verification, scope and stopping.
 ## Invariants
-Numbered rules govern exploration, assumptions, verification, scope, and stopping.
+Prompt text only; no executable code.

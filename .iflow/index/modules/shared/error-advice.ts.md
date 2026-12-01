@@ -1,11 +1,32 @@
+# 模块 shared/error-advice.ts
+
+- 路径: shared/error-advice.ts
+- 符号数: 1
+
 ## Responsibility
-把原始错误文本归类为结构化下一步建议，供错误提示条展示。
+
+- 由源文件 `shared/error-advice.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/error-patterns.ts、shared/messages.ts。
+
+- ./error-patterns.js (shared/error-advice.ts:20)
+- ./messages.js (shared/error-advice.ts:19)
 
 ## Contract
-导出 classifyErrorAdvice(message: string): ErrorAdviceUi | null。
+
+### 关键导出
+
+- classifyErrorAdvice | function | export function classifyErrorAdvice(message: string): ErrorAdviceUi | null {
+
+### 显著依赖
+
+- ./error-patterns.js | shared/error-advice.ts:20
+- ./messages.js | shared/error-advice.ts:19
 
 ## Invariants
-优先级：CLI 缺失 > 溢出/限流 > 认证/模型 > 网络；无法识别返回 null；正则只取自 shared/error-patterns.ts。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `shared/error-advice.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

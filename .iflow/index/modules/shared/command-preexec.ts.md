@@ -1,8 +1,8 @@
 ## Responsibility
-Resolves slash-command pre-exec files across global and project roots.
+Resolves slash-command preexec files across global and project roots.
 ## Coupled files
-No coupled file confirmed from excerpts.
+None in excerpt.
 ## Contract
-Exports scope/root types, root/candidate helpers, pre-exec detection, slash-name parsing, and findCommandPreexec.
+Exports commandRoots, hasCommandPreexec, parseSlashCommandName, commandFileCandidates, and findCommandPreexec.
 ## Invariants
-Pre-exec marker is !{...}; command names allow alnum plus _.:-+@; lookup reports resolved, file and content.
+Preexec marker matches !{...}; command names must match safe character class.

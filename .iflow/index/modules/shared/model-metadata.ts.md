@@ -1,11 +1,46 @@
+# 模块 shared/model-metadata.ts
+
+- 路径: shared/model-metadata.ts
+- 符号数: 11
+
 ## Responsibility
-构建模型元数据检索查询与提示词，并解析返回的模型价格与上下文窗口。
+
+- 由源文件 `shared/model-metadata.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/json-extract.ts、shared/context-window.ts、shared/messages.ts、prompts/index.ts。
+
+- ../prompts/index.js (shared/model-metadata.ts:2)
+- ./context-window.js (shared/model-metadata.ts:3)
+- ./json-extract.js (shared/model-metadata.ts:1)
+- ./messages.js (shared/model-metadata.ts:4)
 
 ## Contract
-导出 buildMetadataQueries、buildModelMetadataPrompt、parseModelMetadata 及三个上限常量。
+
+### 关键导出
+
+- ExistingMetadata | interface | export interface ExistingMetadata {
+- MODEL_METADATA_MAX_ENTRIES | const | export const MODEL_METADATA_MAX_ENTRIES = 80;
+- MODEL_METADATA_MAX_MODEL_IDS | const | export const MODEL_METADATA_MAX_MODEL_IDS = 60;
+- MODEL_METADATA_MAX_QUERIES | const | export const MODEL_METADATA_MAX_QUERIES = 30;
+- MetadataAdditions | interface | export interface MetadataAdditions {
+- MetadataSource | interface | export interface MetadataSource {
+- ModelMetadataEntry | interface | export interface ModelMetadataEntry {
+- buildMetadataQueries | function | export function buildMetadataQueries(modelIds: readonly string[]): string[] {
+- buildModelMetadataPrompt | function | export function buildModelMetadataPrompt(
+- parseModelMetadata | function | export function parseModelMetadata(
+- planMetadataAdditions | function | export function planMetadataAdditions(
+
+### 显著依赖
+
+- ../prompts/index.js | shared/model-metadata.ts:2
+- ./context-window.js | shared/model-metadata.ts:3
+- ./json-extract.js | shared/model-metadata.ts:1
+- ./messages.js | shared/model-metadata.ts:4
 
 ## Invariants
-条目 ≤80、模型 id ≤60、查询 ≤30；上下文窗口限 1e3–1e7，价格上限 1000。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `shared/model-metadata.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

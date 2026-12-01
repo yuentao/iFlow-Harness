@@ -1,8 +1,8 @@
 ## Responsibility
-Resolves context-window sizes, cost tables and usage estimates by model.
+Resolves model context windows and costs from tables and overrides.
 ## Coupled files
-shared/context-window-overrides.ts consumes normalizeModelId for override rows.
+shared/messages.js
 ## Contract
-Exports default window, context/cost tables, normalizeModelId, override parsers, resolveContextWindow and cost helpers.
+Exports default window, context/cost tables, model normalization, and resolution helpers.
 ## Invariants
-Default window is 32768; model ids strip provider prefixes; overrides and cost entries parse key=value records.
+Default window is 32768; overrides parse model=value; lookup normalizes model ids.

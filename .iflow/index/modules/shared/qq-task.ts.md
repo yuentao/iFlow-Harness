@@ -1,11 +1,8 @@
 ## Responsibility
-QQ task model and factory: task records, policies, correlation, results and idempotency keys.
-
+Defines QQ task records, policies, results, and task creation.
 ## Coupled files
-Imports Block, QqTaskUi and TurnChangeUi from ./messages.js and SuperIntegration from ./super-agent.js.
-
+shared/super-agent.ts
 ## Contract
-Exports createQqTask, makeIdempotencyKey(adapter, msgId), findQqTaskForSuperSession and the QqTask type family.
-
+Exports createQqTask, makeIdempotencyKey, findQqTaskForSuperSession, and QQ task types.
 ## Invariants
-Task ids embed random base36 characters; idempotency keys pair adapter name and message id.
+Task IDs use base36 randomness; idempotency keys combine adapter and message ID.

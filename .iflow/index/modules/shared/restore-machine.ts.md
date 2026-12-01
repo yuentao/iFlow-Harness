@@ -1,11 +1,8 @@
 ## Responsibility
-Pure session-restore state machine mapping (state, event) to the next action without performing side effects.
-
+Provides a pure session-restore state machine.
 ## Coupled files
-File comment ties the chain to src/panel/session-restore.ts.
-
+src/panel/session-restore.ts
 ## Contract
-Exports createRestoreMachine(), step(state, event) => RestoreStep and the Restore* types.
-
+Exports restore phase/event/state/step types, createRestoreMachine, and step.
 ## Invariants
-step performs no I/O; abortable and terminal phase sets gate the transitions.
+step maps state and event to state plus next action; abortable and terminal phases are explicit.

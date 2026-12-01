@@ -1,8 +1,8 @@
 ## Responsibility
-Parses, formats and validates context-window override rows.
+Pure logic for context-window override rows.
 ## Coupled files
-shared/context-window.ts provides normalizeModelId.
+shared/context-window.js
 ## Contract
-Exports ContextWindowRow, ContextWindowDraftError, parse/format/validate row helpers, normalizeContextWindowRows.
+Exports row parsing, formatting, validation, and normalization helpers.
 ## Invariants
-Rows use model=token format; model ids are normalized; invalid model or window returns draft errors.
+Rows use model=token count; draft errors are model or window.

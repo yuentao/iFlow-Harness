@@ -1,11 +1,8 @@
 ## Responsibility
-Maps asset-generation type keys to nouns: command, subagent definition, and skill.
-
+Prompt fragment mapping asset types to human-readable nouns.
 ## Coupled files
-None confirmed from inputs.
-
+None confirmed from provided excerpts.
 ## Contract
-Supplies noun labels used by asset-generation prompts.
-
+Lists command, agent and skill nouns.
 ## Invariants
-Keeps command, agent, and skill labels separate.
+Prompt text only; no executable code.

@@ -1,11 +1,11 @@
 ## Responsibility
-Main system prompt for iFlow Harness.
+Main-session system prompt defining the iFlow Harness identity, core mandates and tool usage rules.
 
 ## Coupled files
-prompts/index.ts
+Loaded as a template by `prompts/index.ts`. Child sessions use `prompts/system-prompt-child.md` instead.
 
 ## Contract
-Defines core mandates, path construction, and honest reporting.
+Covers conventions, proactiveness, path construction, honest reporting and verification before claiming completion.
 
 ## Invariants
-Build absolute paths from project root; verify before reporting complete.
+Applies to the main session only. Project memory files are project-scoped.

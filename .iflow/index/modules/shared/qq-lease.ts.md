@@ -1,11 +1,8 @@
 ## Responsibility
-Cross-process active-bot lease for the QQ bridge: TTL, heartbeat, expiry and owner-election helpers.
-
+Implements a TTL lease for one active QQ bot.
 ## Coupled files
-No imports shown in the provided outline.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports QQ_LEASE_KEY, TTL/heartbeat constants, createQqLeaseController, isLeaseExpired, shouldTakeLease, canRenew, chooseOwner.
-
+Exports lease key, TTL and heartbeat constants, lease helpers, and createQqLeaseController.
 ## Invariants
-Lease key is iflow.qq.activeLease; TTL is 15000ms and heartbeat 5000ms; PID probe defaults to a globalThis check.
+Lease TTL is 15s, heartbeat is 5s, and owner checks compare bot identity and PID liveness.

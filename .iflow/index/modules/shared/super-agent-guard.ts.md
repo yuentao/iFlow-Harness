@@ -1,11 +1,8 @@
 ## Responsibility
-Classifies child super-agent shell commands, denying installs, deletes, links and destructive git operations.
-
+Classifies child shell commands for super-agent safety.
 ## Coupled files
-No imports shown in the provided outline.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports classifyChildShellCommand plus ChildShellGuardContext and ChildShellGuardResult types with allow or deny decisions.
-
+Exports guard context/decision/severity/result types and classifyChildShellCommand.
 ## Invariants
-Shell wrappers, node eval flags and install subcommands are inspected before a command is allowed.
+Denies destructive git, protected-path, link, install, and workspace mutations by tool or session severity.

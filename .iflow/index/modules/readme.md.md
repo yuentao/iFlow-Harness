@@ -1,11 +1,8 @@
 ## Responsibility
-介绍扩展的三层架构、超流体机制与使用方式。
-
+说明 iFlow Harness 的架构、超流与使用方式。
 ## Coupled files
-docs/init-ai-first-index-design.md, src/acp/jsonrpc.ts, shared/session-state.ts, src/panel/store.ts, vendor/iflow-fork
-
+webview/, shared/session-state.ts, src/panel/store.ts, src/acp/jsonrpc.ts, vendor/iflow-cli, vendor/iflow-fork
 ## Contract
-三层单向数据流；执行体固定为内置裁剪 CLI；协议层零 VSCode 依赖。
-
+状态只存在 Extension Host；WebView 渲染 snapshot 与 blockPatch。
 ## Invariants
-会话状态只存在于 Extension Host；`resolveVendoredEntry` 缺失即报错，不回退。
+执行体固定为内置裁剪 CLI，缺失入口即报错，不回退系统 CLI。

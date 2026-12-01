@@ -1,11 +1,11 @@
 ## Responsibility
-Follow-up analysis prompt template.
+Prompt template for plain-text follow-up analysis tasks that must return a single JSON object.
 
 ## Coupled files
-prompts/index.ts
+Loaded as a template by `prompts/index.ts`.
 
 ## Contract
-Renders {{keys}} and {{sections}}; requires one JSON object with exactly listed keys.
+Placeholders `{{keys}}` and `{{sections}}`. Output is one JSON object holding exactly the requested keys.
 
 ## Invariants
-No tools, files, or conversation answers; no markdown fences.
+No tool calls, no file reads, no continuation of the conversation. Keys are never renamed, added or omitted.

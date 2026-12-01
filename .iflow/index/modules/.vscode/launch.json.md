@@ -1,11 +1,8 @@
 ## Responsibility
-定义 F5 启动扩展宿主的调试配置。
-
+配置 VS Code 扩展宿主 F5 调试入口。
 ## Coupled files
-.vscode/tasks.json, dist
-
+.vscode/tasks.json
 ## Contract
-type 为 extensionHost；args 为 `--extensionDevelopmentPath=${workspaceFolder}`；outFiles 为 `dist/**/*.cjs`。
-
+extensionHost 以当前工作区为 extensionDevelopmentPath，outFiles 指向 dist。
 ## Invariants
-preLaunchTask 固定为 `npm: build`。
+preLaunchTask 为 npm: build。

@@ -1,49 +1,17 @@
-# iFlow project map
-
-## shared/provider-presets.ts
-Onboarding presets for OpenAI-compatible endpoints. Pure data shared by host and webview.
-
-## shared/qq-access.ts
-QQ allow-list and OpenID helpers. Covers ID validation, masking and allow-entry normalization.
-
-## shared/qq-command.ts
-Parses `/qq` chat commands into intents. Handles mention stripping and text normalization.
-
-## shared/qq-lease.ts
-Cross-process active-bot lease for the QQ bridge. Provides TTL, heartbeat and owner election.
-
-## shared/qq-task.ts
-QQ task records and factory. Exposes task types, idempotency keys and super-session lookup.
-
-## shared/queue.ts
-Pure helpers over the pending prompt queue. Covers enqueue, remove, move, peek, shift and clear.
-
-## shared/reasoning-salvage.ts
-Salvages model output by stripping thinking blocks. Extracts the last balanced JSON container.
-
-## shared/redact.ts
-Shared credential-shaped redaction. Used by transcript export and the ACP wire log.
-
-## shared/restore-machine.ts
-Pure session-restore state machine. Maps state and event to the next action with no side effects.
-
-## shared/session-nav.ts
-Session cycling for the Alt+← / Alt+→ shortcuts. Skips archived sessions and wraps at the ends.
-
-## shared/session-state.ts
-Session transcript state helpers. Covers block ids, text appending, token counting and cost estimates.
-
-## shared/skill-scan.ts
-Skill discovery primitives. Resolves skill roots and parses skill frontmatter.
-
-## shared/skills.ts
-Skill invocation surface. Re-exports scan helpers and builds the injected skill prompt.
-
-## shared/super-agent-guard.ts
-Child shell command classifier for super agents. Denies installs, deletes, links and destructive git.
-
-## shared/super-agent.ts
-Super-agent session model. Holds concurrency, attempt and worktree limits plus isolation and integration types.
-
-## shared/super-board.ts
-Board aggregation over super sessions. Produces counts, waves, groups, diagnostics and usage.
+# Repository map
+- `src/memory/maintenance-meta.ts` — Stores memory-maintenance fact metadata.
+- `src/memory/maintenance-scheduler.ts` — Runs periodic memory maintenance and persists scheduler state.
+- `src/memory/maintenance.ts` — Plans and applies memory maintenance, budgets, events and conflict reports.
+- `src/memory/service.ts` — Provides memory discovery, extraction, rewrite, archive and write operations.
+- `src/panel/attachments.ts` — Stages dropped or pasted attachment bytes under a temporary session directory.
+- `src/panel/checkpoint-service.ts` — Coordinates session checkpoints, retention and checkpoint UI state.
+- `src/panel/checkpoints.ts` — Manages shadow Git repositories and turn snapshots for session checkpoints.
+- `src/panel/context-window-overrides.ts` — Builds and saves user context-window override rows for the panel.
+- `src/panel/panel-routes.ts` — Defines the table-driven Webview-to-host message routing map.
+- `src/panel/panel.ts` — Hosts the main VS Code panel, ACP client wiring, settings and webview lifecycle.
+- `src/panel/qq-host.ts` — Bridges QQ tasks, leases, settings and session projections into the panel host.
+- `src/panel/qqbot-host.ts` — Hosts QQ Bot login, QR status, managed credentials and delivery integration.
+- `src/panel/session-persistence.ts` — Persists session summaries and transcripts, including write-failure tracking.
+- `src/panel/session-restore.ts` — Restores persisted sessions through ACP, checkpoints and session settings.
+- `src/panel/settings-write-service.ts` — Reads and writes `iflow.*` settings and manages pending-write stash replay.
+- `src/panel/snapshot-builder.ts` — Builds full snapshot or incremental block-patch messages for the webview.

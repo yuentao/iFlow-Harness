@@ -1,11 +1,30 @@
+# 模块 shared/path-key.ts
+
+- 路径: shared/path-key.ts
+- 符号数: 1
+
 ## Responsibility
-生成仅用于比较的路径键。
+
+- 由源文件 `shared/path-key.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-node:path。
+
+- node:path (shared/path-key.ts:9)
 
 ## Contract
-导出 normalizePathKey(target: string): string。
+
+### 关键导出
+
+- normalizePathKey | function | export function normalizePathKey(target: string): string {
+
+### 显著依赖
+
+- node:path | shared/path-key.ts:9
 
 ## Invariants
-先 resolve 再统一为 "/"；Windows 上转小写；返回值不可用于访问文件系统。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `shared/path-key.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

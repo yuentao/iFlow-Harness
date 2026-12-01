@@ -1,8 +1,8 @@
 ## Responsibility
-Defines streamed tool-call repair behavior.
+Configures streamed tool-call JSON repair behavior.
 ## Coupled files
-scripts/vendor-cli.mjs copies scripts/iflow-defaults into vendor defaults.
+scripts/vendor-cli.mjs
 ## Contract
-Top-level version, enabled, modelPatterns, onParseError, repairTruncatedJson, dropEmptyArgs, logDropped.
+JSON config with enabled, modelPatterns, onParseError, repairTruncatedJson, dropEmptyArgs, logDropped.
 ## Invariants
-Repair is enabled; parse errors drop; truncated JSON is repaired; dropped calls are logged.
+enabled true; onParseError drop; repairTruncatedJson true; dropEmptyArgs false; logDropped true.

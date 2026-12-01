@@ -1,146 +1,81 @@
-# Symbols
-
-- ProviderPreset — interface — `export interface ProviderPreset { id; label; baseUrl; keyUrl?; docsUrl?; models; note }` — shared/provider-presets.ts
-- PROVIDER_PRESETS — const — `readonly ProviderPreset[]` — shared/provider-presets.ts
-- matchProviderPreset — function — `(baseUrl: string) => ProviderPreset | null` — shared/provider-presets.ts
-- QQ_ID_MIN_LENGTH — const — `4` — shared/qq-access.ts
-- QQ_ID_MAX_LENGTH — const — `64` — shared/qq-access.ts
-- isValidQqId — function — `(value: unknown) => value is string` — shared/qq-access.ts
-- QQ_APPROVAL_TIMEOUT_MINUTES — const — `4` — shared/qq-access.ts
-- QqAllowEntry — interface — `QqAllowEntry` — shared/qq-access.ts
-- QqAllowEntryInput — type — `string | QqAllowEntry` — shared/qq-access.ts
-- QqAllowEntryStored — type — `string | { openid: string; note: string }` — shared/qq-access.ts
-- maskQqOpenId — function — `(value: string | null | undefined) => string` — shared/qq-access.ts
-- normalizeQqAllowEntry — function — `(value: unknown) => QqAllowEntry | null` — shared/qq-access.ts
-- normalizeQqAllowEntries — function — `(value: unknown) => QqAllowEntry[]` — shared/qq-access.ts
-- serializeQqAllowEntries — function — signature truncated in outline — shared/qq-access.ts
-- QqCommandIntent — type — `QqCommandIntent` — shared/qq-command.ts
-- QqCommandErrorCode — type — `QqCommandErrorCode` — shared/qq-command.ts
-- QqCommandParseResult — type — `QqCommandParseResult` — shared/qq-command.ts
-- normalizeCommandText — function — `(text: string) => string` — shared/qq-command.ts
-- parseQqCommand — function — `(raw: string) => QqCommandParseResult` — shared/qq-command.ts
-- QQ_LEASE_KEY — const — `"iflow.qq.activeLease"` — shared/qq-lease.ts
-- QQ_LEASE_TTL_MS — const — `15_000` — shared/qq-lease.ts
-- QQ_LEASE_HEARTBEAT_MS — const — `5_000` — shared/qq-lease.ts
-- QqLease — interface — `QqLease` — shared/qq-lease.ts
-- QqLeaseStore — interface — `QqLeaseStore` — shared/qq-lease.ts
-- QqPidProbe — type — `(pid: number) => boolean` — shared/qq-lease.ts
-- defaultQqPidProbe — function — `(pid: number) => boolean` — shared/qq-lease.ts
-- isSameBot — function — signature truncated in outline — shared/qq-lease.ts
-- isLeaseExpired — function — signature truncated in outline — shared/qq-lease.ts
-- shouldTakeLease — function — signature truncated in outline — shared/qq-lease.ts
-- canRenew — function — signature truncated in outline — shared/qq-lease.ts
-- chooseOwner — function — signature truncated in outline — shared/qq-lease.ts
-- QqLeaseControllerOptions — interface — `QqLeaseControllerOptions` — shared/qq-lease.ts
-- createQqLeaseController — function — `(options: QqLeaseControllerOptions) => QqLeaseController` — shared/qq-lease.ts
-- QqLeaseController — type — `ReturnType<typeof createQqLeaseController>` — shared/qq-lease.ts
-- QqTaskSuperSessionRef — interface — `QqTaskSuperSessionRef` — shared/qq-task.ts
-- findQqTaskForSuperSession — function — signature truncated in outline — shared/qq-task.ts
-- QqChatType — type — `"private" | "group"` — shared/qq-task.ts
-- QqTaskChannel — type — `"main" | "child"` — shared/qq-task.ts
-- QqTaskStatus — type — `QqTaskStatus` — shared/qq-task.ts
-- QqTaskSource — interface — `QqTaskSource` — shared/qq-task.ts
-- QqTaskTarget — interface — `QqTaskTarget` — shared/qq-task.ts
-- QqTaskPayload — interface — `QqTaskPayload` — shared/qq-task.ts
-- QqRemotePolicy — type — `"readonly" | "supervised" | "trusted"` — shared/qq-task.ts
-- QqResultDetail — type — `"summary" | "standard" | "full"` — shared/qq-task.ts
-- QqTaskPolicy — interface — `QqTaskPolicy` — shared/qq-task.ts
-- QqTaskCorrelation — interface — `QqTaskCorrelation` — shared/qq-task.ts
-- QqTaskUsage — interface — `QqTaskUsage` — shared/qq-task.ts
-- QqTaskChange — interface — `QqTaskChange` — shared/qq-task.ts
-- QqTaskResult — interface — `QqTaskResult` — shared/qq-task.ts
-- QqTaskPending — interface — `QqTaskPending` — shared/qq-task.ts
-- QqTaskError — interface — `QqTaskError` — shared/qq-task.ts
-- QqTaskDiscard — interface — `QqTaskDiscard` — shared/qq-task.ts
-- QqTask — interface — `QqTask` — shared/qq-task.ts
-- CreateQqTaskInput — interface — `CreateQqTaskInput` — shared/qq-task.ts
-- CreateQqTaskOptions — interface — `CreateQqTaskOptions` — shared/qq-task.ts
-- makeIdempotencyKey — function — `(adapter: string, msgId: string) => string` — shared/qq-task.ts
-- createQqTask — function — `(input: CreateQqTaskInput, opts?: CreateQqTaskOptions) => QqTask` — shared/qq-task.ts
-- QUEUE_MAX — const — `10` — shared/queue.ts
-- enqueuePrompt — function — signature truncated in outline — shared/queue.ts
-- removeQueued — function — `(queue: readonly QueuedPromptUi[], id: string) => QueuedPromptUi[]` — shared/queue.ts
-- moveQueued — function — `(queue: readonly QueuedPromptUi[], id: string, delta: number) => QueuedPromptUi[]` — shared/queue.ts
-- peekQueued — function — `(queue: readonly QueuedPromptUi[]) => QueuedPromptUi | null` — shared/queue.ts
-- shiftQueued — function — `(queue: readonly QueuedPromptUi[]) => { queue: QueuedPromptUi[]; head: QueuedPromptUi | null }` — shared/queue.ts
-- clearQueue — function — `() => QueuedPromptUi[]` — shared/queue.ts
-- stripThinkingBlocks — function — `(text: string) => string` — shared/reasoning-salvage.ts
-- extractJsonCandidate — function — `(text: string) => string | null` — shared/reasoning-salvage.ts
-- normalizeModelOutput — function — signature truncated in outline — shared/reasoning-salvage.ts
-- SECRET_RE — const — `/\b(sk-(?:ant-)?[A-Za-z0-9_-]{16,})\b/g` — shared/redact.ts
-- REDACTED_MARKER — const — `"«redacted»"` — shared/redact.ts
-- redactSecrets — function — `(text: string) => string` — shared/redact.ts
-- RestorePhase — type — `RestorePhase` — shared/restore-machine.ts
-- RestoreNext — type — `RestoreNext` — shared/restore-machine.ts
-- RestoreEvent — type — `RestoreEvent` — shared/restore-machine.ts
-- RestoreMachineState — interface — `RestoreMachineState` — shared/restore-machine.ts
-- RestoreStep — interface — `RestoreStep` — shared/restore-machine.ts
-- createRestoreMachine — function — `() => RestoreMachineState` — shared/restore-machine.ts
-- step — function — `(state: RestoreMachineState, event: RestoreEvent) => RestoreStep` — shared/restore-machine.ts
-- SessionNavItem — interface — `{ id: string; archived?: boolean }` — shared/session-nav.ts
-- adjacentSessionId — function — `(sessions: readonly SessionNavItem[], activeId: string | null, direction: -1 | 1) => string | null` — shared/session-nav.ts
-- nextBlockId — function — `() => string` — shared/session-state.ts
-- MAX_TOOL_OUTPUT_STORE_CHARS — const — `512 * 1024` — shared/session-state.ts
-- SkillScope — type — `"global" | "project"` — shared/skill-scan.ts
-- SkillRoot — interface — `SkillRoot` — shared/skill-scan.ts
-- SkillEntry — interface — `SkillEntry` — shared/skill-scan.ts
-- SKILL_ROOTS — const — `ReadonlyArray<{ scope: SkillScope; segments: readonly string[] }>` — shared/skill-scan.ts
-- skillRoots — function — `(home: string, cwd: string | null) => SkillRoot[]` — shared/skill-scan.ts
-- isSkillFileName — function — signature truncated in outline — shared/skill-scan.ts
-- skillFilePath — function — `(rootDir: string, dirName: string) => string` — shared/skill-scan.ts
-- isSkillRelativePath — function — `(relativePath: string) => boolean` — shared/skill-scan.ts
-- ParsedFrontmatter — interface — `ParsedFrontmatter` — shared/skill-scan.ts
-- parseFrontmatter — function — `(text: string) => ParsedFrontmatter` — shared/skill-scan.ts
-- frontmatterValue — function — signature truncated in outline — shared/skill-scan.ts
-- SKILL_COMMAND — re-export — re-exported from ./skill-scan.js — shared/skills.ts
-- parseSkillInvocation — re-export — re-exported from ./skill-scan.js — shared/skills.ts
-- SkillInvocation — re-export — re-exported type from ./skill-scan.js — shared/skills.ts
-- buildSkillPrompt — function — signature truncated in outline — shared/skills.ts
-- ChildShellGuardContext — interface — `ChildShellGuardContext` — shared/super-agent-guard.ts
-- ChildShellDecision — type — `"allow" | "deny"` — shared/super-agent-guard.ts
-- ChildShellSeverity — type — `"tool" | "session"` — shared/super-agent-guard.ts
-- ChildShellGuardResult — interface — `ChildShellGuardResult` — shared/super-agent-guard.ts
-- classifyChildShellCommand — function — signature truncated in outline — shared/super-agent-guard.ts
-- DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS — const — `5` — shared/super-agent.ts
-- MIN_CONCURRENT_SUPER_SESSIONS — const — `1` — shared/super-agent.ts
-- MAX_CONCURRENT_SUPER_SESSIONS — const — `20` — shared/super-agent.ts
-- clampMaxConcurrentSuperSessions — function — `(value: number) => number` — shared/super-agent.ts
-- DEFAULT_SUPER_MAX_ATTEMPTS — const — `2` — shared/super-agent.ts
-- MIN_SUPER_MAX_ATTEMPTS — const — `1` — shared/super-agent.ts
-- MAX_SUPER_MAX_ATTEMPTS — const — `5` — shared/super-agent.ts
-- clampSuperMaxAttempts — function — `(value: number) => number` — shared/super-agent.ts
-- DEFAULT_MAX_SUPER_WORKTREES — const — `10` — shared/super-agent.ts
-- MAX_SUPER_WORKTREES — const — `100` — shared/super-agent.ts
-- clampMaxSuperWorktrees — function — `(value: number) => number` — shared/super-agent.ts
-- hasActiveSuperSession — function — `(sessions: readonly SuperSessionUi[] | undefined) => boolean` — shared/super-agent.ts
-- superSessionVisibleInMain — function — signature truncated in outline — shared/super-agent.ts
-- SuperReportState — type — `SuperReportState` — shared/super-agent.ts
-- SuperReport — interface — `SuperReport` — shared/super-agent.ts
-- SuperPendingKind — type — `"question"` — shared/super-agent.ts
-- SuperPending — interface — `SuperPending` — shared/super-agent.ts
-- SuperIsolationKind — type — `SuperIsolationKind` — shared/super-agent.ts
-- SuperIsolation — interface — `SuperIsolation` — shared/super-agent.ts
-- superIsolationLabel — function — `(isolation: SuperIsolation) => string` — shared/super-agent.ts
-- SuperIntegrationMode — type — `"merge" | "pr" | "manual"` — shared/super-agent.ts
-- SuperIntegrationState — type — `SuperIntegrationState` — shared/super-agent.ts
-- SuperBoardDiagnosticEvent — interface — `SuperBoardDiagnosticEvent` — shared/super-board.ts
-- SuperBoardSession — type — `SuperSessionUi & { ... }` — shared/super-board.ts
-- SUPER_BOARD_DEFAULT_RUN_ID — const — `"default"` — shared/super-board.ts
-- SUPER_BOARD_DEFAULT_WAVE — const — `0` — shared/super-board.ts
-- SuperBoardFailureKind — type — `"retryable" | "terminal" | "blocked" | "interrupted"` — shared/super-board.ts
-- SuperBoardCounts — interface — `SuperBoardCounts` — shared/super-board.ts
-- SuperBoardUsage — interface — `SuperBoardUsage` — shared/super-board.ts
-- SuperBoardWave — interface — `SuperBoardWave` — shared/super-board.ts
-- SuperBoardGroup — interface — `SuperBoardGroup` — shared/super-board.ts
-- SuperBoardDiagnosticKindCount — interface — `SuperBoardDiagnosticKindCount` — shared/super-board.ts
-- SuperBoardLastError — interface — `SuperBoardLastError` — shared/super-board.ts
-- SuperBoardDiagnosticSummary — interface — `SuperBoardDiagnosticSummary` — shared/super-board.ts
-- SuperBoardDiagnosticTimelineEntry — interface — `SuperBoardDiagnosticEvent & { ... }` — shared/super-board.ts
-- SuperBoardAggregate — interface — `SuperBoardAggregate` — shared/super-board.ts
-- isSuperBoardRunning — function — `(session: SuperBoardSession) => boolean` — shared/super-board.ts
-- isSuperBoardRetrying — function — `(session: SuperBoardSession) => boolean` — shared/super-board.ts
-- isSuperBoardBlocked — function — `(session: SuperBoardSession) => boolean` — shared/super-board.ts
-- superBoardFailureKind — function — `(session: SuperBoardSession) => SuperBoardFailureKind | null` — shared/super-board.ts
-- superBoardStartAt — function — `(session: SuperBoardSession) => number` — shared/super-board.ts
-- countSuperBoardSessions — function — `(sessions: readonly SuperBoardSession[]) => SuperBoardCounts` — shared/super-board.ts
-- sumSuperBoardUsage — function — signature truncated in outline — shared/super-board.ts
+`FactMeta` — interface — `interface FactMeta` — `src/memory/maintenance-meta.ts`
+`MAINTENANCE_DIR` — const — `export const MAINTENANCE_DIR` — `src/memory/maintenance-meta.ts`
+`MAINTENANCE_META_FILE` — const — `export const MAINTENANCE_META_FILE` — `src/memory/maintenance-meta.ts`
+`MemoryMaintenanceMeta` — interface — `interface MemoryMaintenanceMeta` — `src/memory/maintenance-meta.ts`
+`emptyMeta` — function — `emptyMeta(): MemoryMaintenanceMeta` — `src/memory/maintenance-meta.ts`
+`factFingerprint` — function — `factFingerprint(text: string): string` — `src/memory/maintenance-meta.ts`
+`loadMeta` — function — `loadMeta(home: string): Promise<MemoryMaintenanceMeta>` — `src/memory/maintenance-meta.ts`
+`maintenanceDir` — function — `maintenanceDir(home: string): string` — `src/memory/maintenance-meta.ts`
+`maintenanceMetaPath` — function — `maintenanceMetaPath(home: string): string` — `src/memory/maintenance-meta.ts`
+`pruneMeta` — function — `pruneMeta(...)` — `src/memory/maintenance-meta.ts`
+`saveMeta` — function — `saveMeta(home: string, meta: MemoryMaintenanceMeta): Promise<void>` — `src/memory/maintenance-meta.ts`
+`touchFact` — function — `touchFact(...)` — `src/memory/maintenance-meta.ts`
+`DEFAULT_TICK_MINUTES` — const — `export const DEFAULT_TICK_MINUTES` — `src/memory/maintenance-scheduler.ts`
+`DEFAULT_TOTAL_TOKEN_BUDGET` — const — `export const DEFAULT_TOTAL_TOKEN_BUDGET` — `src/memory/maintenance-scheduler.ts`
+`MAX_CONSECUTIVE_FAILURES` — const — `export const MAX_CONSECUTIVE_FAILURES` — `src/memory/maintenance-scheduler.ts`
+`MIN_CAPACITY_COOLDOWN_MS` — const — `export const MIN_CAPACITY_COOLDOWN_MS` — `src/memory/maintenance-scheduler.ts`
+`MaintenanceScheduler` — class — `export class MaintenanceScheduler` — `src/memory/maintenance-scheduler.ts`
+`MaintenanceSchedulerOptions` — interface — `interface MaintenanceSchedulerOptions` — `src/memory/maintenance-scheduler.ts`
+`SchedulerState` — interface — `interface SchedulerState` — `src/memory/maintenance-scheduler.ts`
+`capacityCooldownMs` — function — `capacityCooldownMs(intervalDays: number): number` — `src/memory/maintenance-scheduler.ts`
+`loadState` — function — `loadState(statePath: string): Promise<SchedulerState>` — `src/memory/maintenance-scheduler.ts`
+`saveState` — function — `saveState(statePath: string, state: SchedulerState): Promise<void>` — `src/memory/maintenance-scheduler.ts`
+`DEFAULT_GLOBAL_BUDGET_TOKENS` — const — `export const DEFAULT_GLOBAL_BUDGET_TOKENS` — `src/memory/maintenance.ts`
+`DEFAULT_PROJECT_BUDGET_TOKENS` — const — `export const DEFAULT_PROJECT_BUDGET_TOKENS` — `src/memory/maintenance.ts`
+`MAINTENANCE_EVENTS_FILE` — const — `export const MAINTENANCE_EVENTS_FILE` — `src/memory/maintenance.ts`
+`MaintenanceBudgets` — interface — `interface MaintenanceBudgets` — `src/memory/maintenance.ts`
+`MaintenanceConflictError` — class — `export class MaintenanceConflictError` — `src/memory/maintenance.ts`
+`MaintenanceDeps` — interface — `interface MaintenanceDeps` — `src/memory/maintenance.ts`
+`MaintenanceFileContent` — interface — `interface MaintenanceFileContent` — `src/memory/maintenance.ts`
+`MaintenanceFileRef` — interface — `interface MaintenanceFileRef` — `src/memory/maintenance.ts`
+`MaintenanceFileReport` — interface — `interface MaintenanceFileReport` — `src/memory/maintenance.ts`
+`MaintenanceFileStatus` — type — `type MaintenanceFileStatus` — `src/memory/maintenance.ts`
+`MaintenanceL2State` — type — `type MaintenanceL2State` — `src/memory/maintenance.ts`
+`MaintenanceLogLevel` — type — `type MaintenanceLogLevel` — `src/memory/maintenance.ts`
+`MaintenanceRejectedMerge` — interface — `interface MaintenanceRejectedMerge` — `src/memory/maintenance.ts`
+`MaintenanceReport` — interface — `interface MaintenanceReport` — `src/memory/maintenance.ts`
+`runMaintenance` — function — `runMaintenance(...)` — `src/memory/maintenance.ts`
+`ArchiveFactsResult` — interface — `interface ArchiveFactsResult` — `src/memory/service.ts`
+`MemoryConflictError` — class — `export class MemoryConflictError` — `src/memory/service.ts`
+`MemoryServiceOptions` — interface — `interface MemoryServiceOptions` — `src/memory/service.ts`
+`MemoryWriteResult` — interface — `interface MemoryWriteResult` — `src/memory/service.ts`
+`RewriteFactsResult` — interface — `interface RewriteFactsResult` — `src/memory/service.ts`
+`ATTACHMENT_TMP_MAX_AGE_MS` — const — `export const ATTACHMENT_TMP_MAX_AGE_MS` — `src/panel/attachments.ts`
+`ATTACHMENT_TMP_ROOT` — const — `export const ATTACHMENT_TMP_ROOT` — `src/panel/attachments.ts`
+`attachmentSessionDir` — function — `attachmentSessionDir(sessionId: string): string` — `src/panel/attachments.ts`
+`base64DecodedByteLength` — function — `base64DecodedByteLength(base64: string): number` — `src/panel/attachments.ts`
+`sweepStaleAttachmentDirs` — function — `sweepStaleAttachmentDirs(options?): Promise<void>` — `src/panel/attachments.ts`
+`CheckpointService` — class — `export class CheckpointService` — `src/panel/checkpoint-service.ts`
+`CheckpointServiceDeps` — interface — `interface CheckpointServiceDeps` — `src/panel/checkpoint-service.ts`
+`CheckpointLog` — interface — `interface CheckpointLog` — `src/panel/checkpoints.ts`
+`CheckpointManager` — class — `export class CheckpointManager` — `src/panel/checkpoints.ts`
+`ContextWindowOverridesHost` — interface — `interface ContextWindowOverridesHost` — `src/panel/context-window-overrides.ts`
+`postContextWindowOverrides` — function — `postContextWindowOverrides(host): void` — `src/panel/context-window-overrides.ts`
+`saveContextWindowOverrides` — function — `saveContextWindowOverrides(...)` — `src/panel/context-window-overrides.ts`
+`WEBVIEW_ROUTES` — const — `export const WEBVIEW_ROUTES` — `src/panel/panel-routes.ts`
+`WEBVIEW_ROUTE_TYPES` — const — `export const WEBVIEW_ROUTE_TYPES` — `src/panel/panel-routes.ts`
+`WebviewRouteCtx` — interface — `interface WebviewRouteCtx` — `src/panel/panel-routes.ts`
+`WebviewRouteHandler` — type — `type WebviewRouteHandler` — `src/panel/panel-routes.ts`
+`assertAllWebviewTypesRouted` — const — `export const assertAllWebviewTypesRouted` — `src/panel/panel-routes.ts`
+`QQ_TASK_PROJECTION_LIMIT` — const — `export const QQ_TASK_PROJECTION_LIMIT` — `src/panel/qq-host.ts`
+`ManagedStatusMessage` — type — `type ManagedStatusMessage` — `src/panel/qqbot-host.ts`
+`QQBOT_APP_ID_SECRET_KEY` — const — `export const QQBOT_APP_ID_SECRET_KEY` — `src/panel/qqbot-host.ts`
+`QrLoginMessage` — type — `type QrLoginMessage` — `src/panel/qqbot-host.ts`
+`buildClearedQrMessage` — function — `buildClearedQrMessage(now: number): QrLoginMessage` — `src/panel/qqbot-host.ts`
+`buildConfirmedQrMessage` — function — `buildConfirmedQrMessage(): QrLoginMessage` — `src/panel/qqbot-host.ts`
+`toManagedStatusMessage` — function — `toManagedStatusMessage(...)` — `src/panel/qqbot-host.ts`
+`PersistedTranscript` — interface — `interface PersistedTranscript` — `src/panel/session-persistence.ts`
+`SessionPersistenceDeps` — interface — `interface SessionPersistenceDeps` — `src/panel/session-persistence.ts`
+`SessionPersistenceService` — class — `export class SessionPersistenceService` — `src/panel/session-persistence.ts`
+`TRANSCRIPT_WRITE_FAILURE_CAP` — const — `export const TRANSCRIPT_WRITE_FAILURE_CAP` — `src/panel/session-persistence.ts`
+`TRANSCRIPT_WRITE_FAILURE_TTL_MS` — const — `export const TRANSCRIPT_WRITE_FAILURE_TTL_MS` — `src/panel/session-persistence.ts`
+`TranscriptWriteFailureSink` — interface — `interface TranscriptWriteFailureSink` — `src/panel/session-persistence.ts`
+`TranscriptWriteFailureTracker` — class — `export class TranscriptWriteFailureTracker` — `src/panel/session-persistence.ts`
+`RestoreOutcome` — type — `type RestoreOutcome` — `src/panel/session-restore.ts`
+`SessionRestoreDeps` — interface — `interface SessionRestoreDeps` — `src/panel/session-restore.ts`
+`SessionRestoreService` — class — `export class SessionRestoreService` — `src/panel/session-restore.ts`
+`SettingsWriteService` — class — `export class SettingsWriteService` — `src/panel/settings-write-service.ts`
+`SettingsWriteServiceDeps` — interface — `interface SettingsWriteServiceDeps` — `src/panel/settings-write-service.ts`
+`SnapshotBuilderInput` — interface — `interface SnapshotBuilderInput` — `src/panel/snapshot-builder.ts`
+`SnapshotBuilderResult` — interface — `interface SnapshotBuilderResult` — `src/panel/snapshot-builder.ts`
+`buildSnapshotMessage` — function — `buildSnapshotMessage(input: SnapshotBuilderInput): SnapshotBuilderResult` — `src/panel/snapshot-builder.ts`

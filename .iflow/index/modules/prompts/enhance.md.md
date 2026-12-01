@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt-engineering template rewriting a user request into a clearer structured version.
-
+Prompt template for rewriting user requests as clearer structured prompts.
 ## Coupled files
-None confirmed from inputs.
-
+None confirmed from provided excerpts.
 ## Contract
-Uses `{{request}}`; outputs only the rewritten request without tools or quotes.
-
+Pure text rewrite; no tools, file reads or request execution; interpolates `{{request}}`.
 ## Invariants
-Keeps original meaning and language; does not execute or answer the request.
+Output only the rewritten request without explanation.

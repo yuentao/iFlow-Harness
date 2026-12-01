@@ -1,11 +1,8 @@
 ## Responsibility
-Simplified Chinese localization strings for package contribution labels and settings.
-
+Simplified Chinese localization strings for the iFlow extension manifest.
 ## Coupled files
-package.json, package.nls.json
-
+`package.json` references localized `%...%` keys resolved by this file.
 ## Contract
-Provides zh-cn values for `%key%` references in package.json.
-
+JSON object mapping `iflow.*` and `command.*` keys to Chinese display text.
 ## Invariants
-Keys align with package.nls.json and package.json.
+Localization data only; no executable code.

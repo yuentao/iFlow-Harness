@@ -10,18 +10,19 @@
 ## Coupled files
 
 - ../../../shared/messages (webview/src/components/MessageList.tsx:54)
-- ../../../shared/super-tool-call (webview/src/components/MessageList.tsx:66)
-- ../../../shared/turn-changes (webview/src/components/MessageList.tsx:65)
-- ../assets/iflow.svg (webview/src/components/MessageList.tsx:68)
+- ../../../shared/super-tool-call (webview/src/components/MessageList.tsx:67)
+- ../../../shared/turn-changes (webview/src/components/MessageList.tsx:66)
+- ../assets/iflow.svg (webview/src/components/MessageList.tsx:69)
 - ../i18n (webview/src/components/MessageList.tsx:58)
 - ../initializing-label (webview/src/components/MessageList.tsx:59)
 - ../store (webview/src/components/MessageList.tsx:57)
-- ./DiffView (webview/src/components/MessageList.tsx:63)
+- ./DiffView (webview/src/components/MessageList.tsx:64)
 - ./ErrorBoundary (webview/src/components/MessageList.tsx:60)
-- ./Markdown (webview/src/components/MessageList.tsx:61)
-- ./SuperDirectiveCard (webview/src/components/MessageList.tsx:62)
-- ./TurnChanges (webview/src/components/MessageList.tsx:64)
-- ./ui (webview/src/components/MessageList.tsx:67)
+- ./InitIndexCard (webview/src/components/MessageList.tsx:61)
+- ./Markdown (webview/src/components/MessageList.tsx:62)
+- ./SuperDirectiveCard (webview/src/components/MessageList.tsx:63)
+- ./TurnChanges (webview/src/components/MessageList.tsx:65)
+- ./ui (webview/src/components/MessageList.tsx:68)
 - lucide-react (webview/src/components/MessageList.tsx:46)
 - react (webview/src/components/MessageList.tsx:10)
 - zustand/react/shallow (webview/src/components/MessageList.tsx:56)
@@ -38,18 +39,19 @@
 ### 显著依赖
 
 - ../../../shared/messages | webview/src/components/MessageList.tsx:54
-- ../../../shared/super-tool-call | webview/src/components/MessageList.tsx:66
-- ../../../shared/turn-changes | webview/src/components/MessageList.tsx:65
-- ../assets/iflow.svg | webview/src/components/MessageList.tsx:68
+- ../../../shared/super-tool-call | webview/src/components/MessageList.tsx:67
+- ../../../shared/turn-changes | webview/src/components/MessageList.tsx:66
+- ../assets/iflow.svg | webview/src/components/MessageList.tsx:69
 - ../i18n | webview/src/components/MessageList.tsx:58
 - ../initializing-label | webview/src/components/MessageList.tsx:59
 - ../store | webview/src/components/MessageList.tsx:57
-- ./DiffView | webview/src/components/MessageList.tsx:63
+- ./DiffView | webview/src/components/MessageList.tsx:64
 - ./ErrorBoundary | webview/src/components/MessageList.tsx:60
-- ./Markdown | webview/src/components/MessageList.tsx:61
-- ./SuperDirectiveCard | webview/src/components/MessageList.tsx:62
-- ./TurnChanges | webview/src/components/MessageList.tsx:64
-- ./ui | webview/src/components/MessageList.tsx:67
+- ./InitIndexCard | webview/src/components/MessageList.tsx:61
+- ./Markdown | webview/src/components/MessageList.tsx:62
+- ./SuperDirectiveCard | webview/src/components/MessageList.tsx:63
+- ./TurnChanges | webview/src/components/MessageList.tsx:65
+- ./ui | webview/src/components/MessageList.tsx:68
 - lucide-react | webview/src/components/MessageList.tsx:46
 - react | webview/src/components/MessageList.tsx:10
 - zustand/react/shallow | webview/src/components/MessageList.tsx:56

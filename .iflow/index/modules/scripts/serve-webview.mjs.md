@@ -1,8 +1,8 @@
 ## Responsibility
-Serves built webview assets over local HTTP for mock UI debugging.
+Serves built webview assets over local HTTP for debugging.
 ## Coupled files
-webview/dist is served; webview/src/store.ts createMockHost loads demo snapshots.
+webview/dist
 ## Contract
-Usage accepts optional port and directory arguments; defaults are port 8791 and dir webview/dist.
+Static server defaults to 127.0.0.1:8791 and maps common extensions to MIME types.
 ## Invariants
-Invalid port exits; missing index.html exits; responses are no-store; server is local-only and read-only.
+Validates port 1-65535; requires index.html; no auth, read-only, no traversal protection.

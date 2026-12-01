@@ -1,11 +1,34 @@
+# 模块 shared/hunks.ts
+
+- 路径: shared/hunks.ts
+- 符号数: 5
+
 ## Responsibility
-计算行级 diff，合并为 hunk，并支持按 hunk 选择重放。
+
+- 由源文件 `shared/hunks.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/messages.ts。
+
+- ./messages.js (shared/hunks.ts:18)
 
 ## Contract
-导出 HUNK_MAX、DiffOp、diffRows、computeHunks、replayHunks。
+
+### 关键导出
+
+- DiffOp | interface | export interface DiffOp {
+- HUNK_MAX | const | export const HUNK_MAX = 200;
+- computeHunks | function | export function computeHunks(oldText: string, newText: string): DiffHunkUi[] | null {
+- diffRows | function | export function diffRows(oldLines: string[], newLines: string[]): DiffOp[] {
+- replayHunks | function | export function replayHunks(oldText: string, newText: string, hunks: readonly DiffHunkUi[], keep: readonly boolean[])...
+
+### 显著依赖
+
+- ./messages.js | shared/hunks.ts:18
 
 ## Invariants
-HUNK_MAX 为 200；相邻改动间隔不超过 3 行即合并；无改动时 computeHunks 返回 null。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `shared/hunks.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

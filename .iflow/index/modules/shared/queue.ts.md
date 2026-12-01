@@ -1,11 +1,8 @@
 ## Responsibility
-Pure helpers over the pending prompt queue: enqueue, remove, move, peek, shift and clear.
-
+Manages the bounded queued-prompt list for the panel.
 ## Coupled files
-Uses QueuedPromptUi from ./messages.js.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports QUEUE_MAX 10, enqueuePrompt, removeQueued, moveQueued, peekQueued, shiftQueued and clearQueue.
-
+Exports QUEUE_MAX plus enqueuePrompt, removeQueued, moveQueued, peekQueued, shiftQueued, clearQueue.
 ## Invariants
-Queue length is capped by QUEUE_MAX; moveQueued clamps the target index to list bounds.
+Queue length is capped at 10; move clamps to list bounds; shift returns the head and rest.

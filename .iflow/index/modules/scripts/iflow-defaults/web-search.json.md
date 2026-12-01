@@ -1,8 +1,8 @@
 ## Responsibility
-Defines web-search engine defaults.
+Defines default web-search engines and request limits.
 ## Coupled files
-scripts/vendor-cli.mjs copies scripts/iflow-defaults into vendor defaults.
+scripts/vendor-cli.mjs
 ## Contract
-Top-level engines, num, timeoutMs, bingHosts.
+JSON config with engines, num, timeoutMs, and bingHosts.
 ## Invariants
-Engines are iflow, bing, ddg; num 15; timeoutMs 15000; Bing hosts include www.bing.com and cn.bing.com.
+engines iflow, bing, ddg; num 15; timeoutMs 15000; bingHosts www.bing.com and cn.bing.com.

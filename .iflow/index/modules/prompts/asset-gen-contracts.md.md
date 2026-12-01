@@ -1,11 +1,8 @@
 ## Responsibility
-Contract text for required frontmatter keys in generated command, agent, and skill assets.
-
+Prompt fragment defining frontmatter contracts for generated command, agent and skill files.
 ## Coupled files
-None confirmed from inputs.
-
+None confirmed from provided excerpts.
 ## Contract
-Specifies `description`, `name`, `allowed-tools`, and `{{args}}` by asset type.
-
+Documents frontmatter keys for command, agent and skill assets.
 ## Invariants
-Keeps command, agent, and skill frontmatter rules distinct.
+Prompt text only; no executable code.

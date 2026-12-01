@@ -1,11 +1,8 @@
 ## Responsibility
-声明项目以 MIT 许可证发布。
-
+声明项目采用 MIT License。
 ## Coupled files
-.vscodeignore
-
+无直接耦合文件。
 ## Contract
-MIT License，版权归 Pandora Studio，年份 2026。
-
+允许使用、复制、修改、合并、发布、分发、再许可和销售。
 ## Invariants
-随 VSIX 一起分发。
+版权声明为 Copyright (c) 2026 Pandora Studio。

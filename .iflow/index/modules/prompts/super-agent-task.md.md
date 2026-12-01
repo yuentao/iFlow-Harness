@@ -1,11 +1,11 @@
 ## Responsibility
-Child-session task brief prompt.
+Task brief for a delegated child session running in its own CLI process and working directory.
 
 ## Coupled files
-prompts/index.ts, prompts/system-prompt-child.md
+Loaded as a template by `prompts/index.ts`.
 
 ## Contract
-Renders {{title}}, {{task}}, {{attachments}}, {{attachmentFailures}}, {{isolation}}, {{retry}}.
+Placeholders include `{{title}}`, `{{task}}`, `{{attachments}}`, `{{isolation}}`, `{{retry}}`, plus a host-added wave context block.
 
 ## Invariants
-Child works only in working directory; no destructive git commands.
+Child works only inside its working directory. Listed upstream tasks have already completed successfully.

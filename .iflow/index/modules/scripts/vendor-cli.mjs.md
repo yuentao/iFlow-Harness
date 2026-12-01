@@ -1,8 +1,8 @@
 ## Responsibility
-Vendors and prunes the iFlow CLI package into the repository.
+Vendors @yuentao/iflow-cli and syncs default configuration files.
 ## Coupled files
-Reads scripts/iflow-defaults; writes vendor/iflow-defaults; uses vendor/iflow-cli and vendor/iflow-fork.
+scripts/iflow-defaults, vendor/iflow-cli, vendor/iflow-defaults, vendor/iflow-fork
 ## Contract
-CLI flags include --version, --from, --from-dir, --force; npm package is @yuentao/iflow-cli.
+Copies or adopts CLI bundles, prunes directories/packages, and syncs defaults from scripts/iflow-defaults.
 ## Invariants
-Defaults sync uses a denylist; prune dirs include scripts and reverse; temporary installs use tmpdir.
+Supports --version, --from, --from-dir, --force; sync denylist and prune lists constrain copied files.

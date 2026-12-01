@@ -1,11 +1,11 @@
 ## Responsibility
-Generates media/icon.png from media/iflow.svg.
+Renders the 128x128 transparent `media/icon.png` extension icon from `media/iflow.svg`.
 
 ## Coupled files
-media/iflow.svg, media/icon.png, package.json
+Reads `media/iflow.svg`. Writes `media/icon.png`. Depends on `@resvg/resvg-js`.
 
 ## Contract
-Rewrites SVG size and scales path; Resvg outputs 128x128 PNG.
+`replaceChecked(source, pattern, replacement, label)` throws when a rewrite does not match the SVG.
 
 ## Invariants
-replaceChecked throws when pattern is absent; padding ratio 116/128.
+Glyph scaled to 116/128 inside the viewBox for padding. Root width/height removed so fitTo scales by viewBox.

@@ -1,7 +1,7 @@
 # 模块 webview/src/components/initindexcard.tsx
 
 - 路径: webview/src/components/InitIndexCard.tsx
-- 符号数: 1
+- 符号数: 3
 
 ## Responsibility
 
@@ -21,7 +21,9 @@
 
 ### 关键导出
 
-- InitIndexCard | function | export function InitIndexCard() {
+- InitIndexCard | function | export function InitIndexCard({
+- InitIndexProgress | type | export type InitIndexProgress = Extract<HostToWebview, { type: "initIndexProgress" }>;
+- useInitIndexProgress | function | export function useInitIndexProgress(): InitIndexProgress | null {
 
 ### 显著依赖
 

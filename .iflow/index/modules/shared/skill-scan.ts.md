@@ -1,11 +1,8 @@
 ## Responsibility
-Skill discovery primitives: root resolution, file naming, relative-path checks and frontmatter parsing.
-
+Scans skill roots, parses frontmatter, and validates skill paths.
 ## Coupled files
-No imports shown in the provided outline.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports SKILL_ROOTS, skillRoots, isSkillFileName, skillFilePath, isSkillRelativePath and frontmatter helpers.
-
+Exports skill root/entry types, SKILL_ROOTS, root/path helpers, and frontmatter parsing.
 ## Invariants
-Global roots resolve against home and project roots against cwd; frontmatter parsing normalizes CRLF.
+Global skills precede project skills; frontmatter parsing normalizes CRLF and supports list values.

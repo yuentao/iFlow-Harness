@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-01T10:10:00.958Z",
+  "generatedAt": "2026-12-01T12:53:43.628Z",
   "model": "auto/deepseek-v4.1-flash",
-  "inputFingerprint": "24202dca",
+  "inputFingerprint": "295a6bb7",
   "modules": [
     {
       "id": ".gitattributes",
@@ -67,12 +67,12 @@
     {
       "id": "l10n/bundle.l10n.en.json",
       "path": "l10n/bundle.l10n.en.json",
-      "hash": "24b5e868"
+      "hash": "0c9a990e"
     },
     {
       "id": "l10n/source.en.json",
       "path": "l10n/source.en.json",
-      "hash": "f579049f"
+      "hash": "aaa74599"
     },
     {
       "id": "license",
@@ -382,7 +382,7 @@
     {
       "id": "shared/messages.ts",
       "path": "shared/messages.ts",
-      "hash": "ccf3f236"
+      "hash": "268de972"
     },
     {
       "id": "shared/model-metadata.ts",
@@ -457,7 +457,7 @@
     {
       "id": "shared/session-state.ts",
       "path": "shared/session-state.ts",
-      "hash": "5dac598d"
+      "hash": "fb0196b8"
     },
     {
       "id": "shared/skill-scan.ts",
@@ -692,7 +692,7 @@
     {
       "id": "src/panel/panel.ts",
       "path": "src/panel/panel.ts",
-      "hash": "9d0bcf07"
+      "hash": "02e4626a"
     },
     {
       "id": "src/panel/qq-host.ts",
@@ -1132,7 +1132,7 @@
     {
       "id": "test/helpers/store-mock.ts",
       "path": "test/helpers/store-mock.ts",
-      "hash": "ac57e7a3"
+      "hash": "76b88f0a"
     },
     {
       "id": "test/helpers/temp-dir.ts",
@@ -1165,6 +1165,21 @@
       "hash": "d411682e"
     },
     {
+      "id": "test/init-index-card-in-flow.test.tsx",
+      "path": "test/init-index-card-in-flow.test.tsx",
+      "hash": "e415a0c4"
+    },
+    {
+      "id": "test/init-index-card-lifecycle.test.tsx",
+      "path": "test/init-index-card-lifecycle.test.tsx",
+      "hash": "1cb732ea"
+    },
+    {
+      "id": "test/init-index-guards.test.tsx",
+      "path": "test/init-index-guards.test.tsx",
+      "hash": "e42ab600"
+    },
+    {
       "id": "test/init-index-scope-drift.test.ts",
       "path": "test/init-index-scope-drift.test.ts",
       "hash": "90bbbada"
@@ -1177,7 +1192,7 @@
     {
       "id": "test/init-index-skip-bar.test.tsx",
       "path": "test/init-index-skip-bar.test.tsx",
-      "hash": "25999ed8"
+      "hash": "285dff0b"
     },
     {
       "id": "test/init-index.test.ts",
@@ -1442,7 +1457,7 @@
     {
       "id": "test/panel-init-delegate.test.ts",
       "path": "test/panel-init-delegate.test.ts",
-      "hash": "eacf4473"
+      "hash": "c0aab131"
     },
     {
       "id": "test/panel-mcp-status.test.ts",
@@ -1952,7 +1967,7 @@
     {
       "id": "test/session-state-classification.test.ts",
       "path": "test/session-state-classification.test.ts",
-      "hash": "51ab13f6"
+      "hash": "25f1ddf0"
     },
     {
       "id": "test/session-state-compression.test.ts",
@@ -2467,7 +2482,7 @@
     {
       "id": "webview/src/app.tsx",
       "path": "webview/src/App.tsx",
-      "hash": "c1f02451"
+      "hash": "75d57ec3"
     },
     {
       "id": "webview/src/assets/iflow.svg",
@@ -2487,7 +2502,7 @@
     {
       "id": "webview/src/components/composer.tsx",
       "path": "webview/src/components/Composer.tsx",
-      "hash": "c83bf0e4"
+      "hash": "c16596aa"
     },
     {
       "id": "webview/src/components/composerattachments.tsx",
@@ -2547,7 +2562,7 @@
     {
       "id": "webview/src/components/initindexcard.tsx",
       "path": "webview/src/components/InitIndexCard.tsx",
-      "hash": "4f8199c6"
+      "hash": "b7aaad94"
     },
     {
       "id": "webview/src/components/markdown.tsx",
@@ -2582,7 +2597,7 @@
     {
       "id": "webview/src/components/messagelist.tsx",
       "path": "webview/src/components/MessageList.tsx",
-      "hash": "ed792ff0"
+      "hash": "69b11dba"
     },
     {
       "id": "webview/src/components/onboardingwizard.tsx",
@@ -2692,7 +2707,7 @@
     {
       "id": "webview/src/i18n.ts",
       "path": "webview/src/i18n.ts",
-      "hash": "39225c2a"
+      "hash": "0a7c4908"
     },
     {
       "id": "webview/src/initializing-label.ts",
@@ -2747,7 +2762,7 @@
     {
       "id": "webview/src/store/handlers/ui.ts",
       "path": "webview/src/store/handlers/ui.ts",
-      "hash": "add5906f"
+      "hash": "6580ece0"
     },
     {
       "id": "webview/src/store/runtime.ts",
@@ -2787,7 +2802,7 @@
     {
       "id": "webview/src/store/slices/ui.ts",
       "path": "webview/src/store/slices/ui.ts",
-      "hash": "5f02d336"
+      "hash": "d7372f06"
     },
     {
       "id": "webview/src/store/types.ts",
@@ -3048,6 +3063,9 @@
     "test/hunks.test.ts": "test/hunks.test.ts",
     "test/image-attachment-limit.test.ts": "test/image-attachment-limit.test.ts",
     "test/image-lightbox.test.tsx": "test/image-lightbox.test.tsx",
+    "test/init-index-card-in-flow.test.tsx": "test/init-index-card-in-flow.test.tsx",
+    "test/init-index-card-lifecycle.test.tsx": "test/init-index-card-lifecycle.test.tsx",
+    "test/init-index-guards.test.tsx": "test/init-index-guards.test.tsx",
     "test/init-index-scope-drift.test.ts": "test/init-index-scope-drift.test.ts",
     "test/init-index-service.test.ts": "test/init-index-service.test.ts",
     "test/init-index-skip-bar.test.tsx": "test/init-index-skip-bar.test.tsx",
@@ -3381,8 +3399,8 @@
     "webview/vite.config.ts": "webview/vite.config.ts"
   },
   "stats": {
-    "tokens": 486,
-    "calls": 13,
+    "tokens": 429,
+    "calls": 16,
     "cacheHitRate": 0,
     "incomplete": true
   }

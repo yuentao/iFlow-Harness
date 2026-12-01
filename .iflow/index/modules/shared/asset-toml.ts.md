@@ -1,8 +1,8 @@
 ## Responsibility
-Parses description and prompt fields from command TOML assets.
+Minimal parser for command TOML description and prompt fields.
 ## Coupled files
-No coupled file confirmed from excerpts.
+shared/messages.js
 ## Contract
-Exports parseCommandToml(text) returning AssetContentFields with description and prompt.
+Exports parseCommandToml returning AssetContentFields with description and prompt.
 ## Invariants
-Parser is not general TOML; keys are line-anchored; prompt block is blanked before description parsing.
+Not a general TOML parser; keys are line-anchored; raw body remains the editing truth.

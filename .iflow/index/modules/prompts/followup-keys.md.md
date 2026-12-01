@@ -1,11 +1,8 @@
 ## Responsibility
-Schema note for session title, next steps, and memory candidate JSON keys.
-
+Prompt fragment listing JSON keys for follow-up generation.
 ## Coupled files
-None confirmed from inputs.
-
+None confirmed from provided excerpts.
 ## Contract
-Defines `title`, `nextSteps`, and `facts` shapes with scope, category, confidence.
-
+Defines `title`, `nextSteps` and `memory.facts` output shapes.
 ## Invariants
-Memory facts use global/project scope and fixed category values.
+Prompt text only; no executable code.

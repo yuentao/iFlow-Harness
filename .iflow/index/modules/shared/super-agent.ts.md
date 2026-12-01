@@ -1,11 +1,8 @@
 ## Responsibility
-Super-agent session model: concurrency, attempt and worktree limits, visibility rules, isolation labels, integration states.
-
+Defines super-session limits, isolation, reporting, integration, and usage models.
 ## Coupled files
-Imports UserQuestion from the ACP protocol module and SuperStatus helpers from ./super-status.js.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports clamp helpers, hasActiveSuperSession, superSessionVisibleInMain, superIsolationLabel and Super* types.
-
+Exports concurrency, attempt, and worktree clamps plus visibility, isolation, and super types.
 ## Invariants
-Concurrency clamps to 1–20, attempts to 1–5, worktrees to at most 100.
+Concurrency is 1-20, attempts 1-5, worktrees 1-100; terminal status is delegated.

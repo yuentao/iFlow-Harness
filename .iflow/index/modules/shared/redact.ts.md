@@ -1,11 +1,8 @@
 ## Responsibility
-Single shared redaction of credential-shaped `sk-` values for transcript export and ACP wire logs.
-
+Redacts credential-shaped sk- values in shared text.
 ## Coupled files
-File comment names shared/export.ts and src/panel/wire-log.ts as the consumers.
-
+shared/export.ts, src/panel/wire-log.ts
 ## Contract
-Exports SECRET_RE, REDACTED_MARKER («redacted») and redactSecrets(text) => string.
-
+Exports SECRET_RE, REDACTED_MARKER, and redactSecrets.
 ## Invariants
-One shared regex prevents drift between the export and wire-log redaction paths.
+Replacement uses a fixed marker; regex targets sk- and sk-ant- prefixed tokens.

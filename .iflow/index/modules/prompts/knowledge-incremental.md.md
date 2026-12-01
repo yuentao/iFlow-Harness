@@ -1,11 +1,11 @@
 ## Responsibility
-Incremental project knowledge index prompt.
+Prompt template that updates an existing project knowledge index from a change summary and file excerpts.
 
 ## Coupled files
-prompts/index.ts
+Loaded as a template by `prompts/index.ts`.
 
 ## Contract
-Renders {{previous}}, {{changes}}, {{tree}}, {{excerpts}} into complete Markdown.
+Placeholders `{{previous}}`, `{{changes}}`, `{{tree}}`, `{{excerpts}}`. Output is the complete updated Markdown document, not a diff.
 
 ## Invariants
-Keeps five fixed H2 sections; drops stale mentions; no invented facts.
+Original section structure kept verbatim. Unaffected sections preserved; stale mentions dropped; nothing invented.

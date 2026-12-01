@@ -1,11 +1,11 @@
 ## Responsibility
-Child-session system prompt.
+Child-session system prompt that scopes a delegated sub-agent to one task.
 
 ## Coupled files
-prompts/index.ts, prompts/system-prompt.md
+Loaded as a template by `prompts/index.ts`. Main-session counterpart is `prompts/system-prompt.md`.
 
 ## Contract
-Defines child-session role, core mandates, and tool rules.
+Child must not dispatch further child sessions or operate the main session's board, merge, retry or report lanes.
 
 ## Invariants
-Child completes delegated task only; no further child dispatch.
+Child runs in an isolated worktree, implements directly, verifies, and commits on its own branch.

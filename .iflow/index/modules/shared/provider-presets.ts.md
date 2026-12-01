@@ -1,11 +1,8 @@
 ## Responsibility
-Pure onboarding preset data for OpenAI-compatible endpoints; shared by host and webview with no vscode dependency.
-
+Defines OpenAI-compatible onboarding presets and matches a base URL to a preset.
 ## Coupled files
-Imports normalizeBaseUrl from ./url.js; no other coupling shown in the outline.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports ProviderPreset, PROVIDER_PRESETS and matchProviderPreset(baseUrl) returning ProviderPreset | null.
-
+Exports ProviderPreset, PROVIDER_PRESETS, and matchProviderPreset.
 ## Invariants
-Presets only pre-fill base URL, key URL and model chips; users may type any endpoint.
+Pure shared data with no vscode dependency; presets are shortcuts, not a whitelist.

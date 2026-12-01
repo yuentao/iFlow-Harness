@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt for predicting three likely next user operations from conversation context.
-
+Prompt template for predicting the user's next three operations.
 ## Coupled files
-prompts/followup-keys.md
-
+None confirmed from provided excerpts.
 ## Contract
-Uses `{{user}}`, `{{assistant}}`, and `{{tools}}`; outputs short actionable candidates.
-
+Interpolates `{{user}}`, `{{assistant}}` and `{{tools}}`; returns short candidates.
 ## Invariants
-Candidates stay at most 20 characters and avoid destructive or dangerous commands.
+Candidates must be safe, specific and in the conversation language.

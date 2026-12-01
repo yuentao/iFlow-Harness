@@ -1,11 +1,8 @@
 ## Responsibility
-Parses `/qq` chat commands into intents, stripping leading @mentions and normalizing command text.
-
+Parses /qq commands into intents and typed errors.
 ## Coupled files
-No imports shown in the provided outline.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports parseQqCommand(raw) => QqCommandParseResult, normalizeCommandText(text) => string, plus intent and error-code types.
-
+Exports parseQqCommand plus QqCommandIntent, QqCommandErrorCode, and QqCommandParseResult.
 ## Invariants
-Unknown subcommands fail with the help hint; `/qq help` lists all commands; aliases map through SUBCOMMAND_ALIASES.
+Normalizes CRLF, strips a leading @mention, and rejects non-/qq text with a fixed message.

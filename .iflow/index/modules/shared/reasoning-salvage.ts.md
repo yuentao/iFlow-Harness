@@ -1,11 +1,8 @@
 ## Responsibility
-Salvages model output by stripping thinking blocks and extracting the last balanced JSON container.
-
+Salvages model JSON from reasoning text and strips thinking blocks.
 ## Coupled files
-No imports shown in the provided outline.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports stripThinkingBlocks(text), extractJsonCandidate(text) and normalizeModelOutput for content and reasoning pairs.
-
+Exports stripThinkingBlocks, extractJsonCandidate, and normalizeModelOutput.
 ## Invariants
-Complete think blocks and unterminated openers are removed; fenced json blocks are preferred candidates.
+Only complete think blocks are stripped; JSON candidates come from fenced or last balanced containers.

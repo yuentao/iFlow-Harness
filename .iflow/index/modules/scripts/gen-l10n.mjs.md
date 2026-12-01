@@ -1,11 +1,11 @@
 ## Responsibility
-Generates l10n bundle and webview i18n.
+Generates `l10n/bundle.l10n.en.json` and `webview/src/i18n.ts` from `l10n/source.en.json`, and checks for drift.
 
 ## Coupled files
-l10n/source.en.json, l10n/bundle.l10n.en.json, webview/src/i18n.ts
+Reads `l10n/source.en.json`. Writes `l10n/bundle.l10n.en.json` and `webview/src/i18n.ts`.
 
 ## Contract
-buildArtifacts(source) returns bundleText and i18nText; generate writes, check detects drift.
+Exports `readSource`, `buildArtifacts`, `generate`, `check`. `i18n.ts` also gains `Locale`, `setLocale`, `isEnglish`, `t`.
 
 ## Invariants
-Normalizes CRLF to LF; check compares generated text to files.
+`check` rebuilds into a temp directory and compares normalized EOL text, failing on drift.

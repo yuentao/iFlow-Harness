@@ -1,11 +1,11 @@
 ## Responsibility
-ACP harness CLI script.
+CLI harness that drives `AcpClient` against an openai-compatible provider for record and probe runs.
 
 ## Coupled files
-dist/src/acp/client.js, dist/src/acp/cli-locator.js, dist/src/panel/wire-log.js
+Imports `dist/src/acp/client.js`, `dist/src/acp/cli-locator.js`, `dist/src/panel/wire-log.js`.
 
 ## Contract
-Parses --record, --probe, --prompt, --credentials; resolves credentials; drives ACP client.
+Flags `--record`, `--probe`, `--prompt`, `--credentials`. Credentials are normalized and secrets masked.
 
 ## Invariants
-Supports only openai-compatible provider; masks secrets in logs.
+Only the `openai-compatible` provider is supported. Secrets are redacted from logged wire text.

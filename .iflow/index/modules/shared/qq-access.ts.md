@@ -1,11 +1,8 @@
 ## Responsibility
-QQ allow-list and OpenID helpers: ID validation, OpenID masking, approval timeout and allow-entry normalization.
-
+Validates QQ IDs, masks OpenIDs, and normalizes or serializes allow entries.
 ## Coupled files
-No imports shown in the provided outline.
-
+No coupled file path confirmed in the provided excerpt.
 ## Contract
-Exports QQ_ID_MIN/MAX_LENGTH (4/64), isValidQqId, maskQqOpenId, normalizeQqAllowEntry/Entries, serializeQqAllowEntries.
-
+Exports QQ ID limits, isValidQqId, approval timeout, maskQqOpenId, and allow-entry helpers.
 ## Invariants
-QQ_ID_PATTERN is /^[A-Za-z0-9_-]+$/u; QQ_APPROVAL_TIMEOUT_MINUTES is 4; masks keep 4 edge characters.
+IDs match [A-Za-z0-9_-]+; masking uses eight stars and keeps four edge characters.

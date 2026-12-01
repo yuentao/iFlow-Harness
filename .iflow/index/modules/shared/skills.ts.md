@@ -1,11 +1,8 @@
 ## Responsibility
-Skill invocation surface: re-exports scan and parse helpers and builds the injected skill prompt.
-
+Builds deterministic skill prompts and re-exports skill invocation parsing.
 ## Coupled files
-Re-exports SKILL_COMMAND, parseSkillInvocation and SkillInvocation from ./skill-scan.js.
-
+shared/skill-scan.ts
 ## Contract
-Exports buildSkillPrompt(input) plus the re-exported skill command constant and invocation parser.
-
+Exports buildSkillPrompt and re-exports SKILL_COMMAND, parseSkillInvocation, SkillInvocation.
 ## Invariants
-Panel resolves the skill itself so `/skill <name>` is deterministic rather than model-invoked.
+Skill payload injection is deterministic; parsing and frontmatter logic live in skill-scan.

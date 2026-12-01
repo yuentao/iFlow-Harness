@@ -1,11 +1,8 @@
 ## Responsibility
-提供 `npm: build` 与 `npm: watch` 两个 VS Code 任务。
-
+定义构建与 webview 开发任务。
 ## Coupled files
-.vscode/launch.json, package.json
-
+无直接耦合文件。
 ## Contract
-build 执行 `npm run build`，problemMatcher 为 `$tsc`；watch 执行 `npm run webview:dev`，isBackground 为 true。
-
+npm: build 执行 npm run build；npm: watch 执行 npm run webview:dev。
 ## Invariants
-两个 label 固定；launch.json 的 preLaunchTask 依赖 `npm: build`。
+build 使用 $tsc problemMatcher；watch 为后台任务。

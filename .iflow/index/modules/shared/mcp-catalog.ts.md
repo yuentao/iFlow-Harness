@@ -1,11 +1,34 @@
+# 模块 shared/mcp-catalog.ts
+
+- 路径: shared/mcp-catalog.ts
+- 符号数: 5
+
 ## Responsibility
-内置 MCP 服务器模板目录，并由表单值构建 mcpServers 配置。
+
+- 由源文件 `shared/mcp-catalog.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-摘录中未见 import。
+
+- shared/mcp-catalog.ts
 
 ## Contract
-导出 MCP_CATALOG、catalogFieldLabel、buildCatalogConfig 及两个接口类型。
+
+### 关键导出
+
+- MCP_CATALOG | const | export const MCP_CATALOG: readonly McpCatalogEntry[] = [
+- McpCatalogEntry | interface | export interface McpCatalogEntry {
+- McpCatalogField | interface | export interface McpCatalogField {
+- buildCatalogConfig | function | export function buildCatalogConfig(
+- catalogFieldLabel | function | export function catalogFieldLabel(entry: McpCatalogEntry, key: string): string {
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-零 vscode 依赖；模板均为 npx stdio，且刻意不含需要密钥的服务器。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `shared/mcp-catalog.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md

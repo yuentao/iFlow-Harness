@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt notice restoring default workflow after turbo mode ends.
-
+Prompt notice restoring default workflow after turbo mode.
 ## Coupled files
-prompts/efficiency-turbo.md
-
+None confirmed from provided excerpts.
 ## Contract
-Instructs full exploration, verification, and self-checks; confirm when uncertain.
-
+Single bracketed status line followed by default-workflow guidance.
 ## Invariants
-Represents the steady/default efficiency mode.
+Prompt text only; no executable code.

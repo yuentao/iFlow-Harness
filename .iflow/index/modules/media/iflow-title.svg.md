@@ -1,11 +1,8 @@
 ## Responsibility
-Editor-title icon variant; logo glyph scaled to 75% inside a 160×160 viewBox.
-
+Editor-title SVG icon variant of the iFlow logo glyph.
 ## Coupled files
-package.json
-
+Referenced by `package.json` command icon.
 ## Contract
-SVG asset referenced by a command icon entry in package.json.
-
+SVG viewBox 0 0 160 160; glyph scaled 0.75 and translated 20 20.
 ## Invariants
-Keeps 160×160 viewBox and centered 75% glyph for 16px title slots.
+Icon artwork only; no executable code or exported symbols.

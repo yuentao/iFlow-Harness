@@ -1,11 +1,11 @@
 ## Responsibility
-Project-index construction prompt.
+Prompt template that builds the machine-first `.iflow/index` project map from a file tree and file excerpts.
 
 ## Coupled files
-prompts/index.ts
+Loaded as a template by `prompts/index.ts`.
 
 ## Contract
-Defines `.iflow/index/` outputs: manifest, root, module cards, symbols, deps, incomplete.
+Emits one JSON object with `upsertCards`, `removePaths`, `root`, `symbols`, `deps`, `incomplete`. The host writes `manifest.json`.
 
 ## Invariants
-Uses only provided tree/excerpts; records gaps in incomplete.
+Only paths and symbols present in the inputs. Unconfirmed facts go to `incomplete`. No path outside `.iflow/index/`.

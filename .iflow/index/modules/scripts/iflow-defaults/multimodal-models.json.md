@@ -1,8 +1,8 @@
 ## Responsibility
-Defines multimodal model recognition rules for OpenAI Compatible API mode.
+Lists multimodal model recognition rules for OpenAI-compatible API mode.
 ## Coupled files
-scripts/vendor-cli.mjs copies scripts/iflow-defaults into vendor defaults.
+scripts/vendor-cli.mjs
 ## Contract
-Top-level version, directMultimodal, multimodalModels, multimodalPatterns, nonMultimodalModels, descriptionModelConfig.
+JSON config with directMultimodal, multimodalModels, multimodalPatterns, nonMultimodalModels, descriptionModelConfig.
 ## Invariants
-Patterns include vision, visual, vl; description model config uses temperature 0.1 and max_tokens 2000.
+directMultimodal true; list covers Gemini, Claude, o3/o4, GPT, Qwen VL, Kimi K2.5; patterns: vision, visual, vl.

@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt for extracting stable cross-session long-term memory facts from conversation.
-
+Prompt template for extracting cross-session long-term memory facts.
 ## Coupled files
-prompts/followup-keys.md
-
+None confirmed from provided excerpts.
 ## Contract
-Uses `{{existing}}` and `{{conversation}}`; returns empty facts array when nothing qualifies.
-
+Interpolates `{{existing}}` and `{{conversation}}`; returns facts array.
 ## Invariants
-Excludes one-off details, code bodies, secrets, temporary paths, and guesses.
+Excludes one-off details, code bodies, secrets, temporary paths and guesses.

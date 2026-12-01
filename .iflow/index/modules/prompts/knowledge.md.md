@@ -1,11 +1,11 @@
 ## Responsibility
-Project knowledge index generation prompt.
+Prompt template that generates the project knowledge index markdown for later coding assistant sessions.
 
 ## Coupled files
-prompts/index.ts
+Loaded as a template by `prompts/index.ts`.
 
 ## Contract
-Renders {{digest}} into Markdown with five fixed H2 sections; 1500-2500 tokens.
+Placeholder `{{digest}}`. Output is Markdown with five fixed headings, around 1500-2500 tokens, not code-fenced.
 
 ## Invariants
-Uses only tree/excerpts; writes unconfirmed facts as `not confirmed from files`.
+Headings reproduced exactly. Unconfirmed facts carry the marker "not confirmed from files" verbatim.

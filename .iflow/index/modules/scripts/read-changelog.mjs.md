@@ -1,8 +1,8 @@
 ## Responsibility
-Reads the top CHANGELOG.md version section and emits GitHub Actions outputs.
+Extracts the top CHANGELOG section for release automation.
 ## Coupled files
-CHANGELOG.md is the input; GITHUB_OUTPUT receives version and notes records.
+CHANGELOG.md
 ## Contract
-No exports; writes version= and notes<<CHANGELOG_NOTES_EOF records to GITHUB_OUTPUT.
+Reads CHANGELOG.md; finds first ## [x.y.z]; writes version and notes to GITHUB_OUTPUT.
 ## Invariants
-Missing version entry exits non-zero; diagnostics go to stderr; multiline notes are sliced by index.
+Exits non-zero when version or notes missing; diagnostics go to stderr.

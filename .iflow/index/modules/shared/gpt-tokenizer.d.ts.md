@@ -1,11 +1,33 @@
+# 模块 shared/gpt-tokenizer.d.ts
+
+- 路径: shared/gpt-tokenizer.d.ts
+- 符号数: 4
+
 ## Responsibility
-为无 TypeScript 类型的 gpt-tokenizer v4 提供环境模块声明。
+
+- 由源文件 `shared/gpt-tokenizer.d.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/memory-curate.ts。
+
+- shared/gpt-tokenizer.d.ts
 
 ## Contract
-声明 encode、decode、countTokens、isWithinTokenLimit 四个函数。
+
+### 关键导出
+
+- countTokens | function | export function countTokens(text: string): number;
+- decode | function | export function decode(tokens: number[]): string;
+- encode | function | export function encode(text: string, allowedSpecial?: string[]): number[];
+- isWithinTokenLimit | function | export function isWithinTokenLimit(text: string, limit: number): boolean | undefined;
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-只覆盖默认 o200k_base 编码的 token 计数用法。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `shared/gpt-tokenizer.d.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@.iflow/index/symbols.md
+@.iflow/index/deps.md
