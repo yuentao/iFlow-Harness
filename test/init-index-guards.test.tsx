@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../webview/src/App";
 import { Composer } from "../webview/src/components/Composer";
+import { handleUiMessage } from "../webview/src/store/handlers/ui";
+import type { HandlerCtx } from "../webview/src/store/handlers/context";
 import { initialSessionState, type SessionState } from "../shared/messages";
 import type { StoreMockState } from "./helpers/store-mock";
 
@@ -182,5 +184,53 @@ describe("init 进行中：发送消息防呆", () => {
     expect(sendBtn!.disabled).toBe(false);
     pressEnter();
     expect(sentOfType("sendPrompt")).toHaveLength(1);
+  });
+});
+
+/**
+ * 解锁只认真实终态信号；不引入任何基于时长的兜底。这里的四个 patch 分别对应
+ * 索引成功、失败、宿主跳过（兼容旧宿主/其它入口）、CLI 进程退出投影。
+ */
+describe("initIndexProgress 终态信号 → initIndexRunning 解锁", () => {
+  function ctx(running: boolean, set: ReturnType<typeof vi.fn>): HandlerCtx {
+    return {
+      get: () => ({ initIndexRunning: running }),
+      set,
+      clearPendingTimer: () => {},
+      requestResync: () => {},
+    } as unknown as HandlerCtx;
+  }
+
+  const base = {
+    type: "initIndexProgress",
+    active: true,
+    canSkip: false,
+    skipped: false,
+    completed: 1,
+    total: 4,
+    status: "running",
+  } as const;
+
+  const terminals = [
+    ["索引成功", { active: false, status: "success" }],
+    ["索引失败", { active: true, status: "failed" }],
+    ["宿主跳过（兼容）", { active: true, status: "running", skipped: true }],
+    ["CLI 退出投影", { active: false, status: "failed" }],
+  ] as const;
+
+  for (const [label, patch] of terminals) {
+    it(`${label}：立刻把 initIndexRunning 投影为 false`, () => {
+      const set = vi.fn();
+      const claimed = handleUiMessage(ctx(true, set), { ...base, ...patch } as never);
+      expect(claimed).toBe(true);
+      expect(set).toHaveBeenCalledWith({ initIndexRunning: false });
+    });
+  }
+
+  it("running 且未跳过时维持锁定，不提前解锁", () => {
+    const set = vi.fn();
+    const claimed = handleUiMessage(ctx(true, set), { ...base } as never);
+    expect(claimed).toBe(true);
+    expect(set).not.toHaveBeenCalled();
   });
 });

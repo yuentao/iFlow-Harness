@@ -4,7 +4,7 @@ import type { Block, HostToWebview } from "../../../shared/messages";
 import { t } from "../i18n";
 import { useChat } from "../store";
 import { useHostMessage } from "../use-host-message";
-import { Button, Chip } from "./ui";
+import { Chip } from "./ui";
 
 type InitIndexProgress = Extract<HostToWebview, { type: "initIndexProgress" }>;
 
@@ -32,23 +32,18 @@ function withoutCountPhrase(text: string, phrase: string): string {
  */
 export function InitIndexCard() {
   const [progress, setProgress] = useState<InitIndexProgress | null>(null);
-  const [clicked, setClicked] = useState(false);
-  const send = useChat((s) => s.send);
   // 选稳定的 blocks 引用，过滤放在组件体里做：zustand selector 返回新数组会
   // 破坏 getSnapshot 缓存并触发重渲染循环。
   const blocks = useChat((s) => s.state?.blocks ?? EMPTY_BLOCKS);
   const sessionId = useChat((s) => s.state?.sessionId ?? null);
 
-  // 新会话不得继承上一轮留下的进度与本地跳过门。
+  // 新会话不得继承上一轮留下的进度。
   useEffect(() => {
     setProgress(null);
-    setClicked(false);
   }, [sessionId]);
 
   useHostMessage("initIndexProgress", (msg) => {
     setProgress(msg);
-    // 索引结束 / 已跳过都重置本地一次性跳过门；新一轮索引由宿主重新下发进度。
-    if (!msg.active || msg.skipped || msg.status !== "running") setClicked(false);
   });
 
   const statusLines = blocks.filter(
@@ -69,7 +64,7 @@ export function InitIndexCard() {
   const rawCompleted = progress?.completed ?? 0;
   const completed = total > 0 ? Math.min(rawCompleted, total) : rawCompleted;
   const percent = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
-  const showProgress = !done && !failed && !skipped && !clicked && progress?.active === true;
+  const showProgress = !done && !failed && !skipped && progress?.active === true;
 
   // 完成文案里恰好一个数字（zh「共 562 个模块」/ en「562 modules」），用作
   // 计数摘要；没有可解析数字时不显示 chip，绝不编造。
@@ -115,19 +110,6 @@ export function InitIndexCard() {
           <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
             {total > 0 ? `${percent}% ${completed}/${total}` : t("生成中")}
           </span>
-        )}
-        {showProgress && progress.canSkip && (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="shrink-0"
-            onClick={() => {
-              setClicked(true);
-              send({ type: "initIndexSkip" });
-            }}
-          >
-            {t("最小化到后台")}
-          </Button>
         )}
       </div>
       <div className="flex flex-col gap-0.5 border-t border-border/50 px-2.5 py-1.5 text-ui-caption leading-relaxed">
