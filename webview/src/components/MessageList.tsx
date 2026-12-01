@@ -1220,11 +1220,11 @@ function UserMessage({
           if (images.length === 0) return null;
           const single = images.length === 1;
           return (
-            <div className={`mt-2 ${single ? "flex flex-col items-start gap-1" : "grid grid-cols-3 gap-1.5"}`}>
+            <div className={`mt-2 grid w-fit gap-2 ${single ? "grid-cols-1" : "grid-cols-2"}`}>
               {images.map(({ src, index }, i) => {
                 const caption = (block.imageCaptions?.[index] ?? "").trim();
                 return (
-                  <div key={i} className="flex min-w-0 flex-col gap-1">
+                  <div key={i} className={`flex min-w-0 flex-col gap-1 ${single ? "" : "w-16"}`}>
                     <button
                       type="button"
                       className={`group relative block cursor-zoom-in overflow-hidden rounded-md border border-border bg-editor transition duration-200 hover:ring-1 hover:ring-primary/60 focus-visible:ring-1 focus-visible:ring-primary/60 ${
@@ -1260,7 +1260,7 @@ function UserMessage({
                     {caption && (
                       <span
                         className={`truncate text-ui-micro text-muted-foreground ${
-                          single ? "max-w-[260px]" : "w-16"
+                          single ? "max-w-[260px]" : "w-full"
                         }`}
                         title={caption}
                       >

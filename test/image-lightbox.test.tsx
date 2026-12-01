@@ -4,7 +4,7 @@
  *
  * 过去的缩略图是一条 64px 高的单行图片条，点击直接把 data URL 交给宿主，
  * 用 VSCode 的图片预览打开——面板丢了刚粘贴图片的阅读上下文。现在：
- * 1. 缩略图是固定格子的小网格（多图 3 列 / 单图适度放大），点击在面板内开灯箱；
+ * 1. 缩略图是固定格子的小网格（多图 2 列 / 单图适度放大），点击在面板内开灯箱；
  * 2. 灯箱支持 Esc 关闭、多图方向键切换、关闭后焦点归还触发元素；
  * 3. 只渲染 `data:image/` 开头的 src（模型输出不得变成远程 <img> 请求）；
  * 4. 缩略图/大图都有 onError 失败态，不再是一格空白边框；
@@ -166,6 +166,62 @@ describe("转录图片网格", () => {
     renderMessageList(stateWithUser({ evicted: true }));
     expect(container.textContent).toContain("附件图片已释放");
     expect(container.querySelector('[aria-label="附件图片已释放"]')).toBeTruthy();
+  });
+});
+
+describe("转录图片网格布局", () => {
+  function gridOf(): HTMLElement {
+    const grid = thumbnails()[0]!.closest<HTMLElement>(".grid");
+    expect(grid).toBeTruthy();
+    return grid!;
+  }
+
+  function captions(): HTMLElement[] {
+    return Array.from(container.querySelectorAll<HTMLElement>("span.truncate"));
+  }
+
+  it.each([2, 3, 4])("%i 张图使用统一两列网格，格子与缩略图等宽等距", (count) => {
+    renderMessageList(
+      stateWithUser({
+        images: Array.from({ length: count }, (_, i) => `data:image/png;base64,${String(i)}`),
+      }),
+    );
+    const thumbs = thumbnails();
+    expect(thumbs).toHaveLength(count);
+    const grid = gridOf();
+    expect(grid.classList.contains("grid")).toBe(true);
+    expect(grid.classList.contains("w-fit")).toBe(true);
+    expect(grid.classList.contains("gap-2")).toBe(true);
+    expect(grid.classList.contains("grid-cols-2")).toBe(true);
+    thumbs.forEach((thumb) => {
+      expect(thumb.parentElement!.classList.contains("w-16")).toBe(true);
+      expect(thumb.classList.contains("size-16")).toBe(true);
+    });
+  });
+
+  it("单图保持单列与放大缩略图，caption 仍限宽", () => {
+    renderMessageList(stateWithUser({ images: [PHOTO_A], imageCaptions: ["only.png"] }));
+    const grid = gridOf();
+    expect(grid.classList.contains("grid-cols-1")).toBe(true);
+    const thumb = thumbnails()[0]!;
+    expect(thumb.classList.contains("h-32")).toBe(true);
+    expect(thumb.classList.contains("size-16")).toBe(false);
+    const caption = captions().find((el) => el.getAttribute("title") === "only.png")!;
+    expect(caption).toBeTruthy();
+    expect(caption.classList.contains("max-w-[260px]")).toBe(true);
+  });
+
+  it("多图 caption 完整文本放 title，显示层按格宽截断而不撑破网格", () => {
+    const longName = "一张很长的报错截图文件名最终版.png";
+    renderMessageList(
+      stateWithUser({ images: [PHOTO_A, PHOTO_B], imageCaptions: [longName, "short.png"] }),
+    );
+    const cells = captions().filter((el) => el.getAttribute("title")?.endsWith(".png"));
+    expect(cells).toHaveLength(2);
+    expect(cells[0]!.textContent).toBe(longName);
+    expect(cells[0]!.getAttribute("title")).toBe(longName);
+    expect(cells[0]!.classList.contains("w-full")).toBe(true);
+    expect(cells[0]!.classList.contains("w-16")).toBe(false);
   });
 });
 
