@@ -636,6 +636,23 @@ const DECL_RE =
  */
 const SPEC_RE = /(?:^|[^\w$])(?:from|import|require\s*\()\s*["']([\w@./-]+(?::[\w@./-]+)?)["']/g;
 
+/**
+ * Matches dynamic `import("specifier")` / `import('specifier')` /
+ * `` import(`specifier`) `` forms, including `await import(...)`,
+ * `import(...).then(...)`, and type-position `import(...)` in `typeof`/casts.
+ *
+ * Kept separate from SPEC_RE because SPEC_RE expects whitespace then a quote
+ * directly after `import`, so the `(` of a dynamic import blocks the match.
+ * The same specifier-shaped capture is used, and `isValidModuleSpecifier`
+ * remains the final gate. Template literals with `${...}` interpolation do
+ * not match (the capture rejects `$`), so only constant specifiers become
+ * edges. The prefix guard prevents suffix matches such as `myimport(...)`.
+ * Scanned over the whole text (not line-by-line) so multi-line
+ * `import(\n  "./x.js"\n)` is handled too.
+ */
+const DYNAMIC_IMPORT_RE =
+  /(?:^|[^\w$])import\s*\(\s*["'`]([\w@./-]+(?::[\w@./-]+)?)["'`]\s*\)/g;
+
 /** Top-level directories that denote an in-repo path in an import specifier. */
 const REPO_TOP_DIRS = new Set([
   "src", "shared", "webview", "test", "prompts", "scripts", "vendor", "docs", "dist", "l10n", "media", ".github",
@@ -707,6 +724,10 @@ export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] {
 
 export function extractDependencies(doc: SourceDoc): DepEdge[] {
   const out: DepEdge[] = [];
+  const addEdge = (target: string | undefined, lineNo: number): void => {
+    if (!target || !isValidModuleSpecifier(target)) return;
+    out.push({ source: doc.rel, target, evidence: `${doc.rel}:${lineNo}` });
+  };
   const lines = doc.text.split(/\r?\n/);
   // Markdown rarely contains real imports. Only trust statements inside fenced
   // code blocks; free-form prose (e.g. `copied verbatim from "Model ids ..."`)
@@ -717,11 +738,16 @@ export function extractDependencies(doc: SourceDoc): DepEdge[] {
     if (codeLines && !codeLines.has(i)) continue;
     const line = lines[i] ?? "";
     SPEC_RE.lastIndex = 0;
-    for (const match of line.matchAll(SPEC_RE)) {
-      const target = match[1];
-      if (!target || !isValidModuleSpecifier(target)) continue;
-      out.push({ source: doc.rel, target, evidence: `${doc.rel}:${i + 1}` });
-    }
+    for (const match of line.matchAll(SPEC_RE)) addEdge(match[1], i + 1);
+  }
+  // Dynamic imports are scanned over the whole text (not line-by-line) so
+  // multi-line `import(\n  "./x.js"\n)` is captured too. The final Set-based
+  // dedup below collapses a static and a dynamic import of the same target.
+  DYNAMIC_IMPORT_RE.lastIndex = 0;
+  for (const match of doc.text.matchAll(DYNAMIC_IMPORT_RE)) {
+    const lineNo = doc.text.slice(0, match.index ?? 0).split("\n").length;
+    if (codeLines && !codeLines.has(lineNo - 1)) continue;
+    addEdge(match[1], lineNo);
   }
   const seen = new Set<string>();
   return out
@@ -1019,7 +1045,7 @@ function renderIncomplete(reason: string): string {
 // Prompt building
 // ---------------------------------------------------------------------------
 
-const OUTLINE_IMPORT_RE = /^\s*(?:import\b|export\s+.*\bfrom\b|.*\brequire\s*\()/;
+const OUTLINE_IMPORT_RE = /^\s*(?:import\b|export\s+.*\bfrom\b|.*\b(?:require|import)\s*\()/;
 const OUTLINE_DECL_RE =
   /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type|enum)\b/;
 
