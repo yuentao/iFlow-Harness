@@ -1,8 +1,13 @@
+# shared/queue.ts
+
 ## Responsibility
-Prompt 队列的纯 reducer：入队、删除、移动、查看队首、出队与清空。
+管理前端展示用提示词队列 QueuedPromptUi[] 的不可变纯函数归约器（入队、移除、移动、取头与清空）。
+
 ## Coupled files
-类型来自 `QueuedPromptUi`；无其他已确认仓库路径。
+无已验证的 repo-relative 耦合路径（仅类型导入 QueuedPromptUi）。
+
 ## Contract
-导出 `QUEUE_MAX`、`enqueuePrompt`、`removeQueued`、`moveQueued`、`peekQueued`、`shiftQueued`、`clearQueue`。
+导出 QUEUE_MAX、enqueuePrompt、removeQueued、moveQueued、peekQueued、shiftQueued、clearQueue。
+
 ## Invariants
-队列上限 10；helper 返回新数组；完整图片/文件负载留在宿主侧平行映射，不随快照传输。
+所有操作保持不可变并返回新数组；默认队列上限 QUEUE_MAX 为 10，超出时 enqueuePrompt 返回 ok: false。

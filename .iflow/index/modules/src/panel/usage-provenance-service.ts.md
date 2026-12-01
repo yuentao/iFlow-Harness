@@ -1,11 +1,11 @@
 ## Responsibility
-解析上下文窗口与成本的权威来源，缓存用量覆盖并记录 AI 补充元数据戳。
+解析模型上下文窗口与成本五档权威来源，并在内存中记录 AI 补充模型数据的 provenance 标记。
 
 ## Coupled files
-未从摘录确认精确耦合路径。
+esbuild.mjs；注释提及 src/extension.ts，经由 ChatPanel 导入并引用 shared/。
 
 ## Contract
-导出 UsageOverridesCache、AiMetadataStampEntry、UsageProvenanceServiceDeps、UsageProvenanceService。
+导出 UsageProvenanceService 及 UsageOverridesCache、AiMetadataStampEntry、UsageProvenanceServiceDeps。
 
 ## Invariants
-模块不导入 panel.ts；面板值经回调在调用时读取；AI 戳仅驻内存。
+不依赖 ChatPanel 实现类，所有依赖通过回调按调用时读取；AI 来源标记仅存内存不落盘。

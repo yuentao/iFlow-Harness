@@ -1,14 +1,42 @@
+# 模块 test/super-agent-endpoint-settings.test.tsx
+
+- 路径: test/super-agent-endpoint-settings.test.tsx
+- 符号数: 0
+
 ## Responsibility
-超流体独立指针 `iflow.superAgentProfile` / `iflow.superAgentModel` 的声明、双语占位与设置页 UI 对账。
+
+- 由源文件 `test/super-agent-endpoint-settings.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- package.json
-- package.nls.json
-- webview/src/components/SettingsModal.tsx
-- shared/messages.ts
+
+- ../shared/messages (test/super-agent-endpoint-settings.test.tsx:34)
+- ../webview/src/components/SettingsModal (test/super-agent-endpoint-settings.test.tsx:33)
+- node:fs (test/super-agent-endpoint-settings.test.tsx:28)
+- node:path (test/super-agent-endpoint-settings.test.tsx:29)
+- react (test/super-agent-endpoint-settings.test.tsx:30)
+- react-dom/client (test/super-agent-endpoint-settings.test.tsx:31)
+- vitest (test/super-agent-endpoint-settings.test.tsx:32)
 
 ## Contract
-设置经 `setHostSettings` 写回；模型候选经 `refreshSuperProfileModels` 与 `superProfileModels` 通道拉取。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/super-agent-endpoint-settings.test.tsx:34
+- ../webview/src/components/SettingsModal | test/super-agent-endpoint-settings.test.tsx:33
+- node:fs | test/super-agent-endpoint-settings.test.tsx:28
+- node:path | test/super-agent-endpoint-settings.test.tsx:29
+- react | test/super-agent-endpoint-settings.test.tsx:30
+- react-dom/client | test/super-agent-endpoint-settings.test.tsx:31
+- vitest | test/super-agent-endpoint-settings.test.tsx:32
 
 ## Invariants
-当前值不在候选列表时补占位项；空串走回退链；拉取失败显式呈现错误。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-endpoint-settings.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

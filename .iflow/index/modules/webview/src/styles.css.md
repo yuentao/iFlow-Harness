@@ -1,8 +1,30 @@
+# 模块 webview/src/styles.css
+
+- 路径: webview/src/styles.css
+- 符号数: 0
+
 ## Responsibility
-Defines WebView Tailwind theme and CSS variables for the fixed iFlow Harness dark design system.
+
+- 由源文件 `webview/src/styles.css` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-Imports tailwindcss; no local file imports confirmed in excerpt.
+
+- tailwindcss (webview/src/styles.css:1)
+
 ## Contract
-Exposes @theme inline color, font, and radius tokens plus :root radius and shadow variables.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- tailwindcss | webview/src/styles.css:1
+
 ## Invariants
-All colors use oklch; radius scale is inner/control/card/overlay/bubble; theme is fixed.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/styles.css` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

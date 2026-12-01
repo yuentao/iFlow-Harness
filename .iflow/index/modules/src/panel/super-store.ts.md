@@ -1,11 +1,11 @@
 ## Responsibility
-持久化 super 会话归档与子任务 transcript，并做清洗、指纹、恢复分类。
+负责 Super 会话归档、恢复状态分类与子代理转录快照的持久化读写与清理。
 
 ## Coupled files
-未从摘录确认外部耦合路径。
+大纲仅见 node:crypto，其余导入路径被截断。
 
 ## Contract
-导出归档/transcript 的读写删、superSessionsDir、sanitizeSuperArchiveRecord、classifySuperRecovery。
+导出会话归档与转录快照异步读写删除函数、classifySuperRecovery 及相关类型。
 
 ## Invariants
-归档版本为 1；诊断条数与文本长度有上限；写入跟踪有 pending/lastWritten。
+ARCHIVE_VERSION 为 1，诊断事件上限 200 条、文本限 500 字符，写入追踪缓存限 64 项。

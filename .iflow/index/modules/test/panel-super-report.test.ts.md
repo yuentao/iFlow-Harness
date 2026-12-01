@@ -1,11 +1,46 @@
+# 模块 test/panel-super-report.test.ts
+
+- 路径: test/panel-super-report.test.ts
+- 符号数: 0
+
 ## Responsibility
-回归 Super Agent 汇报投递与 `SuperReportBuffer` 的 attempt 键控行为。
+
+- 由源文件 `test/panel-super-report.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`src/panel/panel.js`、`shared/super-agent.js`、`test/vscode-stub.js`。
+
+- ../shared/super-agent.js (test/panel-super-report.test.ts:20)
+- ../src/panel/panel.js (test/panel-super-report.test.ts:17)
+- ./vscode-stub.js (test/panel-super-report.test.ts:19)
+- node:fs (test/panel-super-report.test.ts:12)
+- node:os (test/panel-super-report.test.ts:13)
+- node:path (test/panel-super-report.test.ts:14)
+- node:url (test/panel-super-report.test.ts:15)
+- vitest (test/panel-super-report.test.ts:11)
+- vscode (test/panel-super-report.test.ts:16)
 
 ## Contract
-构造 `ChatPanel` 与缓冲，验证同 id 不同 attempt 保留、过期迟到汇报忽略、`drainSettled` 非破坏性及确认前重投。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/panel-super-report.test.ts:20
+- ../src/panel/panel.js | test/panel-super-report.test.ts:17
+- ./vscode-stub.js | test/panel-super-report.test.ts:19
+- node:fs | test/panel-super-report.test.ts:12
+- node:os | test/panel-super-report.test.ts:13
+- node:path | test/panel-super-report.test.ts:14
+- node:url | test/panel-super-report.test.ts:15
+- vitest | test/panel-super-report.test.ts:11
+- vscode | test/panel-super-report.test.ts:16
 
 ## Invariants
-汇报键为 `sessionId:attempt`；未确认条目不丢；主会话忙或投递失败时下一拍心跳重投且不重复累积。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-super-report.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

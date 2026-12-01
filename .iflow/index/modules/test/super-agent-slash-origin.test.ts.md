@@ -1,8 +1,32 @@
+# 模块 test/super-agent-slash-origin.test.ts
+
+- 路径: test/super-agent-slash-origin.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 slash 回合来源标记仅由宿主设置。
+
+- 由源文件 `test/super-agent-slash-origin.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-依赖 SuperAgentHost 与 SuperAgentHostCallbacks；具体路径未在摘录中确认。
+
+- ../src/panel/super-agent-host.js (test/super-agent-slash-origin.test.ts:9)
+- vitest (test/super-agent-slash-origin.test.ts:8)
+
 ## Contract
-prepareSuperSpec 在 currentTurnOriginSlashCommand 为真时写入 originSlashCommand。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/panel/super-agent-host.js | test/super-agent-slash-origin.test.ts:9
+- vitest | test/super-agent-slash-origin.test.ts:8
+
 ## Invariants
-模型载荷中的 originSlashCommand 被丢弃；非 slash 回合不带标记。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-slash-origin.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

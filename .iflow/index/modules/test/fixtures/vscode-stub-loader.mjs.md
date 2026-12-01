@@ -1,12 +1,31 @@
+# 模块 test/fixtures/vscode-stub-loader.mjs
+
+- 路径: test/fixtures/vscode-stub-loader.mjs
+- 符号数: 2
+
 ## Responsibility
-Node 侧 vscode 模块替身兼 ESM 解析钩子，提供 l10n.t 恒等翻译与 {0} 索引替换。
+
+- 由源文件 `test/fixtures/vscode-stub-loader.mjs` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-test/vscode-stub.ts
-test/fixtures/probe-super-agent.mjs
+
+- test/fixtures/vscode-stub-loader.mjs
 
 ## Contract
-register(new URL("./vscode-stub-loader.mjs", import.meta.url)) 注册；resolve 把裸标识符 vscode 指向本文件并 shortCircuit。
+
+### 关键导出
+
+- l10n | const | export const l10n = {
+- resolve | function | export function resolve(specifier, context, nextResolve) {
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-翻译为恒等映射；缺失的参数保留原 {n} 占位符。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/fixtures/vscode-stub-loader.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

@@ -1,8 +1,11 @@
 ## Responsibility
-VS Code extension host launch configuration for F5 debugging.
+配置 VS Code 扩展宿主的 F5 本地调试启动项。
+
 ## Coupled files
-.vscode/tasks.json.
+.vscode/tasks.json
+
 ## Contract
-Uses extensionDevelopmentPath=${workspaceFolder}; outFiles point to dist/**/*.cjs; preLaunchTask is npm: build.
+提供 Run iFlow Extension (F5) 配置，加载 ${workspaceFolder} 与 dist/**/*.cjs。
+
 ## Invariants
-Launch depends on the npm: build task defined in .vscode/tasks.json.
+启动前执行 preLaunchTask: npm: build，依赖 .vscode/tasks.json。

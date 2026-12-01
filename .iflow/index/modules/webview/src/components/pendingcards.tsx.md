@@ -1,11 +1,42 @@
+# 模块 webview/src/components/pendingcards.tsx
+
+- 路径: webview/src/components/PendingCards.tsx
+- 符号数: 1
+
 ## Responsibility
-Pending approval/question overlay. Shows one card, stacked 8px edges for multiple, and expands to a scrollable list.
+
+- 由源文件 `webview/src/components/PendingCards.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-Imports React, lucide-react, shared/messages types, i18n, ui, ApprovalCard, and QuestionCard.
+
+- ../../../shared/messages (webview/src/components/PendingCards.tsx:3)
+- ../i18n (webview/src/components/PendingCards.tsx:4)
+- ./ApprovalCard (webview/src/components/PendingCards.tsx:6)
+- ./QuestionCard (webview/src/components/PendingCards.tsx:7)
+- ./ui (webview/src/components/PendingCards.tsx:5)
+- lucide-react (webview/src/components/PendingCards.tsx:2)
+- react (webview/src/components/PendingCards.tsx:1)
 
 ## Contract
-Exports PendingCards. Reads pendingApproval and pendingQuestions. Renders ApprovalCard or QuestionCard by kind.
+
+### 关键导出
+
+- PendingCards | function | export function PendingCards({
+
+### 显著依赖
+
+- ../../../shared/messages | webview/src/components/PendingCards.tsx:3
+- ../i18n | webview/src/components/PendingCards.tsx:4
+- ./ApprovalCard | webview/src/components/PendingCards.tsx:6
+- ./QuestionCard | webview/src/components/PendingCards.tsx:7
+- ./ui | webview/src/components/PendingCards.tsx:5
+- lucide-react | webview/src/components/PendingCards.tsx:2
+- react | webview/src/components/PendingCards.tsx:1
 
 ## Invariants
-Keeps one stable wrapper per pending kind; visual order uses flex order; at most 3 edges.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/components/PendingCards.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../symbols.md
+@../../../../deps.md

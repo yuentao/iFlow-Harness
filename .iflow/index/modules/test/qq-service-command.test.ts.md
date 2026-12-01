@@ -1,6 +1,34 @@
+# 模块 test/qq-service-command.test.ts
+
+- 路径: test/qq-service-command.test.ts
+- 符号数: 0
+
 ## Responsibility
-- 回归：QqService 命令处理；覆盖 help、未知子命令、status 列表、短 id 匹配、刷新与限流。
+
+- 由源文件 `test/qq-service-command.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
+
+- ../shared/qq-task.js (test/qq-service-command.test.ts:3)
+- ./qq-service.fixtures.js (test/qq-service-command.test.ts:2)
+- vitest (test/qq-service-command.test.ts:1)
+
 ## Contract
-- 验证 /qq help、/qq status 最近 5 条按 updatedAt 倒序、短 id 唯一/歧义/未找到。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-task.js | test/qq-service-command.test.ts:3
+- ./qq-service.fixtures.js | test/qq-service-command.test.ts:2
+- vitest | test/qq-service-command.test.ts:1
+
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-command.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

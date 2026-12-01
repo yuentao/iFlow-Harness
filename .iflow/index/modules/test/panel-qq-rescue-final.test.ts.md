@@ -1,8 +1,48 @@
+# 模块 test/panel-qq-rescue-final.test.ts
+
+- 路径: test/panel-qq-rescue-final.test.ts
+- 符号数: 0
+
 ## Responsibility
-QQ 主会话迟到补发的终局回归测试；校验 final 仅由 pendingCount 决定、硬上限降级与投递可观测。
+
+- 由源文件 `test/panel-qq-rescue-final.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-使用 ChatPanel、PanelServices、QqTaskStore、SuperReport、SuperSessionUi 与 vscode 桩。
+
+- ../shared/super-agent.js (test/panel-qq-rescue-final.test.ts:29)
+- ../src/panel/panel.js (test/panel-qq-rescue-final.test.ts:25)
+- ../src/qq/store.js (test/panel-qq-rescue-final.test.ts:27)
+- ./vscode-stub.js (test/panel-qq-rescue-final.test.ts:28)
+- node:fs (test/panel-qq-rescue-final.test.ts:20)
+- node:os (test/panel-qq-rescue-final.test.ts:21)
+- node:path (test/panel-qq-rescue-final.test.ts:22)
+- node:url (test/panel-qq-rescue-final.test.ts:23)
+- vitest (test/panel-qq-rescue-final.test.ts:19)
+- vscode (test/panel-qq-rescue-final.test.ts:24)
+
 ## Contract
-仅测试文件；Vitest；构造 FakeManager/FakeQqService 与事件文件断言。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/panel-qq-rescue-final.test.ts:29
+- ../src/panel/panel.js | test/panel-qq-rescue-final.test.ts:25
+- ../src/qq/store.js | test/panel-qq-rescue-final.test.ts:27
+- ./vscode-stub.js | test/panel-qq-rescue-final.test.ts:28
+- node:fs | test/panel-qq-rescue-final.test.ts:20
+- node:os | test/panel-qq-rescue-final.test.ts:21
+- node:path | test/panel-qq-rescue-final.test.ts:22
+- node:url | test/panel-qq-rescue-final.test.ts:23
+- vitest | test/panel-qq-rescue-final.test.ts:19
+- vscode | test/panel-qq-rescue-final.test.ts:24
+
 ## Invariants
-rescueDue 只放宽提示词；活跃子会话不写 succeeded/resultDeliveredAt；事件含 task_final_rescue_deferred 与 task_answer_delivered。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-qq-rescue-final.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

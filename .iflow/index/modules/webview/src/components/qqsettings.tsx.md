@@ -1,8 +1,47 @@
+# 模块 webview/src/components/qqsettings.tsx
+
+- 路径: webview/src/components/QqSettings.tsx
+- 符号数: 8
+
 ## Responsibility
-QQ 设置面板。管理远程策略、结果详情、允许列表增删改、扫码登录、官方机器人接入与解绑。
+
+- 由源文件 `webview/src/components/QqSettings.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-依赖 shared messages、i18n、ui、store；与设置模态框的 qq 标签页配合。
+
+- ../../../shared/messages (webview/src/components/QqSettings.tsx:15)
+- ../../../shared/qq-access (webview/src/components/QqSettings.tsx:22)
+- ../i18n (webview/src/components/QqSettings.tsx:28)
+- ./ui (webview/src/components/QqSettings.tsx:29)
+- lucide-react (webview/src/components/QqSettings.tsx:2)
+- react (webview/src/components/QqSettings.tsx:1)
+
 ## Contract
-导出 QqSettings、QqSettingsProps、QqSettingsValue、QqRemotePolicy、QqResultDetail、QqLoginQr、QqManagedStatus、QrAction；使用 QqSettingsPatch、QqAllowEntry。
+
+### 关键导出
+
+- QqLoginQr | type | export type QqLoginQr = Extract<HostToWebview, { type: "qqLoginQr" }>;
+- QqManagedStatus | type | export type QqManagedStatus = Extract<HostToWebview, { type: "qqManagedStatus" }>;
+- QqRemotePolicy | type | export type QqRemotePolicy = QqSettingsUi["remotePolicy"];
+- QqResultDetail | type | export type QqResultDetail = QqSettingsUi["resultDetail"];
+- QqSettings | function | export function QqSettings({
+- QqSettingsProps | interface | export interface QqSettingsProps {
+- QqSettingsValue | type | export type QqSettingsValue = QqSettingsUi;
+- QrAction | type | export type QrAction = "startQrLogin" | "refreshQr" | "cancelQrLogin";
+
+### 显著依赖
+
+- ../../../shared/messages | webview/src/components/QqSettings.tsx:15
+- ../../../shared/qq-access | webview/src/components/QqSettings.tsx:22
+- ../i18n | webview/src/components/QqSettings.tsx:28
+- ./ui | webview/src/components/QqSettings.tsx:29
+- lucide-react | webview/src/components/QqSettings.tsx:2
+- react | webview/src/components/QqSettings.tsx:1
+
 ## Invariants
-托管阶段由 qqManagedStatus.phase 驱动；未授权或未连接时限制操作；列表编辑切换前需 flush 草稿。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/components/QqSettings.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../symbols.md
+@../../../../deps.md

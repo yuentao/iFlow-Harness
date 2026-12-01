@@ -1,8 +1,40 @@
+# 模块 test/panel-message-routing.test.ts
+
+- 路径: test/panel-message-routing.test.ts
+- 符号数: 0
+
 ## Responsibility
-Guards webview message routing equivalence and exhaustiveness between `panel.ts` switch and `panel-routes.ts`.
+
+- 由源文件 `test/panel-message-routing.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`src/panel/panel-routes.ts`, `src/panel/panel.ts`, `shared/messages.js`
+
+- ../shared/messages.js (test/panel-message-routing.test.ts:21)
+- ../src/panel/panel-routes.js (test/panel-message-routing.test.ts:22)
+- node:fs (test/panel-message-routing.test.ts:18)
+- node:path (test/panel-message-routing.test.ts:19)
+- node:url (test/panel-message-routing.test.ts:20)
+- vitest (test/panel-message-routing.test.ts:17)
+
 ## Contract
-Asserts `WEBVIEW_ROUTES` keys equal `WebviewToHost` types; extracts case labels from `panel.ts` private methods.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/panel-message-routing.test.ts:21
+- ../src/panel/panel-routes.js | test/panel-message-routing.test.ts:22
+- node:fs | test/panel-message-routing.test.ts:18
+- node:path | test/panel-message-routing.test.ts:19
+- node:url | test/panel-message-routing.test.ts:20
+- vitest | test/panel-message-routing.test.ts:17
+
 ## Invariants
-`setCodeContext` is Host→Webview only; 90 routed types including `initIndexSkip`; 4 domain methods retain cases.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-message-routing.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

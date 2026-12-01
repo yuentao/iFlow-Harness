@@ -1,7 +1,32 @@
+# 模块 test/prompt-language-contract.test.ts
+
+- 路径: test/prompt-language-contract.test.ts
+- 符号数: 0
+
 ## Responsibility
-Checks that every user-visible prompt template carries the canonical language constraint.
+
+- 由源文件 `test/prompt-language-contract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
+
+- ../prompts/index.js (test/prompt-language-contract.test.ts:2)
+- vitest (test/prompt-language-contract.test.ts:1)
+
 ## Contract
-Loads prompt templates and matches each against a language-constraint regex.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../prompts/index.js | test/prompt-language-contract.test.ts:2
+- vitest | test/prompt-language-contract.test.ts:1
+
 ## Invariants
-`USER_VISIBLE_LANGUAGE_RULE` matches the regex; machine-only templates are excluded.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/prompt-language-contract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

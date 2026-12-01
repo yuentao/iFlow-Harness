@@ -1,11 +1,11 @@
 ## Responsibility
-Computes line-level LCS diff rows, hunk groups, and per-hunk replay for structured tool diffs.
+基于行级 LCS 计算结构化文本差异块并支持按 hunk 选择性保留或回退重放。
 
 ## Coupled files
-None confirmed from excerpt.
+引入 DiffHunkUi 类型；供扩展宿主与 webview 共用。
 
 ## Contract
-Exports `HUNK_MAX`, `DiffOp`, `diffRows`, `computeHunks`, `replayHunks`; imports `./messages.js`.
+导出 HUNK_MAX、DiffOp、diffRows、computeHunks 与 replayHunks。
 
 ## Invariants
-Shared by webview and Extension Host; no fuzzy patching; >200 hunks degrades to whole-file revert.
+超 4_000_000 单元格时退化为全删全增；超过 HUNK_MAX(200) 块时返回 null；从 oldText 确定性重放。

@@ -1,11 +1,11 @@
 ## Responsibility
-把上下文引用、诊断、终端、git 与网页内容格式化为提示词片段。
+上下文源的纯文本截断、目录列表、诊断/终端/Git 报告格式化及 HTML 文本提取模块。
 
 ## Coupled files
-`shared/messages.ts`
+无已验证同仓路径（仅导入 ./messages.js 的 ContextRefUi）。
 
 ## Contract
-导出 `CONTEXT_CHAR_LIMITS`、`truncateChars`、`formatContextSection`、`assembleContextSections`、`buildFolderListing`、`formatDiagnosticsReport`、`buildTerminalReport`、`formatGitStatus`、`buildGitReport`、`extractHtmlText`、`decodeResponseText`。
+导出 CONTEXT_CHAR_LIMITS、formatContextSection、buildFolderListing、buildGitReport 等 17 项。
 
 ## Invariants
-按 `kind` 截断内容；代码围栏反引号数量随正文自适应；文件夹列表上限 `FOLDER_LISTING_MAX=200`。
+未知 kind 默认截断上限 32000 字符；buildFolderListing 目录优先且上限 200 项（FOLDER_LISTING_MAX）。

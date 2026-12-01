@@ -1,8 +1,36 @@
+# 模块 test/qq-service-delivery-regression.test.ts
+
+- 路径: test/qq-service-delivery-regression.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 QQ 回包可靠性回归：运行中刷新、终态结果唯一送达、重试与幂等锚点。
+
+- 由源文件 `test/qq-service-delivery-regression.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`test/qq-service.fixtures.ts`、`src/qq/service.ts`、`shared/qq-task.ts`
+
+- ../shared/qq-task.js (test/qq-service-delivery-regression.test.ts:4)
+- ../src/qq/service.js (test/qq-service-delivery-regression.test.ts:3)
+- ./qq-service.fixtures.js (test/qq-service-delivery-regression.test.ts:2)
+- vitest (test/qq-service-delivery-regression.test.ts:1)
+
 ## Contract
-使用 `makeService`、`seedTask`、`fingerprintChunks` 构造场景并断言 `delivered` 与任务状态。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-task.js | test/qq-service-delivery-regression.test.ts:4
+- ../src/qq/service.js | test/qq-service-delivery-regression.test.ts:3
+- ./qq-service.fixtures.js | test/qq-service-delivery-regression.test.ts:2
+- vitest | test/qq-service-delivery-regression.test.ts:1
+
 ## Invariants
-运行中刷新不写中间 result；终态结果只送达一次；重试延迟可配置。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-delivery-regression.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

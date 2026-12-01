@@ -1,10 +1,11 @@
 ## Responsibility
-QQ 设置的宿主侧读写：作用域优先级选择、值强制转换、密钥存取与桥接密钥补全。
+QQ 桥接配置的宿主读取、作用域优先级裁剪、值校验归整与密钥补全。
 
 ## Coupled files
+无（当前摘要未包含完整 import 路径）。
 
 ## Contract
-导出 QQ_SETTING_KEYS、QqSettingKey、pickQqSettingValue、readEffectiveQqSettings、findShadowedWorkspaceKeys、createShadowedOverrideNotice、readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo。
+导出 readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo。
 
 ## Invariants
-远端策略限 readonly/supervised/trusted，结果详略限 summary/standard/full。patch 只应用 QQ_SETTING_KEYS 内键，其余进 ignored。
+枚举仅认预设值、整数按范围钳制、不合法补丁记入 ignored；检测工作区覆盖提示。

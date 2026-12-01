@@ -1,8 +1,52 @@
+# 模块 test/super-agent-manager-integration.test.ts
+
+- 路径: test/super-agent-manager-integration.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖自动集成、spawnMerge、merge 备份与合并会话清理。
+
+- 由源文件 `test/super-agent-manager-integration.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/panel/super-agent.js；src/panel/worktree.js；shared/super-agent.js；shared/messages.js。
+
+- ../shared/messages.js (test/super-agent-manager-integration.test.ts:29)
+- ../shared/super-agent.js (test/super-agent-manager-integration.test.ts:22)
+- ../src/acp/client.js (test/super-agent-manager-integration.test.ts:20)
+- ../src/acp/protocol.js (test/super-agent-manager-integration.test.ts:21)
+- ../src/panel/super-agent.js (test/super-agent-manager-integration.test.ts:11)
+- ../src/panel/worktree.js (test/super-agent-manager-integration.test.ts:14)
+- ./helpers/temp-dir (test/super-agent-manager-integration.test.ts:10)
+- node:child_process (test/super-agent-manager-integration.test.ts:6)
+- node:fs (test/super-agent-manager-integration.test.ts:7)
+- node:os (test/super-agent-manager-integration.test.ts:8)
+- node:path (test/super-agent-manager-integration.test.ts:9)
+- vitest (test/super-agent-manager-integration.test.ts:1)
+
 ## Contract
-真实 git 临时仓库与 FakeClient 驱动 spawnMerge、merge 备份和 cleanup。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/super-agent-manager-integration.test.ts:29
+- ../shared/super-agent.js | test/super-agent-manager-integration.test.ts:22
+- ../src/acp/client.js | test/super-agent-manager-integration.test.ts:20
+- ../src/acp/protocol.js | test/super-agent-manager-integration.test.ts:21
+- ../src/panel/super-agent.js | test/super-agent-manager-integration.test.ts:11
+- ../src/panel/worktree.js | test/super-agent-manager-integration.test.ts:14
+- ./helpers/temp-dir | test/super-agent-manager-integration.test.ts:10
+- node:child_process | test/super-agent-manager-integration.test.ts:6
+- node:fs | test/super-agent-manager-integration.test.ts:7
+- node:os | test/super-agent-manager-integration.test.ts:8
+- node:path | test/super-agent-manager-integration.test.ts:9
+- vitest | test/super-agent-manager-integration.test.ts:1
+
 ## Invariants
-合并请求进入 needMerges；备份写入测试备份根；merge-noop 结束集成；merge 会话可清理。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-manager-integration.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

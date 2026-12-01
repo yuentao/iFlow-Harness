@@ -1,8 +1,42 @@
+# 模块 test/super-agent-transcript.test.tsx
+
+- 路径: test/super-agent-transcript.test.tsx
+- 符号数: 0
+
 ## Responsibility
-覆盖 Super Agent 看板与实时操作弹窗的渲染交互。
+
+- 由源文件 `test/super-agent-transcript.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-依赖 SuperAgentBoard、BlockView、Block、SuperSessionUi；具体路径未在摘录中确认。
+
+- ../shared/messages (test/super-agent-transcript.test.tsx:22)
+- ../shared/super-agent (test/super-agent-transcript.test.tsx:23)
+- ../webview/src/components/MessageList (test/super-agent-transcript.test.tsx:25)
+- ../webview/src/components/SuperAgentBoard (test/super-agent-transcript.test.tsx:24)
+- react (test/super-agent-transcript.test.tsx:19)
+- react-dom/client (test/super-agent-transcript.test.tsx:20)
+- vitest (test/super-agent-transcript.test.tsx:21)
+
 ## Contract
-渲染会话行、工具卡片、恢复或驱逐状态、合并确认与多会话列表。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/super-agent-transcript.test.tsx:22
+- ../shared/super-agent | test/super-agent-transcript.test.tsx:23
+- ../webview/src/components/MessageList | test/super-agent-transcript.test.tsx:25
+- ../webview/src/components/SuperAgentBoard | test/super-agent-transcript.test.tsx:24
+- react | test/super-agent-transcript.test.tsx:19
+- react-dom/client | test/super-agent-transcript.test.tsx:20
+- vitest | test/super-agent-transcript.test.tsx:21
+
 ## Invariants
-关闭弹窗、展开工具卡、确认合并等交互保持可访问名称；长任务截断可展开。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-transcript.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

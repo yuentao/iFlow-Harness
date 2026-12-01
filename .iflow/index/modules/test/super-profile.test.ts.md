@@ -1,8 +1,36 @@
+# 模块 test/super-profile.test.ts
+
+- 路径: test/super-profile.test.ts
+- 符号数: 0
+
 ## Responsibility
-回归超流体端点/模型解析优先级链与持久化会话往返。
+
+- 由源文件 `test/super-profile.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`shared/super-profile.js`、`shared/super-agent.js`
+
+- ../shared/super-agent.js (test/super-profile.test.ts:11)
+- ../shared/super-profile.js (test/super-profile.test.ts:3)
+- node:fs (test/super-profile.test.ts:2)
+- vitest (test/super-profile.test.ts:1)
+
 ## Contract
-断言 resolveSuperEndpoint/resolveSuperModel/resolveSuperApiSpec 各级指针；toPersistedSuperSession/fromPersistedSuperSession 兼容旧数据。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/super-profile.test.ts:11
+- ../shared/super-profile.js | test/super-profile.test.ts:3
+- node:fs | test/super-profile.test.ts:2
+- vitest | test/super-profile.test.ts:1
+
 ## Invariants
-任务级 profileId 优先于链路指针；缺失/空值按链回退；持久化往返保持字段。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-profile.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

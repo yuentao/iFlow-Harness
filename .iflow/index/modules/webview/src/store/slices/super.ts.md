@@ -1,12 +1,39 @@
+# 模块 webview/src/store/slices/super.ts
+
+- 路径: webview/src/store/slices/super.ts
+- 符号数: 2
+
 ## Responsibility
-管理子会话转录、Super 残留确认/清单与 profile 模型请求状态。
+
+- 由源文件 `webview/src/store/slices/super.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- webview/src/store/runtime.ts
-- webview/src/store/types.ts
+
+- ../../../../shared/messages (webview/src/store/slices/super.ts:1)
+- ../../i18n (webview/src/store/slices/super.ts:2)
+- ../runtime (webview/src/store/slices/super.ts:4)
+- ../types (webview/src/store/slices/super.ts:5)
+- zustand (webview/src/store/slices/super.ts:3)
 
 ## Contract
-导出 SuperSlice 与 createSuperSlice；提供 respondSuperResidueConfirm、requestSuperResidueList、handleSuperResidueAction、requestSuperProfileModels。
+
+### 关键导出
+
+- SuperSlice | interface | export interface SuperSlice {
+- createSuperSlice | const | export const createSuperSlice: StateCreator<ChatStore, [], [], SuperSlice> = (set, get) => ({
+
+### 显著依赖
+
+- ../../../../shared/messages | webview/src/store/slices/super.ts:1
+- ../../i18n | webview/src/store/slices/super.ts:2
+- ../runtime | webview/src/store/slices/super.ts:4
+- ../types | webview/src/store/slices/super.ts:5
+- zustand | webview/src/store/slices/super.ts:3
 
 ## Invariants
-superTranscripts 走独立 superTranscript 通道；请求 id 配对回包；确认前同步清空避免重复应答。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/slices/super.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

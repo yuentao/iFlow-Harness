@@ -1,11 +1,38 @@
+# 模块 test/complete-empty-content.test.ts
+
+- 路径: test/complete-empty-content.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证流式补全在只有 reasoning delta 时报告 empty-content。
+
+- 由源文件 `test/complete-empty-content.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 vitest 与 node:http/net；覆盖 complete 模块。
+
+- ../src/acp/complete.js (test/complete-empty-content.test.ts:4)
+- ../src/acp/models-query.js (test/complete-empty-content.test.ts:5)
+- node:http (test/complete-empty-content.test.ts:1)
+- node:net (test/complete-empty-content.test.ts:2)
+- vitest (test/complete-empty-content.test.ts:3)
 
 ## Contract
-覆盖 parseSseLine、streamChatCompletion；检查 reasoning-only、salvageFromReasoning、JSON 分片。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/complete.js | test/complete-empty-content.test.ts:4
+- ../src/acp/models-query.js | test/complete-empty-content.test.ts:5
+- node:http | test/complete-empty-content.test.ts:1
+- node:net | test/complete-empty-content.test.ts:2
+- vitest | test/complete-empty-content.test.ts:3
 
 ## Invariants
-仅 reasoning delta 时 text 为空且 reason 为 empty-content；启用 salvage 时可从 reasoning 提取 JSON。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/complete-empty-content.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

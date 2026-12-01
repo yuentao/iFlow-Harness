@@ -1,11 +1,31 @@
+# 模块 webview/src/components/settings-types.ts
+
+- 路径: webview/src/components/settings-types.ts
+- 符号数: 2
+
 ## Responsibility
-定义设置页子编辑器向设置壳层上报的标题/返回箭头契约：SectionHeader 与 SectionHeaderSetter。
+
+- 由源文件 `webview/src/components/settings-types.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-本批次摘录未确认引用方文件。
+
+- webview/src/components/settings-types.ts
 
 ## Contract
-导出 interface SectionHeader（back、title）与 type SectionHeaderSetter；回调传 { back, title } 表示覆盖标题，传 null 表示清除。
+
+### 关键导出
+
+- SectionHeader | interface | export interface SectionHeader {
+- SectionHeaderSetter | type | export type SectionHeaderSetter = (header: SectionHeader | null) => void;
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-独立成模块，避免 SettingsModal 与 Card 之间的反向类型导入。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/components/settings-types.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../symbols.md
+@../../../../deps.md

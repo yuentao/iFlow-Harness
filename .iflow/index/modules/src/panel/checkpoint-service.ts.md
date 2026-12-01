@@ -1,8 +1,11 @@
 ## Responsibility
-承载轮次快照服务：封装 CheckpointManager、会话警告门、索引持久化链与恢复重锚。
+从 `src/panel/panel.ts` 拆出的轮次级工作区检查点服务，负责快照捕获、保留裁剪、索引持久化与恢复确认。
+
 ## Coupled files
-src/panel/checkpoints.ts；src/panel/panel.ts（委托方，不反向导入）。
+依赖 `src/panel/checkpoints.ts` 与 `shared/messages.ts`；由 `src/panel/panel.ts` 注入依赖。
+
 ## Contract
-导出 CheckpointServiceDeps、CheckpointService；提供轮次捕获、恢复、保留/重锚与索引持久化。
+导出 `CheckpointServiceDeps` 与 `CheckpointService`，管理 `checkpoints/` 下的会话快照与索引。
+
 ## Invariants
-此模块不得导入 src/panel/panel.ts；ChatPanel 保留同名薄委托以维持契约。
+严禁导入 `src/panel/panel.ts`；索引落盘通过进程临时文件原子重命名并串行排队执行。

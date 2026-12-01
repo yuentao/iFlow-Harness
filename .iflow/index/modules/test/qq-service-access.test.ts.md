@@ -1,6 +1,32 @@
+# 模块 test/qq-service-access.test.ts
+
+- 路径: test/qq-service-access.test.ts
+- 符号数: 0
+
 ## Responsibility
-- 回归：QqService 入站准入；覆盖白名单、群聊 @、enabled=false、待审核用户路径。
+
+- 由源文件 `test/qq-service-access.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
+
+- ./qq-service.fixtures.js (test/qq-service-access.test.ts:2)
+- vitest (test/qq-service-access.test.ts:1)
+
 ## Contract
-- 验证白名单外不回包、群聊未授权静默拒绝、私聊非命令派发、enabled=false 忽略。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ./qq-service.fixtures.js | test/qq-service-access.test.ts:2
+- vitest | test/qq-service-access.test.ts:1
+
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-access.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

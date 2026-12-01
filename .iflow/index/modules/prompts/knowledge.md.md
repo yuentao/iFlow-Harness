@@ -1,8 +1,11 @@
 ## Responsibility
-Prompt for generating the project knowledge index from a repository digest.
+Prompt template for generating the initial Project Knowledge Index markdown document.
+
 ## Coupled files
-prompts/index.ts imports this template.
+prompts/index.ts imports prompts/knowledge.md as text.
+
 ## Contract
-Outputs Markdown with fixed headings from Overview through Common Commands.
+Substitutes {{digest}} to request a 1500-2500 token index with five fixed headings in user language.
+
 ## Invariants
-Use only provided tree and excerpts; mark unconfirmed facts as not confirmed from files.
+Must not wrap output in code fences; unconfirmed facts must use "not confirmed from files".

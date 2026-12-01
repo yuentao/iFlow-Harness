@@ -1,11 +1,40 @@
+# 模块 test/fixtures/probe-restore-concurrency.mjs
+
+- 路径: test/fixtures/probe-restore-concurrency.mjs
+- 符号数: 0
+
 ## Responsibility
-探针脚本：在同一 ACP 客户端上比较串行与并发执行 session/new 和 session/load 的耗时与安全性。
+
+- 由源文件 `test/fixtures/probe-restore-concurrency.mjs` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无已验证的同批依赖；仅依赖 node 内置模块。
+
+- node:child_process (test/fixtures/probe-restore-concurrency.mjs:22)
+- node:fs (test/fixtures/probe-restore-concurrency.mjs:24)
+- node:os (test/fixtures/probe-restore-concurrency.mjs:25)
+- node:path (test/fixtures/probe-restore-concurrency.mjs:26)
+- node:readline (test/fixtures/probe-restore-concurrency.mjs:23)
+- node:url (test/fixtures/probe-restore-concurrency.mjs:27)
 
 ## Contract
-IFLOW_CLI_ENTRY 指定 CLI bundle；IFLOW_PROBE_CWD 指定工作目录；IFLOW_PROBE_SKIP_PROMPT=1 跳过模型调用；失败计数非零。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- node:child_process | test/fixtures/probe-restore-concurrency.mjs:22
+- node:fs | test/fixtures/probe-restore-concurrency.mjs:24
+- node:os | test/fixtures/probe-restore-concurrency.mjs:25
+- node:path | test/fixtures/probe-restore-concurrency.mjs:26
+- node:readline | test/fixtures/probe-restore-concurrency.mjs:23
+- node:url | test/fixtures/probe-restore-concurrency.mjs:27
 
 ## Invariants
-加载会话必须回报自身 sessionId；二次 load 仍可用；并发阶段 session/update 不得串到其它会话。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/fixtures/probe-restore-concurrency.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

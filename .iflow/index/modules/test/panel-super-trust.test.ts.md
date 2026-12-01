@@ -1,11 +1,48 @@
+# 模块 test/panel-super-trust.test.ts
+
+- 路径: test/panel-super-trust.test.ts
+- 符号数: 0
+
 ## Responsibility
-回归 Super Agent 完全信任、子会话命令分类、合并子会话与 MCP/设置信任策略。
+
+- 由源文件 `test/panel-super-trust.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`src/panel/super-agent.js`、`shared/super-agent.js`、`shared/super-agent-guard.js`、`shared/super-tool-policy.js`。
+
+- ../shared/super-agent-guard.js (test/panel-super-trust.test.ts:13)
+- ../shared/super-agent.js (test/panel-super-trust.test.ts:12)
+- ../shared/super-tool-policy.js (test/panel-super-trust.test.ts:14)
+- ../src/acp/client.js (test/panel-super-trust.test.ts:10)
+- ../src/panel/super-agent.js (test/panel-super-trust.test.ts:11)
+- node:child_process (test/panel-super-trust.test.ts:1)
+- node:fs (test/panel-super-trust.test.ts:2)
+- node:os (test/panel-super-trust.test.ts:3)
+- node:path (test/panel-super-trust.test.ts:4)
+- vitest (test/panel-super-trust.test.ts:5)
 
 ## Contract
-拉起真实 git，验证 `buildTaskPrompt`、`classifyChildShellCommand`、`buildChildSessionSettingsForTrust`、`effectiveMcpServerNamesForTrust` 与合并派发。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent-guard.js | test/panel-super-trust.test.ts:13
+- ../shared/super-agent.js | test/panel-super-trust.test.ts:12
+- ../shared/super-tool-policy.js | test/panel-super-trust.test.ts:14
+- ../src/acp/client.js | test/panel-super-trust.test.ts:10
+- ../src/panel/super-agent.js | test/panel-super-trust.test.ts:11
+- node:child_process | test/panel-super-trust.test.ts:1
+- node:fs | test/panel-super-trust.test.ts:2
+- node:os | test/panel-super-trust.test.ts:3
+- node:path | test/panel-super-trust.test.ts:4
+- vitest | test/panel-super-trust.test.ts:5
 
 ## Invariants
-完全信任隔离标记写入任务提示；普通任务不继承完全信任；合并子会话走受控命令分类与策略。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-super-trust.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,30 +1,11 @@
-# 模块 changelog.md
-
-- 路径: CHANGELOG.md
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `CHANGELOG.md` 静态提取生成；语义摘要待 LLM 补全。
+记录各版本发布变更，作为扩展版本号与发布摘要的唯一来源。
 
 ## Coupled files
-
-- CHANGELOG.md
+CI 从本文件读取版本并写入 package.json；文档更新记录同步关联 README.md。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+按 `## [x.y.z]` 标题分节记录发布版本号与变更条目，供 CI 生成发布摘要。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `CHANGELOG.md` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@../symbols.md
-@../deps.md
+CHANGELOG.md 为版本号唯一来源；`## [x.y.z]` 标题直接决定 package.json 版本。

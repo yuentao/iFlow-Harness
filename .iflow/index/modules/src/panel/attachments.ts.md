@@ -1,8 +1,11 @@
 ## Responsibility
-管理拖拽/粘贴附件的临时暂存目录布局、按会话隔离路径，并清理过期目录。
+管理拖放或粘贴附件在 OS 临时目录的分会话暂存路径、base64 解码字节计算及过期目录清理。
+
 ## Coupled files
-无仓库内文件耦合；仅使用 node:os、node:path、node:fs/promises。
+无直接仓内源码耦合；仅依赖 `node:os`、`node:path`、`node:fs/promises`，注释提及 `src/panel/panel.ts`。
+
 ## Contract
-导出 ATTACHMENT_TMP_ROOT、ATTACHMENT_TMP_MAX_AGE_MS、base64DecodedByteLength、attachmentSessionDir、sweepStaleAttachmentDirs。
+导出附件根目录与过期常量，以及 `base64DecodedByteLength`、`attachmentSessionDir`、`sweepStaleAttachmentDirs`。
+
 ## Invariants
-session id 经清洗后不能逃逸 ATTACHMENT_TMP_ROOT；清理按 mtime 尽力而为。
+不引入 `vscode`；`attachmentSessionDir` 过滤非 `[\w.-]` 字符防逃逸；`sweepStaleAttachmentDirs` 尽力清理不抛错。

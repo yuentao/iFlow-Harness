@@ -1,11 +1,13 @@
+# scripts/read-changelog.mjs
+
 ## Responsibility
-读取 CHANGELOG.md 最顶部版本小节，并写出 GitHub Actions 输出。
+读取 CHANGELOG.md 顶部首个版本段落并输出到 GitHub Actions。
 
 ## Coupled files
-- CHANGELOG.md 为解析输入。
+读取 CHANGELOG.md；依赖 node:fs。
 
 ## Contract
-读取环境变量 GITHUB_OUTPUT；输出 version 与 notes（CHANGELOG_NOTES_EOF heredoc）；无版本条目时 process.exit(1)。
+无导出；通过 GITHUB_OUTPUT 写入 version 与 notes 多行记录。
 
 ## Invariants
-诊断信息写 stderr，避免污染 GITHUB_OUTPUT；用索引切片而非多行 lookahead，防止多行摘要被截断。
+未匹配到版本条目或摘要为空时退出；诊断信息仅写 stderr。

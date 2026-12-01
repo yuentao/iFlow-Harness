@@ -1,10 +1,11 @@
 ## Responsibility
-QQBot 的 node 侧真实 transport：HTTP 请求、WebSocket 包装与 multipart 上传实现。
+QQBot Node 侧 HTTP/HTTPS、WebSocket 与 multipart 传输适配器实现。
 
 ## Coupled files
+未在输入文件树中列出完整耦合路径（导入同目录 adapter 的 QqBotTransport 等类型）。
 
 ## Contract
-导出 NodeQqBotTransportDeps、DEFAULT_QQBOT_HTTP_TIMEOUT_MS、DEFAULT_QQBOT_MAX_RESPONSE_BYTES、DEFAULT_QQBOT_MAX_PENDING_FRAMES、QqBotHttpError、createNodeQqBotTransport、QqBotMultipartPoster、createNodeQqBotMultipartPoster。
+导出 createNodeQqBotTransport、createNodeQqBotMultipartPoster、QqBotHttpError。
 
 ## Invariants
-默认 HTTP 超时 15s，响应上限 1MB，待处理帧上限 64。HTTP 失败诊断正文截断到 200 字符。
+默认 HTTP 超时 15_000ms、响应上限 1MB、待处理帧上限 64；支持注入 WebSocketImpl。

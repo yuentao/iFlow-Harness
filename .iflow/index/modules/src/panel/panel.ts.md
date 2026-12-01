@@ -1,8 +1,11 @@
 ## Responsibility
-ChatPanel 主实现：Webview 生命周期、会话/审批/模型/记忆/QQ 等宿主编排。
+VS Code 聊天面板宿主控制器，提供 `ChatPanel`、主会话工具设置及记忆维护锁与空闲判定辅助函数。
+
 ## Coupled files
-src/panel/attachments.ts、src/panel/checkpoint-service.ts、src/panel/panel-routes.ts、src/panel/qq-host.ts。
+加载 `webview/dist/index.html`；与 `src/panel/panel-routes.ts`、`src/panel/checkpoint-service.ts` 等协作。
+
 ## Contract
-导出 mainSessionSettings、stripFileMentions、ChatPanel 及 MAIN_SESSION_* 常量。
+导出 `ChatPanel`、`PanelServices`、`DisposedError`、`mainSessionSettings`、记忆维护锁函数及主会话工具常量。
+
 ## Invariants
-ChatPanel 保持既有 webview 消息契约；checkpoint 逻辑委托给 src/panel/checkpoint-service.ts。
+节选截断未展示全部方法实现；主会话模式固定 `smart`，记忆维护锁 TTL 为 30 分钟。

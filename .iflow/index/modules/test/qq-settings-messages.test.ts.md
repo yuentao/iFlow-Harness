@@ -1,8 +1,32 @@
+# 模块 test/qq-settings-messages.test.ts
+
+- 路径: test/qq-settings-messages.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 pickQqSettingsUi 的默认值、非法枚举回退、枚举裁剪与数字范围裁剪。
+
+- 由源文件 `test/qq-settings-messages.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-shared/messages.js；src/qq/config.ts。
+
+- ../shared/messages.js (test/qq-settings-messages.test.ts:2)
+- vitest (test/qq-settings-messages.test.ts:1)
+
 ## Contract
-覆盖空输入、非对象输入、非法枚举、合法枚举原样保留、数字取整并裁剪。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/qq-settings-messages.test.ts:2
+- vitest | test/qq-settings-messages.test.ts:1
+
 ## Invariants
-默认值含 hasAppSecret=false；remotePolicy 默认 supervised；resultDetail 默认 standard；数字范围与 src/qq/config.ts 同口径。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-settings-messages.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,11 +1,32 @@
+# 模块 test/repro-attachment-header.test.ts
+
+- 路径: test/repro-attachment-header.test.ts
+- 符号数: 0
+
 ## Responsibility
-Reproducer for attachment header producer/consumer mismatch in CLI history matching.
+
+- 由源文件 `test/repro-attachment-header.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/session-state.ts, src/panel/panel.ts.
+
+- ../shared/session-state.js (test/repro-attachment-header.test.ts:2)
+- vitest (test/repro-attachment-header.test.ts:1)
 
 ## Contract
-Exercises findCliHistoryCut against English and Chinese attachment headers.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/session-state.js | test/repro-attachment-header.test.ts:2
+- vitest | test/repro-attachment-header.test.ts:1
 
 ## Invariants
-Producer writes English header. Consumer matches legacy Chinese header.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/repro-attachment-header.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

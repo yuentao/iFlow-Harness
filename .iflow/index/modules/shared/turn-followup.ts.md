@@ -1,8 +1,11 @@
 ## Responsibility
-构建 followup/title/memory 提示并解析模型响应。
+构造回合后续任务提示词、校验标题语言重试并解析响应。
+
 ## Coupled files
-未提供仓库内导入依赖。
+无已索引耦合文件。
+
 ## Contract
-导出 `TitleLocale`、`FollowupInput`、`buildFollowupPrompt`、`resolveFollowupTitle`、`parseFollowupResponse`。
+导出 `buildFollowupPrompt`、`buildTitleRetryPrompt`、`resolveFollowupTitle`、`parseFollowupResponse` 及相关类型。
+
 ## Invariants
-标题语言按 locale 脚本校验；结果可为 accept、retry-accepted 或 fallback。
+支持 `zh-cn`、`zh-tw`、`ja`、`ko`、`ru`、`ar`、`en` 标题语言脚本检查与重试；CJK 标题约束 8 到 20 字。

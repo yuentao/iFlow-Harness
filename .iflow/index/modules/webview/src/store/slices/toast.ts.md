@@ -1,8 +1,35 @@
+# 模块 webview/src/store/slices/toast.ts
+
+- 路径: webview/src/store/slices/toast.ts
+- 符号数: 2
+
 ## Responsibility
-Defines ToastSlice and createToastSlice for WebView-local notices.
+
+- 由源文件 `webview/src/store/slices/toast.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-webview/src/store/runtime.ts; webview/src/store/types.ts
+
+- ../runtime (webview/src/store/slices/toast.ts:2)
+- ../types (webview/src/store/slices/toast.ts:3)
+- zustand (webview/src/store/slices/toast.ts:1)
+
 ## Contract
-Exposes toasts, dismissToast(id), notify(message, level?); uses ToastItem level.
+
+### 关键导出
+
+- ToastSlice | interface | export interface ToastSlice {
+- createToastSlice | const | export const createToastSlice: StateCreator<ChatStore, [], [], ToastSlice> = (set, get) => ({
+
+### 显著依赖
+
+- ../runtime | webview/src/store/slices/toast.ts:2
+- ../types | webview/src/store/slices/toast.ts:3
+- zustand | webview/src/store/slices/toast.ts:1
+
 ## Invariants
-Local notices share host toast stack and id sequence; notify auto-dismisses after LOCAL_TOAST_MS.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/slices/toast.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

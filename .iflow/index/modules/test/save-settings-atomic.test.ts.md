@@ -1,11 +1,40 @@
+# 模块 test/save-settings-atomic.test.ts
+
+- 路径: test/save-settings-atomic.test.ts
+- 符号数: 0
+
 ## Responsibility
-Root-cause guard for vendored CLI non-atomic saveSettings write.
+
+- 由源文件 `test/save-settings-atomic.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-vendor/iflow-fork/bundle/iflow.js, vendor/iflow-fork/bundle/atomic-settings-write.cjs.
+
+- node:fs (test/save-settings-atomic.test.ts:3)
+- node:module (test/save-settings-atomic.test.ts:2)
+- node:os (test/save-settings-atomic.test.ts:4)
+- node:path (test/save-settings-atomic.test.ts:5)
+- node:url (test/save-settings-atomic.test.ts:6)
+- vitest (test/save-settings-atomic.test.ts:1)
 
 ## Contract
-Verifies bundle BMi anchor delegates to helper. Tests writeAtomicSync, uniqueTmpPath, isRetryable.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- node:fs | test/save-settings-atomic.test.ts:3
+- node:module | test/save-settings-atomic.test.ts:2
+- node:os | test/save-settings-atomic.test.ts:4
+- node:path | test/save-settings-atomic.test.ts:5
+- node:url | test/save-settings-atomic.test.ts:6
+- vitest | test/save-settings-atomic.test.ts:1
 
 ## Invariants
-Unique tmp in target directory. Rename-based replace. Retry only EPERM/EACCES/EBUSY. Original error rethrown.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/save-settings-atomic.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

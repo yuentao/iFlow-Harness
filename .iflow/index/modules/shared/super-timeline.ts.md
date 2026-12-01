@@ -1,11 +1,13 @@
+# shared/super-timeline.ts
+
 ## Responsibility
-从 `SuperSessionUi` 派生超流体时间线节点、进度与布局几何。
+派生子会话时间线节点、待办详情文本、进度汇总与水平聚焦布局参数。
 
 ## Coupled files
-依赖 `SuperSessionUi` / `SuperTodoUi` 类型；无导入边。
+摘要未包含 import 声明；引用 SuperSessionUi 与 SuperTodoUi 类型。
 
 ## Contract
-导出 `deriveSuperTimeline`、`describeSuperTimelineFacts`、进度/几何/聚焦布局函数。
+导出 deriveSuperTimeline、summarizeSuperTimelineProgress 与布局计算函数。
 
 ## Invariants
-终态会话冻结 TODO 节点；节点尺寸/间距常量固定；临界节点可识别。
+终态或 restored 会话冻结待办节点；几何常量默认尺寸 22、间距 88。

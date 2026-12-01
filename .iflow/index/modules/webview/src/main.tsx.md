@@ -1,13 +1,40 @@
-# webview/src/main.tsx
+# 模块 webview/src/main.tsx
+
+- 路径: webview/src/main.tsx
+- 符号数: 0
 
 ## Responsibility
-面板页面入口：创建 React root 挂载 App，安装宿主消息监听与全局滚动、快捷键行为。
+
+- 由源文件 `webview/src/main.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-webview/src/App、webview/src/components/ErrorBoundary、webview/src/store、webview/src/styles.css
+
+- ./App (webview/src/main.tsx:3)
+- ./components/ErrorBoundary (webview/src/main.tsx:4)
+- ./store (webview/src/main.tsx:5)
+- ./styles.css (webview/src/main.tsx:6)
+- react (webview/src/main.tsx:2)
+- react-dom/client (webview/src/main.tsx:1)
 
 ## Contract
-调用 setupHostListener() 一次并保留其返回的 disposer；内部 RootBoundary 用 ErrorBoundary variant="page" 包裹 children，resetKey 取 useChat 的 state。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ./App | webview/src/main.tsx:3
+- ./components/ErrorBoundary | webview/src/main.tsx:4
+- ./store | webview/src/main.tsx:5
+- ./styles.css | webview/src/main.tsx:6
+- react | webview/src/main.tsx:2
+- react-dom/client | webview/src/main.tsx:1
 
 ## Invariants
-仅用 useChat 订阅 state 供 resetKey；滚动 capture 监听只在实际切换时写 `scrolling` class；输入框、文本域或 contentEditable 内不拦截 Ctrl/Cmd+A。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/main.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

@@ -1,8 +1,40 @@
+# 模块 test/super-directive-card.test.tsx
+
+- 路径: test/super-directive-card.test.tsx
+- 符号数: 0
+
 ## Responsibility
-回归 SuperDirectiveCard 的委派围栏渲染、任务卡、折叠展开、非法与未闭合块、Markdown 子块。
+
+- 由源文件 `test/super-directive-card.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-摘录未给出导入路径；涉及 SuperDirectiveCard、splitSuperDirectiveSegments、ToolBlock。
+
+- ../shared/messages (test/super-directive-card.test.tsx:23)
+- ../shared/super-agent (test/super-directive-card.test.tsx:21)
+- ../webview/src/components/SuperDirectiveCard (test/super-directive-card.test.tsx:22)
+- react (test/super-directive-card.test.tsx:18)
+- react-dom/client (test/super-directive-card.test.tsx:19)
+- vitest (test/super-directive-card.test.tsx:20)
+
 ## Contract
-渲染 directive/thought/segment；断言任务卡、data-testid、折叠预览、代码与列表子块。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/super-directive-card.test.tsx:23
+- ../shared/super-agent | test/super-directive-card.test.tsx:21
+- ../webview/src/components/SuperDirectiveCard | test/super-directive-card.test.tsx:22
+- react | test/super-directive-card.test.tsx:18
+- react-dom/client | test/super-directive-card.test.tsx:19
+- vitest | test/super-directive-card.test.tsx:20
+
 ## Invariants
-未闭合或非法围栏不丢内容；合法块正常解析；折叠态按字符预算截断。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-directive-card.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

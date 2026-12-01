@@ -1,12 +1,40 @@
-# test/init-index-scope-drift.test.ts
+# 模块 test/init-index-scope-drift.test.ts
+
+- 路径: test/init-index-scope-drift.test.ts
+- 符号数: 0
 
 ## Responsibility
-用 FakeIndexFs 覆盖 runIndexGeneration 的 scope 配置漂移与 manifest schema 迁移场景。
+
+- 由源文件 `test/init-index-scope-drift.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../shared/init-index.js (test/init-index-scope-drift.test.ts:16)
+- ../src/memory/init-index.js (test/init-index-scope-drift.test.ts:5)
+- node:fs (test/init-index-scope-drift.test.ts:2)
+- node:os (test/init-index-scope-drift.test.ts:3)
+- node:path (test/init-index-scope-drift.test.ts:4)
+- vitest (test/init-index-scope-drift.test.ts:1)
+
 ## Contract
-依赖注入 IndexGenerationDeps，包含 listFiles、listIndexFiles、读写与 completion 回调。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/init-index.js | test/init-index-scope-drift.test.ts:16
+- ../src/memory/init-index.js | test/init-index-scope-drift.test.ts:5
+- node:fs | test/init-index-scope-drift.test.ts:2
+- node:os | test/init-index-scope-drift.test.ts:3
+- node:path | test/init-index-scope-drift.test.ts:4
+- vitest | test/init-index-scope-drift.test.ts:1
 
 ## Invariants
-临时目录在 afterAll 递归删除；旧或未来 schema 版本按 INIT_INDEX_SCHEMA_VERSION 处理。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/init-index-scope-drift.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

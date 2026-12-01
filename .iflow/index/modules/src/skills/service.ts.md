@@ -1,11 +1,39 @@
+# 模块 src/skills/service.ts
+
+- 路径: src/skills/service.ts
+- 符号数: 2
+
 ## Responsibility
-扫描技能根目录并解析技能条目。
+
+- 由源文件 `src/skills/service.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-摘要仅确认文件系统与技能扫描依赖，未列出仓库相对路径。
+
+- ../../shared/skill-scan.js (src/skills/service.ts:5)
+- ../memory/files.js (src/skills/service.ts:4)
+- node:fs (src/skills/service.ts:1)
+- node:fs/promises (src/skills/service.ts:2)
+- node:path (src/skills/service.ts:3)
 
 ## Contract
-导出 `scanSkills`、`resolveSkill`、`skillRoots` 及 `SkillEntry`/`SkillRoot` 类型。
+
+### 关键导出
+
+- resolveSkill | function | export async function resolveSkill(
+- scanSkills | function | export async function scanSkills(roots: readonly SkillRoot[]): Promise<SkillEntry[]> {
+
+### 显著依赖
+
+- ../../shared/skill-scan.js | src/skills/service.ts:5
+- ../memory/files.js | src/skills/service.ts:4
+- node:fs | src/skills/service.ts:1
+- node:fs/promises | src/skills/service.ts:2
+- node:path | src/skills/service.ts:3
 
 ## Invariants
-全局技能按 frontmatter name 遮蔽同名项目技能；根缺失视为无技能；单层目录扫描。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `src/skills/service.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

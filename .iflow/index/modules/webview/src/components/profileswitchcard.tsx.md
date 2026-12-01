@@ -1,8 +1,40 @@
+# 模块 webview/src/components/profileswitchcard.tsx
+
+- 路径: webview/src/components/ProfileSwitchCard.tsx
+- 符号数: 1
+
 ## Responsibility
-配置切换选择对话框。替换原生 showWarningMessage；提供停留当前会话、开启新会话、取消三种出口。
+
+- 由源文件 `webview/src/components/ProfileSwitchCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-依赖 shared messages 与同目录 ui、i18n、store。
+
+- ../../../shared/messages (webview/src/components/ProfileSwitchCard.tsx:3)
+- ../i18n (webview/src/components/ProfileSwitchCard.tsx:5)
+- ../store (webview/src/components/ProfileSwitchCard.tsx:4)
+- ./ui (webview/src/components/ProfileSwitchCard.tsx:6)
+- lucide-react (webview/src/components/ProfileSwitchCard.tsx:2)
+- react (webview/src/components/ProfileSwitchCard.tsx:1)
+
 ## Contract
-接收 PendingProfileSwitchUi；导出 ProfileSwitchCard；点击后发送 respondProfileSwitch，带 id 与 keepSession。
+
+### 关键导出
+
+- ProfileSwitchCard | function | export function ProfileSwitchCard({ pending }: { pending: PendingProfileSwitchUi }) {
+
+### 显著依赖
+
+- ../../../shared/messages | webview/src/components/ProfileSwitchCard.tsx:3
+- ../i18n | webview/src/components/ProfileSwitchCard.tsx:5
+- ../store | webview/src/components/ProfileSwitchCard.tsx:4
+- ./ui | webview/src/components/ProfileSwitchCard.tsx:6
+- lucide-react | webview/src/components/ProfileSwitchCard.tsx:2
+- react | webview/src/components/ProfileSwitchCard.tsx:1
+
 ## Invariants
-首次点击后加乐观锁并禁用按钮；取消时调用 clearPending；无倒计时，等待用户决定。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/components/ProfileSwitchCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../symbols.md
+@../../../../deps.md

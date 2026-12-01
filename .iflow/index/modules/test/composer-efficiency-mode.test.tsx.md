@@ -1,11 +1,40 @@
+# 模块 test/composer-efficiency-mode.test.tsx
+
+- 路径: test/composer-efficiency-mode.test.tsx
+- 符号数: 0
+
 ## Responsibility
-锁定 Composer 提示词档位分段控件的可见性与取值。
+
+- 由源文件 `test/composer-efficiency-mode.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 vitest、react、react-dom/client；覆盖 Composer、store 与 messages。
+
+- ../shared/messages (test/composer-efficiency-mode.test.tsx:15)
+- ../webview/src/components/Composer (test/composer-efficiency-mode.test.tsx:14)
+- ./helpers/store-mock (test/composer-efficiency-mode.test.tsx:26)
+- react (test/composer-efficiency-mode.test.tsx:11)
+- react-dom/client (test/composer-efficiency-mode.test.tsx:12)
+- vitest (test/composer-efficiency-mode.test.tsx:13)
 
 ## Contract
-默认档位平稳被选中；无模型时控件仍可见；点速推调用 updateHostSetting 并传 efficiencyMode turbo。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/composer-efficiency-mode.test.tsx:15
+- ../webview/src/components/Composer | test/composer-efficiency-mode.test.tsx:14
+- ./helpers/store-mock | test/composer-efficiency-mode.test.tsx:26
+- react | test/composer-efficiency-mode.test.tsx:11
+- react-dom/client | test/composer-efficiency-mode.test.tsx:12
+- vitest | test/composer-efficiency-mode.test.tsx:13
 
 ## Invariants
-平稳不触发额外 prompt 注入；断言只落在取值与设置调用。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/composer-efficiency-mode.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

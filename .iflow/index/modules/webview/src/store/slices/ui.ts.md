@@ -1,11 +1,33 @@
+# 模块 webview/src/store/slices/ui.ts
+
+- 路径: webview/src/store/slices/ui.ts
+- 符号数: 2
+
 ## Responsibility
-定义 UI 切片 `UiSlice` 与 `createUiSlice`：init 索引运行标志、编辑器主题、头部滚动、专注模式、草稿请求。
+
+- 由源文件 `webview/src/store/slices/ui.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`webview/src/store/types` 提供 `ChatStore` 类型，作为 `StateCreator` 泛型参数。
+
+- ../types (webview/src/store/slices/ui.ts:2)
+- zustand (webview/src/store/slices/ui.ts:1)
 
 ## Contract
-导出 `UiSlice` 接口与 `createUiSlice`；各 setter 通过 `set` 写入状态；`requestDraft` 与 `requestMemoryDraft` 递增 seq 生成一次性请求。
+
+### 关键导出
+
+- UiSlice | interface | export interface UiSlice {
+- createUiSlice | const | export const createUiSlice: StateCreator<ChatStore, [], [], UiSlice> = (set) => ({
+
+### 显著依赖
+
+- ../types | webview/src/store/slices/ui.ts:2
+- zustand | webview/src/store/slices/ui.ts:1
 
 ## Invariants
-`clearDraftRequest` 与 `clearMemoryDraft` 仅在 seq 匹配时清空；`initIndexRunning` 默认 false，兼容旧宿主与未跑 init 的会话。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/slices/ui.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

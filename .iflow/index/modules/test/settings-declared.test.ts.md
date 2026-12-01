@@ -1,11 +1,36 @@
+# 模块 test/settings-declared.test.ts
+
+- 路径: test/settings-declared.test.ts
+- 符号数: 0
+
 ## Responsibility
-校验 package.json 设置声明与中英文 nls 键集合、源码引用可达性。
+
+- 由源文件 `test/settings-declared.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`package.json`、`package.nls.json`、`package.nls.zh-cn.json`。
+
+- node:fs (test/settings-declared.test.ts:1)
+- node:path (test/settings-declared.test.ts:2)
+- node:url (test/settings-declared.test.ts:3)
+- vitest (test/settings-declared.test.ts:4)
 
 ## Contract
-只读磁盘清单，不依赖 VSCode 运行时；ALL_KEYS 快照锁新增设置项。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- node:fs | test/settings-declared.test.ts:1
+- node:path | test/settings-declared.test.ts:2
+- node:url | test/settings-declared.test.ts:3
+- vitest | test/settings-declared.test.ts:4
 
 ## Invariants
-新增 iflow.* 设置必须同步两份 nls 与 ALL_KEYS；否则测试失败。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/settings-declared.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

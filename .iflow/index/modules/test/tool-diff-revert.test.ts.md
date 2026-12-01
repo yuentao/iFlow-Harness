@@ -1,11 +1,48 @@
+# 模块 test/tool-diff-revert.test.ts
+
+- 路径: test/tool-diff-revert.test.ts
+- 符号数: 0
+
 ## Responsibility
-为 revertToolDiff、revertTurnFile、applyHunkSelection 提供落盘级证据：断言 writeFile 调用与磁盘最终字节。
+
+- 由源文件 `test/tool-diff-revert.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/panel/tool-diff-service.ts、shared/hunks.ts、shared/turn-changes.ts、shared/messages.ts
+
+- ../shared/hunks.js (test/tool-diff-revert.test.ts:26)
+- ../shared/messages.js (test/tool-diff-revert.test.ts:19)
+- ../shared/turn-changes.js (test/tool-diff-revert.test.ts:27)
+- ../src/panel/tool-diff-service.js (test/tool-diff-revert.test.ts:28)
+- node:fs (test/tool-diff-revert.test.ts:15)
+- node:fs/promises (test/tool-diff-revert.test.ts:16)
+- node:os (test/tool-diff-revert.test.ts:14)
+- node:path (test/tool-diff-revert.test.ts:13)
+- vitest (test/tool-diff-revert.test.ts:17)
+- vscode (test/tool-diff-revert.test.ts:18)
 
 ## Contract
-驱动真实 ToolDiffService，只 stub vscode 的 workspace.fs 与 textDocuments 边缘；含写入并非无条件执行的保护用例。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/hunks.js | test/tool-diff-revert.test.ts:26
+- ../shared/messages.js | test/tool-diff-revert.test.ts:19
+- ../shared/turn-changes.js | test/tool-diff-revert.test.ts:27
+- ../src/panel/tool-diff-service.js | test/tool-diff-revert.test.ts:28
+- node:fs | test/tool-diff-revert.test.ts:15
+- node:fs/promises | test/tool-diff-revert.test.ts:16
+- node:os | test/tool-diff-revert.test.ts:14
+- node:path | test/tool-diff-revert.test.ts:13
+- vitest | test/tool-diff-revert.test.ts:17
+- vscode | test/tool-diff-revert.test.ts:18
 
 ## Invariants
-写入统一走 `vscode.workspace.fs.writeFile` 以保持文件监听一致；临时目录与文件在用例前后建立并清理。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/tool-diff-revert.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

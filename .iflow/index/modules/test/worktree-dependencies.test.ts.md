@@ -1,11 +1,40 @@
+# 模块 test/worktree-dependencies.test.ts
+
+- 路径: test/worktree-dependencies.test.ts
+- 符号数: 0
+
 ## Responsibility
-Real-git tests for worktree dependency preset and cleanup.
+
+- 由源文件 `test/worktree-dependencies.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-Imports `src/panel/worktree.js`; uses node:child_process, node:fs, node:os, node:path.
+
+- ../src/panel/worktree.js (test/worktree-dependencies.test.ts:20)
+- node:child_process (test/worktree-dependencies.test.ts:6)
+- node:fs (test/worktree-dependencies.test.ts:7)
+- node:os (test/worktree-dependencies.test.ts:18)
+- node:path (test/worktree-dependencies.test.ts:19)
+- vitest (test/worktree-dependencies.test.ts:1)
 
 ## Contract
-Uses createWorktree, presetWorktreeDependencies, probeGitRepo, removeWorktree, superBranchName; 60s timeouts.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/panel/worktree.js | test/worktree-dependencies.test.ts:20
+- node:child_process | test/worktree-dependencies.test.ts:6
+- node:fs | test/worktree-dependencies.test.ts:7
+- node:os | test/worktree-dependencies.test.ts:18
+- node:path | test/worktree-dependencies.test.ts:19
+- vitest | test/worktree-dependencies.test.ts:1
 
 ## Invariants
-Preset is idempotent. Empty and outside targets are handled. Linked node_modules and cleanup are covered.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/worktree-dependencies.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

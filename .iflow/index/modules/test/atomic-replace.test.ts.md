@@ -1,8 +1,13 @@
+# test/atomic-replace.test.ts
+
 ## Responsibility
-Tests writeAtomic replacement, retry delays, temp naming, and concurrent writes on Windows and POSIX.
+测试 writeAtomic 的原子写、临时文件清理、EPERM 重试退避与并发写入行为。
+
 ## Coupled files
-Depends on writeAtomic, retry-delay constants, Node filesystem/process APIs, and vitest.
+依赖 src/ 下 writeAtomic 与 ATOMIC_REPLACE_RETRY_DELAYS_MS、node:fs/promises mock。
+
 ## Contract
-Mocks node:fs/promises to observe temp paths and spawns child processes to hold files open.
+通过子进程占用文件触发 Windows EPERM，并监听 iflow-harness-tmp 临时路径。
+
 ## Invariants
-Temp names include a harness marker; retries use ATOMIC_REPLACE_RETRY_DELAYS_MS; failures leave no temp leftovers.
+写入后不得遗留临时文件；文件锁用例在非 Windows 平台通过 skipIf 跳过。

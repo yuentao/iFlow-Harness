@@ -1,8 +1,11 @@
 ## Responsibility
-Generates media/icon.png from media/iflow.svg at 128x128 with transparent padding.
+将 media/iflow.svg 缩放居中并栅格化为 128x128 PNG 扩展图标。
+
 ## Coupled files
-Reads media/iflow.svg; writes media/icon.png.
+读取 media/iflow.svg，写入 media/icon.png；依赖 @resvg/resvg-js。
+
 ## Contract
-Strips root SVG dimensions, wraps paths in a centered scaled group, and renders PNG via @resvg/resvg-js.
+无模块导出；作为可执行脚本运行，输出 128px 宽 PNG 并打印字节大小。
+
 ## Invariants
-Every SVG rewrite must match or throw; icon PNG is 128x128; run npm run icon after logo changes.
+replaceChecked 每次 SVG 改写必须命中，否则抛错中止以防静默输出错误图标。

@@ -1,8 +1,11 @@
 ## Responsibility
-Builds transcript excerpts for memory extraction and parses model candidates into MemoryCandidateUi.
+构建用于记忆提取的对话摘录并解析、去重和过滤模型返回的候选记忆事实。
+
 ## Coupled files
-Import outline references messages, memory-format, and memory file helpers.
+shared/messages.ts, shared/memory-format.ts, src/memory/files.ts, shared/turn-followup.ts
+
 ## Contract
-Exports ExtractLimits, buildExtractionConversation, ParseCandidateOptions, parseCandidates, and re-exports normalizeFact.
+导出 buildExtractionConversation、parseCandidates、normalizeFact 及选项接口。
+
 ## Invariants
-Input clips to 6000 chars. maxFacts=5. minConfidence=0.6. Invalid JSON yields empty. Dedupe uses normalized text.
+解析失败降级返回空数组，按归一化文本去重，丢弃置信度低于 minConfidence（默认 0.6）的项。

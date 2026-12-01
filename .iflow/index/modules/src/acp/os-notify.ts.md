@@ -1,8 +1,11 @@
 ## Responsibility
-Delivers OS notifications via terminal-notifier, SnoreToast, or osascript fallback.
+Delivers OS-level desktop notifications on macOS and Windows using native helper binaries.
+
 ## Coupled files
-No coupled files confirmed in excerpt.
+None in batch; comment notes policy lives in shared/notifications.ts.
+
 ## Contract
-Exports sendOsNotification, sanitizeNotifyText, buildTerminalNotifierArgs, buildSnoreToastArgs, OS_NOTIFY_OPEN_URI.
+Exports sendOsNotification, runQuiet, sanitizeNotifyText, path/arg builders, and constants.
+
 ## Invariants
-Notification text is sanitized and capped at MAX_NOTIFY_CHARS.
+Strips ANSI escapes, caps text at MAX_NOTIFY_CHARS (180), and guards spawn at 5000 ms.

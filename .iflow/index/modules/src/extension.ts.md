@@ -1,8 +1,11 @@
 ## Responsibility
-VS Code extension activation and deactivation. Creates ChatPanel and registers commands, chat participant, and terminal capture.
+负责 VS Code 扩展激活与停用，初始化 ChatPanel、终端录制及扩展命令与聊天参与者。
+
 ## Coupled files
-Import outline references panel, terminal, and jsonrpc modules; no other changed file confirmed.
+src/panel/panel.ts, src/panel/terminal.ts, src/acp/jsonrpc.ts
+
 ## Contract
-Exports activate/deactivate. Registers iflow.openPanel, iflow.restartCli, iflow.newSession, and selection commands.
+导出 activate 与 deactivate，注册 iflow.* 命令与 chatParticipant 并转发选区/对话。
+
 ## Invariants
-Warm start and prefetch are fire-and-forget. Auto-open is gated by iflow.autoOpenPanel. Unregistered-setting warning is version-keyed.
+激活时执行 warmStart 预热与未注册设置检查，停用时通过模块级 panel 引用清理 CLI。

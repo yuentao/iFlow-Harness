@@ -1,11 +1,11 @@
 ## Responsibility
-QQ 宿主适配器：通过注入端口编排派发、等待、取消、合并与投递。
+通过 `QqHostPorts` 注入面板能力并实现 `QqServiceHost`，编排 QQ 任务的派发、等待与结果汇总。
 
 ## Coupled files
-src/qq/pending-users.ts 提供 QqPendingUserInput；其余能力经 QqHostPorts 注入。
+直接依赖 `shared/qq-task.ts`、`src/qq/pending-users.ts`，并通过 `QqHostPorts` 对接 `QqServiceHost` 契约。
 
 ## Contract
-导出 QqHostPorts、QqHostOptions、QqHostTaskOutcome、QqSettleTimeoutError、stopReasonForSuperStatus、createQqServiceHost。
+导出 `createQqServiceHost`、`stopReasonForSuperStatus`、`QqSettleTimeoutError` 及 `QqHostPorts` 等端口接口。
 
 ## Invariants
-不 import vscode、不 spawn、不读磁盘；缺摘要用 QQ_MISSING_SUMMARY_TEXT；等待超时抛 QqSettleTimeoutError。
+不导入 `vscode`、不直接启进程或读盘；缺省摘要返回 `QQ_MISSING_SUMMARY_TEXT`；等待超时直接抛错不伪造成功。

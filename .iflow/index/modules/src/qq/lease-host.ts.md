@@ -1,11 +1,11 @@
 ## Responsibility
-QQ 单活租约的宿主适配：把 globalState 接成 QqLeaseStore，并归一化脏数据。
+将跨窗口共享的 `vscode.Memento`（`globalState`）适配为 `QqLeaseStore`，负责租约脏值归一化与读写。
 
 ## Coupled files
-shared/qq-lease.ts 提供纯判定逻辑与租约类型。
+依赖 `shared/qq-lease.ts` 提供的 `QQ_LEASE_KEY`、`QqLease` 与 `QqLeaseStore` 契约。
 
 ## Contract
-导出 createQqMementoLeaseStore(memento)，返回带 get/set 的 QqLeaseStore。
+导出 `createQqMementoLeaseStore(memento)`，返回包含 `get()` 与 `set(lease)` 的 `QqLeaseStore`。
 
 ## Invariants
-update(key, undefined) 删除键；不先 unlink 再写；本文件不实现状态机。
+不引入状态机；`set` 直接调用 `memento.update(QQ_LEASE_KEY, lease)` 避免先删后写产生并发覆盖空窗。

@@ -1,8 +1,38 @@
+# 模块 test/super-card-short-description.test.tsx
+
+- 路径: test/super-card-short-description.test.tsx
+- 符号数: 0
+
 ## Responsibility
-jsdom 回归：子会话卡片短描述。
+
+- 由源文件 `test/super-card-short-description.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-shared/super-agent；webview/src/components/SuperAgentBoard
+
+- ../shared/super-agent (test/super-card-short-description.test.tsx:9)
+- ../webview/src/components/SuperAgentBoard (test/super-card-short-description.test.tsx:10)
+- react (test/super-card-short-description.test.tsx:6)
+- react-dom/client (test/super-card-short-description.test.tsx:7)
+- vitest (test/super-card-short-description.test.tsx:8)
+
 ## Contract
-卡片显示委派时一句话短描述；超长 task 截断；长任务可展开查看全文。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent | test/super-card-short-description.test.tsx:9
+- ../webview/src/components/SuperAgentBoard | test/super-card-short-description.test.tsx:10
+- react | test/super-card-short-description.test.tsx:6
+- react-dom/client | test/super-card-short-description.test.tsx:7
+- vitest | test/super-card-short-description.test.tsx:8
+
 ## Invariants
-不把 progress 长文本平铺；shortSuperSessionDescription 负责截断。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-card-short-description.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,8 +1,11 @@
 ## Responsibility
-Defines ACP wire types, method names, capabilities, session updates, and MCP status shapes.
+Defines ACP v1 JSON-RPC method constants and TypeScript interfaces for session, tool, and MCP.
+
 ## Coupled files
-src/acp/client.ts, src/acp/mcp-broker.ts.
+Imported by src/acp/client.ts.
+
 ## Contract
-Exports AcpMethods, request/response interfaces, session update and MCP status types.
+Exports AcpMethods and request, response, notification, capability, and MCP status types.
+
 ## Invariants
-Defines protocol contracts only; contains no runtime behavior.
+Pure protocol type and method-name definitions with no runtime side effects shown.

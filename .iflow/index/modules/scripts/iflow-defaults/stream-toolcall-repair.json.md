@@ -1,11 +1,13 @@
+# scripts/iflow-defaults/stream-toolcall-repair.json
+
 ## Responsibility
-配置流式工具调用 JSON 解析失败时的修复与丢弃策略。
+定义流式工具调用 JSON 修复与解析失败处理配置。
 
 ## Coupled files
-- scripts/vendor-cli.mjs 将 scripts/iflow-defaults 同步到 vendor/iflow-defaults。
+被 scripts/vendor-cli.mjs 同步。
 
 ## Contract
-键：version、enabled、modelPatterns、onParseError、repairTruncatedJson、dropEmptyArgs、logDropped。
+含 version、enabled、modelPatterns、onParseError、repairTruncatedJson 等。
 
 ## Invariants
-modelPatterns 为空表示不按模型过滤；onParseError 为 drop；repairTruncatedJson 为 true；dropEmptyArgs 为 false。
+默认启用修复，onParseError 为 drop，dropEmptyArgs 为 false。

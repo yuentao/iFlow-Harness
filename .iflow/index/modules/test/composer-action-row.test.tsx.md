@@ -1,11 +1,42 @@
+# 模块 test/composer-action-row.test.tsx
+
+- 路径: test/composer-action-row.test.tsx
+- 符号数: 0
+
 ## Responsibility
-回归锁定 Composer 底部操作行的 hover 裁切问题。
+
+- 由源文件 `test/composer-action-row.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 vitest、react、react-dom/client；覆盖 Composer、store、i18n 与 ui。
+
+- ../shared/messages (test/composer-action-row.test.tsx:6)
+- ../webview/src/components/Composer (test/composer-action-row.test.tsx:5)
+- ../webview/src/components/ui (test/composer-action-row.test.tsx:57)
+- ./helpers/store-mock (test/composer-action-row.test.tsx:39)
+- react (test/composer-action-row.test.tsx:2)
+- react-dom/client (test/composer-action-row.test.tsx:3)
+- vitest (test/composer-action-row.test.tsx:4)
 
 ## Contract
-检查底部行控件标签与祖先 overflow 类；禁止垂直裁剪，保留水平 clip。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/composer-action-row.test.tsx:6
+- ../webview/src/components/Composer | test/composer-action-row.test.tsx:5
+- ../webview/src/components/ui | test/composer-action-row.test.tsx:57
+- ./helpers/store-mock | test/composer-action-row.test.tsx:39
+- react | test/composer-action-row.test.tsx:2
+- react-dom/client | test/composer-action-row.test.tsx:3
+- vitest | test/composer-action-row.test.tsx:4
 
 ## Invariants
-底部行控件祖先不得声明垂直裁剪 overflow 工具类；折叠区保留水平 clip。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/composer-action-row.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

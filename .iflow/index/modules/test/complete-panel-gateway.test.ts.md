@@ -1,11 +1,46 @@
+# 模块 test/complete-panel-gateway.test.ts
+
+- 路径: test/complete-panel-gateway.test.ts
+- 符号数: 0
+
 ## Responsibility
-端到端验证 ChatPanel 内部纯文本补全经共享工厂发往真实本地网关。
+
+- 由源文件 `test/complete-panel-gateway.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 vitest、node 内置模块与 vscode；覆盖 ChatPanel 与 PanelServices。
+
+- ../src/panel/panel.js (test/complete-panel-gateway.test.ts:8)
+- node:fs/promises (test/complete-panel-gateway.test.ts:5)
+- node:http (test/complete-panel-gateway.test.ts:1)
+- node:net (test/complete-panel-gateway.test.ts:2)
+- node:os (test/complete-panel-gateway.test.ts:4)
+- node:path (test/complete-panel-gateway.test.ts:3)
+- node:url (test/complete-panel-gateway.test.ts:6)
+- vitest (test/complete-panel-gateway.test.ts:7)
+- vscode (test/complete-panel-gateway.test.ts:9)
 
 ## Contract
-覆盖 ChatPanel.completeInternalPrompt；记录请求体并返回 SSE 内容 OK。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/panel/panel.js | test/complete-panel-gateway.test.ts:8
+- node:fs/promises | test/complete-panel-gateway.test.ts:5
+- node:http | test/complete-panel-gateway.test.ts:1
+- node:net | test/complete-panel-gateway.test.ts:2
+- node:os | test/complete-panel-gateway.test.ts:4
+- node:path | test/complete-panel-gateway.test.ts:3
+- node:url | test/complete-panel-gateway.test.ts:6
+- vitest | test/complete-panel-gateway.test.ts:7
+- vscode | test/complete-panel-gateway.test.ts:9
 
 ## Invariants
-使用真实本地网关而非模块 mock；请求体来自共享工厂；每个内部纯文本任务走同一叶子。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/complete-panel-gateway.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

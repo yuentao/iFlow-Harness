@@ -1,13 +1,36 @@
-# webview/src/store/handlers/session.ts
+# 模块 webview/src/store/handlers/session.ts
+
+- 路径: webview/src/store/handlers/session.ts
+- 符号数: 1
 
 ## Responsibility
-处理 snapshot 与 blockPatch，并维护待确认切换逻辑与子会话转录清理。
+
+- 由源文件 `webview/src/store/handlers/session.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/messages、shared/super-agent、webview/src/i18n、webview/src/store/handlers/context
+
+- ../../../../shared/messages (webview/src/store/handlers/session.ts:1)
+- ../../../../shared/super-agent (webview/src/store/handlers/session.ts:9)
+- ../../i18n (webview/src/store/handlers/session.ts:10)
+- ./context (webview/src/store/handlers/session.ts:11)
 
 ## Contract
-handleSessionMessage 应用 sanitizeTranscriptBlocks 与 evictBlockPayloads；pruneSuperTranscripts 只保留仍存在的子会话转录。
+
+### 关键导出
+
+- handleSessionMessage | const | export const handleSessionMessage: HostMessageHandler = (ctx, msg) => {
+
+### 显著依赖
+
+- ../../../../shared/messages | webview/src/store/handlers/session.ts:1
+- ../../../../shared/super-agent | webview/src/store/handlers/session.ts:9
+- ../../i18n | webview/src/store/handlers/session.ts:10
+- ./context | webview/src/store/handlers/session.ts:11
 
 ## Invariants
-evictMemo 为以 blocks 数组为键的 WeakMap；evict 在无变化时返回原 state 或原 blocks，保持引用稳定。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/handlers/session.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

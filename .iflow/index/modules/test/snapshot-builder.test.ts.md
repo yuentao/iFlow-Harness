@@ -1,13 +1,36 @@
+# 模块 test/snapshot-builder.test.ts
+
+- 路径: test/snapshot-builder.test.ts
+- 符号数: 0
+
 ## Responsibility
-锁定 `buildSnapshotMessage` 的纯快照/尾块装配：全量快照、增量 blockPatch、锚点与语言字段。
+
+- 由源文件 `test/snapshot-builder.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- src/panel/snapshot-builder.ts
-- shared/messages.ts
-- shared/super-agent.ts
+
+- ../shared/messages.js (test/snapshot-builder.test.ts:8)
+- ../shared/super-agent.js (test/snapshot-builder.test.ts:15)
+- ../src/panel/snapshot-builder.js (test/snapshot-builder.test.ts:7)
+- vitest (test/snapshot-builder.test.ts:6)
 
 ## Contract
-`buildSnapshotMessage(input)` 返回快照或尾块消息，`message.type` 为 `snapshot`。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/snapshot-builder.test.ts:8
+- ../shared/super-agent.js | test/snapshot-builder.test.ts:15
+- ../src/panel/snapshot-builder.js | test/snapshot-builder.test.ts:7
+- vitest | test/snapshot-builder.test.ts:6
 
 ## Invariants
-快照 state 为浅拷贝且 `blocks` 保持同引用；`blockVersion` 由调用方盖章；输入 state 不被修改。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/snapshot-builder.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

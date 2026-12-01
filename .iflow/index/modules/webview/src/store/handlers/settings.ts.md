@@ -1,13 +1,32 @@
-# webview/src/store/handlers/settings.ts
+# 模块 webview/src/store/handlers/settings.ts
+
+- 路径: webview/src/store/handlers/settings.ts
+- 符号数: 1
 
 ## Responsibility
-处理宿主设置镜像、上下文窗口覆写与模型元数据生命周期。
+
+- 由源文件 `webview/src/store/handlers/settings.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-webview/src/store/runtime、webview/src/store/handlers/context
+
+- ../runtime (webview/src/store/handlers/settings.ts:1)
+- ./context (webview/src/store/handlers/settings.ts:2)
 
 ## Contract
-handleSettingsMessage 处理 defaultWorkspacePicked、hostSettings、contextWindowOverrides、modelMetadataState。
+
+### 关键导出
+
+- handleSettingsMessage | const | export const handleSettingsMessage: HostMessageHandler = (ctx, msg) => {
+
+### 显著依赖
+
+- ../runtime | webview/src/store/handlers/settings.ts:1
+- ./context | webview/src/store/handlers/settings.ts:2
 
 ## Invariants
-主题一次性迁移：读到 localStorage 的 iflow-theme 后交给宿主并删除该键；localStorage 不可用时不抛出。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/handlers/settings.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

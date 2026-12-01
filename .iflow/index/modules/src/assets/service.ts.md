@@ -1,8 +1,11 @@
 ## Responsibility
-Host-side manager for CLI user-level assets: custom slash commands, subagent definitions, and skills.
+管理用户级与项目级斜杠命令、子智能体及技能资产的扫描、读写与删除。
+
 ## Coupled files
-Import outline references asset-toml, messages, skill-scan, memory files, and vscode; no other changed file confirmed.
+shared/asset-toml.ts, shared/messages.ts, shared/skill-scan.ts, src/memory/files.ts
+
 ## Contract
-Exports AssetsServiceOptions and AssetsService. Handles asset scan, content read/save/delete, and state messages.
+导出 AssetsServiceOptions 与 AssetsService，处理资产状态同步与增删改消息。
+
 ## Invariants
-Asset names match ASSET_NAME_RE. Command scan caps at 200 entries and depth 8. Writes serialize through writeChain.
+写操作经 writeChain 串行化，写入前校验哈希，命令扫描设数量上限 200 与深度上限 8。

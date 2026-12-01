@@ -1,11 +1,34 @@
+# 模块 test/memory-extract.test.ts
+
+- 路径: test/memory-extract.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 `src/memory/extract` 的对话摘录、候选解析与事实归一化。
+
+- 由源文件 `test/memory-extract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 `shared/messages.js` 的 `Block` 类型。
+
+- ../shared/messages.js (test/memory-extract.test.ts:2)
+- ../src/memory/extract.js (test/memory-extract.test.ts:3)
+- vitest (test/memory-extract.test.ts:1)
 
 ## Contract
-`buildExtractionConversation` 保留最近用户/助手文本并遵守 `maxInputChars`。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/memory-extract.test.ts:2
+- ../src/memory/extract.js | test/memory-extract.test.ts:3
+- vitest | test/memory-extract.test.ts:1
 
 ## Invariants
-工具块与系统提示被跳过；过短、过长、低置信与重复候选被丢弃。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/memory-extract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,8 +1,13 @@
+# test/checkpoint-consistency.test.ts
+
 ## Responsibility
-Regression tests checkpoint index persistence, GC ordering, transcript serialization, and concurrent write safety.
+回归测试 CheckpointService 与 SessionPersistenceService 的索引与转录落盘一致性。
+
 ## Coupled files
-Depends on checkpoint and session-persistence services, shared checkpoint/message types, Node filesystem helpers, and vitest.
+依赖 src/ 下检查点与会话持久化服务、shared/ 检查点与消息模块及 vitest。
+
 ## Contract
-Uses temp storage, prototype spies, and service instances to inspect index files, temp leftovers, and warnings.
+以临时目录与 gcSession spy 替代真实 git/VSCode，验证串行链顺序与并发写隔离。
+
 ## Invariants
-Failed index writes skip GC; successful writes persist before GC; concurrent writes use unique temp names and clean up.
+索引写失败必跳过 gc，成功先落盘再 gc；并发写用唯一临时名并在失败时清理，无未捕获拒绝。

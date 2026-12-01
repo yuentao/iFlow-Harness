@@ -1,11 +1,38 @@
+# 模块 webview/src/components/composermentionmenu.tsx
+
+- 路径: webview/src/components/ComposerMentionMenu.tsx
+- 符号数: 3
+
 ## Responsibility
-`@` 提及弹层组件。先渲染 source-action 行（problems/git/terminal/url），再渲染文件或文件夹命中项。
+
+- 由源文件 `webview/src/components/ComposerMentionMenu.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 `../../../shared/messages` 的 `FileHitUi` 类型、`../i18n` 的 `t`、`lucide-react` 图标与 `react`。
+
+- ../../../shared/messages (webview/src/components/ComposerMentionMenu.tsx:3)
+- ../i18n (webview/src/components/ComposerMentionMenu.tsx:4)
+- lucide-react (webview/src/components/ComposerMentionMenu.tsx:2)
+- react (webview/src/components/ComposerMentionMenu.tsx:1)
 
 ## Contract
-导出 `MentionSourceAction`、`ComposerMentionMenuProps`、`ComposerMentionMenu`。`mentionQuery` 为 `null` 时返回 `null`。
+
+### 关键导出
+
+- ComposerMentionMenu | function | export function ComposerMentionMenu({
+- ComposerMentionMenuProps | interface | export interface ComposerMentionMenuProps {
+- MentionSourceAction | interface | export interface MentionSourceAction {
+
+### 显著依赖
+
+- ../../../shared/messages | webview/src/components/ComposerMentionMenu.tsx:3
+- ../i18n | webview/src/components/ComposerMentionMenu.tsx:4
+- lucide-react | webview/src/components/ComposerMentionMenu.tsx:2
+- react | webview/src/components/ComposerMentionMenu.tsx:1
 
 ## Invariants
-`mentionActiveRef` 仅挂到 `mentionIndex` 对应行。source 行 `onMouseDown` 先 `preventDefault` 再调用 `onSource`，不插入文本。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/components/ComposerMentionMenu.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../symbols.md
+@../../../../deps.md

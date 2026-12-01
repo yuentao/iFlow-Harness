@@ -1,11 +1,32 @@
+# 模块 test/fixtures/probe-usage-report.mjs
+
+- 路径: test/fixtures/probe-usage-report.mjs
+- 符号数: 0
+
 ## Responsibility
-端到端探针：验证 session/prompt 返回 usage.lastRequestInputTokens，且 IFLOW_USAGE_REPORT=0 抑制该字段。
+
+- 由源文件 `test/fixtures/probe-usage-report.mjs` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-test/fixtures/probe-web-search.mjs
+
+- node:child_process (test/fixtures/probe-usage-report.mjs:7)
+- node:readline (test/fixtures/probe-usage-report.mjs:8)
 
 ## Contract
-通过 IFLOW_CLI_ENTRY 指向 vendored bundle/entry.js；硬超时 180s；需要 ~/.iflow/settings.json 凭据。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- node:child_process | test/fixtures/probe-usage-report.mjs:7
+- node:readline | test/fixtures/probe-usage-report.mjs:8
 
 ## Invariants
-默认环境下 lastRequestInputTokens 必须为大于 0 的数字；IFLOW_USAGE_REPORT=0 时该字段不出现。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/fixtures/probe-usage-report.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

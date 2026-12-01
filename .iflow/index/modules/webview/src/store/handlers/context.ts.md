@@ -1,13 +1,33 @@
-# webview/src/store/handlers/context.ts
+# 模块 webview/src/store/handlers/context.ts
+
+- 路径: webview/src/store/handlers/context.ts
+- 符号数: 2
 
 ## Responsibility
-定义宿主消息处理器的上下文接口与返回约定，供各领域处理器共享。
+
+- 由源文件 `webview/src/store/handlers/context.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/messages、webview/src/store/types
+
+- ../../../../shared/messages (webview/src/store/handlers/context.ts:1)
+- ../types (webview/src/store/handlers/context.ts:2)
 
 ## Contract
-HandlerCtx 暴露 get、set、clearPendingTimer、requestResync；HostMessageHandler = (ctx, msg) => boolean。
+
+### 关键导出
+
+- HandlerCtx | interface | export interface HandlerCtx {
+- HostMessageHandler | type | export type HostMessageHandler = (ctx: HandlerCtx, msg: HostToWebview) => boolean;
+
+### 显著依赖
+
+- ../../../../shared/messages | webview/src/store/handlers/context.ts:1
+- ../types | webview/src/store/handlers/context.ts:2
 
 ## Invariants
-处理器是纯分发目标；返回 true 表示认领该消息（含认领后拒绝），返回 false 表示不归属本域。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/handlers/context.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

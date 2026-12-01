@@ -1,30 +1,11 @@
-# 模块 readme.md
-
-- 路径: README.md
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `README.md` 静态提取生成；语义摘要待 LLM 补全。
+说明 iFlow Harness for VSCode 的三层架构、超流体协作模型与核心功能。
 
 ## Coupled files
-
-- README.md
+说明文档引用 shared/session-state.ts、src/panel/panel.ts、src/panel/store.ts、src/acp/jsonrpc.ts。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+说明 Extension Host 持有状态真值、webview/ 仅作渲染投影及内置 CLI 固定入口规则。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `README.md` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-@../symbols.md
-@../deps.md
+会话状态只存于 Extension Host；执行体固定解析内置裁剪 CLI，不回退系统路径或外部 CLI。

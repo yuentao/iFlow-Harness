@@ -1,8 +1,13 @@
+# shared/skills.ts
+
 ## Responsibility
-Builds the prompt for a deterministic skill invocation and re-exports skill parsing.
+Builds deterministic skill prompt payloads and re-exports skill invocation parsing.
+
 ## Coupled files
-- `shared/skill-scan.ts`
+Imports shared/skill-scan.ts (via ./skill-scan.js).
+
 ## Contract
-Exports buildSkillPrompt. Re-exports SKILL_COMMAND and parseSkillInvocation. Prompt contains base directory, body, and args.
+Exports buildSkillPrompt and re-exports SKILL_COMMAND, SkillInvocation, parseSkillInvocation.
+
 ## Invariants
-Skill body is passed verbatim. Base directory locates bundled skill files only. Project files resolve against cwd.
+Prepends baseDirectory note, keeps skill content verbatim, and omits blank parts when joining.

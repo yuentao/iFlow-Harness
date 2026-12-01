@@ -1,11 +1,11 @@
 ## Responsibility
-QQ 授权模型的待审核用户持久层：TTL 清理、容量上限与原子 JSON 写入。
+Extension Host 侧 QQ 待审核用户的持久化存储，负责过期清理、容量上限裁剪与预览截断。
 
 ## Coupled files
-src/qq/panel-host.ts 消费 QqPendingUserInput。
+向 `src/qq/panel-host.ts` 导出 `QqPendingUserInput` 类型；自身仅依赖 Node 内置模块。
 
 ## Contract
-导出 QqPendingUserStore、truncateQqPreview 与 QQ_PENDING_* 常量。
+导出 `QqPendingUserStore`、`truncateQqPreview`、`QqPendingUser` 及 `QQ_PENDING_*` 配额常量。
 
 ## Invariants
-TTL 7 天；最多 50 个用户；拒绝列表上限 100；写文件走 tmp 后 rename。
+最多保留 `QQ_PENDING_MAX_USERS`（50）名待审用户，TTL 7 天，写盘通过临时文件原子重命名并串行化。

@@ -1,8 +1,36 @@
+# 模块 test/diff-view-windowing.test.tsx
+
+- 路径: test/diff-view-windowing.test.tsx
+- 符号数: 0
+
 ## Responsibility
-测试 `DiffView` 大文件差异的滑动窗口渲染与折叠行为。
+
+- 由源文件 `test/diff-view-windowing.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`webview/src/components/DiffView`、`webview/src/store`、`webview/src/i18n`。
+
+- ../webview/src/components/DiffView (test/diff-view-windowing.test.tsx:5)
+- react (test/diff-view-windowing.test.tsx:3)
+- react-dom/client (test/diff-view-windowing.test.tsx:4)
+- vitest (test/diff-view-windowing.test.tsx:2)
+
 ## Contract
-断言 `[data-diff-row]` 数量有界、绝对行号正确、按钮触发折叠。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../webview/src/components/DiffView | test/diff-view-windowing.test.tsx:5
+- react | test/diff-view-windowing.test.tsx:3
+- react-dom/client | test/diff-view-windowing.test.tsx:4
+- vitest | test/diff-view-windowing.test.tsx:2
+
 ## Invariants
-全文件或压缩差异保持原始前缀行为；行号与文本正确。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/diff-view-windowing.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

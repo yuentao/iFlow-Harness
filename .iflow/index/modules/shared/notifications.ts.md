@@ -1,8 +1,11 @@
 ## Responsibility
-纯函数实现 OS 通知门控策略与节流状态。
+提供无副作用的系统级 OS 通知门控逻辑，按事件等级、窗口焦点与节流冷却判定是否弹窗。
+
 ## Coupled files
-未在摘要中确认具体耦合文件。
+无内部文件依赖（纯逻辑模块，大纲仅展示本文件导出）。
+
 ## Contract
-导出 `OsNotifyEvent`、`OsNotifyGate`、`initOsNotifyGate`、`gateOsNotification`。
+导出 OsNotifyEvent、OsNotifyGate、osNotifyAllowed、initOsNotifyGate、isUserWatching、gateOsNotification。
+
 ## Invariants
-审批/提问属阻断层；节流 5 秒；内容冷却 60 秒；面板可见或窗口聚焦时不通知。
+同事件节流 5000ms，同内容冷却 60000ms；approval 与 question 归入审批层，其余归入 all。

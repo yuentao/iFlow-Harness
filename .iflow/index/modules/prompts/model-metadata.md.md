@@ -1,8 +1,11 @@
 ## Responsibility
-Prompt template for compiling model metadata JSON from supplied sources.
+编译模型元数据（上下文窗口、输入输出价格、思考支持）的提示词模板。
+
 ## Coupled files
-No coupled files confirmed by inputs.
+无直接耦合文件（独立提示词模板）。
+
 ## Contract
-Requires one JSON object with key models; entries carry name and source plus source-backed numeric fields.
+接收 {{ids}}、{{sources}}、{{maxEntries}}，输出含 models 数组的单 JSON 对象。
+
 ## Invariants
-Omit unknown keys; prices are USD per 1,000,000 tokens; at most {{maxEntries}} entries; no currency conversion.
+仅采信 [SOURCES] 数值；name 原样复制；价格为 USD/1M tokens 且不换算币种。

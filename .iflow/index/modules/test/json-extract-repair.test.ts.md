@@ -1,11 +1,32 @@
+# 模块 test/json-extract-repair.test.ts
+
+- 路径: test/json-extract-repair.test.ts
+- 符号数: 0
+
 ## Responsibility
-Regression tests that digObjectDetailed salvages malformed or truncated internal-LLM JSON replies.
+
+- 由源文件 `test/json-extract-repair.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/json-extract.js
+
+- ../shared/json-extract.js (test/json-extract-repair.test.ts:2)
+- vitest (test/json-extract-repair.test.ts:1)
 
 ## Contract
-Repairs truncation-closed, fence-stripped, prose-trimmed, trailing-comma-removed and single-quotes-normalized shapes.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/json-extract.js | test/json-extract-repair.test.ts:2
+- vitest | test/json-extract-repair.test.ts:1
 
 ## Invariants
-digObject returns the same value as digObjectDetailed for repaired input. Braces inside strings stay intact.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/json-extract-repair.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

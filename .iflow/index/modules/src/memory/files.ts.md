@@ -1,13 +1,11 @@
 ## Responsibility
-Memory file helpers for markers, context files, fact parsing/appending/deletion, atomic writes, path containment.
+管理记忆文件读写、事实条目的解析/追加/删除与路径安全校验。
 
 ## Coupled files
-- src/memory/maintenance-meta.ts
-- src/memory/maintenance-scheduler.ts
-- src/memory/service.ts
+被 src/memory/maintenance-meta.ts 与 src/memory/maintenance-scheduler.ts 引用。
 
 ## Contract
-Exports marker/context constants, memoryHome, sha256, fact parse/append/delete, read/stat, writeAtomic, isWithin.
+导出 MEMORY_MARKER、appendFact、parseFacts、deleteFacts、readIfExists、writeAtomic、isWithin、sha256 等。
 
 ## Invariants
-Facts live under MEMORY_MARKER. writeAtomic uses a temp file. isWithin rejects paths outside root.
+appendFact/parseFacts 限定在 MEMORY_MARKER 区块内；writeAtomic 使用临时文件；isWithin 校验路径边界。

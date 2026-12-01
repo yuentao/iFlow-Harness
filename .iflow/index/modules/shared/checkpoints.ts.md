@@ -1,11 +1,11 @@
 ## Responsibility
-回合级检查点的纯 reducer 与索引序列化/解析逻辑。
+轮次级检查点纯函数归约器与索引序列化模块，按用户块稳定 id 锚定检查点。
 
 ## Coupled files
-`shared/messages.ts`
+无已验证同仓路径（仅导入 ./messages.js 的 CheckpointUi 与 normalizeUserPromptText）。
 
 ## Contract
-导出 `CHECKPOINT_LABEL_MAX_CHARS`、`checkpointLabelFromText`、`upsertCheckpoint`、`pruneCheckpointsForBlocks`、`reanchorCheckpoints`、`serializeCheckpointIndex`、`parseCheckpointIndex`、`planCheckpointRetention`。
+导出 CHECKPOINT_LABEL_MAX_CHARS(30)、upsertCheckpoint、pruneCheckpointsForBlocks 等索引与裁剪函数。
 
 ## Invariants
-以用户块 `userBlockId` 为锚点；操作不可变并返回新数组；标签取首行并截断至 30 字符。
+upsertCheckpoint 不可变返回新数组；pruneCheckpointsForBlocks 仅保留存活 user 块对应项。

@@ -1,11 +1,42 @@
+# 模块 test/composer-compress-button.test.tsx
+
+- 路径: test/composer-compress-button.test.tsx
+- 符号数: 0
+
 ## Responsibility
-锁定底部压缩上下文按钮的 UI 契约。
+
+- 由源文件 `test/composer-compress-button.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 vitest、react、react-dom/client；覆盖 Composer、store、i18n 与 ui。
+
+- ../shared/messages (test/composer-compress-button.test.tsx:15)
+- ../webview/src/components/Composer (test/composer-compress-button.test.tsx:14)
+- ../webview/src/components/ui (test/composer-compress-button.test.tsx:55)
+- ./helpers/store-mock (test/composer-compress-button.test.tsx:26)
+- react (test/composer-compress-button.test.tsx:11)
+- react-dom/client (test/composer-compress-button.test.tsx:12)
+- vitest (test/composer-compress-button.test.tsx:13)
 
 ## Contract
-单击只发一条 compressNow；本地 1.5s 防抖；禁用态覆盖未就绪、生成、停止、压缩中、无内容。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/composer-compress-button.test.tsx:15
+- ../webview/src/components/Composer | test/composer-compress-button.test.tsx:14
+- ../webview/src/components/ui | test/composer-compress-button.test.tsx:55
+- ./helpers/store-mock | test/composer-compress-button.test.tsx:26
+- react | test/composer-compress-button.test.tsx:11
+- react-dom/client | test/composer-compress-button.test.tsx:12
+- vitest | test/composer-compress-button.test.tsx:13
 
 ## Invariants
-页面只有一个压缩按钮；禁用时点击不发消息；图标为 chevrons-down-up。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/composer-compress-button.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

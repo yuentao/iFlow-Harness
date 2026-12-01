@@ -1,10 +1,42 @@
+# 模块 test/super-transcript-sanitize.test.tsx
+
+- 路径: test/super-transcript-sanitize.test.tsx
+- 符号数: 0
+
 ## Responsibility
-回归测试转录块规范化与「查看实时进度」不再白屏。
+
+- 由源文件 `test/super-transcript-sanitize.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../shared/messages (test/super-transcript-sanitize.test.tsx:17)
+- ../webview/src/App (test/super-transcript-sanitize.test.tsx:19)
+- ../webview/src/components/ErrorBoundary (test/super-transcript-sanitize.test.tsx:21)
+- ../webview/src/store (test/super-transcript-sanitize.test.tsx:20)
+- react (test/super-transcript-sanitize.test.tsx:14)
+- react-dom/client (test/super-transcript-sanitize.test.tsx:15)
+- vitest (test/super-transcript-sanitize.test.tsx:16)
+
 ## Contract
-覆盖 `sanitizeTranscriptBlocks` 修补/丢弃语义及 store 入站渲染。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/super-transcript-sanitize.test.tsx:17
+- ../webview/src/App | test/super-transcript-sanitize.test.tsx:19
+- ../webview/src/components/ErrorBoundary | test/super-transcript-sanitize.test.tsx:21
+- ../webview/src/store | test/super-transcript-sanitize.test.tsx:20
+- react | test/super-transcript-sanitize.test.tsx:14
+- react-dom/client | test/super-transcript-sanitize.test.tsx:15
+- vitest | test/super-transcript-sanitize.test.tsx:16
 
 ## Invariants
-缺 `text` 补空串；缺 `entries`/`items` 补空数组；合法块保持同一引用。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-transcript-sanitize.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

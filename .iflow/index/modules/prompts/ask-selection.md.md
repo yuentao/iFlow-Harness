@@ -1,12 +1,11 @@
 ## Responsibility
-选中代码时「询问 iFlow」所用的提示词模板。
+Prompt template for asking iFlow to explain or work on selected editor code.
 
 ## Coupled files
-package.json
-package.nls.json
+None observed in the provided excerpt.
 
 ## Contract
-以 {{path}}:{{range}} 标注位置，围栏代码块内插入 {{code}}。
+Formats a prompt with {{path}}, {{range}}, and fenced {{code}} placeholders.
 
 ## Invariants
-保留围栏代码块结构，仅替换占位符。
+Preserves {{path}}, {{range}}, and {{code}} template placeholders.

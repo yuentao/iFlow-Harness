@@ -1,8 +1,52 @@
+# 模块 test/super-agent-manager-projection.test.ts
+
+- 路径: test/super-agent-manager-projection.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖会话投影、todos 同步、长任务摘要与列表投影。
+
+- 由源文件 `test/super-agent-manager-projection.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/panel/super-agent.js；shared/super-agent.js；shared/messages.js；src/acp/client.js。
+
+- ../shared/messages.js (test/super-agent-manager-projection.test.ts:28)
+- ../shared/super-agent.js (test/super-agent-manager-projection.test.ts:21)
+- ../src/acp/client.js (test/super-agent-manager-projection.test.ts:19)
+- ../src/acp/protocol.js (test/super-agent-manager-projection.test.ts:20)
+- ../src/panel/super-agent.js (test/super-agent-manager-projection.test.ts:11)
+- ../src/panel/worktree.js (test/super-agent-manager-projection.test.ts:14)
+- ./helpers/temp-dir (test/super-agent-manager-projection.test.ts:10)
+- node:child_process (test/super-agent-manager-projection.test.ts:6)
+- node:fs (test/super-agent-manager-projection.test.ts:7)
+- node:os (test/super-agent-manager-projection.test.ts:8)
+- node:path (test/super-agent-manager-projection.test.ts:9)
+- vitest (test/super-agent-manager-projection.test.ts:1)
+
 ## Contract
-FakeClient 发送 plan 更新，经 manager.list 读取会话投影。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/super-agent-manager-projection.test.ts:28
+- ../shared/super-agent.js | test/super-agent-manager-projection.test.ts:21
+- ../src/acp/client.js | test/super-agent-manager-projection.test.ts:19
+- ../src/acp/protocol.js | test/super-agent-manager-projection.test.ts:20
+- ../src/panel/super-agent.js | test/super-agent-manager-projection.test.ts:11
+- ../src/panel/worktree.js | test/super-agent-manager-projection.test.ts:14
+- ./helpers/temp-dir | test/super-agent-manager-projection.test.ts:10
+- node:child_process | test/super-agent-manager-projection.test.ts:6
+- node:fs | test/super-agent-manager-projection.test.ts:7
+- node:os | test/super-agent-manager-projection.test.ts:8
+- node:path | test/super-agent-manager-projection.test.ts:9
+- vitest | test/super-agent-manager-projection.test.ts:1
+
 ## Invariants
-plan entries 映射为 todos；manager.list("main-1") 返回投影；长 task 仍可生成投影。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-manager-projection.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,8 +1,30 @@
+# 模块 webview/tsconfig.json
+
+- 路径: webview/tsconfig.json
+- 符号数: 0
+
 ## Responsibility
-Configures TypeScript for WebView with ES2022, ESNext, Bundler resolution, React JSX, strict, and noEmit.
+
+- 由源文件 `webview/tsconfig.json` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-webview/src; shared; prompts/md.d.ts
+
+- webview/tsconfig.json
+
 ## Contract
-Sets ES2022 target, ESNext module, Bundler resolution, DOM lib, react-jsx, strict, noEmit, skipLibCheck.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
+
 ## Invariants
-Includes webview/src, shared, prompts/md.d.ts; types are vite/client and node.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/tsconfig.json` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

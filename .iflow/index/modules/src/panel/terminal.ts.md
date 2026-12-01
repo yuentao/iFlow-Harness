@@ -1,11 +1,11 @@
 ## Responsibility
-记录集成终端命令输出，并提供在终端打开/重跑命令。
+通过 VS Code shell-integration API 增量录制集成终端命令输出并管理 iFlow 终端复现执行。
 
 ## Coupled files
-未从摘录确认外部耦合路径。
+依赖 vscode 运行时窗口事件；大纲未列具体内部路径。
 
 ## Contract
-导出 TerminalRecorder、getTerminalRecorder、openInTerminal、reset/dispose 测试钩子与上限常量。
+导出 TerminalRecorder 单例获取与释放函数、openInTerminal 及测试重置辅助函数。
 
 ## Invariants
-录制器为扩展生命周期单例；面板只读 snapshot；旧版编辑器降级为不可用。
+最多保留 20 条命令记录，单条输出上限 65536 字符，旧版编辑器缺 API 时降级提示。

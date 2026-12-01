@@ -1,11 +1,34 @@
+# 模块 test/resync-throttle.test.ts
+
+- 路径: test/resync-throttle.test.ts
+- 符号数: 0
+
 ## Responsibility
-Tests webview resync throttling for unanchorable blockPatch requests.
+
+- 由源文件 `test/resync-throttle.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-webview/src/store, shared/messages.
+
+- ../shared/messages (test/resync-throttle.test.ts:8)
+- ../webview/src/store (test/resync-throttle.test.ts:16)
+- vitest (test/resync-throttle.test.ts:7)
 
 ## Contract
-Uses fake timers and mocked acquireVsCodeApi. Counts ready postMessages.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/resync-throttle.test.ts:8
+- ../webview/src/store | test/resync-throttle.test.ts:16
+- vitest | test/resync-throttle.test.ts:7
 
 ## Invariants
-First mismatch sends ready immediately. Second within 1s sends at window boundary. Burst sends one trailing.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/resync-throttle.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

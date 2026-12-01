@@ -1,8 +1,39 @@
+# 模块 webview/src/components/questionbody.tsx
+
+- 路径: webview/src/components/QuestionBody.tsx
+- 符号数: 2
+
 ## Responsibility
-题目与选项渲染。主会话提问卡与子会话看板共用；支持单选/多选、选项副文案与自由文本。
+
+- 由源文件 `webview/src/components/QuestionBody.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`webview/src/components/QuestionCard.tsx`。另依赖 shared messages、i18n、ui。
+
+- ../../../shared/messages (webview/src/components/QuestionBody.tsx:3)
+- ../i18n (webview/src/components/QuestionBody.tsx:4)
+- ./ui (webview/src/components/QuestionBody.tsx:5)
+- lucide-react (webview/src/components/QuestionBody.tsx:2)
+- react (webview/src/components/QuestionBody.tsx:1)
+
 ## Contract
-导出 QuestionBody、QuestionAnswerMap；按 question.header 生成 wire 答案表；onAnswersChange 上报；onSubmit 处理 Ctrl/Cmd+Enter。
+
+### 关键导出
+
+- QuestionAnswerMap | type | export type QuestionAnswerMap = Record<string, string | string[]>;
+- QuestionBody | function | export function QuestionBody({
+
+### 显著依赖
+
+- ../../../shared/messages | webview/src/components/QuestionBody.tsx:3
+- ../i18n | webview/src/components/QuestionBody.tsx:4
+- ./ui | webview/src/components/QuestionBody.tsx:5
+- lucide-react | webview/src/components/QuestionBody.tsx:2
+- react | webview/src/components/QuestionBody.tsx:1
+
 ## Invariants
-自由文本优先于勾选；长副文案切单列；上报走事件回调而非 effect，避免回环。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/components/QuestionBody.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../symbols.md
+@../../../../deps.md

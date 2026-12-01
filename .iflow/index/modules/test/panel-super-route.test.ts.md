@@ -1,11 +1,36 @@
+# 模块 test/panel-super-route.test.ts
+
+- 路径: test/panel-super-route.test.ts
+- 符号数: 0
+
 ## Responsibility
-固定 panel.ts 中新增 Super Agent 消息到宿主方法的路由转发。
+
+- 由源文件 `test/panel-super-route.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`src/panel/panel.js`、`shared/messages.js`、`src/panel/super-agent.js`。
+
+- ../shared/messages.js (test/panel-super-route.test.ts:10)
+- ../src/panel/panel.js (test/panel-super-route.test.ts:9)
+- ../src/panel/super-agent.js (test/panel-super-route.test.ts:11)
+- vitest (test/panel-super-route.test.ts:8)
 
 ## Contract
-用桩宿主调用 `handleWebviewMessage`，验证 `retrySuperWave`、`retrySuperFailed`、`listSuperResidue`、残留处理/批量丢弃的转发与参数。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/panel-super-route.test.ts:10
+- ../src/panel/panel.js | test/panel-super-route.test.ts:9
+- ../src/panel/super-agent.js | test/panel-super-route.test.ts:11
+- vitest | test/panel-super-route.test.ts:8
 
 ## Invariants
-消息进入 WebviewToHost switch；不落到版本不匹配 tripwire；每个 case 转发到正确宿主方法且参数不丢失。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-super-route.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,11 +1,13 @@
+# src/panel/settings-write-service.ts
+
 ## Responsibility
-`iflow.*` 设置读写、待写入暂存与窗口重载后重放。
+负责 iflow.* 设置的读取、单键写入、未注册键暂存及重载后重放与失败提示。
 
 ## Coupled files
-无直接文件耦合记录；配置与 globalState 通过依赖注入读取。
+src/extension.ts、esbuild.mjs
 
 ## Contract
-导出 `SettingsWriteService`、`SettingsWriteServiceDeps`；配置更新走 `getConfiguration` 的单键 `update`。
+导出 SettingsWriteService 与 SettingsWriteServiceDeps（包含 getConfiguration、getGlobalState、sendToast）。
 
 ## Invariants
-仅单键写入；失败 toast 保留真实原因；未注册键暂存于 globalState。
+严禁导入 panel.ts；仅调用单键 ConfigurationTarget.Global 更新，失败提示保留真实错误详情。

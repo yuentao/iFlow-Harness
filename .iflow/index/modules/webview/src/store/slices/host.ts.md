@@ -1,10 +1,30 @@
+# 模块 webview/src/store/slices/host.ts
+
+- 路径: webview/src/store/slices/host.ts
+- 符号数: 1
+
 ## Responsibility
-定义 HostSlice 传输/调度契约，暴露 applyHostMessage 与 send。
+
+- 由源文件 `webview/src/store/slices/host.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../../../../shared/messages (webview/src/store/slices/host.ts:1)
+
 ## Contract
-applyHostMessage 接收 HostToWebview；send 接收 WebviewToHost；实现留在根 store。
+
+### 关键导出
+
+- HostSlice | interface | export interface HostSlice {
+
+### 显著依赖
+
+- ../../../../shared/messages | webview/src/store/slices/host.ts:1
 
 ## Invariants
-send 防抖；applyHostMessage 是唯一入口调度器。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/slices/host.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

@@ -1,12 +1,40 @@
-# test/initializing-chip-label.test.tsx
+# 模块 test/initializing-chip-label.test.tsx
+
+- 路径: test/initializing-chip-label.test.tsx
+- 符号数: 0
 
 ## Responsibility
-断言顶栏忙碌 chip 按 initializingReason 渲染对应文案，缺失 reason 时回退到新建会话说法。
+
+- 由源文件 `test/initializing-chip-label.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../shared/messages (test/initializing-chip-label.test.tsx:14)
+- ../webview/src/App (test/initializing-chip-label.test.tsx:13)
+- ./helpers/store-mock (test/initializing-chip-label.test.tsx:20)
+- react (test/initializing-chip-label.test.tsx:10)
+- react-dom/client (test/initializing-chip-label.test.tsx:11)
+- vitest (test/initializing-chip-label.test.tsx:12)
+
 ## Contract
-holder 逐帧替换整份会话视图；useChat 选择器直接读取 live 状态。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/initializing-chip-label.test.tsx:14
+- ../webview/src/App | test/initializing-chip-label.test.tsx:13
+- ./helpers/store-mock | test/initializing-chip-label.test.tsx:20
+- react | test/initializing-chip-label.test.tsx:10
+- react-dom/client | test/initializing-chip-label.test.tsx:11
+- vitest | test/initializing-chip-label.test.tsx:12
 
 ## Invariants
-覆盖新建会话、删除会话、删除消息、回滚对话、恢复会话五种 initializingReason。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/initializing-chip-label.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,11 +1,13 @@
+# src/panel/status-presenter.ts
+
 ## Responsibility
-状态栏项生命周期与 `SessionState` 的文本、背景和提示渲染。
+管理右下角 StatusBarItem 生命周期，并将 SessionState 映射为状态栏文本与提示。
 
 ## Coupled files
-无直接文件耦合记录。
+src/extension.ts、esbuild.mjs
 
 ## Contract
-导出 `StatusPresenter`；暴露 `statusBar`、`show`、`update`。
+导出 StatusPresenter 类，提供 statusBar 只读属性及 show、update 方法。
 
 ## Invariants
-用户可见字符串经 `vscode.l10n.t`；仅在渲染差异时写入状态栏。
+严禁导入 panel.ts；文案内置去重且经 vscode.l10n.t 本地化，replaying 优先于生成文案。

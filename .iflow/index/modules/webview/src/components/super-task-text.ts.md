@@ -1,11 +1,35 @@
+# 模块 webview/src/components/super-task-text.ts
+
+- 路径: webview/src/components/super-task-text.ts
+- 符号数: 6
+
 ## Responsibility
-解析 super-task 文本：切分内联标记与块级结构，并生成预览数据。
+
+- 由源文件 `webview/src/components/super-task-text.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-本批次摘录未确认引用方文件。
+
+- webview/src/components/super-task-text.ts
 
 ## Contract
-导出 splitSuperTaskInlines、parseSuperTaskText、previewSuperTaskBlocks 与 SuperTaskInline、SuperTaskBlock、SuperTaskPreview 类型。
+
+### 关键导出
+
+- SuperTaskBlock | type | export type SuperTaskBlock =
+- SuperTaskInline | type | export type SuperTaskInline =
+- SuperTaskPreview | interface | export interface SuperTaskPreview {
+- parseSuperTaskText | function | export function parseSuperTaskText(text: string): SuperTaskBlock[] {
+- previewSuperTaskBlocks | function | export function previewSuperTaskBlocks(
+- splitSuperTaskInlines | function | export function splitSuperTaskInlines(text: string): SuperTaskInline[] {
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-内联识别 URL、反引号代码、代码路径、函数调用与粗体；块级识别围栏、标题、引用、有序/无序列表与【】分节。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/components/super-task-text.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../symbols.md
+@../../../../deps.md

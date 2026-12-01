@@ -1,11 +1,30 @@
+# 模块 test/rm-temp-dir.ts
+
+- 路径: test/rm-temp-dir.ts
+- 符号数: 1
+
 ## Responsibility
-Provides rmTempDir helper with retry and backoff for Windows temp-dir deletion races.
+
+- 由源文件 `test/rm-temp-dir.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-No repo-local coupled files.
+
+- node:fs/promises (test/rm-temp-dir.ts:1)
 
 ## Contract
-Exports rmTempDir(dir) that retries EBUSY/EPERM/ENOTEMPTY/EEXIST up to 8s.
+
+### 关键导出
+
+- rmTempDir | function | export async function rmTempDir(dir: string): Promise<void> {
+
+### 显著依赖
+
+- node:fs/promises | test/rm-temp-dir.ts:1
 
 ## Invariants
-Throws last error after deadline. Never silently swallows real failures.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/rm-temp-dir.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

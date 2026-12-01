@@ -1,11 +1,11 @@
 ## Responsibility
-Knowledge source tracking: build/diff/summarize, manifest parse, managed imports, workspace digest and prompts.
+管理 .iflow/knowledge 知识库构建：源文件差异对比、清单解析、托管区块维护与摘要提示词生成。
 
 ## Coupled files
-None confirmed in excerpt.
+摘要未显示仓库内相对导入路径。
 
 ## Contract
-Exports knowledge constants, source diff/summarize, manifest parse, managed import helpers, digest/prompt builders, sanitize.
+导出 KNOWLEDGE_DIR、diffKnowledgeSources、parseKnowledgeManifest、setManagedKnowledgeBlock、buildKnowledgePrompt 等。
 
 ## Invariants
-Managed imports sit between knowledge markers. Index is index.md under .iflow/knowledge. Generated markdown is sanitized.
+以 normalizeRel 规范相对路径对比变更；托管导入块由 MANAGED_START 与 MANAGED_END 界定。

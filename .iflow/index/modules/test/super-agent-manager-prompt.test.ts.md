@@ -1,8 +1,54 @@
+# 模块 test/super-agent-manager-prompt.test.ts
+
+- 路径: test/super-agent-manager-prompt.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 buildTaskPrompt 的任务提示、目录上下文与仓库提示加载。
+
+- 由源文件 `test/super-agent-manager-prompt.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/panel/super-agent.js；prompts/index.js；shared/super-agent.js；shared/messages.js。
+
+- ../prompts/index.js (test/super-agent-manager-prompt.test.ts:19)
+- ../shared/messages.js (test/super-agent-manager-prompt.test.ts:29)
+- ../shared/super-agent.js (test/super-agent-manager-prompt.test.ts:22)
+- ../src/acp/client.js (test/super-agent-manager-prompt.test.ts:20)
+- ../src/acp/protocol.js (test/super-agent-manager-prompt.test.ts:21)
+- ../src/panel/super-agent.js (test/super-agent-manager-prompt.test.ts:11)
+- ../src/panel/worktree.js (test/super-agent-manager-prompt.test.ts:15)
+- ./helpers/temp-dir (test/super-agent-manager-prompt.test.ts:10)
+- node:child_process (test/super-agent-manager-prompt.test.ts:6)
+- node:fs (test/super-agent-manager-prompt.test.ts:7)
+- node:os (test/super-agent-manager-prompt.test.ts:8)
+- node:path (test/super-agent-manager-prompt.test.ts:9)
+- vitest (test/super-agent-manager-prompt.test.ts:1)
+
 ## Contract
-调用 buildTaskPrompt 并检查 FakeClient 收到的 prompt；loadPrompt 读取提示模板。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../prompts/index.js | test/super-agent-manager-prompt.test.ts:19
+- ../shared/messages.js | test/super-agent-manager-prompt.test.ts:29
+- ../shared/super-agent.js | test/super-agent-manager-prompt.test.ts:22
+- ../src/acp/client.js | test/super-agent-manager-prompt.test.ts:20
+- ../src/acp/protocol.js | test/super-agent-manager-prompt.test.ts:21
+- ../src/panel/super-agent.js | test/super-agent-manager-prompt.test.ts:11
+- ../src/panel/worktree.js | test/super-agent-manager-prompt.test.ts:15
+- ./helpers/temp-dir | test/super-agent-manager-prompt.test.ts:10
+- node:child_process | test/super-agent-manager-prompt.test.ts:6
+- node:fs | test/super-agent-manager-prompt.test.ts:7
+- node:os | test/super-agent-manager-prompt.test.ts:8
+- node:path | test/super-agent-manager-prompt.test.ts:9
+- vitest | test/super-agent-manager-prompt.test.ts:1
+
 ## Invariants
-目录上下文写入提示；turbo 与 steady 仓库生成不同提示；任务文本保留标题与正文。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-manager-prompt.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

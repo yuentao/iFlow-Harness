@@ -1,8 +1,13 @@
+# shared/super-agent-guard.ts
+
 ## Responsibility
-Child shell-command and file-write guard for super-agent sessions.
+Classifies child shell commands, tool calls, and file writes for super-agent permission guards.
+
 ## Coupled files
-No coupled files confirmed.
+No imports visible in outline.
+
 ## Contract
-Exports child shell/tool/file classifiers, extractShellCommand, isShellToolCall, and pickChildPermissionOption.
+Exports classifyChildShellCommand, classifyChildToolCall, classifyChildFileWrite, pickChildPermissionOption.
+
 ## Invariants
-Protected paths include .git and .iflow/super. Destructive git and install/link operations are denied.
+Protects .git and .iflow/super paths, guards workspace deletes/installs/links, and unwraps nested shells.

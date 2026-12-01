@@ -1,11 +1,34 @@
+# 模块 test/hunks.test.ts
+
+- 路径: test/hunks.test.ts
+- 符号数: 0
+
 ## Responsibility
-Unit tests for per-hunk keep/revert diff model in shared/hunks.
+
+- 由源文件 `test/hunks.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/hunks.js, shared/messages.js.
+
+- ../shared/hunks.js (test/hunks.test.ts:2)
+- ../shared/messages.js (test/hunks.test.ts:3)
+- vitest (test/hunks.test.ts:1)
 
 ## Contract
-Covers computeHunks, diffRows, replayHunks, HUNK_MAX; independent oracle validates hunk containment.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/hunks.js | test/hunks.test.ts:2
+- ../shared/messages.js | test/hunks.test.ts:3
+- vitest | test/hunks.test.ts:1
 
 ## Invariants
-Empty diff yields no hunks; distant changes are independent; CRLF and 220-hunk cap cases.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/hunks.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

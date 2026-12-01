@@ -1,11 +1,42 @@
+# 模块 test/settings-modal-tabs-smoke.test.tsx
+
+- 路径: test/settings-modal-tabs-smoke.test.tsx
+- 符号数: 0
+
 ## Responsibility
-对 SettingsModal 的 9 个 tab 做挂载与切换 smoke，暴露 store mock 缺成员。
+
+- 由源文件 `test/settings-modal-tabs-smoke.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`webview/src/components/SettingsModal`、`webview/src/store`、`shared/messages`、`test/helpers/store-mock`。
+
+- ../shared/messages (test/settings-modal-tabs-smoke.test.tsx:20)
+- ../webview/src/components/SettingsModal (test/settings-modal-tabs-smoke.test.tsx:18)
+- ../webview/src/i18n (test/settings-modal-tabs-smoke.test.tsx:19)
+- ./helpers/store-mock (test/settings-modal-tabs-smoke.test.tsx:21)
+- react (test/settings-modal-tabs-smoke.test.tsx:15)
+- react-dom/client (test/settings-modal-tabs-smoke.test.tsx:16)
+- vitest (test/settings-modal-tabs-smoke.test.tsx:17)
 
 ## Contract
-使用共享工厂建完整 ChatStore mock；断言 tab 可切、panel 非空、超流体页调用模型列表 action。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/settings-modal-tabs-smoke.test.tsx:20
+- ../webview/src/components/SettingsModal | test/settings-modal-tabs-smoke.test.tsx:18
+- ../webview/src/i18n | test/settings-modal-tabs-smoke.test.tsx:19
+- ./helpers/store-mock | test/settings-modal-tabs-smoke.test.tsx:21
+- react | test/settings-modal-tabs-smoke.test.tsx:15
+- react-dom/client | test/settings-modal-tabs-smoke.test.tsx:16
+- vitest | test/settings-modal-tabs-smoke.test.tsx:17
 
 ## Invariants
-新增 store 订阅时 mock 必须提供成员；否则挂载即 TypeError。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/settings-modal-tabs-smoke.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

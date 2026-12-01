@@ -1,12 +1,32 @@
-# test/init-index-prompt-contract.test.ts
+# 模块 test/init-index-prompt-contract.test.ts
+
+- 路径: test/init-index-prompt-contract.test.ts
+- 符号数: 0
 
 ## Responsibility
-校验 init-index 与 init-index-incremental 提示词的 root 结构与 @.iflow/index 指针契约。
+
+- 由源文件 `test/init-index-prompt-contract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../prompts/index.js (test/init-index-prompt-contract.test.ts:2)
+- vitest (test/init-index-prompt-contract.test.ts:1)
+
 ## Contract
-断言含 # 项目索引、## 模块、## 分组与四类 @.iflow/index 指针，并禁止裸源码路径作为指针。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../prompts/index.js | test/init-index-prompt-contract.test.ts:2
+- vitest | test/init-index-prompt-contract.test.ts:1
 
 ## Invariants
-断言提示词声明 symbols/deps 由 host 生成且不得输出；旧的 model-owned 措辞不得出现。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/init-index-prompt-contract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

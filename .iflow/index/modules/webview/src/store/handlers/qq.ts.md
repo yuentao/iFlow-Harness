@@ -1,13 +1,30 @@
-# webview/src/store/handlers/qq.ts
+# 模块 webview/src/store/handlers/qq.ts
+
+- 路径: webview/src/store/handlers/qq.ts
+- 符号数: 1
 
 ## Responsibility
-处理 QQ 远程任务域的宿主消息。
+
+- 由源文件 `webview/src/store/handlers/qq.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-webview/src/store/handlers/context
+
+- ./context (webview/src/store/handlers/qq.ts:1)
 
 ## Contract
-handleQqMessage 处理 qqSettings、qqStatus、qqTakeoverState、qqPendingUsers、qqLoginQr、qqManagedStatus；匹配时写 store 并返回 true。
+
+### 关键导出
+
+- handleQqMessage | const | export const handleQqMessage: HostMessageHandler = (ctx, msg) => {
+
+### 显著依赖
+
+- ./context | webview/src/store/handlers/qq.ts:1
 
 ## Invariants
-这些消息走独立通道、不参与快照投影，一律直接替换；其他类型返回 false。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/handlers/qq.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

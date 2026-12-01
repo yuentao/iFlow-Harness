@@ -1,11 +1,11 @@
 ## Responsibility
-把原始错误消息分类为结构化下一步建议，供错误提示使用。
+基于纯文本正则将已字符串化的错误消息分类为结构化下一步建议，未匹配返回 null。
 
 ## Coupled files
-`shared/error-patterns.js`、`shared/messages.ts`
+`shared/error-patterns.ts`、`src/acp/jsonrpc.ts`
 
 ## Contract
-导出 `classifyErrorAdvice(message): ErrorAdviceUi | null`；未知错误返回 `null`。
+导出 classifyErrorAdvice(message: string): ErrorAdviceUi | null。
 
 ## Invariants
-优先级为 CLI 缺失、溢出/限流、鉴权/模型、网络；仅做文本启发式，不给出错误建议。
+匹配优先级为 CLI 缺失 > 上下文溢出/限流 > 鉴权/模型不可用 > 网络；未知错误返回 null。

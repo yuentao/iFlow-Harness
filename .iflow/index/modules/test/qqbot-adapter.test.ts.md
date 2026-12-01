@@ -1,8 +1,38 @@
+# 模块 test/qqbot-adapter.test.ts
+
+- 路径: test/qqbot-adapter.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 QQ Bot WebSocket 适配器的鉴权、收发、重连与健康状态。
+
+- 由源文件 `test/qqbot-adapter.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-无（片段未列导入路径）。
+
+- ../shared/qq-command.js (test/qqbot-adapter.test.ts:24)
+- ../src/qq/adapter/types.js (test/qqbot-adapter.test.ts:2)
+- ../src/qq/qqbot/adapter.js (test/qqbot-adapter.test.ts:3)
+- ../src/qq/qqbot/protocol.js (test/qqbot-adapter.test.ts:12)
+- vitest (test/qqbot-adapter.test.ts:1)
+
 ## Contract
-使用 QqBotAdapter、FakeSocket、FakeTransport，断言 normalizeQqBotEvent 与发送请求构造。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-command.js | test/qqbot-adapter.test.ts:24
+- ../src/qq/adapter/types.js | test/qqbot-adapter.test.ts:2
+- ../src/qq/qqbot/adapter.js | test/qqbot-adapter.test.ts:3
+- ../src/qq/qqbot/protocol.js | test/qqbot-adapter.test.ts:12
+- vitest | test/qqbot-adapter.test.ts:1
+
 ## Invariants
-心跳、重连/恢复、并发发送、错误重试、health detail 正确。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qqbot-adapter.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

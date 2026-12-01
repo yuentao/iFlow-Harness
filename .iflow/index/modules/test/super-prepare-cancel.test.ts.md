@@ -1,8 +1,42 @@
+# 模块 test/super-prepare-cancel.test.ts
+
+- 路径: test/super-prepare-cancel.test.ts
+- 符号数: 0
+
 ## Responsibility
-回归准备期取消：worktree 建到一半取消时 isolation 在终态守卫前写回，不留孤儿隔离。
+
+- 由源文件 `test/super-prepare-cancel.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`src/panel/super-agent.js`、`src/panel/worktree.js`、`shared/super-agent.js`
+
+- ../shared/super-agent.js (test/super-prepare-cancel.test.ts:5)
+- ../src/panel/super-agent.js (test/super-prepare-cancel.test.ts:30)
+- ../src/panel/worktree.js (test/super-prepare-cancel.test.ts:17)
+- node:fs (test/super-prepare-cancel.test.ts:2)
+- node:os (test/super-prepare-cancel.test.ts:3)
+- node:path (test/super-prepare-cancel.test.ts:4)
+- vitest (test/super-prepare-cancel.test.ts:1)
+
 ## Contract
-mock worktree 层用门闩卡住 createWorktree；其余真实实现；用 SuperAgentManager spawn 与取消。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/super-prepare-cancel.test.ts:5
+- ../src/panel/super-agent.js | test/super-prepare-cancel.test.ts:30
+- ../src/panel/worktree.js | test/super-prepare-cancel.test.ts:17
+- node:fs | test/super-prepare-cancel.test.ts:2
+- node:os | test/super-prepare-cancel.test.ts:3
+- node:path | test/super-prepare-cancel.test.ts:4
+- vitest | test/super-prepare-cancel.test.ts:1
+
 ## Invariants
-取消后 isolation 写回记录；createClient 不应被调用；临时目录清理。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-prepare-cancel.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

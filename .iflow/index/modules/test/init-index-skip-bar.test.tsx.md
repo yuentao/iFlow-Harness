@@ -1,12 +1,38 @@
-# test/init-index-skip-bar.test.tsx
+# 模块 test/init-index-skip-bar.test.tsx
+
+- 路径: test/init-index-skip-bar.test.tsx
+- 符号数: 0
 
 ## Responsibility
-验证统一 /init 卡片在进行中、跳过、完成、失败各阶段的标题、进度条与计数摘要。
+
+- 由源文件 `test/init-index-skip-bar.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../webview/src/components/InitIndexCard (test/init-index-skip-bar.test.tsx:5)
+- ./helpers/store-mock (test/init-index-skip-bar.test.tsx:6)
+- react (test/init-index-skip-bar.test.tsx:2)
+- react-dom/client (test/init-index-skip-bar.test.tsx:3)
+- vitest (test/init-index-skip-bar.test.tsx:4)
+
 ## Contract
-通过真实 host-message-bus 投递 initIndexProgress，并注入 systemKind=init-index 的宿主状态行。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../webview/src/components/InitIndexCard | test/init-index-skip-bar.test.tsx:5
+- ./helpers/store-mock | test/init-index-skip-bar.test.tsx:6
+- react | test/init-index-skip-bar.test.tsx:2
+- react-dom/client | test/init-index-skip-bar.test.tsx:3
+- vitest | test/init-index-skip-bar.test.tsx:4
 
 ## Invariants
-任何阶段都不存在「最小化到后台」按钮；role=progressbar 元素按阶段渲染。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/init-index-skip-bar.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

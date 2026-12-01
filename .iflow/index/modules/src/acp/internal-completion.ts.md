@@ -1,8 +1,11 @@
 ## Responsibility
-Factory for internal text completions; walks thinking-disable shapes and latches the winner per endpoint/model.
+Factory for internal text completions that probes and latches disable-thinking request shapes.
+
 ## Coupled files
-src/acp/complete.ts, src/acp/models-query.ts.
+src/acp/complete.ts, src/acp/models-query.ts
+
 ## Contract
-Exports createInternalCompletion, InternalCompletion, InternalCompletionOptions.
+Exports createInternalCompletion, InternalCompletion types, and thinking extra-body constants.
+
 ## Invariants
-Winning thinking shape latches process-wide by normalized baseUrl and model.
+Latches winning shape per baseUrl and model; salvageFromReasoning defaults to false.

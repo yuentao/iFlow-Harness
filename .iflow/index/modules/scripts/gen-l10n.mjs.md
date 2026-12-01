@@ -1,8 +1,11 @@
 ## Responsibility
-Generates English l10n artifacts from l10n/source.en.json.
+从单一英文翻译源生成宿主与 webview 的本地化产物，并支持漂移检查。
+
 ## Coupled files
-Reads l10n/source.en.json; writes l10n/bundle.l10n.en.json and webview/src/i18n.ts.
+读取 l10n/source.en.json，生成 l10n/bundle.l10n.en.json 与 webview/src/i18n.ts。
+
 ## Contract
-Exports Locale, setLocale, t, readSource, buildArtifacts; CLI writes artifacts or runs --check.
+导出 readSource() 与 buildArtifacts(source)；支持 CLI --check 模式。
+
 ## Invariants
-webview/src/i18n.ts is auto-generated; run npm run l10n:gen after source changes; --check exits non-zero on drift.
+中文键作回退语言；支持 host/webview 分别覆盖；--check 比较规范化换行后是否一致。

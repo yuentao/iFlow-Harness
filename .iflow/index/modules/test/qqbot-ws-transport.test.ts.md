@@ -1,12 +1,38 @@
+# 模块 test/qqbot-ws-transport.test.ts
+
+- 路径: test/qqbot-ws-transport.test.ts
+- 符号数: 0
+
 ## Responsibility
-node 侧 QQBot transport 单测：WebSocket 注入、HTTP 本机临时 server、超时、响应体上限、multipart 上传。
+
+- 由源文件 `test/qqbot-ws-transport.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/qq/qqbot/ws-transport.ts
-src/qq/qqbot/adapter.ts
+
+- ../src/qq/qqbot/adapter.js (test/qqbot-ws-transport.test.ts:11)
+- ../src/qq/qqbot/ws-transport.js (test/qqbot-ws-transport.test.ts:12)
+- node:http (test/qqbot-ws-transport.test.ts:8)
+- node:net (test/qqbot-ws-transport.test.ts:9)
+- vitest (test/qqbot-ws-transport.test.ts:10)
 
 ## Contract
-WebSocket 用注入的假实现，HTTP 走本机临时 server；access token 只作断言值，不打印日志。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/qq/qqbot/adapter.js | test/qqbot-ws-transport.test.ts:11
+- ../src/qq/qqbot/ws-transport.js | test/qqbot-ws-transport.test.ts:12
+- node:http | test/qqbot-ws-transport.test.ts:8
+- node:net | test/qqbot-ws-transport.test.ts:9
+- vitest | test/qqbot-ws-transport.test.ts:10
 
 ## Invariants
-超过 maxResponseBytes 的响应体须报错；连接超时须以错误结束 pending。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qqbot-ws-transport.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

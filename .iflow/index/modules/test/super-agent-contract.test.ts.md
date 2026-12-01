@@ -1,14 +1,40 @@
+# 模块 test/super-agent-contract.test.ts
+
+- 路径: test/super-agent-contract.test.ts
+- 符号数: 0
+
 ## Responsibility
-SA-3 提交契约三处对齐：系统提示、子会话提示与任务书逐字一致。
+
+- 由源文件 `test/super-agent-contract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- prompts/system-prompt.md
-- prompts/super-agent-task.md
-- prompts/system-prompt-child.md
-- src/panel/super-agent.ts
+
+- ../prompts/index.js (test/super-agent-contract.test.ts:5)
+- ../src/panel/super-agent.js (test/super-agent-contract.test.ts:6)
+- node:fs (test/super-agent-contract.test.ts:1)
+- node:path (test/super-agent-contract.test.ts:2)
+- node:url (test/super-agent-contract.test.ts:3)
+- vitest (test/super-agent-contract.test.ts:4)
 
 ## Contract
-`loadPrompt` 返回文本与磁盘文件逐字相同；`buildTaskPrompt` 的 worktree/repo/directory 档包含统一提交短句。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../prompts/index.js | test/super-agent-contract.test.ts:5
+- ../src/panel/super-agent.js | test/super-agent-contract.test.ts:6
+- node:fs | test/super-agent-contract.test.ts:1
+- node:path | test/super-agent-contract.test.ts:2
+- node:url | test/super-agent-contract.test.ts:3
+- vitest | test/super-agent-contract.test.ts:4
 
 ## Invariants
-子会话提示裁掉主会话编排段，保留角色锚点与全部动态 token。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-contract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

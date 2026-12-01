@@ -1,14 +1,38 @@
+# 模块 test/store-snapshot.test.ts
+
+- 路径: test/store-snapshot.test.ts
+- 符号数: 0
+
 ## Responsibility
-P-1 增量快照测试：SessionStore 全量快照与尾块补丁的分类，以及 `applyBlockPatch` 的合并语义。
+
+- 由源文件 `test/store-snapshot.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- src/panel/store.ts
-- shared/messages.ts
-- shared/session-state.ts
-- src/acp/protocol.ts
+
+- ../shared/messages.js (test/store-snapshot.test.ts:10)
+- ../shared/session-state.js (test/store-snapshot.test.ts:18)
+- ../src/acp/protocol.js (test/store-snapshot.test.ts:19)
+- ../src/panel/store.js (test/store-snapshot.test.ts:9)
+- vitest (test/store-snapshot.test.ts:8)
 
 ## Contract
-尾指纹分类决定推送全量快照或 `blockPatch`；webview 侧 `applyBlockPatch` 为纯函数。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/store-snapshot.test.ts:10
+- ../shared/session-state.js | test/store-snapshot.test.ts:18
+- ../src/acp/protocol.js | test/store-snapshot.test.ts:19
+- ../src/panel/store.js | test/store-snapshot.test.ts:9
+- vitest | test/store-snapshot.test.ts:8
 
 ## Invariants
-合并后 host 与 webview 的 blocks 一致；toast 与删除用户消息按序推送。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/store-snapshot.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

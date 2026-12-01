@@ -1,11 +1,13 @@
+# scripts/vendor-cli.mjs
+
 ## Responsibility
-把 iFlow CLI 及其默认配置 vendoring 到仓库，供未全局安装 CLI 的机器直接使用。
+将 iFlow CLI 打包裁剪并同步默认配置到仓库 vendor 目录。
 
 ## Coupled files
-- scripts/iflow-defaults 为其默认配置来源；src/acp/cli-locator.ts 负责运行时定位。
+同步 scripts/iflow-defaults 下配置；注释关联 src/acp/cli-locator.ts。
 
 ## Contract
-命令行参数：--version、--from、--from-dir、--force；用 npm pack/install 获取 @yuentao/iflow-cli；同步默认配置到 vendor/iflow-defaults。
+无导出；CLI 入口支持 --version、--from、--from-dir、--force 参数。
 
 ## Invariants
-运行时硬解析 vendor/iflow-cli/bundle/entry.js，无外部 CLI 探测回退；裁剪项已用 CLI 0.5.19 跑通完整 ACP 流程验证。
+节选有截断；硬编码包名 @yuentao/iflow-cli，应用 PATCH_LOADERS 补丁。

@@ -1,8 +1,56 @@
+# 模块 test/panel-qq-wiring.test.ts
+
+- 路径: test/panel-qq-wiring.test.ts
+- 符号数: 0
+
 ## Responsibility
-QQ 通道的面板接线单测；覆盖停止、任务动作、配置测试、解绑、入站消息与设置同步。
+
+- 由源文件 `test/panel-qq-wiring.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-使用 ChatPanel、capQqTaskProjection、isQqHealthHealthy、QqSettingsIo、QqConfig 与 vscode 桩。
+
+- ../shared/messages.js (test/panel-qq-wiring.test.ts:19)
+- ../shared/qq-access.js (test/panel-qq-wiring.test.ts:20)
+- ../src/panel/panel.js (test/panel-qq-wiring.test.ts:15)
+- ../src/qq/config.js (test/panel-qq-wiring.test.ts:18)
+- ../src/qq/panel-host.js (test/panel-qq-wiring.test.ts:21)
+- ../src/qq/pending-users.js (test/panel-qq-wiring.test.ts:22)
+- ../src/qq/settings-host.js (test/panel-qq-wiring.test.ts:17)
+- ./vscode-stub.js (test/panel-qq-wiring.test.ts:23)
+- node:fs (test/panel-qq-wiring.test.ts:10)
+- node:os (test/panel-qq-wiring.test.ts:11)
+- node:path (test/panel-qq-wiring.test.ts:12)
+- node:url (test/panel-qq-wiring.test.ts:13)
+- vitest (test/panel-qq-wiring.test.ts:9)
+- vscode (test/panel-qq-wiring.test.ts:14)
+
 ## Contract
-仅测试文件；Vitest；通过 PanelInternals 访问内部方法与 qq 服务。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/panel-qq-wiring.test.ts:19
+- ../shared/qq-access.js | test/panel-qq-wiring.test.ts:20
+- ../src/panel/panel.js | test/panel-qq-wiring.test.ts:15
+- ../src/qq/config.js | test/panel-qq-wiring.test.ts:18
+- ../src/qq/panel-host.js | test/panel-qq-wiring.test.ts:21
+- ../src/qq/pending-users.js | test/panel-qq-wiring.test.ts:22
+- ../src/qq/settings-host.js | test/panel-qq-wiring.test.ts:17
+- ./vscode-stub.js | test/panel-qq-wiring.test.ts:23
+- node:fs | test/panel-qq-wiring.test.ts:10
+- node:os | test/panel-qq-wiring.test.ts:11
+- node:path | test/panel-qq-wiring.test.ts:12
+- node:url | test/panel-qq-wiring.test.ts:13
+- vitest | test/panel-qq-wiring.test.ts:9
+- vscode | test/panel-qq-wiring.test.ts:14
+
 ## Invariants
-设置写入走注入 io；停止/解绑/任务动作均用 vi.fn 桩；不依赖真实 QQ 连接。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-qq-wiring.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

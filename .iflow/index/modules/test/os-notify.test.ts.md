@@ -1,11 +1,34 @@
+# 模块 test/os-notify.test.ts
+
+- 路径: test/os-notify.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证通知文本清理、平台通知参数与可执行文件路径。
+
+- 由源文件 `test/os-notify.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无直接耦合文件；测试 os-notify 导出。
+
+- ../src/acp/os-notify.js (test/os-notify.test.ts:3)
+- node:path (test/os-notify.test.ts:2)
+- vitest (test/os-notify.test.ts:1)
 
 ## Contract
-覆盖 sanitizeNotifyText、buildTerminalNotifierArgs、buildSnoreToastArgs、MAX_NOTIFY_CHARS 等。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/os-notify.js | test/os-notify.test.ts:3
+- node:path | test/os-notify.test.ts:2
+- vitest | test/os-notify.test.ts:1
 
 ## Invariants
-文本剥离 ANSI、折叠换行并按 MAX_NOTIFY_CHARS 截断；Windows 使用 SnoreToast 短标志与 -silent。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/os-notify.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

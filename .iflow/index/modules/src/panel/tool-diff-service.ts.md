@@ -1,11 +1,11 @@
 ## Responsibility
-处理编辑工具块的 diff、文件定位、回退与按 hunk 保留/回退。
+管理编辑前文件快照、工具差异定位合成、VS Code diff 预览及按 hunk/turn 回退。
 
 ## Coupled files
-未从摘录确认精确耦合路径。
+引用 shared/ 与 src/acp/ 下相对导入，完整源文件路径未在树中列出。
 
 ## Contract
-导出 ToolDiffServiceDeps 与 ToolDiffService，覆盖 diff 展示、文件定位和回退入口。
+导出 ToolDiffService 类与 ToolDiffServiceDeps 注入接口。
 
 ## Invariants
-回退按 hunk 重放；文件候选去重并限制目录遍历；快照与工具参数从 deps 读取。
+目录搜索跳过 .git、node_modules、dist、.iflow 等构建与隐藏目录。

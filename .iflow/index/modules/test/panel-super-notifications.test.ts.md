@@ -1,10 +1,50 @@
+# 模块 test/panel-super-notifications.test.ts
+
+- 路径: test/panel-super-notifications.test.ts
+- 符号数: 0
+
 ## Responsibility
-Super Agent 完成提示分档测试：每个子会话进入终态各提示一次（`childDone`/`child`）；主会话汇报回合用 `superReport`/`done`。
+
+- 由源文件 `test/panel-super-notifications.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`src/panel/panel.js`、`shared/super-agent.js`、`shared/notifications.js`、`shared/messages.js`、`test/vscode-stub.js`
+
+- ../shared/messages.js (test/panel-super-notifications.test.ts:27)
+- ../shared/notifications.js (test/panel-super-notifications.test.ts:29)
+- ../shared/super-agent.js (test/panel-super-notifications.test.ts:28)
+- ../src/panel/panel.js (test/panel-super-notifications.test.ts:24)
+- ./vscode-stub.js (test/panel-super-notifications.test.ts:26)
+- node:fs (test/panel-super-notifications.test.ts:19)
+- node:os (test/panel-super-notifications.test.ts:20)
+- node:path (test/panel-super-notifications.test.ts:21)
+- node:url (test/panel-super-notifications.test.ts:22)
+- vitest (test/panel-super-notifications.test.ts:18)
+- vscode (test/panel-super-notifications.test.ts:23)
 
 ## Contract
-`spyCues` 监视 notify 与 sound；`runHiddenTurn` 覆盖 hidden 回合；断言事件序列与 `OsNotifyDecision` 判定结果。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/panel-super-notifications.test.ts:27
+- ../shared/notifications.js | test/panel-super-notifications.test.ts:29
+- ../shared/super-agent.js | test/panel-super-notifications.test.ts:28
+- ../src/panel/panel.js | test/panel-super-notifications.test.ts:24
+- ./vscode-stub.js | test/panel-super-notifications.test.ts:26
+- node:fs | test/panel-super-notifications.test.ts:19
+- node:os | test/panel-super-notifications.test.ts:20
+- node:path | test/panel-super-notifications.test.ts:21
+- node:url | test/panel-super-notifications.test.ts:22
+- vitest | test/panel-super-notifications.test.ts:18
+- vscode | test/panel-super-notifications.test.ts:23
 
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-super-notifications.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

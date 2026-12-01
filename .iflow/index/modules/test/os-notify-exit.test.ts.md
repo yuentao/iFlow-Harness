@@ -1,11 +1,36 @@
+# 模块 test/os-notify-exit.test.ts
+
+- 路径: test/os-notify-exit.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 runQuiet 对子进程 exit 参数的映射。
+
+- 由源文件 `test/os-notify-exit.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无直接耦合文件；模拟 child_process.spawn。
+
+- ../src/acp/os-notify.js (test/os-notify-exit.test.ts:11)
+- node:child_process (test/os-notify-exit.test.ts:7)
+- node:events (test/os-notify-exit.test.ts:2)
+- vitest (test/os-notify-exit.test.ts:1)
 
 ## Contract
-覆盖 runQuiet；exit code 为 0/1 时返回同值，signal 终止时返回 -1。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/os-notify.js | test/os-notify-exit.test.ts:11
+- node:child_process | test/os-notify-exit.test.ts:7
+- node:events | test/os-notify-exit.test.ts:2
+- vitest | test/os-notify-exit.test.ts:1
 
 ## Invariants
-监听器在 Promise 执行器内同步注册；测试后清理 mock。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/os-notify-exit.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,11 +1,36 @@
+# 模块 test/memory-curate-llm.test.ts
+
+- 路径: test/memory-curate-llm.test.ts
+- 符号数: 0
+
 ## Responsibility
-校验 `src/memory/curate-llm` 的合并提示词构建、响应解析与动作映射。
+
+- 由源文件 `test/memory-curate-llm.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`prompts/memory-curate.md`。
+
+- ../src/memory/curate-llm.js (test/memory-curate-llm.test.ts:4)
+- node:fs (test/memory-curate-llm.test.ts:1)
+- node:url (test/memory-curate-llm.test.ts:2)
+- vitest (test/memory-curate-llm.test.ts:3)
 
 ## Contract
-事实按 1..N 编号插入 `{{facts}}`；缺占位符抛错；空列表填 `(none)`。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/memory/curate-llm.js | test/memory-curate-llm.test.ts:4
+- node:fs | test/memory-curate-llm.test.ts:1
+- node:url | test/memory-curate-llm.test.ts:2
+- vitest | test/memory-curate-llm.test.ts:3
 
 ## Invariants
-`$&`、`$1` 不被当作替换模式；纯字符串 fixture，不调真实模型。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/memory-curate-llm.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

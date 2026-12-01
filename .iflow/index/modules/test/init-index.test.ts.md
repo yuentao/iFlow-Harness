@@ -1,12 +1,32 @@
-# test/init-index.test.ts
+# 模块 test/init-index.test.ts
+
+- 路径: test/init-index.test.ts
+- 符号数: 0
 
 ## Responsibility
-对 shared/init-index.js 纯函数做单元测试：id 生成、manifest、diff、预算、drift 与卡片校验。
+
+- 由源文件 `test/init-index.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../shared/init-index.js (test/init-index.test.ts:2)
+- vitest (test/init-index.test.ts:1)
+
 ## Contract
-覆盖 makeModuleId、makeSymbolId、parseManifest、migrateManifest、diffIndexEntries、checkManagedPointers。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/init-index.js | test/init-index.test.ts:2
+- vitest | test/init-index.test.ts:1
 
 ## Invariants
-卡片章节缺失由 missingCardSections 判定；sanitizeCardPathRefs 只保留已知路径。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/init-index.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

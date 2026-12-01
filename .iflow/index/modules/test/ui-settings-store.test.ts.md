@@ -1,11 +1,34 @@
+# 模块 test/ui-settings-store.test.ts
+
+- 路径: test/ui-settings-store.test.ts
+- 符号数: 0
+
 ## Responsibility
-Store-level tests for appearance presets and host settings application without mocking the store.
+
+- 由源文件 `test/ui-settings-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/messages.ts, webview/src/store.ts
+
+- ../shared/messages (test/ui-settings-store.test.ts:13)
+- ../webview/src/store (test/ui-settings-store.test.ts:14)
+- vitest (test/ui-settings-store.test.ts:2)
 
 ## Contract
-Imports real store after acquiring VS Code API; verifies CSS variable updates and setHostSettings postMessage payload.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/ui-settings-store.test.ts:13
+- ../webview/src/store | test/ui-settings-store.test.ts:14
+- vitest | test/ui-settings-store.test.ts:2
 
 ## Invariants
-Defaults cover settings fields; postMessage calls match hostSettings wire shape; store state is real.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/ui-settings-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

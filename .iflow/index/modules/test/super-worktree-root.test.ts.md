@@ -1,11 +1,36 @@
+# 模块 test/super-worktree-root.test.ts
+
+- 路径: test/super-worktree-root.test.ts
+- 符号数: 0
+
 ## Responsibility
-校验 super worktree 根目录外移：默认根位置、祖先链安全检查、名称 slug 截断与不安全时回退。
+
+- 由源文件 `test/super-worktree-root.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/panel/worktree.ts
+
+- ../src/panel/worktree.js (test/super-worktree-root.test.ts:4)
+- node:os (test/super-worktree-root.test.ts:3)
+- node:path (test/super-worktree-root.test.ts:2)
+- vitest (test/super-worktree-root.test.ts:1)
 
 ## Contract
-用注入式 exists 探测构造命中集合；断言新根为主仓兄弟目录、AGENTS.md/IFLOW.md/.git 判不安全、通过检查才选新位置。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/panel/worktree.js | test/super-worktree-root.test.ts:4
+- node:os | test/super-worktree-root.test.ts:3
+- node:path | test/super-worktree-root.test.ts:2
+- vitest | test/super-worktree-root.test.ts:1
 
 ## Invariants
-slug 截断到 24 字符；空标题回退 `task`；回退目标是 CLI 全局目录而非主仓内。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-worktree-root.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

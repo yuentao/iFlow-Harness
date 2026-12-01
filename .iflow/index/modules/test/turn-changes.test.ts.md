@@ -1,11 +1,34 @@
+# 模块 test/turn-changes.test.ts
+
+- 路径: test/turn-changes.test.ts
+- 符号数: 0
+
 ## Responsibility
-Unit tests for shared turn-change collectors, reviewability, latest-turn, and turns-with-changes helpers.
+
+- 由源文件 `test/turn-changes.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/turn-changes.ts, shared/messages.ts
+
+- ../shared/messages.js (test/turn-changes.test.ts:3)
+- ../shared/turn-changes.js (test/turn-changes.test.ts:2)
+- vitest (test/turn-changes.test.ts:1)
 
 ## Contract
-Covers nested records, repeated files, next-user boundary, chained diffs, same-basename splitting, undo safety.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/turn-changes.test.ts:3
+- ../shared/turn-changes.js | test/turn-changes.test.ts:2
+- vitest | test/turn-changes.test.ts:1
 
 ## Invariants
-Records preserve order/status/flags; missing user block yields empty; basename-only identity stays undoable when safe.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/turn-changes.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

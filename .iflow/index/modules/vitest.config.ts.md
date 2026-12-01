@@ -1,11 +1,34 @@
+# 模块 vitest.config.ts
+
+- 路径: vitest.config.ts
+- 符号数: 0
+
 ## Responsibility
-Vitest config with markdown-as-text plugin, vscode alias, and coverage thresholds.
+
+- 由源文件 `vitest.config.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-Aliases `vscode` to `test/vscode-stub.ts`. Mirrors esbuild markdown loader.
+
+- node:fs (vitest.config.ts:2)
+- node:path (vitest.config.ts:1)
+- vitest/config (vitest.config.ts:3)
 
 ## Contract
-Include test/**/*.test.{ts,tsx}; testTimeout and hookTimeout 10_000; maxWorkers 4; coverage provider v8.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- node:fs | vitest.config.ts:2
+- node:path | vitest.config.ts:1
+- vitest/config | vitest.config.ts:3
 
 ## Invariants
-Markdown loads as text. Vscode resolves to `test/vscode-stub.ts`. Coverage includes `src`, `shared`, `webview/src`.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `vitest.config.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../symbols.md
+@../deps.md

@@ -1,8 +1,11 @@
 ## Responsibility
-System prompt for an iFlow CLI child session executing one delegated task.
+定义 iFlow CLI（心流 CLI）子会话系统提示词与独立工作树执行规范。
+
 ## Coupled files
-Companion to prompts/super-agent-task.md.
+无直接引用的仓库源码文件（输入摘要末尾有截断）。
+
 ## Contract
-Restricts work to the delegated task and requires verification before reporting completion.
+规定 SubAgent 角色约束、项目记忆范围、路径拼接及 todo_write 并行任务流。
+
 ## Invariants
-Child sessions cannot dispatch child sessions or operate the main board; project memory holds repo-specific facts only.
+不调度下级子会话或操作主会话看板；须先验证再报告结果；项目记忆仅记本仓证据。

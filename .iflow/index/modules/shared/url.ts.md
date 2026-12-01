@@ -1,8 +1,11 @@
 ## Responsibility
-提供无 Node/VSCode 依赖的 URL 规范化纯函数。
+提供纯字符串的 Base URL 规范化、HTTP 协议补全与路径后缀拼接。
+
 ## Coupled files
-未提供仓库内导入依赖。
+`src/acp/auth.ts` 调用 `normalizeBaseUrl`。
+
 ## Contract
 导出 `normalizeBaseUrl`、`ensureHttpScheme`、`withPathSuffix`。
+
 ## Invariants
-`normalizeBaseUrl` 去空白与尾斜杠；`ensureHttpScheme` 仅补 https；`withPathSuffix` 幂等。
+不导入 Node 或 VSCode 模块；`ensureHttpScheme` 对无协议地址补 `https://`；`withPathSuffix` 幂等追加后缀。

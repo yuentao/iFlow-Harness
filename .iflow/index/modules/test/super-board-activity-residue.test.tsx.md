@@ -1,8 +1,40 @@
+# 模块 test/super-board-activity-residue.test.tsx
+
+- 路径: test/super-board-activity-residue.test.tsx
+- 符号数: 0
+
 ## Responsibility
-jsdom 回归：看板「最近活动」与「残留分支清单」的请求、渲染、多选与批量处置。
+
+- 由源文件 `test/super-board-activity-residue.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-shared/super-board.ts；shared/messages；webview/src/components/SuperAgentBoard
+
+- ../shared/messages (test/super-board-activity-residue.test.tsx:20)
+- ../shared/super-board (test/super-board-activity-residue.test.tsx:19)
+- ../webview/src/components/SuperAgentBoard (test/super-board-activity-residue.test.tsx:21)
+- react (test/super-board-activity-residue.test.tsx:16)
+- react-dom/client (test/super-board-activity-residue.test.tsx:17)
+- vitest (test/super-board-activity-residue.test.tsx:18)
+
 ## Contract
-打开视图发 superResidueList 请求；合并/丢弃经 ConfirmDialog 后发 superResidueHandle，含 sessionIds 与 confirmToken。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/super-board-activity-residue.test.tsx:20
+- ../shared/super-board | test/super-board-activity-residue.test.tsx:19
+- ../webview/src/components/SuperAgentBoard | test/super-board-activity-residue.test.tsx:21
+- react | test/super-board-activity-residue.test.tsx:16
+- react-dom/client | test/super-board-activity-residue.test.tsx:17
+- vitest | test/super-board-activity-residue.test.tsx:18
+
 ## Invariants
-最近活动取 max(updatedAt, diagnostics[].at)；无 console error；无横向溢出；单条动作复用同一通道。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-board-activity-residue.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

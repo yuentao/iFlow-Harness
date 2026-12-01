@@ -1,11 +1,44 @@
+# 模块 test/mcp-broker.test.ts
+
+- 路径: test/mcp-broker.test.ts
+- 符号数: 0
+
 ## Responsibility
-End-to-end tests for MCP broker startup, remote proxy sessions, and disposal.
+
+- 由源文件 `test/mcp-broker.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`src/acp/mcp-broker.js`, `test/fixtures/fake-mcp-server.mjs`
+
+- ../src/acp/mcp-broker.js (test/mcp-broker.test.ts:22)
+- node:child_process (test/mcp-broker.test.ts:16)
+- node:fs (test/mcp-broker.test.ts:17)
+- node:http (test/mcp-broker.test.ts:21)
+- node:os (test/mcp-broker.test.ts:18)
+- node:path (test/mcp-broker.test.ts:19)
+- node:url (test/mcp-broker.test.ts:20)
+- vitest (test/mcp-broker.test.ts:15)
 
 ## Contract
-Uses the fake MCP server; covers stdio, HTTP, websocket normalization, token auth, and tool calls.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/mcp-broker.js | test/mcp-broker.test.ts:22
+- node:child_process | test/mcp-broker.test.ts:16
+- node:fs | test/mcp-broker.test.ts:17
+- node:http | test/mcp-broker.test.ts:21
+- node:os | test/mcp-broker.test.ts:18
+- node:path | test/mcp-broker.test.ts:19
+- node:url | test/mcp-broker.test.ts:20
+- vitest | test/mcp-broker.test.ts:15
 
 ## Invariants
-Remote proxies expose `MCP_BROKER_TOKEN_HEADER`; dispose path uses spawned child pids.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/mcp-broker.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

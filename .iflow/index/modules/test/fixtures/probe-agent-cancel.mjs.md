@@ -1,8 +1,32 @@
+# 模块 test/fixtures/probe-agent-cancel.mjs
+
+- 路径: test/fixtures/probe-agent-cancel.mjs
+- 符号数: 0
+
 ## Responsibility
-E2E probe for `_iflow/agent/cancel` in the vendored CLI.
+
+- 由源文件 `test/fixtures/probe-agent-cancel.mjs` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`vendor/iflow-cli/bundle/entry.js`
+
+- node:child_process (test/fixtures/probe-agent-cancel.mjs:4)
+- node:readline (test/fixtures/probe-agent-cancel.mjs:5)
+
 ## Contract
-Spawns CLI ACP. Unknown `agentId` must return `{stopped:false, reason:not_found}`. Real subagent cancel must return `{stopped:true}`.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- node:child_process | test/fixtures/probe-agent-cancel.mjs:4
+- node:readline | test/fixtures/probe-agent-cancel.mjs:5
+
 ## Invariants
-Uses hardcoded Windows paths and 5s/30s/90s timeouts. Answers permission, questions, and plan requests.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/fixtures/probe-agent-cancel.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

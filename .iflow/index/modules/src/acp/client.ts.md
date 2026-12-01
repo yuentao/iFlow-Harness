@@ -1,8 +1,11 @@
 ## Responsibility
-Spawns and controls an ACP agent process; routes JSON-RPC requests, callbacks, and fs boundary checks.
+Spawns the ACP child process and handles JSON-RPC lifecycle and workspace-bounded fs callbacks.
+
 ## Coupled files
-src/acp/jsonrpc.ts, src/acp/protocol.ts.
+src/acp/jsonrpc.ts, src/acp/protocol.ts
+
 ## Contract
-Exports AcpClient, AcpClientOptions, AcpClientCallbacks, PathBoundaryError.
+Exports AcpClient, AcpClientOptions, AcpClientCallbacks, and PathBoundaryError.
+
 ## Invariants
-Agent fs callbacks reject paths outside cwd and allowedRoots.
+ACP_PROTOCOL_VERSION is 1; file access is restricted to cwd and allowedRoots.

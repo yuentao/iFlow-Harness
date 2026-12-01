@@ -1,8 +1,11 @@
 ## Responsibility
-集中定义面板与 Super Agent host 共用的超时和上限常量。
+集中定义面板与主控共享的审批、内部纯文本、记忆提取、索引生成与子会话超时常量。
+
 ## Coupled files
-未在摘要中确认具体耦合文件。
+无直接导入；注释说明由面板与主控模块共享使用。
+
 ## Contract
-导出 `APPROVAL_TIMEOUT_MS`、`INTERNAL_PROMPT_TIMEOUT_MS`、`MEMORY_EXTRACT_TIMEOUT_MS`、`SUPER_HEARTBEAT_MS` 等常量。
+导出 APPROVAL_TIMEOUT_MS、INTERNAL_PROMPT_TIMEOUT_MS、MEMORY_EXTRACT_TIMEOUT_MS 等 10 个常量。
+
 ## Invariants
-审批 5 分钟；内部提示 180 秒、空闲 90 秒；记忆提取 90 秒；知识提示 180 秒/90 秒；归档节流 800 毫秒。
+零 VSCode 依赖；审批超时 5 分钟，/init 跳过按钮延迟 30 秒，归档节流 800ms，心跳 1500ms。

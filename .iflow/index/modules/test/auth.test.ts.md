@@ -1,8 +1,13 @@
+# test/auth.test.ts
+
 ## Responsibility
-Tests credential storage, profile persistence, active-profile selection, masking, and form validation.
+测试认证凭据存储、校验、配置文件管理与密钥脱敏相关函数。
+
 ## Coupled files
-Depends on auth helpers, shared form validation, and vitest.
+依赖 src/ 下 acp/auth、shared/ 下 validateAuthForm 及 vitest。
+
 ## Contract
-Uses an in-memory SecretStore and checks malformed payload handling plus trimming and URL normalization.
+使用内存 SecretStore 替身验证凭据读写清除、异常载荷容错及 baseUrl 规范化。
+
 ## Invariants
-Empty stores return null; malformed JSON returns null; baseUrl loses trailing slashes.
+空存储或非法 JSON 载荷下 loadCredentials 必须返回 null，不得抛出异常。

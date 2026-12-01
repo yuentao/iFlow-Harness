@@ -1,8 +1,52 @@
+# 模块 test/super-agent-manager-retry.test.ts
+
+- 路径: test/super-agent-manager-retry.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 SuperAgentManager 的自动集成、worktree 回收、重试与队列行为。
+
+- 由源文件 `test/super-agent-manager-retry.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-依赖 SuperAgentManager、AcpClient、SuperSessionUi、SuperReport；具体路径未在摘录中确认。
+
+- ../shared/messages.js (test/super-agent-manager-retry.test.ts:29)
+- ../shared/super-agent.js (test/super-agent-manager-retry.test.ts:22)
+- ../src/acp/client.js (test/super-agent-manager-retry.test.ts:20)
+- ../src/acp/protocol.js (test/super-agent-manager-retry.test.ts:21)
+- ../src/panel/super-agent.js (test/super-agent-manager-retry.test.ts:11)
+- ../src/panel/worktree.js (test/super-agent-manager-retry.test.ts:14)
+- ./helpers/temp-dir (test/super-agent-manager-retry.test.ts:10)
+- node:child_process (test/super-agent-manager-retry.test.ts:6)
+- node:fs (test/super-agent-manager-retry.test.ts:7)
+- node:os (test/super-agent-manager-retry.test.ts:8)
+- node:path (test/super-agent-manager-retry.test.ts:9)
+- vitest (test/super-agent-manager-retry.test.ts:1)
+
 ## Contract
-使用 FakeClient 与真实 git 仓库驱动 spawn、自动合并、失败重试与附件落盘。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/super-agent-manager-retry.test.ts:29
+- ../shared/super-agent.js | test/super-agent-manager-retry.test.ts:22
+- ../src/acp/client.js | test/super-agent-manager-retry.test.ts:20
+- ../src/acp/protocol.js | test/super-agent-manager-retry.test.ts:21
+- ../src/panel/super-agent.js | test/super-agent-manager-retry.test.ts:11
+- ../src/panel/worktree.js | test/super-agent-manager-retry.test.ts:14
+- ./helpers/temp-dir | test/super-agent-manager-retry.test.ts:10
+- node:child_process | test/super-agent-manager-retry.test.ts:6
+- node:fs | test/super-agent-manager-retry.test.ts:7
+- node:os | test/super-agent-manager-retry.test.ts:8
+- node:path | test/super-agent-manager-retry.test.ts:9
+- vitest | test/super-agent-manager-retry.test.ts:1
+
 ## Invariants
-合并失败进入 needMerges；并发上限为 1 时第二任务排队；worktree 根由 superWorktreeRoot 决定。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-manager-retry.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

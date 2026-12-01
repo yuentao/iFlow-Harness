@@ -1,8 +1,13 @@
+# shared/qq-task.ts
+
 ## Responsibility
-QQ 远程任务的数据模型、状态迁移、请求校验、结果摘要与文本分块。
+定义 QQ 远程任务模型、状态与策略类型，以及创建、校验、状态流转、摘要格式化与文本分片接口。
+
 ## Coupled files
-`shared/qq-command.ts` 解析的命令意图对应本模块任务字段与摘要提示。
+shared/qq-command.ts（共用 /qq 命令与摘要状态提示命名）。
+
 ## Contract
-导出 `createQqTask`、`transitionQqTask`、`validateQqTaskRequest`、`buildQqTaskResult`、`formatQqTaskSummary`、`chunkQqText`。
+导出 createQqTask、transitionQqTask、validateQqTaskRequest、buildQqTaskResult、formatQqTaskSummary、chunkQqText 及 QqTask。
+
 ## Invariants
-`TERMINAL_STATUSES` 控制终态；分块上限 `3000` 字符或 `12000` 字节；幂等键由 adapter 与 msgId 生成。
+QQ_TASK_TITLE_MAX_CHARS 为 24，QQ_CHUNK_MAX_CHARS 为 3000，QQ_CHUNK_MAX_BYTES 为 12_000；节选在 QqTaskPending 处截断。

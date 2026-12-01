@@ -1,11 +1,32 @@
+# 模块 test/super-action-scan.test.ts
+
+- 路径: test/super-action-scan.test.ts
+- 符号数: 0
+
 ## Responsibility
-流式扫描 ```super-agent-actions 围栏的回归测试，覆盖每个字符位置的分片。
+
+- 由源文件 `test/super-action-scan.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- shared/super-agent.ts
+
+- ../shared/super-agent.js (test/super-action-scan.test.ts:13)
+- vitest (test/super-action-scan.test.ts:12)
 
 ## Contract
-`extractSuperActions(text, offset)` 返回 `actions`、`invalidBlocks` 与 `end`；累积方式与 panel 的 `scanSuperActions` 一致。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/super-action-scan.test.ts:13
+- vitest | test/super-action-scan.test.ts:12
 
 ## Invariants
-`end` 不越过尚未解析的合法围栏；同一动作不会执行两次。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-action-scan.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,13 +1,42 @@
-# webview/src/store/handlers/index.ts
+# 模块 webview/src/store/handlers/index.ts
+
+- 路径: webview/src/store/handlers/index.ts
+- 符号数: 1
 
 ## Responsibility
-按固定顺序组装宿主消息处理器数组，替代原 applyHostMessage 的 if 链。
+
+- 由源文件 `webview/src/store/handlers/index.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-webview/src/store/handlers/context、webview/src/store/handlers/qq、webview/src/store/handlers/session、webview/src/store/handlers/settings、webview/src/store/handlers/super、webview/src/store/handlers/toast、webview/src/store/handlers/ui
+
+- ./context (webview/src/store/handlers/index.ts:1)
+- ./qq (webview/src/store/handlers/index.ts:2)
+- ./session (webview/src/store/handlers/index.ts:3)
+- ./settings (webview/src/store/handlers/index.ts:4)
+- ./super (webview/src/store/handlers/index.ts:5)
+- ./toast (webview/src/store/handlers/index.ts:6)
+- ./ui (webview/src/store/handlers/index.ts:7)
 
 ## Contract
-导出 hostMessageHandlers: HostMessageHandler[]，顺序为 session → super → qq → settings → ui → toast。
+
+### 关键导出
+
+- hostMessageHandlers | const | export const hostMessageHandlers: HostMessageHandler[] = [
+
+### 显著依赖
+
+- ./context | webview/src/store/handlers/index.ts:1
+- ./qq | webview/src/store/handlers/index.ts:2
+- ./session | webview/src/store/handlers/index.ts:3
+- ./settings | webview/src/store/handlers/index.ts:4
+- ./super | webview/src/store/handlers/index.ts:5
+- ./toast | webview/src/store/handlers/index.ts:6
+- ./ui | webview/src/store/handlers/index.ts:7
 
 ## Invariants
-顺序沿用原 if 链以保持行为等价；各消息类型互斥，顺序不构成正确性依赖。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/handlers/index.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

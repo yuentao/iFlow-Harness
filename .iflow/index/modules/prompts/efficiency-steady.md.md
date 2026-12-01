@@ -1,8 +1,13 @@
+# prompts/efficiency-steady.md
+
 ## Responsibility
-Defines the prompt that restores default workflow after turbo mode exits.
+Prompt fragment restoring default exploration, verification, and confirmation workflow after turbo mode.
+
 ## Coupled files
-No verified coupled files.
+None explicitly referenced in provided inputs.
+
 ## Contract
-Instructs restoring full exploration, verification, and self-checks; confirms before proceeding when uncertain.
+Static directive text injected to signal exit from turbo mode.
+
 ## Invariants
-Applies after turbo mode; default rules are restored; uncertainty triggers confirmation.
+Requires full self-checks and user confirmation when anything is uncertain.

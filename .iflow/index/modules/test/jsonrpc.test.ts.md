@@ -1,11 +1,32 @@
+# 模块 test/jsonrpc.test.ts
+
+- 路径: test/jsonrpc.test.ts
+- 符号数: 0
+
 ## Responsibility
-Unit tests for JSON-RPC error rendering, error classifiers and peer/parser round-trips.
+
+- 由源文件 `test/jsonrpc.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/acp/jsonrpc.js
+
+- ../src/acp/jsonrpc.js (test/jsonrpc.test.ts:2)
+- vitest (test/jsonrpc.test.ts:1)
 
 ## Contract
-Covers errorMessage, the four is* error classifiers, NdjsonParser and JsonRpcPeer.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/jsonrpc.js | test/jsonrpc.test.ts:2
+- vitest | test/jsonrpc.test.ts:1
 
 ## Invariants
-errorMessage never renders "[object Object]". Message-less envelopes render as a compact summary.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/jsonrpc.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,8 +1,11 @@
 ## Responsibility
-共享记忆文本规则：归档标记、围栏跟踪、事实规范化与归档段追加。
+定义记忆文本的归档标题、代码块围栏状态机、事实归一化与归档追加规则。
+
 ## Coupled files
-`shared/memory-curate.ts` 复用本模块；`src/memory/extract.ts` 复用 `normalizeFact`。
+shared/memory-curate.ts、src/memory/extract.ts
+
 ## Contract
-导出 `ARCHIVED_MARKER`、`FENCE_LINE`、`FenceState`、`createFenceState`、`advanceFence`、`normalizeFact`。
+导出 ARCHIVED_MARKER、FENCE_LINE、createFenceState、advanceFence、normalizeFact、appendArchivedSection。
+
 ## Invariants
-零 VSCode/Node 依赖；围栏仅由同字符且长度不短于开启者的标记关闭；规范化仅用于判重。
+零 VSCode/Node 依赖；代码块围栏仅在同字符且长度不少于开启符时闭合；normalizeFact 不落盘。

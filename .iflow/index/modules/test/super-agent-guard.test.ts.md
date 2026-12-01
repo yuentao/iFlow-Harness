@@ -1,11 +1,32 @@
+# 模块 test/super-agent-guard.test.ts
+
+- 路径: test/super-agent-guard.test.ts
+- 符号数: 0
+
 ## Responsibility
-子会话 shell 命令、工具调用与文件写入护栏的分类回归。
+
+- 由源文件 `test/super-agent-guard.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- shared/super-agent-guard.ts
+
+- ../shared/super-agent-guard.js (test/super-agent-guard.test.ts:2)
+- vitest (test/super-agent-guard.test.ts:1)
 
 ## Contract
-`classifyChildShellCommand`、`classifyChildToolCall`、`classifyChildFileWrite` 返回放行或拒绝判定。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent-guard.js | test/super-agent-guard.test.ts:2
+- vitest | test/super-agent-guard.test.ts:1
 
 ## Invariants
-worktree 外写入与 `node_modules` 软链替换被拒；合并档只放行只读 git 命令。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-guard.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

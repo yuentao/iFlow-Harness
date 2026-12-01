@@ -1,10 +1,40 @@
+# 模块 test/qq-takeover-topbar.test.tsx
+
+- 路径: test/qq-takeover-topbar.test.tsx
+- 符号数: 0
+
 ## Responsibility
-验证远程接管时 webview 顶栏控件的冻结行为。
+
+- 由源文件 `test/qq-takeover-topbar.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-webview/src/App
-shared/messages
-shared/super-agent
+
+- ../shared/messages (test/qq-takeover-topbar.test.tsx:16)
+- ../shared/super-agent (test/qq-takeover-topbar.test.tsx:17)
+- ../webview/src/App (test/qq-takeover-topbar.test.tsx:15)
+- react (test/qq-takeover-topbar.test.tsx:12)
+- react-dom/client (test/qq-takeover-topbar.test.tsx:13)
+- vitest (test/qq-takeover-topbar.test.tsx:14)
+
 ## Contract
-渲染 App 并查询按钮标签，检查接管态与非接管态下顶栏控件可用性。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/qq-takeover-topbar.test.tsx:16
+- ../shared/super-agent | test/qq-takeover-topbar.test.tsx:17
+- ../webview/src/App | test/qq-takeover-topbar.test.tsx:15
+- react | test/qq-takeover-topbar.test.tsx:12
+- react-dom/client | test/qq-takeover-topbar.test.tsx:13
+- vitest | test/qq-takeover-topbar.test.tsx:14
+
 ## Invariants
-接管时会话切换、Focus、新会话、设置、子会话看板禁用；状态 chip 保留可见。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-takeover-topbar.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

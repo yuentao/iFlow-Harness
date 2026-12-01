@@ -1,11 +1,36 @@
-# test/super-tool-channel-protocol.test.ts
+# 模块 test/super-tool-channel-protocol.test.ts
+
+- 路径: test/super-tool-channel-protocol.test.ts
+- 符号数: 0
 
 ## Responsibility
-契约测试 super-agent-loader 的工具 schema 与消息协议声明。
+
+- 由源文件 `test/super-tool-channel-protocol.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../shared/messages.js (test/super-tool-channel-protocol.test.ts:3)
+- ../vendor/iflow-fork/bundle/super-agent-loader.cjs (test/super-tool-channel-protocol.test.ts:60)
+- node:module (test/super-tool-channel-protocol.test.ts:1)
+- vitest (test/super-tool-channel-protocol.test.ts:2)
+
 ## Contract
-createRequire 直接 require loader；StubBase 复刻 CLI 0.5.19 工具基类构造签名与 schema getter；断言 tasks schema、validateToolParams 与 execute。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/super-tool-channel-protocol.test.ts:3
+- ../vendor/iflow-fork/bundle/super-agent-loader.cjs | test/super-tool-channel-protocol.test.ts:60
+- node:module | test/super-tool-channel-protocol.test.ts:1
+- vitest | test/super-tool-channel-protocol.test.ts:2
 
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-tool-channel-protocol.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

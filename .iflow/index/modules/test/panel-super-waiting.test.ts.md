@@ -1,14 +1,48 @@
+# 模块 test/panel-super-waiting.test.ts
+
+- 路径: test/panel-super-waiting.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 ChatPanel 等待子会话汇报期间的状态：superWaiting 忙碌标记、汇报回合翻为 streaming、等待期拒绝新会话且不丢排队汇报。
+
+- 由源文件 `test/panel-super-waiting.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- src/panel/panel.ts
-- shared/messages.ts
-- shared/super-agent.ts
-- test/vscode-stub.ts
+
+- ../shared/messages.js (test/panel-super-waiting.test.ts:27)
+- ../shared/super-agent.js (test/panel-super-waiting.test.ts:28)
+- ../src/panel/panel.js (test/panel-super-waiting.test.ts:24)
+- ./vscode-stub.js (test/panel-super-waiting.test.ts:26)
+- node:fs (test/panel-super-waiting.test.ts:19)
+- node:os (test/panel-super-waiting.test.ts:20)
+- node:path (test/panel-super-waiting.test.ts:21)
+- node:url (test/panel-super-waiting.test.ts:22)
+- vitest (test/panel-super-waiting.test.ts:18)
+- vscode (test/panel-super-waiting.test.ts:23)
 
 ## Contract
-用 vscode 桩与假 SuperAgentManager 驱动 ChatPanel.handleWebviewMessage，断言 status、superWaiting、notice 与 prompt 调用。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/panel-super-waiting.test.ts:27
+- ../shared/super-agent.js | test/panel-super-waiting.test.ts:28
+- ../src/panel/panel.js | test/panel-super-waiting.test.ts:24
+- ./vscode-stub.js | test/panel-super-waiting.test.ts:26
+- node:fs | test/panel-super-waiting.test.ts:19
+- node:os | test/panel-super-waiting.test.ts:20
+- node:path | test/panel-super-waiting.test.ts:21
+- node:url | test/panel-super-waiting.test.ts:22
+- vitest | test/panel-super-waiting.test.ts:18
+- vscode | test/panel-super-waiting.test.ts:23
 
 ## Invariants
-等待期不改 status；被拒的「新会话」不丢弃排队汇报。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-super-waiting.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

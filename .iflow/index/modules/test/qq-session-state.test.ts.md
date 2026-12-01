@@ -1,8 +1,34 @@
+# 模块 test/qq-session-state.test.ts
+
+- 路径: test/qq-session-state.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 QQ 任务投影 reducer 的初始值、整表替换、追加与移除。
+
+- 由源文件 `test/qq-session-state.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-shared/messages；shared/session-state。
+
+- ../shared/messages (test/qq-session-state.test.ts:8)
+- ../shared/session-state (test/qq-session-state.test.ts:2)
+- vitest (test/qq-session-state.test.ts:1)
+
 ## Contract
-覆盖 initialSessionState、newSessionState、setQqTasks、upsertQqTask、removeQqTask。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/qq-session-state.test.ts:8
+- ../shared/session-state | test/qq-session-state.test.ts:2
+- vitest | test/qq-session-state.test.ts:1
+
 ## Invariants
-会话切换不清空 qqTasks；新任务从尾部追加且顺序稳定。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-session-state.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,9 +1,34 @@
+# 模块 test/qq-wiring.test.ts
+
+- 路径: test/qq-wiring.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 QQ 工作区切换与配置补丁重启判定。
+
+- 由源文件 `test/qq-wiring.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/qq/config.js
-src/qq/wiring.js
+
+- ../src/qq/config.js (test/qq-wiring.test.ts:2)
+- ../src/qq/wiring.js (test/qq-wiring.test.ts:3)
+- vitest (test/qq-wiring.test.ts:1)
+
 ## Contract
-调用 isTerminalSuperStatus、planQqWorkspaceChange、qqWorkspaceRootsChanged、shouldRestartOnPatch。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/qq/config.js | test/qq-wiring.test.ts:2
+- ../src/qq/wiring.js | test/qq-wiring.test.ts:3
+- vitest | test/qq-wiring.test.ts:1
+
 ## Invariants
-终态别名大小写/空白不敏感；仅连接类字段 enabled 变化触发重启。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-wiring.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

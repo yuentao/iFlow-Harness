@@ -1,11 +1,11 @@
 ## Responsibility
-Ambient TypeScript declarations for `gpt-tokenizer` v4, which ships no types.
+为缺少类型定义的 gpt-tokenizer v4 提供环境模块类型声明。
 
 ## Coupled files
-None confirmed from excerpt.
+无仓库内文件依赖；仅声明第三方包 gpt-tokenizer。
 
 ## Contract
-Declares `encode`, `decode`, `countTokens`, `isWithinTokenLimit`; only o200k_base counting is used.
+声明 encode、decode、countTokens 与 isWithinTokenLimit 函数签名。
 
 ## Invariants
-Declaration-only file; no runtime code; matches v4 API surface used by repository.
+仅包含 TypeScript 环境声明，无运行时代码，默认对应 o200k_base 编码计数。

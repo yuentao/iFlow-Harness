@@ -1,12 +1,42 @@
+# 模块 webview/src/components/questioncard.tsx
+
+- 路径: webview/src/components/QuestionCard.tsx
+- 符号数: 1
+
 ## Responsibility
-渲染 ask_user_question 卡片。每题一节选项（单选 radio、多选 checkbox）加「其他」自由文本，并负责提交或忽略答案。
+
+- 由源文件 `webview/src/components/QuestionCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- webview/src/components/QuestionCard.tsx
+
+- ../../../shared/messages (webview/src/components/QuestionCard.tsx:3)
+- ../i18n (webview/src/components/QuestionCard.tsx:5)
+- ../store (webview/src/components/QuestionCard.tsx:4)
+- ./QuestionBody (webview/src/components/QuestionCard.tsx:7)
+- ./ui (webview/src/components/QuestionCard.tsx:6)
+- lucide-react (webview/src/components/QuestionCard.tsx:2)
+- react (webview/src/components/QuestionCard.tsx:1)
 
 ## Contract
-- 导出 QuestionCard({ pending, active })；pending 类型为 PendingQuestionsUi。
-- 提交时发送 answerQuestions，携带 pending.id 与以 header 为键的 answers。
-- 忽略时发送 answers: {}，代理按「无答案」继续。
+
+### 关键导出
+
+- QuestionCard | function | export function QuestionCard({
+
+### 显著依赖
+
+- ../../../shared/messages | webview/src/components/QuestionCard.tsx:3
+- ../i18n | webview/src/components/QuestionCard.tsx:5
+- ../store | webview/src/components/QuestionCard.tsx:4
+- ./QuestionBody | webview/src/components/QuestionCard.tsx:7
+- ./ui | webview/src/components/QuestionCard.tsx:6
+- lucide-react | webview/src/components/QuestionCard.tsx:2
+- react | webview/src/components/QuestionCard.tsx:1
 
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/components/QuestionCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../symbols.md
+@../../../../deps.md

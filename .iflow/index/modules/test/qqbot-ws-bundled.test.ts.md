@@ -1,12 +1,40 @@
+# 模块 test/qqbot-ws-bundled.test.ts
+
+- 路径: test/qqbot-ws-bundled.test.ts
+- 符号数: 0
+
 ## Responsibility
-回归守卫：用仓库自带 esbuild 现场打包 ws-transport.ts，确认 ws 被静态内联进 host bundle。
+
+- 由源文件 `test/qqbot-ws-bundled.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-esbuild.mjs
-src/qq/qqbot/ws-transport.ts
+
+- esbuild (test/qqbot-ws-bundled.test.ts:21)
+- node:fs (test/qqbot-ws-bundled.test.ts:17)
+- node:os (test/qqbot-ws-bundled.test.ts:18)
+- node:path (test/qqbot-ws-bundled.test.ts:19)
+- node:url (test/qqbot-ws-bundled.test.ts:20)
+- vitest (test/qqbot-ws-bundled.test.ts:22)
 
 ## Contract
-构建选项复刻 esbuild.mjs host 入口：bundle、cjs、node20，仅 vscode 为 external；构建失败即用例失败。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- esbuild | test/qqbot-ws-bundled.test.ts:21
+- node:fs | test/qqbot-ws-bundled.test.ts:17
+- node:os | test/qqbot-ws-bundled.test.ts:18
+- node:path | test/qqbot-ws-bundled.test.ts:19
+- node:url | test/qqbot-ws-bundled.test.ts:20
+- vitest | test/qqbot-ws-bundled.test.ts:22
 
 ## Invariants
-产物不得含运行期 createRequire("ws") 动态加载；产物文件必须存在且非空。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qqbot-ws-bundled.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

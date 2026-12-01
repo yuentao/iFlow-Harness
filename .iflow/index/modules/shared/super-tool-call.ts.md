@@ -1,11 +1,13 @@
+# shared/super-tool-call.ts
+
 ## Responsibility
-将结构化工具调用帧重新包成超流体围栏文本并复用现有协议解析。
+将工具调用式超流体派发与管理载荷转为围栏文本，转交协议解析器处理。
 
 ## Coupled files
-依赖 `extractSuperDirectives` / `extractSuperActions` 协议解析器；无 VSCode/Node 依赖。
+摘要含截断的 import 语句，导入源路径未见；调用 extractSuperDirectives 等。
 
 ## Contract
-导出 `classifySuperToolName`、`resolveSuperToolCallKind`、`synthesizeSuperToolCallBlock`、`parseSuperToolCall`、`parseSuperDelegationTasks`。
+导出 classifySuperToolName、resolveSuperToolCallKind、parseSuperToolCall 等。
 
 ## Invariants
-不复制载荷校验逻辑；冲突工具名返回 `conflict`；动作种类含 retry/cancel/answer/cleanup。
+纯逻辑零 IO 依赖；不复制校验规则，占位符过滤与截断沿用协议解析器。

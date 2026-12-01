@@ -1,8 +1,44 @@
+# 模块 test/memory-service.test.ts
+
+- 路径: test/memory-service.test.ts
+- 符号数: 0
+
 ## Responsibility
-测试 MemoryService 的状态推送、文件编辑、冲突、注入上下文与提取流程。
+
+- 由源文件 `test/memory-service.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-耦合 MemoryService、MemoryConflictError、createBackup、MEMORY_MARKER；使用 vitest 与 shared/messages。
+
+- ../shared/messages.js (test/memory-service.test.ts:5)
+- ../src/memory/backup.js (test/memory-service.test.ts:7)
+- ../src/memory/files.js (test/memory-service.test.ts:8)
+- ../src/memory/service.js (test/memory-service.test.ts:6)
+- node:fs (test/memory-service.test.ts:2)
+- node:os (test/memory-service.test.ts:3)
+- node:path (test/memory-service.test.ts:4)
+- vitest (test/memory-service.test.ts:1)
+
 ## Contract
-覆盖 memoryState、memorySaved、injectedContextItems、buildExtractionInput、rewriteFacts、archiveFacts、restoreFromBackup。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/memory-service.test.ts:5
+- ../src/memory/backup.js | test/memory-service.test.ts:7
+- ../src/memory/files.js | test/memory-service.test.ts:8
+- ../src/memory/service.js | test/memory-service.test.ts:6
+- node:fs | test/memory-service.test.ts:2
+- node:os | test/memory-service.test.ts:3
+- node:path | test/memory-service.test.ts:4
+- vitest | test/memory-service.test.ts:1
+
 ## Invariants
-临时目录清理；冲突返回错误；备份路径可恢复。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/memory-service.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

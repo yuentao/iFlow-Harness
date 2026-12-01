@@ -1,11 +1,44 @@
+# 模块 test/skill-scan.test.ts
+
+- 路径: test/skill-scan.test.ts
+- 符号数: 0
+
 ## Responsibility
-校验技能根目录、SKILL.md 发现、frontmatter 与 /skill 调用解析。
+
+- 由源文件 `test/skill-scan.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`shared/skill-scan.js`、`src/skills/service.js`、`src/assets/service.js`、`shared/messages.js`。
+
+- ../shared/messages.js (test/skill-scan.test.ts:5)
+- ../shared/skill-scan.js (test/skill-scan.test.ts:6)
+- ../src/assets/service.js (test/skill-scan.test.ts:15)
+- ../src/skills/service.js (test/skill-scan.test.ts:16)
+- node:fs (test/skill-scan.test.ts:1)
+- node:os (test/skill-scan.test.ts:2)
+- node:path (test/skill-scan.test.ts:3)
+- vitest (test/skill-scan.test.ts:4)
 
 ## Contract
-覆盖 skillRoots、isSkillRelativePath、readSkillDescriptor、resolveSkill、scanSkills、AssetsService 状态。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/skill-scan.test.ts:5
+- ../shared/skill-scan.js | test/skill-scan.test.ts:6
+- ../src/assets/service.js | test/skill-scan.test.ts:15
+- ../src/skills/service.js | test/skill-scan.test.ts:16
+- node:fs | test/skill-scan.test.ts:1
+- node:os | test/skill-scan.test.ts:2
+- node:path | test/skill-scan.test.ts:3
+- vitest | test/skill-scan.test.ts:4
 
 ## Invariants
-仅识别一级 SKILL.md；全局根在前，项目根需 cwd。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/skill-scan.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

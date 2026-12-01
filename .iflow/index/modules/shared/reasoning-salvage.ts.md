@@ -1,8 +1,13 @@
+# shared/reasoning-salvage.ts
+
 ## Responsibility
-从 reasoning 字段抢救模型答案：去思考块、提取 JSON 候选并归一输出。
+当模型将回答写入推理字段而 content 为空时，清理思考标签并从文本提取 JSON 候选以挽救输出。
+
 ## Coupled files
-无仓库内导入；纯字符串工具，可同时用于宿主与 webview bundle。
+无外部依赖（纯字符串工具，无 VSCode 或 Node 运行时依赖，宿主与 webview 均可复用）。
+
 ## Contract
-导出 `stripThinkingBlocks`、`extractJsonCandidate`、`normalizeModelOutput`。
+导出 stripThinkingBlocks、extractJsonCandidate、normalizeModelOutput。
+
 ## Invariants
-不依赖 vscode/Node/运行时；未闭合思考块丢弃到文本末尾；优先取最后一个平衡 JSON 容器。
+未闭合的思考标签块会从起始位置起全部丢弃，避免推理内容泄漏到最终输出；JSON 匹配忽略字符串内部括号。

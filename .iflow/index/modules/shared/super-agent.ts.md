@@ -1,8 +1,13 @@
+# shared/super-agent.ts
+
 ## Responsibility
-Super-session UI state, limits, events, retries, diagnostics, todos, and usage.
+Defines super-agent session types, limits, todos, diagnostics, and event/retry reducers.
+
 ## Coupled files
-- `shared/super-board.ts`
+Referenced by shared/super-board.ts; outline truncated before imports.
+
 ## Contract
-Exports limits, SuperSessionUi, SuperEvent, applySuperEvent, applySuperDiagnostic, applySuperFailure, retrySuperSession.
+Exports SuperSessionUi, SuperEvent, applySuperEvent, retrySuperSession, sumSuperUsage, clamp helpers.
+
 ## Invariants
-Concurrent default 5, range 1-20. Attempts default 2, range 1-5. Worktrees default 10, max 100. Diagnostics cap 200.
+Caps todos at 20 items (200 chars each), diagnostics at 200 events, and max attempts at 1-5.

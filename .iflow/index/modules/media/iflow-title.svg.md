@@ -1,8 +1,11 @@
 ## Responsibility
-提供编辑器标题栏使用的 iFlow 图标 SVG。
+提供用于编辑器标题栏 16px 图标槽位的 SVG 矢量图标。
+
 ## Coupled files
-无（独立 SVG 资源）
+无；摘要未引用其他仓库文件路径。
+
 ## Contract
-viewBox 0 0 160 160；单路径；图形缩放 75% 并居中。
+160x160 画布 SVG，内含 #675cff 填充的居中 logo 路径。
+
 ## Invariants
-填充与描边为 #675cff；注释说明匹配 16px codicon 尺寸。
+图形组通过 translate(20 20) scale(0.75) 缩放以匹配 VSCode codicon 视觉尺寸。

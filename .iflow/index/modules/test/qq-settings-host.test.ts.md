@@ -1,8 +1,40 @@
+# 模块 test/qq-settings-host.test.ts
+
+- 路径: test/qq-settings-host.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 QQ 设置宿主 IO：读取、补丁应用、secret 确保、工作区遮蔽与配置监听。
+
+- 由源文件 `test/qq-settings-host.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/qq/config.js；src/qq/settings-host.js；shared/messages.js；test/vscode-stub.js。
+
+- ../shared/messages.js (test/qq-settings-host.test.ts:16)
+- ../src/qq/config.js (test/qq-settings-host.test.ts:15)
+- ../src/qq/settings-host.js (test/qq-settings-host.test.ts:2)
+- ./vscode-stub.js (test/qq-settings-host.test.ts:17)
+- vitest (test/qq-settings-host.test.ts:1)
+- vscode (test/qq-settings-host.test.ts:26)
+
 ## Contract
-使用 MemoryIo 与 vscode stub 验证 readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo 等。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/qq-settings-host.test.ts:16
+- ../src/qq/config.js | test/qq-settings-host.test.ts:15
+- ../src/qq/settings-host.js | test/qq-settings-host.test.ts:2
+- ./vscode-stub.js | test/qq-settings-host.test.ts:17
+- vitest | test/qq-settings-host.test.ts:1
+- vscode | test/qq-settings-host.test.ts:26
+
 ## Invariants
-空白 secret 不写入；补丁按作用域合并；shadowed 覆盖提示可通知；配置更新记录可重置。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-settings-host.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

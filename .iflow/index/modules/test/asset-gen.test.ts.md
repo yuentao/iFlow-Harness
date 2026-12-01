@@ -1,8 +1,13 @@
+# test/asset-gen.test.ts
+
 ## Responsibility
-Tests buildAssetGenPrompt and normalizeGeneratedAsset for kind-specific contracts, fencing, and frontmatter repair.
+验证 buildAssetGenPrompt 与 normalizeGeneratedAsset 的提示词生成和资产规范化行为。
+
 ## Coupled files
-Depends on shared asset-generation helpers and vitest.
+依赖 shared/ 下 asset-gen 模块及 vitest；树中未展开具体子文件路径。
+
 ## Contract
-Covers command, skill, and agent prompt text plus normalization of bare prose and wrapped fences.
+覆盖 command、skill、agent 三类资产提示词模板校验、围栏剥离与 frontmatter 补全。
+
 ## Invariants
-Prompt includes kind contract and name; normalization preserves frontmatter and injects missing name.
+agent 与 skill 缺失 name 时自动补齐；输出以 frontmatter 开头且不含代码围栏。

@@ -1,8 +1,36 @@
+# 模块 test/qq-service-dispatch.test.ts
+
+- 路径: test/qq-service-dispatch.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 QQ 建任务、幂等、限流、提示词长度校验与并发调度。
+
+- 由源文件 `test/qq-service-dispatch.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`test/qq-service.fixtures.ts`、`src/qq/config.ts`、`src/qq/service.ts`
+
+- ../src/qq/config.js (test/qq-service-dispatch.test.ts:3)
+- ../src/qq/service.js (test/qq-service-dispatch.test.ts:4)
+- ./qq-service.fixtures.js (test/qq-service-dispatch.test.ts:2)
+- vitest (test/qq-service-dispatch.test.ts:1)
+
 ## Contract
-使用 `makeService`、`inbound` 断言任务数、受理回包、限流提示与 `qqSpawnPolicyFor` 映射。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/qq/config.js | test/qq-service-dispatch.test.ts:3
+- ../src/qq/service.js | test/qq-service-dispatch.test.ts:4
+- ./qq-service.fixtures.js | test/qq-service-dispatch.test.ts:2
+- vitest | test/qq-service-dispatch.test.ts:1
+
 ## Invariants
-同一 `msgId` 只建一个任务；并发上限为 1 时后续任务排队；超长提示词拒绝。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-dispatch.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

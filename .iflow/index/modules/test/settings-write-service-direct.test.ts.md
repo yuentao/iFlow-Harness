@@ -1,11 +1,44 @@
+# 模块 test/settings-write-service-direct.test.ts
+
+- 路径: test/settings-write-service-direct.test.ts
+- 符号数: 0
+
 ## Responsibility
-直测 SettingsWriteService 并锁定 panel 薄委托接线。
+
+- 由源文件 `test/settings-write-service-direct.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`src/panel/panel.js`、`src/panel/settings-write-service.js`。
+
+- ../src/panel/panel.js (test/settings-write-service-direct.test.ts:11)
+- ../src/panel/settings-write-service.js (test/settings-write-service-direct.test.ts:7)
+- node:fs/promises (test/settings-write-service-direct.test.ts:4)
+- node:os (test/settings-write-service-direct.test.ts:3)
+- node:path (test/settings-write-service-direct.test.ts:2)
+- node:url (test/settings-write-service-direct.test.ts:5)
+- vitest (test/settings-write-service-direct.test.ts:1)
+- vscode (test/settings-write-service-direct.test.ts:6)
 
 ## Contract
-通过窄 deps 注入配置、globalState、toast、log；断言单键 update 与失败原因透传。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/panel/panel.js | test/settings-write-service-direct.test.ts:11
+- ../src/panel/settings-write-service.js | test/settings-write-service-direct.test.ts:7
+- node:fs/promises | test/settings-write-service-direct.test.ts:4
+- node:os | test/settings-write-service-direct.test.ts:3
+- node:path | test/settings-write-service-direct.test.ts:2
+- node:url | test/settings-write-service-direct.test.ts:5
+- vitest | test/settings-write-service-direct.test.ts:1
+- vscode | test/settings-write-service-direct.test.ts:6
 
 ## Invariants
-写盘只走 `getConfiguration("iflow").update(key, value, Global)`；不整文件写回。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/settings-write-service-direct.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

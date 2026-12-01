@@ -1,8 +1,42 @@
+# 模块 test/qq-service-security.test.ts
+
+- 路径: test/qq-service-security.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 QQ 安全修复回归：unbind 权限边界、确认码一次性、身份未知拒绝特权与审批码。
+
+- 由源文件 `test/qq-service-security.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`test/qq-service.fixtures.ts`、`src/qq/service.ts`、`src/qq/store.ts`、`src/qq/adapter/types.ts`、`src/panel/super-agent.ts`、`shared/qq-task.ts`
+
+- ../shared/qq-task.js (test/qq-service-security.test.ts:7)
+- ../src/panel/super-agent.js (test/qq-service-security.test.ts:6)
+- ../src/qq/adapter/types.js (test/qq-service-security.test.ts:3)
+- ../src/qq/service.js (test/qq-service-security.test.ts:4)
+- ../src/qq/store.js (test/qq-service-security.test.ts:5)
+- ./qq-service.fixtures.js (test/qq-service-security.test.ts:2)
+- vitest (test/qq-service-security.test.ts:1)
+
 ## Contract
-使用 `makeService`、`QqService` 注入管理员与 host，断言 `unbindCount`、`delivered` 与 `SuperPermissionDecision`。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-task.js | test/qq-service-security.test.ts:7
+- ../src/panel/super-agent.js | test/qq-service-security.test.ts:6
+- ../src/qq/adapter/types.js | test/qq-service-security.test.ts:3
+- ../src/qq/service.js | test/qq-service-security.test.ts:4
+- ../src/qq/store.js | test/qq-service-security.test.ts:5
+- ./qq-service.fixtures.js | test/qq-service-security.test.ts:2
+- vitest | test/qq-service-security.test.ts:1
+
 ## Invariants
-白名单非绑定者不能解绑；确认码只生效一次；身份未知时拒绝特权操作。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-security.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

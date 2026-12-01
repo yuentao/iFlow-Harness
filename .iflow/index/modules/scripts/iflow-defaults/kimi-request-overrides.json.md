@@ -1,8 +1,11 @@
 ## Responsibility
-Default request overrides for Kimi K3 model ids.
+定义匹配 kimi-k3 系列模型的默认请求参数覆盖配置（version 1.0.0）。
+
 ## Coupled files
-No coupled files confirmed by inputs.
+无直接耦合文件（纯静态 JSON 配置文件）。
+
 ## Contract
-Pattern ^kimi-k3(?:$|[-.:]) sets temperature 1, top_p 0.95, zero presence/frequency penalties; deletes thinking.
+包含 version 与 requestOverrides 数组，配置 pattern、set、delete、setIfMissing。
+
 ## Invariants
-version 1.0.0; requestOverrides is an array; reasoning_effort max is set if missing; only matching ids are affected.
+匹配 ^kimi-k3(?:$|[-.:]) 时强制设置采样参数、删除 thinking 并补全 reasoning_effort=max。

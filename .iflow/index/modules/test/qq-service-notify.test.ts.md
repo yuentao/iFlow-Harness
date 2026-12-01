@@ -1,8 +1,36 @@
+# 模块 test/qq-service-notify.test.ts
+
+- 路径: test/qq-service-notify.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 QQ 主会话中间正文轮同步：投递过滤、指纹去重、节流与分片。
+
+- 由源文件 `test/qq-service-notify.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`test/qq-service.fixtures.ts`、`src/qq/service.ts`、`shared/qq-task.ts`
+
+- ../shared/qq-task.js (test/qq-service-notify.test.ts:4)
+- ../src/qq/service.js (test/qq-service-notify.test.ts:3)
+- ./qq-service.fixtures.js (test/qq-service-notify.test.ts:2)
+- vitest (test/qq-service-notify.test.ts:1)
+
 ## Contract
-使用 `makeService`、`seedTask` 断言 `deliverMainTurnText` 的 `delivered` 输出与长度。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-task.js | test/qq-service-notify.test.ts:4
+- ../src/qq/service.js | test/qq-service-notify.test.ts:3
+- ./qq-service.fixtures.js | test/qq-service-notify.test.ts:2
+- vitest | test/qq-service-notify.test.ts:1
+
 ## Invariants
-只投 injected 的 main 任务；同一正文指纹不重发；终态/child/过短正文不投。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-notify.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

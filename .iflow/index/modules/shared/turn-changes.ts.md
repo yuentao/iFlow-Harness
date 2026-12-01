@@ -1,8 +1,11 @@
 ## Responsibility
-汇总单个回合内工具变更，生成可审阅的变更记录。
+按轮次收集、分组并统计工具文件变更与可审查状态。
+
 ## Coupled files
-`shared/hunks.ts`、`shared/messages.ts`
+无已索引耦合文件。
+
 ## Contract
 导出 `turnChangeKey`、`turnsWithChanges`、`collectTurnToolBlocks`、`collectTurnChanges`、`isLatestTurn`、`canReviewTurn`。
+
 ## Invariants
-仅统计含 `diff` 或 `hadDiff` 的工具块；文件身份优先按 location basename 匹配。
+`turnChangeKey` 优先匹配同 basename 的 location 路径；嵌套 `subagent` 含 diff 也计入变更轮次。

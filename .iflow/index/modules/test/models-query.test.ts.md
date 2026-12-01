@@ -1,11 +1,44 @@
+# 模块 test/models-query.test.ts
+
+- 路径: test/models-query.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 CLI 模型查询与设置文件原子更新、迁移、思考规则合并。
+
+- 由源文件 `test/models-query.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无直接耦合文件；使用临时目录与子进程验证并发。
+
+- ../src/acp/api-profiles (test/models-query.test.ts:25)
+- ../src/acp/models-query (test/models-query.test.ts:7)
+- node:child_process (test/models-query.test.ts:3)
+- node:fs (test/models-query.test.ts:2)
+- node:os (test/models-query.test.ts:4)
+- node:path (test/models-query.test.ts:5)
+- node:url (test/models-query.test.ts:6)
+- vitest (test/models-query.test.ts:1)
 
 ## Contract
-覆盖 updateCliSettings、renameWithRetrySync、applyThinkingRules、migrateKernelApiProfiles 等。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/api-profiles | test/models-query.test.ts:25
+- ../src/acp/models-query | test/models-query.test.ts:7
+- node:child_process | test/models-query.test.ts:3
+- node:fs | test/models-query.test.ts:2
+- node:os | test/models-query.test.ts:4
+- node:path | test/models-query.test.ts:5
+- node:url | test/models-query.test.ts:6
+- vitest | test/models-query.test.ts:1
 
 ## Invariants
-更新在重试预算内完成；并发读写不产生坏 JSON；临时文件被清理。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/models-query.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,11 +1,32 @@
+# 模块 test/memory-curate.test.ts
+
+- 路径: test/memory-curate.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 `shared/memory-curate` 的托管事实解析、去重、预算裁剪与调度判定。
+
+- 由源文件 `test/memory-curate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无外部文件耦合；fixture 为内联 Markdown 字符串。
+
+- ../shared/memory-curate.js (test/memory-curate.test.ts:2)
+- vitest (test/memory-curate.test.ts:1)
 
 ## Contract
-`planCuration` 产出 dedupe 动作；`applyCurationPlan` 只改动托管区块。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/memory-curate.js | test/memory-curate.test.ts:2
+- vitest | test/memory-curate.test.ts:1
 
 ## Invariants
-围栏代码块内的条目不计为事实；其它 `## ` 区块内容保持不变。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/memory-curate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

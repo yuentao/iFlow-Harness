@@ -1,11 +1,32 @@
+# 模块 webview/src/initializing-label.ts
+
+- 路径: webview/src/initializing-label.ts
+- 符号数: 1
+
 ## Responsibility
-把 initializing 忙信号的原因映射为对应的本地化提示文案。
+
+- 由源文件 `webview/src/initializing-label.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-webview/src/i18n.ts
+
+- ../../shared/messages (webview/src/initializing-label.ts:1)
+- ./i18n (webview/src/initializing-label.ts:2)
 
 ## Contract
-导出 initializingLabel(reason)；deleteSession、deleteMessage、rollback、restore 各有专属文案，其余回退「正在创建新会话…」。
+
+### 关键导出
+
+- initializingLabel | function | export function initializingLabel(reason: InitializingReason | null | undefined): string {
+
+### 显著依赖
+
+- ../../shared/messages | webview/src/initializing-label.ts:1
+- ./i18n | webview/src/initializing-label.ts:2
 
 ## Invariants
-映射独立于 App.tsx，供转录区浮动提示复用同一份文案。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/initializing-label.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

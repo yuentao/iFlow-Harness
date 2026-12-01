@@ -1,8 +1,46 @@
+# 模块 test/super-agent-settings.test.ts
+
+- 路径: test/super-agent-settings.test.ts
+- 符号数: 0
+
 ## Responsibility
-对账 Super Agent 重试设置在三层的一致性。
+
+- 由源文件 `test/super-agent-settings.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-读取 package.json、package.nls.json、package.nls.zh-cn.json；渲染 SettingsModal 组件。
+
+- ../shared/messages (test/super-agent-settings.test.ts:22)
+- ../webview/src/components/SettingsModal (test/super-agent-settings.test.ts:20)
+- ../webview/src/i18n (test/super-agent-settings.test.ts:21)
+- ./helpers/store-mock (test/super-agent-settings.test.ts:23)
+- node:fs (test/super-agent-settings.test.ts:15)
+- node:path (test/super-agent-settings.test.ts:16)
+- react (test/super-agent-settings.test.ts:17)
+- react-dom/client (test/super-agent-settings.test.ts:18)
+- vitest (test/super-agent-settings.test.ts:19)
+
 ## Contract
-校验 iflow.superAgent.maxAttempts 与 iflow.superAgent.dependencyPolicy 的声明、占位与 UI 控件。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/super-agent-settings.test.ts:22
+- ../webview/src/components/SettingsModal | test/super-agent-settings.test.ts:20
+- ../webview/src/i18n | test/super-agent-settings.test.ts:21
+- ./helpers/store-mock | test/super-agent-settings.test.ts:23
+- node:fs | test/super-agent-settings.test.ts:15
+- node:path | test/super-agent-settings.test.ts:16
+- react | test/super-agent-settings.test.ts:17
+- react-dom/client | test/super-agent-settings.test.ts:18
+- vitest | test/super-agent-settings.test.ts:19
+
 ## Invariants
-两个 NLS 键集合一致；分类拆为「后台任务与并发」「安全与信任」；输入范围与默认值固定。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-settings.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

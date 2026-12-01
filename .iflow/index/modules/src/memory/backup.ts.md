@@ -1,8 +1,11 @@
 ## Responsibility
-Best-effort backups for memory files under memory-backups. Supports create, list, prune, and read.
+在 memory-backups 目录管理记忆文件备份的创建、列举、读取与按数量裁剪。
+
 ## Coupled files
-Import outline references memory file helpers; uses Node fs/promises and path.
+src/memory/files.ts
+
 ## Contract
-Exports BACKUP_DIR, BackupEntry, CreateBackupResult, backupDir, createBackup, listBackups, pruneBackups, readBackup.
+导出 BACKUP_DIR、backupDir、createBackup、listBackups、pruneBackups、readBackup 及结果类型。
+
 ## Invariants
-Backup stamps strip colons for Windows. createBackup reports failure instead of throwing. pruneBackups removes only backup copies.
+文件名去除冒号以兼容 Windows，createBackup 原子写入并只返回结果而不抛异常。

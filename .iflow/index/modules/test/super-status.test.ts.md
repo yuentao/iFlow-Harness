@@ -1,12 +1,42 @@
-# test/super-status.test.ts
+# 模块 test/super-status.test.ts
+
+- 路径: test/super-status.test.ts
+- 符号数: 0
 
 ## Responsibility
-校验 super-status 是终态判定的单一真源；对齐旧 super-agent 三终态与旧 wiring 八项别名词表。
+
+- 由源文件 `test/super-status.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- src/qq/wiring.ts
+
+- ../shared/super-agent.js (test/super-status.test.ts:13)
+- ../shared/super-status.js (test/super-status.test.ts:5)
+- ../src/qq/wiring.js (test/super-status.test.ts:14)
+- node:fs (test/super-status.test.ts:1)
+- node:path (test/super-status.test.ts:2)
+- node:url (test/super-status.test.ts:3)
+- vitest (test/super-status.test.ts:4)
 
 ## Contract
-导入 SUPER_TERMINAL_STATUSES、SUPER_STATUS_ALIASES、QQ_SUPER_TERMINAL_STATUSES 与 isTerminalSuperStatus 等判定并逐项断言。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/super-status.test.ts:13
+- ../shared/super-status.js | test/super-status.test.ts:5
+- ../src/qq/wiring.js | test/super-status.test.ts:14
+- node:fs | test/super-status.test.ts:1
+- node:path | test/super-status.test.ts:2
+- node:url | test/super-status.test.ts:3
+- vitest | test/super-status.test.ts:4
 
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-status.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

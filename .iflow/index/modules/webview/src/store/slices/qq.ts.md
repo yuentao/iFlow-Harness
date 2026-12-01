@@ -1,11 +1,35 @@
+# 模块 webview/src/store/slices/qq.ts
+
+- 路径: webview/src/store/slices/qq.ts
+- 符号数: 2
+
 ## Responsibility
-维护 QQ 远程任务设置、连接状态、接管与授权相关 UI 快照。
+
+- 由源文件 `webview/src/store/slices/qq.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- webview/src/store/types.ts
+
+- ../../../../shared/messages (webview/src/store/slices/qq.ts:1)
+- ../types (webview/src/store/slices/qq.ts:7)
+- zustand (webview/src/store/slices/qq.ts:6)
 
 ## Contract
-导出 QqSlice 与 createQqSlice；默认 qqSettings 由 pickQqSettingsUi 归一；qqStatus 等初始为 null/空。
+
+### 关键导出
+
+- QqSlice | interface | export interface QqSlice {
+- createQqSlice | const | export const createQqSlice: StateCreator<ChatStore, [], [], QqSlice> = () => ({
+
+### 显著依赖
+
+- ../../../../shared/messages | webview/src/store/slices/qq.ts:1
+- ../types | webview/src/store/slices/qq.ts:7
+- zustand | webview/src/store/slices/qq.ts:6
 
 ## Invariants
-qqSettings 独立于 state，snapshot/blockPatch 不覆盖它；待审核用户与二维码/托管状态保存在切片。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/slices/qq.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

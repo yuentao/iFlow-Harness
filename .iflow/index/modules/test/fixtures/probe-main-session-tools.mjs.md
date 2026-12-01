@@ -1,8 +1,44 @@
+# 模块 test/fixtures/probe-main-session-tools.mjs
+
+- 路径: test/fixtures/probe-main-session-tools.mjs
+- 符号数: 0
+
 ## Responsibility
-Probe main-session disallowed tools with a local mock OpenAI-compatible endpoint.
+
+- 由源文件 `test/fixtures/probe-main-session-tools.mjs` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`src/panel/panel.ts`
+
+- ../../dist/src/acp/cli-locator.js (test/fixtures/probe-main-session-tools.mjs:33)
+- ../../dist/src/acp/client.js (test/fixtures/probe-main-session-tools.mjs:32)
+- node:fs (test/fixtures/probe-main-session-tools.mjs:26)
+- node:fs/promises (test/fixtures/probe-main-session-tools.mjs:27)
+- node:http (test/fixtures/probe-main-session-tools.mjs:25)
+- node:os (test/fixtures/probe-main-session-tools.mjs:28)
+- node:path (test/fixtures/probe-main-session-tools.mjs:29)
+- node:url (test/fixtures/probe-main-session-tools.mjs:30)
+
 ## Contract
-Reads `MAIN_SESSION_DISALLOWED_TOOLS` from `panel.ts`. Checks model request `tools` for session/new and session/load.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../../dist/src/acp/cli-locator.js | test/fixtures/probe-main-session-tools.mjs:33
+- ../../dist/src/acp/client.js | test/fixtures/probe-main-session-tools.mjs:32
+- node:fs | test/fixtures/probe-main-session-tools.mjs:26
+- node:fs/promises | test/fixtures/probe-main-session-tools.mjs:27
+- node:http | test/fixtures/probe-main-session-tools.mjs:25
+- node:os | test/fixtures/probe-main-session-tools.mjs:28
+- node:path | test/fixtures/probe-main-session-tools.mjs:29
+- node:url | test/fixtures/probe-main-session-tools.mjs:30
+
 ## Invariants
-Must block `run_shell_command`, `read_file`, `write_file`, `task`. Control must expose them else inconclusive. Exit codes 0/3/1/2.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/fixtures/probe-main-session-tools.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

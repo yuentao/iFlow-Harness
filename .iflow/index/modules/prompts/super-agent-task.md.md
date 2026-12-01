@@ -1,8 +1,11 @@
 ## Responsibility
-Brief template for a delegated child session with its own CLI process and working directory.
+隔离工作树中子会话独立执行任务的提示词模板。
+
 ## Coupled files
-Companion to prompts/system-prompt-child.md.
+无直接引用的仓库源码文件（输入摘要末尾有截断）。
+
 ## Contract
-Injects title, task, attachments, isolation, retry, and an optional host wave/dependency block.
+提供 {{title}}、{{task}}、{{attachments}}、{{isolation}}、{{retry}} 占位符与执行规范。
+
 ## Invariants
-Child works only in its working directory; destructive git commands require explicit integration authorization.
+仅在自身工作目录操作；禁止向主工作区链接或复制 node_modules；禁用破坏性 git 命令。

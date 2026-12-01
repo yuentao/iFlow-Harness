@@ -1,14 +1,44 @@
+# 模块 test/panel-super-watchdog.test.ts
+
+- 路径: test/panel-super-watchdog.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 SuperAgentManager 卡死看门狗：进程存活但在途 prompt 无事件时按 SUPER_STALL_WATCHDOG_RUNNING_MS 判失败，有心跳不误杀。
+
+- 由源文件 `test/panel-super-watchdog.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- src/panel/super-agent.ts
-- src/acp/client.ts
-- src/acp/protocol.ts
-- shared/super-agent.ts
+
+- ../shared/super-agent.js (test/panel-super-watchdog.test.ts:11)
+- ../src/acp/client.js (test/panel-super-watchdog.test.ts:9)
+- ../src/acp/protocol.js (test/panel-super-watchdog.test.ts:10)
+- ../src/panel/super-agent.js (test/panel-super-watchdog.test.ts:5)
+- node:fs (test/panel-super-watchdog.test.ts:1)
+- node:os (test/panel-super-watchdog.test.ts:2)
+- node:path (test/panel-super-watchdog.test.ts:3)
+- vitest (test/panel-super-watchdog.test.ts:4)
 
 ## Contract
-WatchdogFakeClient 控制 prompt 挂起、心跳与存活探测；waitFor 轮询断言会话终态与清理结果。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/panel-super-watchdog.test.ts:11
+- ../src/acp/client.js | test/panel-super-watchdog.test.ts:9
+- ../src/acp/protocol.js | test/panel-super-watchdog.test.ts:10
+- ../src/panel/super-agent.js | test/panel-super-watchdog.test.ts:5
+- node:fs | test/panel-super-watchdog.test.ts:1
+- node:os | test/panel-super-watchdog.test.ts:2
+- node:path | test/panel-super-watchdog.test.ts:3
+- vitest | test/panel-super-watchdog.test.ts:4
 
 ## Invariants
-持续 session/update 心跳时不判卡死；失联与卡死都收敛到 failed 并释放槽位。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-super-watchdog.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

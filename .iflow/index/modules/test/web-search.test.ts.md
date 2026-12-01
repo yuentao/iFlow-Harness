@@ -1,8 +1,32 @@
+# 模块 test/web-search.test.ts
+
+- 路径: test/web-search.test.ts
+- 符号数: 0
+
 ## Responsibility
-Parser tests for Bing and DuckDuckGo web-search HTML.
+
+- 由源文件 `test/web-search.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/acp/web-search.js
+
+- ../src/acp/web-search.js (test/web-search.test.ts:2)
+- vitest (test/web-search.test.ts:1)
+
 ## Contract
-Checks title, URL, snippet extraction, limit/snippet caps and entity decoding.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/web-search.js | test/web-search.test.ts:2
+- vitest | test/web-search.test.ts:1
+
 ## Invariants
-Empty result pages return an empty list; snippet cap applies.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/web-search.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,8 +1,40 @@
+# 模块 test/qq-service.fixtures.ts
+
+- 路径: test/qq-service.fixtures.ts
+- 符号数: 0
+
 ## Responsibility
-提供 QQ 服务测试共享夹具：内存 store、host 桩、配置工厂、任务种子与等待工具。
+
+- 由源文件 `test/qq-service.fixtures.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`src/qq/adapter/types.ts`、`src/qq/config.ts`、`src/qq/pending-users.ts`、`src/qq/service.ts`、`src/qq/store.ts`、`shared/qq-task.ts`
+
+- ../shared/qq-task.js (test/qq-service.fixtures.ts:7)
+- ../src/qq/adapter/types.js (test/qq-service.fixtures.ts:2)
+- ../src/qq/config.js (test/qq-service.fixtures.ts:3)
+- ../src/qq/pending-users.js (test/qq-service.fixtures.ts:4)
+- ../src/qq/service.js (test/qq-service.fixtures.ts:5)
+- ../src/qq/store.js (test/qq-service.fixtures.ts:6)
+
 ## Contract
-导出 `MemoryStore`、`makeService`、`inbound`、`seedTask`、`waitFor`、`lastTask`、`summaryChunks`、`startRunningTask`。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-task.js | test/qq-service.fixtures.ts:7
+- ../src/qq/adapter/types.js | test/qq-service.fixtures.ts:2
+- ../src/qq/config.js | test/qq-service.fixtures.ts:3
+- ../src/qq/pending-users.js | test/qq-service.fixtures.ts:4
+- ../src/qq/service.js | test/qq-service.fixtures.ts:5
+- ../src/qq/store.js | test/qq-service.fixtures.ts:6
+
 ## Invariants
-`MemoryStore.pruneTasks` 只删终态且超过保留期记录；夹具不含用例。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service.fixtures.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

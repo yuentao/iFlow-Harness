@@ -1,8 +1,50 @@
+# 模块 test/panel-qq-workspace-switch.test.ts
+
+- 路径: test/panel-qq-workspace-switch.test.ts
+- 符号数: 0
+
 ## Responsibility
-QQ 通道工作区切换回归测试；验证根变化重建连接、按新工作区重读配置、根不变不重建。
+
+- 由源文件 `test/panel-qq-workspace-switch.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-使用 ChatPanel、PanelServices、QqSettingsIo、QQBot 凭据键与 vscode 工作区事件桩。
+
+- ../src/panel/panel.js (test/panel-qq-workspace-switch.test.ts:23)
+- ../src/panel/qqbot-host.js (test/panel-qq-workspace-switch.test.ts:25)
+- ../src/qq/config.js (test/panel-qq-workspace-switch.test.ts:26)
+- ../src/qq/settings-host.js (test/panel-qq-workspace-switch.test.ts:24)
+- ./vscode-stub.js (test/panel-qq-workspace-switch.test.ts:27)
+- node:fs (test/panel-qq-workspace-switch.test.ts:18)
+- node:os (test/panel-qq-workspace-switch.test.ts:19)
+- node:path (test/panel-qq-workspace-switch.test.ts:20)
+- node:url (test/panel-qq-workspace-switch.test.ts:21)
+- vitest (test/panel-qq-workspace-switch.test.ts:17)
+- vscode (test/panel-qq-workspace-switch.test.ts:22)
+
 ## Contract
-仅测试文件；Vitest；adapter 由 qqbotDeps.adapterFactory 注入并记录。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/panel/panel.js | test/panel-qq-workspace-switch.test.ts:23
+- ../src/panel/qqbot-host.js | test/panel-qq-workspace-switch.test.ts:25
+- ../src/qq/config.js | test/panel-qq-workspace-switch.test.ts:26
+- ../src/qq/settings-host.js | test/panel-qq-workspace-switch.test.ts:24
+- ./vscode-stub.js | test/panel-qq-workspace-switch.test.ts:27
+- node:fs | test/panel-qq-workspace-switch.test.ts:18
+- node:os | test/panel-qq-workspace-switch.test.ts:19
+- node:path | test/panel-qq-workspace-switch.test.ts:20
+- node:url | test/panel-qq-workspace-switch.test.ts:21
+- vitest | test/panel-qq-workspace-switch.test.ts:17
+- vscode | test/panel-qq-workspace-switch.test.ts:22
+
 ## Invariants
-不联网、不 spawn；根变化旧连接 close、新连接建立恰好一次；未运行时打开文件夹自动启动。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-qq-workspace-switch.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

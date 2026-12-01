@@ -1,8 +1,46 @@
+# 模块 test/panel-settings-write.test.ts
+
+- 路径: test/panel-settings-write.test.ts
+- 符号数: 0
+
 ## Responsibility
-锁定 `iflow.efficiencyMode` 与 `iflow.memoryMaintenanceEnabled` 两个面板设置写入的回归行为。
+
+- 由源文件 `test/panel-settings-write.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-使用 `src/panel/panel.ts` 的 ChatPanel、`test/vscode-stub.js` 的配置键辅助函数，并读取 `package.json` 的配置 schema。
+
+- ../src/panel/panel.js (test/panel-settings-write.test.ts:7)
+- ./vscode-stub.js (test/panel-settings-write.test.ts:10)
+- node:fs (test/panel-settings-write.test.ts:3)
+- node:fs/promises (test/panel-settings-write.test.ts:4)
+- node:os (test/panel-settings-write.test.ts:2)
+- node:path (test/panel-settings-write.test.ts:1)
+- node:url (test/panel-settings-write.test.ts:5)
+- vitest (test/panel-settings-write.test.ts:6)
+- vscode (test/panel-settings-write.test.ts:9)
+
 ## Contract
-断言面板写出的每个键都在 `package.json` 声明；两个键写入用户设置成功且不走失败分支。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/panel/panel.js | test/panel-settings-write.test.ts:7
+- ./vscode-stub.js | test/panel-settings-write.test.ts:10
+- node:fs | test/panel-settings-write.test.ts:3
+- node:fs/promises | test/panel-settings-write.test.ts:4
+- node:os | test/panel-settings-write.test.ts:2
+- node:path | test/panel-settings-write.test.ts:1
+- node:url | test/panel-settings-write.test.ts:5
+- vitest | test/panel-settings-write.test.ts:6
+- vscode | test/panel-settings-write.test.ts:9
+
 ## Invariants
-未注册键的 `update()` 应完全不调用；环境侧失败只弹失败提示。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-settings-write.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

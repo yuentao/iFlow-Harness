@@ -1,8 +1,11 @@
 ## Responsibility
-Implements JSON-RPC peer transport, NDJSON framing, error classifiers, and wire tap for ACP.
+Implements NDJSON framing, JsonRpcPeer messaging, and error formatting or classification helpers.
+
 ## Coupled files
-src/acp/client.ts, src/acp/complete.ts.
+None directly; consumed by src/acp/client.ts and src/acp/complete.ts.
+
 ## Contract
-Exports JsonRpcPeer, NdjsonParser, errorMessage, error classifiers, JsonRpcErrorCode.
+Exports JsonRpcPeer, NdjsonParser, JsonRpcErrorCode, errorMessage, and error classifiers.
+
 ## Invariants
-Classifies context overflow, request timeout, rate limit, thinking unsupported, transient stream errors.
+NdjsonParser splits messages on newline boundaries; peer correlates responses by request id.

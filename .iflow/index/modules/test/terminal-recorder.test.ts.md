@@ -1,11 +1,40 @@
+# 模块 test/terminal-recorder.test.ts
+
+- 路径: test/terminal-recorder.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 TerminalRecorder 的 start/end 事件、异步输出流消费、快照上限，以及 openInTerminal 与终端报告。
+
+- 由源文件 `test/terminal-recorder.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/panel/terminal.ts、shared/session-state.ts、shared/context-source.ts、test/vscode-stub.ts
+
+- ../shared/context-source.js (test/terminal-recorder.test.ts:17)
+- ../shared/session-state.js (test/terminal-recorder.test.ts:16)
+- ../src/panel/terminal.js (test/terminal-recorder.test.ts:2)
+- ./vscode-stub.js (test/terminal-recorder.test.ts:18)
+- vitest (test/terminal-recorder.test.ts:1)
+- vscode (test/terminal-recorder.test.ts:15)
 
 ## Contract
-用可控 AsyncIterable 假执行对象；断言 TERMINAL_RECORD_MAX、TERMINAL_OUTPUT_MAX_CHARS 截断与 buildTerminalReport 的输入截断。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/context-source.js | test/terminal-recorder.test.ts:17
+- ../shared/session-state.js | test/terminal-recorder.test.ts:16
+- ../src/panel/terminal.js | test/terminal-recorder.test.ts:2
+- ./vscode-stub.js | test/terminal-recorder.test.ts:18
+- vitest | test/terminal-recorder.test.ts:1
+- vscode | test/terminal-recorder.test.ts:15
 
 ## Invariants
-每例前重置 recorder 与 stub terminals；`extractRerunnableCommand`、`MAX_TOOL_INPUT_DISPLAY_CHARS` 取自 shared/session-state.ts。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/terminal-recorder.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,8 +1,38 @@
+# 模块 test/vendor-oauth-strip-loader.test.ts
+
+- 路径: test/vendor-oauth-strip-loader.test.ts
+- 符号数: 0
+
 ## Responsibility
-Regression locks for the OAuth-strip MOD loader `oauth-strip-loader.cjs`.
+
+- 由源文件 `test/vendor-oauth-strip-loader.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-vendor/iflow-fork/bundle/oauth-strip-loader.cjs, vendor/iflow-fork/bundle/iflow.js, scripts/vendor-cli.mjs
+
+- ../vendor/iflow-fork/bundle/oauth-strip-loader.cjs (test/vendor-oauth-strip-loader.test.ts:44)
+- node:fs (test/vendor-oauth-strip-loader.test.ts:3)
+- node:module (test/vendor-oauth-strip-loader.test.ts:2)
+- node:path (test/vendor-oauth-strip-loader.test.ts:4)
+- vitest (test/vendor-oauth-strip-loader.test.ts:1)
+
 ## Contract
-Pins unique anchors, absent sentinels, patch round-trip and kill-switch behavior.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../vendor/iflow-fork/bundle/oauth-strip-loader.cjs | test/vendor-oauth-strip-loader.test.ts:44
+- node:fs | test/vendor-oauth-strip-loader.test.ts:3
+- node:module | test/vendor-oauth-strip-loader.test.ts:2
+- node:path | test/vendor-oauth-strip-loader.test.ts:4
+- vitest | test/vendor-oauth-strip-loader.test.ts:1
+
 ## Invariants
-`IFLOW_OAUTH_STRIP=0|false` restores upstream decision functions.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/vendor-oauth-strip-loader.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

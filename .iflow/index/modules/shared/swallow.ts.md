@@ -1,8 +1,11 @@
 ## Responsibility
-提供 best-effort 路径统一吞错助手，将失败写入 output channel 且不抛出。
+统一吞错助手，向 `SwallowLogger` 写入带 `tag` 的错误描述，不向外抛出异常。
+
 ## Coupled files
-未提供仓库内导入依赖。
+无已索引耦合文件。
+
 ## Contract
-导出 `SwallowLogger` 与 `swallow(log, tag, err)`；后者调用 `log.warn`。
+导出 `SwallowLogger` 接口与 `swallow` 函数；调用 `log.warn` 输出 `[tag] 错误描述`。
+
 ## Invariants
-`swallow` 绝不抛出；日志通道异常时保持沉默。
+`describeError` 解析任意 thrown 值；`swallow` 与日志通道损坏时均不抛出异常。

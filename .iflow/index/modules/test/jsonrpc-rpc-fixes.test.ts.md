@@ -1,11 +1,32 @@
+# 模块 test/jsonrpc-rpc-fixes.test.ts
+
+- 路径: test/jsonrpc-rpc-fixes.test.ts
+- 符号数: 0
+
 ## Responsibility
-Regression tests for JsonRpcPeer inbound request tracking and NdjsonParser frame limits.
+
+- 由源文件 `test/jsonrpc-rpc-fixes.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/acp/jsonrpc.js
+
+- ../src/acp/jsonrpc.js (test/jsonrpc-rpc-fixes.test.ts:2)
+- vitest (test/jsonrpc-rpc-fixes.test.ts:1)
 
 ## Contract
-Covers pendingInboundCount, inbound request handlers, a failing reply write, and the 8 MiB frame cap.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/jsonrpc.js | test/jsonrpc-rpc-fixes.test.ts:2
+- vitest | test/jsonrpc-rpc-fixes.test.ts:1
 
 ## Invariants
-A successful reply clears inbound tracking. A thrown write rejects pending outbound requests instead of hanging.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/jsonrpc-rpc-fixes.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

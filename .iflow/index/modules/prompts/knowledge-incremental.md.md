@@ -1,8 +1,11 @@
 ## Responsibility
-Prompt for updating the project knowledge index from previous index, change summary, tree and excerpts.
+Prompt template for incrementally updating the Project Knowledge Index markdown document.
+
 ## Coupled files
-prompts/index.ts imports this template.
+prompts/index.ts imports prompts/knowledge-incremental.md as text.
+
 ## Contract
-Outputs complete Markdown with fixed headings from `# Project Knowledge Index` through `## Common Commands`.
+Renders {{previous}}, {{changes}}, {{tree}}, and {{excerpts}} into a full 1500-2500 token index prompt.
+
 ## Invariants
-Keep unaffected sections; drop removed content; no invented modules, commands or dependencies.
+Must keep the five fixed Project Knowledge Index headings and omit markdown code fences.

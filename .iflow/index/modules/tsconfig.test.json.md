@@ -1,11 +1,30 @@
+# 模块 tsconfig.test.json
+
+- 路径: tsconfig.test.json
+- 符号数: 0
+
 ## Responsibility
-Test TypeScript config for `src`, `test`, `scripts`, and `prompts`.
+
+- 由源文件 `tsconfig.test.json` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-Extends `tsconfig.json`.
+
+- tsconfig.test.json
 
 ## Contract
-No emit; module ESNext; moduleResolution Bundler; lib ES2022 DOM; jsx react-jsx; types vite/client and node.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-Include `src`, `test`, `scripts`, `prompts`. OutDir null. No emit.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `tsconfig.test.json` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../symbols.md
+@../deps.md

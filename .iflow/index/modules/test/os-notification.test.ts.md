@@ -1,11 +1,46 @@
+# 模块 test/os-notification.test.ts
+
+- 路径: test/os-notification.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 ChatPanel 的 OS 通知回退、权限请求通知与去重节流。
+
+- 由源文件 `test/os-notification.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无直接耦合文件；使用 VS Code 扩展上下文与临时目录。
+
+- ../src/acp/protocol.js (test/os-notification.test.ts:10)
+- ../src/panel/panel.js (test/os-notification.test.ts:8)
+- ./vscode-stub.js (test/os-notification.test.ts:7)
+- node:fs/promises (test/os-notification.test.ts:4)
+- node:os (test/os-notification.test.ts:3)
+- node:path (test/os-notification.test.ts:2)
+- node:url (test/os-notification.test.ts:5)
+- vitest (test/os-notification.test.ts:1)
+- vscode (test/os-notification.test.ts:6)
 
 ## Contract
-覆盖 ChatPanel、requestPermissionFromUser、postSound、openEditorTab、osNotify 测试钩子。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/protocol.js | test/os-notification.test.ts:10
+- ../src/panel/panel.js | test/os-notification.test.ts:8
+- ./vscode-stub.js | test/os-notification.test.ts:7
+- node:fs/promises | test/os-notification.test.ts:4
+- node:os | test/os-notification.test.ts:3
+- node:path | test/os-notification.test.ts:2
+- node:url | test/os-notification.test.ts:5
+- vitest | test/os-notification.test.ts:1
+- vscode | test/os-notification.test.ts:6
 
 ## Invariants
-原生通知未触发时走 showInformationMessage；审批通知超时 5 分钟；重复权限请求被节流。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/os-notification.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

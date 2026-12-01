@@ -1,12 +1,34 @@
+# 模块 test/queue.test.ts
+
+- 路径: test/queue.test.ts
+- 符号数: 0
+
 ## Responsibility
-队列 reducer 纯逻辑单测：入队、删除、移动、查看、出队、清空。
+
+- 由源文件 `test/queue.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/queue.ts
-shared/messages.ts
+
+- ../shared/messages.js (test/queue.test.ts:11)
+- ../shared/queue.js (test/queue.test.ts:2)
+- vitest (test/queue.test.ts:1)
 
 ## Contract
-断言 enqueuePrompt 遵守 QUEUE_MAX、溢出返回 ok=false；宿主接线由 panel-queue.test.ts 覆盖。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/queue.test.ts:11
+- ../shared/queue.js | test/queue.test.ts:2
+- vitest | test/queue.test.ts:1
 
 ## Invariants
-所有 reducer 不改动入参数组；未知 id 为内容等价的 no-op。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/queue.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,11 +1,13 @@
+# src/panel/super-agent-host.ts
+
 ## Responsibility
-Super Agent 宿主回调、派发结果、残留确认与归档恢复协调。
+协调超级代理多会话调度、残留工作区清理确认、归档指纹同步与自动轮次优先级。
 
 ## Coupled files
-无直接文件耦合记录。
+节选未包含导入路径，待补充。
 
 ## Contract
-导出 `SuperAgentHost`、`SuperAgentHostCallbacks`、`dispatchOutcome`。
+导出 SuperAgentHost、SuperAgentHostCallbacks、SuperDispatchResult、dispatchOutcome 等。
 
 ## Invariants
-派发结果映射为 `dispatched` 或 `failed`；残留操作需用户确认；归档指纹用于紧急刷新。
+以关键状态与归档指纹控制紧急同步，并对残留目录清理与丢弃操作生成确认请求。

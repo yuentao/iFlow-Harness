@@ -1,11 +1,11 @@
 ## Responsibility
-给出 command、agent、skill 三类资产的名词定义。
+Noun label mapping for generated prompt asset types (command, agent, skill).
 
 ## Coupled files
 prompts/asset-gen-contracts.md
 
 ## Contract
-command 为 custom slash command；agent 为 subagent definition；skill 为 skill。
+Maps command, agent, and skill keys to human-readable noun phrases.
 
 ## Invariants
-仅作名词对照，不重复字段约束。
+Keys (command, agent, skill) align with prompts/asset-gen-contracts.md.

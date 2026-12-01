@@ -1,11 +1,38 @@
+# 模块 test/internal-host-strip-loader.test.ts
+
+- 路径: test/internal-host-strip-loader.test.ts
+- 符号数: 0
+
 ## Responsibility
-Regression locks for the internal-host-strip MOD loader injected into the vendored iFlow bundle.
+
+- 由源文件 `test/internal-host-strip-loader.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-vendor/iflow-fork/bundle/internal-host-strip-loader.cjs, vendor/iflow-fork/bundle/iflow.js, scripts/vendor-cli.mjs
+
+- ../vendor/iflow-fork/bundle/internal-host-strip-loader.cjs (test/internal-host-strip-loader.test.ts:47)
+- node:fs (test/internal-host-strip-loader.test.ts:3)
+- node:module (test/internal-host-strip-loader.test.ts:2)
+- node:path (test/internal-host-strip-loader.test.ts:4)
+- vitest (test/internal-host-strip-loader.test.ts:1)
 
 ## Contract
-Pins loader.PATCHES anchors, strip(), allowWebTools(), filterWebTools(), scrubDefaultBaseUrl() and requireBaseUrl().
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../vendor/iflow-fork/bundle/internal-host-strip-loader.cjs | test/internal-host-strip-loader.test.ts:47
+- node:fs | test/internal-host-strip-loader.test.ts:3
+- node:module | test/internal-host-strip-loader.test.ts:2
+- node:path | test/internal-host-strip-loader.test.ts:4
+- vitest | test/internal-host-strip-loader.test.ts:1
 
 ## Invariants
-Committed bundle snapshot stays un-patched. IFLOW_INTERNAL_HOST_STRIP=0|false restores upstream behaviour.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/internal-host-strip-loader.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

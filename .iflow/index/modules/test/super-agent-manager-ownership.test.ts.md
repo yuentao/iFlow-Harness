@@ -1,8 +1,52 @@
+# 模块 test/super-agent-manager-ownership.test.ts
+
+- 路径: test/super-agent-manager-ownership.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖主会话归属、归档、按主会话取消与遗忘、worktree 清理。
+
+- 由源文件 `test/super-agent-manager-ownership.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-src/panel/super-agent.js；src/panel/worktree.js；shared/super-agent.js；shared/messages.js。
+
+- ../shared/messages.js (test/super-agent-manager-ownership.test.ts:28)
+- ../shared/super-agent.js (test/super-agent-manager-ownership.test.ts:21)
+- ../src/acp/client.js (test/super-agent-manager-ownership.test.ts:19)
+- ../src/acp/protocol.js (test/super-agent-manager-ownership.test.ts:20)
+- ../src/panel/super-agent.js (test/super-agent-manager-ownership.test.ts:11)
+- ../src/panel/worktree.js (test/super-agent-manager-ownership.test.ts:14)
+- ./helpers/temp-dir (test/super-agent-manager-ownership.test.ts:10)
+- node:child_process (test/super-agent-manager-ownership.test.ts:6)
+- node:fs (test/super-agent-manager-ownership.test.ts:7)
+- node:os (test/super-agent-manager-ownership.test.ts:8)
+- node:path (test/super-agent-manager-ownership.test.ts:9)
+- vitest (test/super-agent-manager-ownership.test.ts:1)
+
 ## Contract
-通过可切换 owner 的 FakeClient 验证归档、取消与 forgetMainSession。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/super-agent-manager-ownership.test.ts:28
+- ../shared/super-agent.js | test/super-agent-manager-ownership.test.ts:21
+- ../src/acp/client.js | test/super-agent-manager-ownership.test.ts:19
+- ../src/acp/protocol.js | test/super-agent-manager-ownership.test.ts:20
+- ../src/panel/super-agent.js | test/super-agent-manager-ownership.test.ts:11
+- ../src/panel/worktree.js | test/super-agent-manager-ownership.test.ts:14
+- ./helpers/temp-dir | test/super-agent-manager-ownership.test.ts:10
+- node:child_process | test/super-agent-manager-ownership.test.ts:6
+- node:fs | test/super-agent-manager-ownership.test.ts:7
+- node:os | test/super-agent-manager-ownership.test.ts:8
+- node:path | test/super-agent-manager-ownership.test.ts:9
+- vitest | test/super-agent-manager-ownership.test.ts:1
+
 ## Invariants
-cancelAll 仅作用于指定 mainSessionId；归档会话可取消；forgetMainSession 返回 live/archived worktrees；owner 切换后 list 隔离。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-manager-ownership.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

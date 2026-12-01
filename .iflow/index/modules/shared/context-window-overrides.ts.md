@@ -1,11 +1,11 @@
 ## Responsibility
-上下文窗口覆写行的解析、格式化与行内校验纯逻辑。
+iflow.contextWindowOverrides 覆写行的解析、格式化、草稿校验与归一化纯逻辑，零 VSCode 依赖。
 
 ## Coupled files
-`shared/context-window.js`
+`shared/context-window.ts`
 
 ## Contract
-导出 `ContextWindowRow`、`ContextWindowDraftError`、`parseContextWindowRow`、`formatContextWindowRow`、`validateContextWindowDraft`、`normalizeContextWindowRows`。
+导出 ContextWindowRow、parseContextWindowRow、formatContextWindowRow、validateContextWindowDraft 等。
 
 ## Invariants
-模型名经 `normalizeModelId` 归一化；窗口值必须为正数；无效行不生效但仍列出供用户删除。
+模型名经 normalizeModelId 归一化；parseContextWindowRow 仅接受有限正数并向下取整；草稿校验要求正整数。

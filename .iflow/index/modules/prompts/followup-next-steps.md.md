@@ -1,8 +1,13 @@
+# prompts/followup-next-steps.md
+
 ## Responsibility
-Defines the prompt that predicts the user's next three likely operations.
+Prompt template predicting the 3 most likely follow-up instructions from a conversation turn.
+
 ## Coupled files
-No verified coupled files.
+None explicitly referenced in provided inputs.
+
 ## Contract
-Uses {{user}}, {{assistant}}, {{tools}}; returns short, specific, safe, same-language candidates.
+Accepts {{user}}, {{assistant}}, {{tools}}; requests 3 specific actionable candidates.
+
 ## Invariants
-Candidates are sendable as-is, inferable from the conversation, and never suggest deletion or dangerous commands.
+Each candidate is at most 20 characters, matches conversation language, and avoids danger.

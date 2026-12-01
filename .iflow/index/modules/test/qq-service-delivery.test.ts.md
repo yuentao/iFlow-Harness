@@ -1,8 +1,36 @@
+# 模块 test/qq-service-delivery.test.ts
+
+- 路径: test/qq-service-delivery.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 QQ 终态映射与结果回传：合并策略、失败原因、结果分片与重试。
+
+- 由源文件 `test/qq-service-delivery.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`test/qq-service.fixtures.ts`、`src/qq/service.ts`、`shared/qq-task.ts`
+
+- ../shared/qq-task.js (test/qq-service-delivery.test.ts:4)
+- ../src/qq/service.js (test/qq-service-delivery.test.ts:3)
+- ./qq-service.fixtures.js (test/qq-service-delivery.test.ts:2)
+- vitest (test/qq-service-delivery.test.ts:1)
+
 ## Contract
-使用 `makeService`、`seedTask` 断言 `listTasks` 状态、`merges` 调用与 `summaryChunks` 输出。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-task.js | test/qq-service-delivery.test.ts:4
+- ../src/qq/service.js | test/qq-service-delivery.test.ts:3
+- ./qq-service.fixtures.js | test/qq-service-delivery.test.ts:2
+- vitest | test/qq-service-delivery.test.ts:1
+
 ## Invariants
-未自动合并且有分支时进 `needs_review`；自动合并失败进 `needs_review`；读不到结果记 `failed(no_outcome)`。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-delivery.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

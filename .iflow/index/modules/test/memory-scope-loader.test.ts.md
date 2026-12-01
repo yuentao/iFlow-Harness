@@ -1,8 +1,40 @@
+# 模块 test/memory-scope-loader.test.ts
+
+- 路径: test/memory-scope-loader.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 memory-scope-loader.cjs 的锚点注册、schema、作用域选择与环境开关。
+
+- 由源文件 `test/memory-scope-loader.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-耦合 vendor/iflow-fork/bundle/memory-scope-loader.cjs、vendor/iflow-fork/bundle/iflow.js；使用 vitest 与 node:module。
+
+- ../vendor/iflow-fork/bundle/memory-scope-loader.cjs (test/memory-scope-loader.test.ts:61)
+- node:fs (test/memory-scope-loader.test.ts:3)
+- node:module (test/memory-scope-loader.test.ts:2)
+- node:os (test/memory-scope-loader.test.ts:4)
+- node:path (test/memory-scope-loader.test.ts:5)
+- vitest (test/memory-scope-loader.test.ts:1)
+
 ## Contract
-覆盖 create、execute、shouldConfirmExecute、MEMORY_MARKER、DEFAULT_CONTEXT_FILE、ENV_SWITCH。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../vendor/iflow-fork/bundle/memory-scope-loader.cjs | test/memory-scope-loader.test.ts:61
+- node:fs | test/memory-scope-loader.test.ts:3
+- node:module | test/memory-scope-loader.test.ts:2
+- node:os | test/memory-scope-loader.test.ts:4
+- node:path | test/memory-scope-loader.test.ts:5
+- vitest | test/memory-scope-loader.test.ts:1
+
 ## Invariants
-IFLOW_MEMORY_SCOPE=0 回退上游；缺失上游写入器时 create 返回空；拒绝 `..` 与绝对路径。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/memory-scope-loader.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

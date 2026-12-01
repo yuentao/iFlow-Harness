@@ -1,15 +1,40 @@
+# 模块 test/pending-cards-stack.test.tsx
+
+- 路径: test/pending-cards-stack.test.tsx
+- 符号数: 0
+
 ## Responsibility
-验证 PendingCards 堆叠渲染：审批与提问同时到达时只显示一个顶层槽位，计数器折叠展开，多个同类卡片按 order 排序。
+
+- 由源文件 `test/pending-cards-stack.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- webview/src/components/PendingCards.tsx
-- shared/messages.ts
-- webview/src/store.ts
-- webview/src/i18n.ts
-- test/helpers/store-mock.ts
+
+- ../shared/messages (test/pending-cards-stack.test.tsx:6)
+- ../webview/src/components/PendingCards (test/pending-cards-stack.test.tsx:5)
+- ./helpers/store-mock (test/pending-cards-stack.test.tsx:10)
+- react (test/pending-cards-stack.test.tsx:2)
+- react-dom/client (test/pending-cards-stack.test.tsx:3)
+- vitest (test/pending-cards-stack.test.tsx:4)
 
 ## Contract
-jsdom 环境加 react createRoot 渲染；vi.mock 掉 store 与 i18n；断言 data-pending-slot、data-pending-overlay 与计数按钮。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/pending-cards-stack.test.tsx:6
+- ../webview/src/components/PendingCards | test/pending-cards-stack.test.tsx:5
+- ./helpers/store-mock | test/pending-cards-stack.test.tsx:10
+- react | test/pending-cards-stack.test.tsx:2
+- react-dom/client | test/pending-cards-stack.test.tsx:3
+- vitest | test/pending-cards-stack.test.tsx:4
 
 ## Invariants
-同时到达时仅一个槽位可见；计数器只在折叠态出现。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/pending-cards-stack.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

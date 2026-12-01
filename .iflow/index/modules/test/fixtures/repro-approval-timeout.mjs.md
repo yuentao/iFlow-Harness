@@ -1,11 +1,36 @@
+# 模块 test/fixtures/repro-approval-timeout.mjs
+
+- 路径: test/fixtures/repro-approval-timeout.mjs
+- 符号数: 0
+
 ## Responsibility
-复现脚本：延迟后返回 cancelled 权限结果（模拟审批超时），观察 session/prompt 是否仍能收敛。
+
+- 由源文件 `test/fixtures/repro-approval-timeout.mjs` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无已验证的同批依赖。
+
+- ../../dist/src/acp/cli-locator.js (test/fixtures/repro-approval-timeout.mjs:8)
+- ../../dist/src/acp/client.js (test/fixtures/repro-approval-timeout.mjs:7)
+- node:path (test/fixtures/repro-approval-timeout.mjs:5)
+- node:url (test/fixtures/repro-approval-timeout.mjs:6)
 
 ## Contract
-REPRO_DELAY_MS 默认 8000；REPRO_WATCHDOG_MS 默认 120000；IFLOW_CLI_ENTRY 覆盖入口；promptTimeoutMs 设为 0。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../../dist/src/acp/cli-locator.js | test/fixtures/repro-approval-timeout.mjs:8
+- ../../dist/src/acp/client.js | test/fixtures/repro-approval-timeout.mjs:7
+- node:path | test/fixtures/repro-approval-timeout.mjs:5
+- node:url | test/fixtures/repro-approval-timeout.mjs:6
 
 ## Invariants
-看门狗到期前必须报告 prompt 是否 settle；缺少 vendored CLI 时以退出码 2 结束。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/fixtures/repro-approval-timeout.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

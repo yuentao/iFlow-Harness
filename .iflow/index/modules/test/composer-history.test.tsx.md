@@ -1,10 +1,42 @@
+# 模块 test/composer-history.test.tsx
+
+- 路径: test/composer-history.test.tsx
+- 符号数: 0
+
 ## Responsibility
-验证 Composer 输入历史的上下键切换。
+
+- 由源文件 `test/composer-history.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../shared/messages (test/composer-history.test.tsx:6)
+- ../webview/src/components/Composer (test/composer-history.test.tsx:5)
+- ../webview/src/components/ui (test/composer-history.test.tsx:34)
+- ./helpers/store-mock (test/composer-history.test.tsx:16)
+- react (test/composer-history.test.tsx:2)
+- react-dom/client (test/composer-history.test.tsx:3)
+- vitest (test/composer-history.test.tsx:4)
+
 ## Contract
-用 SessionState.blocks 构造 prompts；触发 keydown；断言 textarea 内容变化。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/composer-history.test.tsx:6
+- ../webview/src/components/Composer | test/composer-history.test.tsx:5
+- ../webview/src/components/ui | test/composer-history.test.tsx:34
+- ./helpers/store-mock | test/composer-history.test.tsx:16
+- react | test/composer-history.test.tsx:2
+- react-dom/client | test/composer-history.test.tsx:3
+- vitest | test/composer-history.test.tsx:4
 
 ## Invariants
-历史来自当前会话的 user 文本；上下键遍历 prompts；不修改 store 的 send/notify mock。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/composer-history.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

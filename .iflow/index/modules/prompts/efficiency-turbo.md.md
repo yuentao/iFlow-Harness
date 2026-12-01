@@ -1,8 +1,13 @@
+# prompts/efficiency-turbo.md
+
 ## Responsibility
-Defines turbo-mode instructions for faster, runnable results with reduced exploration overhead.
+Prompt directive activating turbo mode for fast, minimal-overhead implementation and verification.
+
 ## Coupled files
-No verified coupled files.
+None explicitly referenced in provided inputs.
+
 ## Contract
-Defines seven rules for search, batched reads, assumptions, checks, scope, narration, and stopping.
+Static instruction block defining seven speed-oriented workflow rules.
+
 ## Invariants
-Constraints remain: report verification faithfully; never claim unrun checks; destructive writes need confirmation.
+Never fabricate unrun checks; destructive or out-of-scope writes still require confirmation.

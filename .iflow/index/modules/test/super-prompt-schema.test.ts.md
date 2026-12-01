@@ -1,11 +1,40 @@
+# 模块 test/super-prompt-schema.test.ts
+
+- 路径: test/super-prompt-schema.test.ts
+- 符号数: 0
+
 ## Responsibility
-校验 prompts/system-prompt.md 与 prompts/super-agent-task.md 中 Super Agent 示例、模板占位符和渲染结果一致。
+
+- 由源文件 `test/super-prompt-schema.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-prompts/system-prompt.md, prompts/super-agent-task.md, prompts/index.js, shared/super-agent.js
+
+- ../prompts/index.js (test/super-prompt-schema.test.ts:6)
+- ../shared/super-agent.js (test/super-prompt-schema.test.ts:7)
+- node:fs (test/super-prompt-schema.test.ts:3)
+- node:path (test/super-prompt-schema.test.ts:4)
+- node:url (test/super-prompt-schema.test.ts:5)
+- vitest (test/super-prompt-schema.test.ts:2)
 
 ## Contract
-读取模板文本并断言示例逐字存在；渲染任务书时占位符集合与宿主清单同源。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../prompts/index.js | test/super-prompt-schema.test.ts:6
+- ../shared/super-agent.js | test/super-prompt-schema.test.ts:7
+- node:fs | test/super-prompt-schema.test.ts:3
+- node:path | test/super-prompt-schema.test.ts:4
+- node:url | test/super-prompt-schema.test.ts:5
+- vitest | test/super-prompt-schema.test.ts:2
 
 ## Invariants
-示例文本、解析器输入和子会话共用同一字符串；行尾归一化后逐字比较。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-prompt-schema.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

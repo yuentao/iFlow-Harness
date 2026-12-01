@@ -102,8 +102,3 @@ webview/（用户操作）   ──→ WebviewToHost 消息 ──→ src/panel/
 5. **i18n 单一源**：`l10n/source.en.json` 是唯一源，生成 `l10n/bundle.l10n.en.json` 与 `webview/src/i18n.ts`；后者头部注明 AUTO-GENERATED、勿手改，改源后跑 `npm run l10n:gen`。`npm run l10n:check` 检测到漂移则非零退出，且已进 CI 闸门（`scripts/gen-l10n.mjs`、`package.json`、两份 workflow）。
 6. **打包边界**：`.vscodeignore` 排除 `src/**`、`shared/**`、`scripts/**`、`prompts/**`、`test/**`、`docs/**`、`webview/src/**`、`.iflow/**`、`.github/**`、`.vscode/**`、`UI/**`、`research/**` 及各类配置 / sourcemap / 日志 / `*.vsix`，并用 `[一-龥]*.md` 通配排除根目录中文命名 Markdown（刻意不用 `*.md`，以免误伤 README.md / CHANGELOG.md）；保留 `dist/extension.cjs`、`webview/dist/**`、`media/`、README / LICENSE / package.json、`vendor/os-notify/` 与 `vendor/iflow-cli/node_modules/**`；`AGENTS.md` 被明确列为排除项（注释 `Internal agent/contributor notes`），不进入 VSIX（`.vscodeignore`）。
 7. **安全边界**：内核执行类工具运行在本机真实 shell，**审批卡不是沙箱**；扩展侧 `fs/read_text_file` / `fs/write_text_file` 回调的目录边界校验只封住协议层通道，不替代 OS 级隔离（`README.md`「使用」段末「安全与信任边界」引用块）。API Key 只存 SecretStorage，不打日志（`README.md`「凭据与审批安全」）。
-
-<!-- iflow-harness:init-index:start -->
-## 项目索引
-@.iflow/index/root.md
-<!-- iflow-harness:init-index:end -->

@@ -1,11 +1,48 @@
+# 模块 test/checkpoints.test.ts
+
+- 路径: test/checkpoints.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 checkpoint UI 纯函数与 CheckpointManager 的快照、重锚和保留行为。
+
+- 由源文件 `test/checkpoints.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 vitest 与 node 内置模块；覆盖 CheckpointManager 与 CheckpointUi 契约。
+
+- ../shared/checkpoints.js (test/checkpoints.test.ts:21)
+- ../shared/messages.js (test/checkpoints.test.ts:30)
+- ../src/panel/checkpoints.js (test/checkpoints.test.ts:31)
+- ../src/panel/store.js (test/checkpoints.test.ts:32)
+- node:child_process (test/checkpoints.test.ts:15)
+- node:crypto (test/checkpoints.test.ts:16)
+- node:fs (test/checkpoints.test.ts:17)
+- node:os (test/checkpoints.test.ts:18)
+- node:path (test/checkpoints.test.ts:20)
+- vitest (test/checkpoints.test.ts:14)
 
 ## Contract
-覆盖 upsertCheckpoint、pruneCheckpointsForBlocks、reanchorCheckpoints、序列化与保留计划。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/checkpoints.js | test/checkpoints.test.ts:21
+- ../shared/messages.js | test/checkpoints.test.ts:30
+- ../src/panel/checkpoints.js | test/checkpoints.test.ts:31
+- ../src/panel/store.js | test/checkpoints.test.ts:32
+- node:child_process | test/checkpoints.test.ts:15
+- node:crypto | test/checkpoints.test.ts:16
+- node:fs | test/checkpoints.test.ts:17
+- node:os | test/checkpoints.test.ts:18
+- node:path | test/checkpoints.test.ts:20
+- vitest | test/checkpoints.test.ts:14
 
 ## Invariants
-同一 userBlockId/turnIndex 的 checkpoint 更新不重复；缺失 block 的 checkpoint 被裁剪。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/checkpoints.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

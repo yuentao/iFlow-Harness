@@ -1,11 +1,13 @@
+# src/panel/qqbot-host.ts
+
 ## Responsibility
-QQ Bot 托管状态、二维码登录消息、凭据存储与通道分发适配。
+提供 QQ Bot 凭据读写、渠道分发适配器与扫码绑定运行时的宿主辅助函数。
 
 ## Coupled files
-无直接文件耦合记录。
+节选未包含导入路径，待补充。
 
 ## Contract
-导出 `toManagedStatusMessage`、`createQqChannelDispatch`、`createQqBotBindRuntime`、`renderQrPng` 等。
+导出 storeQqBotCredentials、readQqBotCredentials、createQqChannelDispatch、createQqBotBindRuntime 及 QR 消息函数。
 
 ## Invariants
-凭据键为 `iflow.qq.app-id` 与 `iflow.qq.user-openid`；二维码消息需脱敏。
+凭据以 QQBOT_APP_ID_SECRET_KEY 与 QQBOT_USER_OPENID_SECRET_KEY 键写入读取。

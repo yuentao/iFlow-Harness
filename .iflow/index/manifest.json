@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "generatedAt": "2026-12-01T19:39:28.696Z",
-  "model": "auto/deepseek-v4.1-flash",
-  "inputFingerprint": "50e384f3",
+  "generatedAt": "2026-12-01T23:04:11.031Z",
+  "model": "agy-cli/gemini-4-hydrogen",
+  "inputFingerprint": "455f1472",
   "modules": [
     {
       "id": ".gitattributes",
@@ -177,12 +177,12 @@
     {
       "id": "prompts/init-index-incremental.md",
       "path": "prompts/init-index-incremental.md",
-      "hash": "5f478213"
+      "hash": "7e192da2"
     },
     {
       "id": "prompts/init-index.md",
       "path": "prompts/init-index.md",
-      "hash": "2c32a5ab"
+      "hash": "7ed23d5f"
     },
     {
       "id": "prompts/knowledge-incremental.md",
@@ -352,7 +352,7 @@
     {
       "id": "shared/init-index.ts",
       "path": "shared/init-index.ts",
-      "hash": "9120a90f"
+      "hash": "2f2ca204"
     },
     {
       "id": "shared/json-extract.ts",
@@ -637,7 +637,7 @@
     {
       "id": "src/memory/init-index.ts",
       "path": "src/memory/init-index.ts",
-      "hash": "cb7e369f"
+      "hash": "7e78c62c"
     },
     {
       "id": "src/memory/knowledge.ts",
@@ -1182,7 +1182,7 @@
     {
       "id": "test/init-index-prompt-contract.test.ts",
       "path": "test/init-index-prompt-contract.test.ts",
-      "hash": "f30a7bc3"
+      "hash": "3339f59d"
     },
     {
       "id": "test/init-index-scope-drift.test.ts",
@@ -1192,7 +1192,7 @@
     {
       "id": "test/init-index-service.test.ts",
       "path": "test/init-index-service.test.ts",
-      "hash": "8a0d4d09"
+      "hash": "95644575"
     },
     {
       "id": "test/init-index-skip-bar.test.tsx",
@@ -1202,7 +1202,7 @@
     {
       "id": "test/init-index.test.ts",
       "path": "test/init-index.test.ts",
-      "hash": "27e592ac"
+      "hash": "aa570c3a"
     },
     {
       "id": "test/initializing-chip-label.test.tsx",
@@ -3405,28 +3405,16 @@
     "webview/vite.config.ts": "webview/vite.config.ts"
   },
   "stats": {
-    "tokens": 629,
-    "calls": 86,
+    "tokens": 538,
+    "calls": 81,
     "cacheHitRate": 0,
     "incomplete": true,
     "stopReason": null,
     "batches": 75,
-    "completedBatches": 73,
-    "partialBatches": [
-      {
-        "index": 68,
-        "reason": "索引补全第 68/75 批完成：8 个文件"
-      }
-    ],
+    "completedBatches": 24,
+    "partialBatches": [],
     "degradedReasons": [
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/init-index.ts.md",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/acp/cli-locator.ts.md",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，逐卡重试后仍保留静态卡片",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/test/qq-login-messages.test.ts.md",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/components/composermentionmenu.tsx.md, .iflow/index/modules/webview/src/components/composerslashmenu.tsx.md, .iflow/index/modules/webview/src/components/composersuggestions.tsx.md, .iflow/index/modules/webview/src/components/composertoolbar.tsx.md, .iflow/index/modules/webview/src/components/composerworkspaceroots.tsx.md",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/components/composerslashmenu.tsx.md",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/components/pendingcards.tsx.md, .iflow/index/modules/webview/src/components/questioncard.tsx.md",
-      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/store/slices/ui.ts.md"
+      "模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式"
     ]
   }
 }

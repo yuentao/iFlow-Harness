@@ -1,11 +1,32 @@
+# 模块 test/notifications.test.ts
+
+- 路径: test/notifications.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 OS 通知策略、用户注视判断与通知门控节流。
+
+- 由源文件 `test/notifications.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无直接耦合文件；直接测试通知模块导出。
+
+- ../shared/notifications.js (test/notifications.test.ts:2)
+- vitest (test/notifications.test.ts:1)
 
 ## Contract
-覆盖 osNotifyAllowed、isUserWatching、gateOsNotification、initOsNotifyGate、isDuplicateNotificationBlock 及节流常量。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/notifications.js | test/notifications.test.ts:2
+- vitest | test/notifications.test.ts:1
 
 ## Invariants
-off 阻止所有事件；approvals 仅放行审批与问题；未知设置失败关闭；面板可见且窗口聚焦时不通知。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/notifications.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

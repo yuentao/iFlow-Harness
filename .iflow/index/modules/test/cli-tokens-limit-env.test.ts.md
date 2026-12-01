@@ -1,11 +1,40 @@
+# 模块 test/cli-tokens-limit-env.test.ts
+
+- 路径: test/cli-tokens-limit-env.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证 CLI tokens limit 五档解析与 IFLOW_TOKENS_LIMIT 环境变量产出。
+
+- 由源文件 `test/cli-tokens-limit-env.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-依赖 vitest 与 node 内置模块；覆盖上下文窗口解析和 CLI tokens limit 模块。
+
+- ../shared/context-window.js (test/cli-tokens-limit-env.test.ts:13)
+- ../src/acp/cli-tokens-limit.js (test/cli-tokens-limit-env.test.ts:5)
+- node:fs (test/cli-tokens-limit-env.test.ts:2)
+- node:os (test/cli-tokens-limit-env.test.ts:3)
+- node:path (test/cli-tokens-limit-env.test.ts:4)
+- vitest (test/cli-tokens-limit-env.test.ts:1)
 
 ## Contract
-覆盖 parseContextWindowOverrides、resolveCliTokensLimit、resolveSuperCliTokensLimit、tokensLimitEnvFromSettings。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/context-window.js | test/cli-tokens-limit-env.test.ts:13
+- ../src/acp/cli-tokens-limit.js | test/cli-tokens-limit-env.test.ts:5
+- node:fs | test/cli-tokens-limit-env.test.ts:2
+- node:os | test/cli-tokens-limit-env.test.ts:3
+- node:path | test/cli-tokens-limit-env.test.ts:4
+- vitest | test/cli-tokens-limit-env.test.ts:1
 
 ## Invariants
-使用显式 settingsPath 与临时 IFLOW_HOME；不依赖开发机 ~/.iflow/settings.json；用户 override 优先。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/cli-tokens-limit-env.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

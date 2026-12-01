@@ -1,8 +1,13 @@
+# test/cards-shortcuts.test.tsx
+
 ## Responsibility
-Tests keyboard shortcuts, focus, IME handling, and capped layouts for approval and question cards.
+在 jsdom 中测试 ApprovalCard、QuestionCard、PendingCards 的键盘快捷键与布局约束。
+
 ## Coupled files
-Depends on ApprovalCard, PendingCards, QuestionCard, React DOM, store/i18n mocks, and vitest.
+依赖 webview/ 卡片组件与 store/i18n mock、shared/ 消息类型及 test/ store mock。
+
 ## Contract
-Renders ApprovalCard, PendingCards, and QuestionCard in jsdom with mocked store and i18n.
+通过 KeyboardEvent 与 IME 事件驱动卡片，断言 send（如 respondApproval）及高度上限。
+
 ## Invariants
-Escape key events are handled; handled and IME keys are ignored; autofocus targets remain pinned.
+输入控件与 IME 组合态下不劫持快捷键；卡片正文受高度上限约束，data-autofocus 正确聚焦。

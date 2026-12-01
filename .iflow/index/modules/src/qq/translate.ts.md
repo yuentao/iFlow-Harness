@@ -1,11 +1,31 @@
+# 模块 src/qq/translate.ts
+
+- 路径: src/qq/translate.ts
+- 符号数: 2
+
 ## Responsibility
-提供可注入翻译端口与默认恒等翻译。
+
+- 由源文件 `src/qq/translate.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无已确认的其它仓库相对耦合路径。
+
+- src/qq/translate.ts
 
 ## Contract
-导出 `QqTranslate` 与 `identityTranslate`。
+
+### 关键导出
+
+- QqTranslate | type | export type QqTranslate = (message: string, ...args: unknown[]) => string;
+- identityTranslate | const | export const identityTranslate: QqTranslate = (message, ...args) => {
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-默认保留中文原文并按 `{n}` 替换参数；零 vscode 依赖。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `src/qq/translate.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

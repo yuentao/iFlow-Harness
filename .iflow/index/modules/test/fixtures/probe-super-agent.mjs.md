@@ -1,11 +1,54 @@
+# 模块 test/fixtures/probe-super-agent.mjs
+
+- 路径: test/fixtures/probe-super-agent.mjs
+- 符号数: 0
+
 ## Responsibility
-端到端冒烟脚本：驱动 SuperAgentManager 与 ACP 客户端，验证超级代理委派、worktree 与集成报告链路。
+
+- 由源文件 `test/fixtures/probe-super-agent.mjs` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-prompts/system-prompt.md
+
+- ../../dist/shared/super-agent.js (test/fixtures/probe-super-agent.mjs:45)
+- ../../dist/src/acp/cli-locator.js (test/fixtures/probe-super-agent.mjs:42)
+- ../../dist/src/acp/client.js (test/fixtures/probe-super-agent.mjs:41)
+- ../../dist/src/acp/complete.js (test/fixtures/probe-super-agent.mjs:43)
+- ../../dist/src/panel/super-agent.js (test/fixtures/probe-super-agent.mjs:44)
+- ./vscode-stub-loader.mjs (test/fixtures/probe-super-agent.mjs:31)
+- node:child_process (test/fixtures/probe-super-agent.mjs:23)
+- node:fs/promises (test/fixtures/probe-super-agent.mjs:26)
+- node:module (test/fixtures/probe-super-agent.mjs:24)
+- node:os (test/fixtures/probe-super-agent.mjs:27)
+- node:path (test/fixtures/probe-super-agent.mjs:28)
+- node:url (test/fixtures/probe-super-agent.mjs:29)
+- node:util (test/fixtures/probe-super-agent.mjs:25)
 
 ## Contract
---keep 保留临时仓库；--stage1 <秒> 限制首阶段；读取 ~/.iflow/settings.json 的 apiProfiles 凭据。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../../dist/shared/super-agent.js | test/fixtures/probe-super-agent.mjs:45
+- ../../dist/src/acp/cli-locator.js | test/fixtures/probe-super-agent.mjs:42
+- ../../dist/src/acp/client.js | test/fixtures/probe-super-agent.mjs:41
+- ../../dist/src/acp/complete.js | test/fixtures/probe-super-agent.mjs:43
+- ../../dist/src/panel/super-agent.js | test/fixtures/probe-super-agent.mjs:44
+- ./vscode-stub-loader.mjs | test/fixtures/probe-super-agent.mjs:31
+- node:child_process | test/fixtures/probe-super-agent.mjs:23
+- node:fs/promises | test/fixtures/probe-super-agent.mjs:26
+- node:module | test/fixtures/probe-super-agent.mjs:24
+- node:os | test/fixtures/probe-super-agent.mjs:27
+- node:path | test/fixtures/probe-super-agent.mjs:28
+- node:url | test/fixtures/probe-super-agent.mjs:29
+- node:util | test/fixtures/probe-super-agent.mjs:25
 
 ## Invariants
-文件修改型工具调用必须落在 .iflow/super/worktrees 内；completed 子代理必须带 integration；主仓库保持干净。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/fixtures/probe-super-agent.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

@@ -1,11 +1,46 @@
+# 模块 test/truncate-title-recovery.test.tsx
+
+- 路径: test/truncate-title-recovery.test.tsx
+- 符号数: 0
+
 ## Responsibility
-钉住截断文本必配 title，且工具输出被裁剪后仍有「复制全部 / 查看完整输出」恢复出口。
+
+- 由源文件 `test/truncate-title-recovery.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-webview/src/components/Composer.tsx、webview/src/components/ApprovalCard.tsx、webview/src/components/MemoryCard.tsx、webview/src/components/MessageList.tsx、shared/messages.ts
+
+- ../shared/messages (test/truncate-title-recovery.test.tsx:23)
+- ../webview/src/components/ApprovalCard (test/truncate-title-recovery.test.tsx:19)
+- ../webview/src/components/Composer (test/truncate-title-recovery.test.tsx:20)
+- ../webview/src/components/MemoryCard (test/truncate-title-recovery.test.tsx:21)
+- ../webview/src/components/MessageList (test/truncate-title-recovery.test.tsx:22)
+- ../webview/src/components/ui (test/truncate-title-recovery.test.tsx:65)
+- react (test/truncate-title-recovery.test.tsx:16)
+- react-dom/client (test/truncate-title-recovery.test.tsx:17)
+- vitest (test/truncate-title-recovery.test.tsx:18)
 
 ## Contract
-jsdom 渲染 Composer、ApprovalCard、MemoryCard、BlockView；mock webview/src/store 与 i18n；断言发送消息类型与 aria 关联。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/truncate-title-recovery.test.tsx:23
+- ../webview/src/components/ApprovalCard | test/truncate-title-recovery.test.tsx:19
+- ../webview/src/components/Composer | test/truncate-title-recovery.test.tsx:20
+- ../webview/src/components/MemoryCard | test/truncate-title-recovery.test.tsx:21
+- ../webview/src/components/MessageList | test/truncate-title-recovery.test.tsx:22
+- ../webview/src/components/ui | test/truncate-title-recovery.test.tsx:65
+- react | test/truncate-title-recovery.test.tsx:16
+- react-dom/client | test/truncate-title-recovery.test.tsx:17
+- vitest | test/truncate-title-recovery.test.tsx:18
 
 ## Invariants
-使用 jsdom 环境；每例创建并卸载 React root；载荷被释放的工具卡仍保留恢复出口。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/truncate-title-recovery.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

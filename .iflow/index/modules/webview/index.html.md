@@ -1,11 +1,30 @@
+# 模块 webview/index.html
+
+- 路径: webview/index.html
+- 符号数: 0
+
 ## Responsibility
-HTML shell for the iFlow Harness webview.
+
+- 由源文件 `webview/index.html` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-none confirmed.
+
+- webview/index.html
 
 ## Contract
-Sets lang zh, title iFlow Harness（心流·驭光）, root div, aurora background, module script.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-Root element id is `root`. Script type is module. Aurora blobs are aria-hidden.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/index.html` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

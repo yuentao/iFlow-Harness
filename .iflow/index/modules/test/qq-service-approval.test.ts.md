@@ -1,6 +1,36 @@
+# 模块 test/qq-service-approval.test.ts
+
+- 路径: test/qq-service-approval.test.ts
+- 符号数: 0
+
 ## Responsibility
-- 回归：QqService 审批桥；覆盖验证码放行、错误验证码、审批回执首行标题。
+
+- 由源文件 `test/qq-service-approval.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
+
+- ../shared/qq-task.js (test/qq-service-approval.test.ts:4)
+- ../src/panel/super-agent.js (test/qq-service-approval.test.ts:3)
+- ./qq-service.fixtures.js (test/qq-service-approval.test.ts:2)
+- vitest (test/qq-service-approval.test.ts:1)
+
 ## Contract
-- 验证 /qq approve 验证码与 onPermission 决策；验证审批回执首行使用任务标题。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-task.js | test/qq-service-approval.test.ts:4
+- ../src/panel/super-agent.js | test/qq-service-approval.test.ts:3
+- ./qq-service.fixtures.js | test/qq-service-approval.test.ts:2
+- vitest | test/qq-service-approval.test.ts:1
+
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-approval.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

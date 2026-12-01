@@ -1,8 +1,38 @@
+# 模块 test/message-list-feedback.test.tsx
+
+- 路径: test/message-list-feedback.test.tsx
+- 符号数: 0
+
 ## Responsibility
-测试 MessageList 的复制回执与转录底部初始化提示。
+
+- 由源文件 `test/message-list-feedback.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-耦合 MessageList、initialSessionState、SessionState；使用 vitest 与 jsdom。
+
+- ../shared/messages (test/message-list-feedback.test.tsx:15)
+- ../webview/src/components/MessageList (test/message-list-feedback.test.tsx:14)
+- react (test/message-list-feedback.test.tsx:11)
+- react-dom/client (test/message-list-feedback.test.tsx:12)
+- vitest (test/message-list-feedback.test.tsx:13)
+
 ## Contract
-覆盖复制按钮 aria-label="复制"、Check 图标复位、错误 toast、initializingReason 提示。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/message-list-feedback.test.tsx:15
+- ../webview/src/components/MessageList | test/message-list-feedback.test.tsx:14
+- react | test/message-list-feedback.test.tsx:11
+- react-dom/client | test/message-list-feedback.test.tsx:12
+- vitest | test/message-list-feedback.test.tsx:13
+
 ## Invariants
-2s 复位；失败发错误 toast；初始化提示按原因显示。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/message-list-feedback.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

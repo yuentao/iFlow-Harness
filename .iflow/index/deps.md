@@ -184,11 +184,11 @@
 - src/memory/files.ts | node:path | import | src/memory/files.ts:5
 - src/memory/init-index.ts | ../../prompts/index.js | import | src/memory/init-index.ts:19
 - src/memory/init-index.ts | ../../shared/init-index.js | import | src/memory/init-index.ts:20
-- src/memory/init-index.ts | ../../shared/json-extract.js | import | src/memory/init-index.ts:54
-- src/memory/init-index.ts | ../../shared/panel-constants.js | import | src/memory/init-index.ts:58
-- src/memory/init-index.ts | ../acp/complete.js | import | src/memory/init-index.ts:57
-- src/memory/init-index.ts | ./files.js | import | src/memory/init-index.ts:56
-- src/memory/init-index.ts | ./knowledge.js | import | src/memory/init-index.ts:55
+- src/memory/init-index.ts | ../../shared/json-extract.js | import | src/memory/init-index.ts:56
+- src/memory/init-index.ts | ../../shared/panel-constants.js | import | src/memory/init-index.ts:60
+- src/memory/init-index.ts | ../acp/complete.js | import | src/memory/init-index.ts:59
+- src/memory/init-index.ts | ./files.js | import | src/memory/init-index.ts:58
+- src/memory/init-index.ts | ./knowledge.js | import | src/memory/init-index.ts:57
 - src/memory/init-index.ts | node:path | import | src/memory/init-index.ts:18
 - src/memory/init-index.ts | vscode | import | src/memory/init-index.ts:17
 - src/memory/knowledge.ts | ../../prompts/index.js | import | src/memory/knowledge.ts:2
@@ -870,8 +870,8 @@
 - test/init-index-scope-drift.test.ts | node:os | import | test/init-index-scope-drift.test.ts:3
 - test/init-index-scope-drift.test.ts | node:path | import | test/init-index-scope-drift.test.ts:4
 - test/init-index-scope-drift.test.ts | vitest | import | test/init-index-scope-drift.test.ts:1
-- test/init-index-service.test.ts | ../shared/init-index.js | import | test/init-index-service.test.ts:42
-- test/init-index-service.test.ts | ../shared/panel-constants.js | import | test/init-index-service.test.ts:53
+- test/init-index-service.test.ts | ../shared/init-index.js | import | test/init-index-service.test.ts:43
+- test/init-index-service.test.ts | ../shared/panel-constants.js | import | test/init-index-service.test.ts:55
 - test/init-index-service.test.ts | ../src/memory/init-index.js | import | test/init-index-service.test.ts:5
 - test/init-index-service.test.ts | node:fs | import | test/init-index-service.test.ts:2
 - test/init-index-service.test.ts | node:os | import | test/init-index-service.test.ts:3

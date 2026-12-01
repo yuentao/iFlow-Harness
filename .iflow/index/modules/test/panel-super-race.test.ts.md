@@ -1,10 +1,48 @@
+# 模块 test/panel-super-race.test.ts
+
+- 路径: test/panel-super-race.test.ts
+- 符号数: 0
+
 ## Responsibility
-Super Agent 队列竞态回归测试（bug 修复批 SA-A）：动作回执 drain 出队、dispose 清理、心跳 tick 抛错、参数纠错锁、合并 drain 失败唤醒。
+
+- 由源文件 `test/panel-super-race.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`src/panel/panel.js`、`shared/super-agent.js`、`shared/messages.js`、`test/vscode-stub.js`
+
+- ../shared/messages.js (test/panel-super-race.test.ts:25)
+- ../shared/super-agent.js (test/panel-super-race.test.ts:26)
+- ../src/panel/panel.js (test/panel-super-race.test.ts:22)
+- ./vscode-stub.js (test/panel-super-race.test.ts:24)
+- node:fs (test/panel-super-race.test.ts:17)
+- node:os (test/panel-super-race.test.ts:18)
+- node:path (test/panel-super-race.test.ts:19)
+- node:url (test/panel-super-race.test.ts:20)
+- vitest (test/panel-super-race.test.ts:16)
+- vscode (test/panel-super-race.test.ts:21)
 
 ## Contract
-直接调用 `drainSuperActionReceipts` 与 `drainSuperToolCallCorrections` 等内部方法，经 `PanelInternals` 断言车道标志与队列归属。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/panel-super-race.test.ts:25
+- ../shared/super-agent.js | test/panel-super-race.test.ts:26
+- ../src/panel/panel.js | test/panel-super-race.test.ts:22
+- ./vscode-stub.js | test/panel-super-race.test.ts:24
+- node:fs | test/panel-super-race.test.ts:17
+- node:os | test/panel-super-race.test.ts:18
+- node:path | test/panel-super-race.test.ts:19
+- node:url | test/panel-super-race.test.ts:20
+- vitest | test/panel-super-race.test.ts:16
+- vscode | test/panel-super-race.test.ts:21
 
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-super-race.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,11 +1,33 @@
+# 模块 webview/src/host-message-bus.ts
+
+- 路径: webview/src/host-message-bus.ts
+- 符号数: 4
+
 ## Responsibility
-webview 唯一的 Host→Webview 消息入口：单例 window message 监听与按 type 分发。
+
+- 由源文件 `webview/src/host-message-bus.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-本批次摘录未确认引用方文件。
+
+- ../../shared/messages (webview/src/host-message-bus.ts:1)
 
 ## Contract
-导出 subscribeHostMessage、installHostMessageSink、isKnownHostMessageType 与 HostMessageHandler；订阅返回取消函数。
+
+### 关键导出
+
+- HostMessageHandler | type | export type HostMessageHandler = (msg: HostToWebview) => void;
+- installHostMessageSink | function | export function installHostMessageSink(handler: HostMessageHandler): () => void {
+- isKnownHostMessageType | function | export function isKnownHostMessageType(type: string): boolean {
+- subscribeHostMessage | function | export function subscribeHostMessage(type: string, handler: HostMessageHandler): () => void {
+
+### 显著依赖
+
+- ../../shared/messages | webview/src/host-message-bus.ts:1
 
 ## Invariants
-先投递 store sink 再投递按 type 订阅者；单个订阅者抛错只记录日志不阻断其余；sink 与订阅者都清空后移除监听。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/host-message-bus.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

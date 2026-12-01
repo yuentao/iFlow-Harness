@@ -1,11 +1,52 @@
+# 模块 test/skills.test.tsx
+
+- 路径: test/skills.test.tsx
+- 符号数: 0
+
 ## Responsibility
-覆盖 /skill 语法、技能提示构造、Composer 斜杠弹窗与会话技能元数据。
+
+- 由源文件 `test/skills.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-`shared/skills`、`shared/session-state`、`shared/messages`、`src/skills/service`、`webview/src/components/Composer`。
+
+- ../shared/messages (test/skills.test.tsx:10)
+- ../shared/session-state (test/skills.test.tsx:9)
+- ../shared/skills (test/skills.test.tsx:8)
+- ../src/skills/service (test/skills.test.tsx:11)
+- ../webview/src/components/Composer (test/skills.test.tsx:12)
+- ../webview/src/components/ui (test/skills.test.tsx:138)
+- node:fs (test/skills.test.tsx:2)
+- node:os (test/skills.test.tsx:3)
+- node:path (test/skills.test.tsx:4)
+- react (test/skills.test.tsx:5)
+- react-dom/client (test/skills.test.tsx:6)
+- vitest (test/skills.test.tsx:7)
 
 ## Contract
-断言 parseSkillInvocation、buildSkillPrompt、setMeta 与 Composer 渲染。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/skills.test.tsx:10
+- ../shared/session-state | test/skills.test.tsx:9
+- ../shared/skills | test/skills.test.tsx:8
+- ../src/skills/service | test/skills.test.tsx:11
+- ../webview/src/components/Composer | test/skills.test.tsx:12
+- ../webview/src/components/ui | test/skills.test.tsx:138
+- node:fs | test/skills.test.tsx:2
+- node:os | test/skills.test.tsx:3
+- node:path | test/skills.test.tsx:4
+- react | test/skills.test.tsx:5
+- react-dom/client | test/skills.test.tsx:6
+- vitest | test/skills.test.tsx:7
 
 ## Invariants
-技能正文原样传输；基础目录只定位技能自带文件。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/skills.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

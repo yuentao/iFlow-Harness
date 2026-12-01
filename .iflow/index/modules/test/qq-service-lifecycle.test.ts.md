@@ -1,8 +1,36 @@
+# 模块 test/qq-service-lifecycle.test.ts
+
+- 路径: test/qq-service-lifecycle.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 QQ 服务重启恢复、看板投影、保留期 prune 与 worktreePath 相关行为。
+
+- 由源文件 `test/qq-service-lifecycle.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`test/qq-service.fixtures.ts`、`src/qq/service.ts`、`shared/qq-task.ts`
+
+- ../shared/qq-task.js (test/qq-service-lifecycle.test.ts:4)
+- ../src/qq/service.js (test/qq-service-lifecycle.test.ts:3)
+- ./qq-service.fixtures.js (test/qq-service-lifecycle.test.ts:2)
+- vitest (test/qq-service-lifecycle.test.ts:1)
+
 ## Contract
-使用 `MemoryStore`、`makeService` 断言 `start` 恢复、`listTasks` 排序与 `getTask` 投影。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-task.js | test/qq-service-lifecycle.test.ts:4
+- ../src/qq/service.js | test/qq-service-lifecycle.test.ts:3
+- ./qq-service.fixtures.js | test/qq-service-lifecycle.test.ts:2
+- vitest | test/qq-service-lifecycle.test.ts:1
+
 ## Invariants
-重启把非终态任务标为 `failed(host_restarted)`；超过保留期任务被清理；终态任务保留。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-service-lifecycle.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

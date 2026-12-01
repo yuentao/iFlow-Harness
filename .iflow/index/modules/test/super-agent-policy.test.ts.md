@@ -1,8 +1,44 @@
+# 模块 test/super-agent-policy.test.ts
+
+- 路径: test/super-agent-policy.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 Super Agent 权限、审批策略与合并子代理工具限制。
+
+- 由源文件 `test/super-agent-policy.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-依赖 SuperAgentManager、AcpClient、PermissionOption、SuperSessionUi；具体路径未在摘录中确认。
+
+- ../shared/super-agent.js (test/super-agent-policy.test.ts:19)
+- ../src/acp/client.js (test/super-agent-policy.test.ts:17)
+- ../src/acp/protocol.js (test/super-agent-policy.test.ts:18)
+- ../src/panel/super-agent.js (test/super-agent-policy.test.ts:5)
+- node:fs (test/super-agent-policy.test.ts:2)
+- node:os (test/super-agent-policy.test.ts:3)
+- node:path (test/super-agent-policy.test.ts:4)
+- vitest (test/super-agent-policy.test.ts:1)
+
 ## Contract
-验证 resolveSpawnPolicy、normalizeDisallowedTools、resolvePermissionResponse、superMergeChildPolicy 等导出。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/super-agent-policy.test.ts:19
+- ../src/acp/client.js | test/super-agent-policy.test.ts:17
+- ../src/acp/protocol.js | test/super-agent-policy.test.ts:18
+- ../src/panel/super-agent.js | test/super-agent-policy.test.ts:5
+- node:fs | test/super-agent-policy.test.ts:2
+- node:os | test/super-agent-policy.test.ts:3
+- node:path | test/super-agent-policy.test.ts:4
+- vitest | test/super-agent-policy.test.ts:1
+
 ## Invariants
-非法 approval 归一化；deny 拒绝权限；supervised 缺省请求；合并子代理禁用工具集固定。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-agent-policy.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

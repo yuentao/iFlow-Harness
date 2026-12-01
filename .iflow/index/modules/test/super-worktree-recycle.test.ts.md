@@ -1,11 +1,46 @@
+# 模块 test/super-worktree-recycle.test.ts
+
+- 路径: test/super-worktree-recycle.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 Super Agent 子会话 worktree 的终态默认回收与保留上限，跑真实 git 建仓与 worktree。
+
+- 由源文件 `test/super-worktree-recycle.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/panel/super-agent.ts、src/acp/client.ts、src/acp/protocol.ts、shared/super-agent.ts
+
+- ../shared/super-agent.js (test/super-worktree-recycle.test.ts:30)
+- ../src/acp/client.js (test/super-worktree-recycle.test.ts:28)
+- ../src/acp/protocol.js (test/super-worktree-recycle.test.ts:29)
+- ../src/panel/super-agent.js (test/super-worktree-recycle.test.ts:27)
+- node:child_process (test/super-worktree-recycle.test.ts:23)
+- node:fs (test/super-worktree-recycle.test.ts:24)
+- node:os (test/super-worktree-recycle.test.ts:25)
+- node:path (test/super-worktree-recycle.test.ts:26)
+- vitest (test/super-worktree-recycle.test.ts:18)
 
 ## Contract
-用 FakeClient 与 SuperAgentManager 驱动；断言 released/recycled、分支保留、脏工作树不删、maxKeep 上限、failed/cancelled 不回收。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/super-worktree-recycle.test.ts:30
+- ../src/acp/client.js | test/super-worktree-recycle.test.ts:28
+- ../src/acp/protocol.js | test/super-worktree-recycle.test.ts:29
+- ../src/panel/super-agent.js | test/super-worktree-recycle.test.ts:27
+- node:child_process | test/super-worktree-recycle.test.ts:23
+- node:fs | test/super-worktree-recycle.test.ts:24
+- node:os | test/super-worktree-recycle.test.ts:25
+- node:path | test/super-worktree-recycle.test.ts:26
+- vitest | test/super-worktree-recycle.test.ts:18
 
 ## Invariants
-文件级 testTimeout 与 hookTimeout 均为 60000；worktree 建在 `.iflow/super/worktrees/`；分支名 `iflow/super/<name>`。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-worktree-recycle.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

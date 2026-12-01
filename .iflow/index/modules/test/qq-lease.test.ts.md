@@ -1,9 +1,32 @@
+# 模块 test/qq-lease.test.ts
+
+- 路径: test/qq-lease.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖 `shared/qq-lease.js` 的单活租约判定与控制器行为。
+
+- 由源文件 `test/qq-lease.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../shared/qq-lease.js (test/qq-lease.test.ts:2)
+- vitest (test/qq-lease.test.ts:1)
+
 ## Contract
-覆盖 `isSameBot`、`isLeaseExpired`、`canRenew`、`shouldTakeLease`、`chooseOwner`、`createQqLeaseController` 与 `QQ_LEASE_TTL_MS`。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/qq-lease.js | test/qq-lease.test.ts:2
+- vitest | test/qq-lease.test.ts:1
 
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qq-lease.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

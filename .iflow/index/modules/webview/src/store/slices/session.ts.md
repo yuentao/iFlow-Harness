@@ -1,12 +1,37 @@
+# 模块 webview/src/store/slices/session.ts
+
+- 路径: webview/src/store/slices/session.ts
+- 符号数: 2
+
 ## Responsibility
-管理会话 state、发送序号 promptSeq 与乐观切换锁 pending。
+
+- 由源文件 `webview/src/store/slices/session.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- webview/src/store/runtime.ts
-- webview/src/store/types.ts
+
+- ../../../../shared/messages (webview/src/store/slices/session.ts:1)
+- ../runtime (webview/src/store/slices/session.ts:3)
+- ../types (webview/src/store/slices/session.ts:4)
+- zustand (webview/src/store/slices/session.ts:2)
 
 ## Contract
-导出 SessionSlice 与 createSessionSlice；提供 beginPending、clearPending；PENDING_TIMEOUT_MS 控制超时。
+
+### 关键导出
+
+- SessionSlice | interface | export interface SessionSlice {
+- createSessionSlice | const | export const createSessionSlice: StateCreator<ChatStore, [], [], SessionSlice> = (set) => ({
+
+### 显著依赖
+
+- ../../../../shared/messages | webview/src/store/slices/session.ts:1
+- ../runtime | webview/src/store/slices/session.ts:3
+- ../types | webview/src/store/slices/session.ts:4
+- zustand | webview/src/store/slices/session.ts:2
 
 ## Invariants
-beginPending 先清理旧计时器再设锁；超时后 pending 置 null；clearPending 清理计时器。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/slices/session.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

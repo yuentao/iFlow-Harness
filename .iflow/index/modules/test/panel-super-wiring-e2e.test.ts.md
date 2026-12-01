@@ -1,12 +1,46 @@
+# 模块 test/panel-super-wiring-e2e.test.ts
+
+- 路径: test/panel-super-wiring-e2e.test.ts
+- 符号数: 0
+
 ## Responsibility
-端到端接线回归：失败归一（内核退出/抛错）、重试上限与并发重试、SuperAgentHost 汇报缓冲与残留项丢弃、两档看门狗、活动快照与手动判定卡死。
+
+- 由源文件 `test/panel-super-wiring-e2e.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- src/panel/super-agent.ts
-- shared/super-agent.ts
+
+- ../shared/super-agent.js (test/panel-super-wiring-e2e.test.ts:21)
+- ../src/acp/client.js (test/panel-super-wiring-e2e.test.ts:19)
+- ../src/acp/protocol.js (test/panel-super-wiring-e2e.test.ts:20)
+- ../src/panel/super-agent-host.js (test/panel-super-wiring-e2e.test.ts:18)
+- ../src/panel/super-agent.js (test/panel-super-wiring-e2e.test.ts:17)
+- node:fs (test/panel-super-wiring-e2e.test.ts:13)
+- node:os (test/panel-super-wiring-e2e.test.ts:14)
+- node:path (test/panel-super-wiring-e2e.test.ts:15)
+- vitest (test/panel-super-wiring-e2e.test.ts:16)
 
 ## Contract
-FailureFakeClient、TierFakeClient、SettingsProbeClient 三种假客户端；settle 与 pollUntil 轮询断言投影状态与诊断。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/panel-super-wiring-e2e.test.ts:21
+- ../src/acp/client.js | test/panel-super-wiring-e2e.test.ts:19
+- ../src/acp/protocol.js | test/panel-super-wiring-e2e.test.ts:20
+- ../src/panel/super-agent-host.js | test/panel-super-wiring-e2e.test.ts:18
+- ../src/panel/super-agent.js | test/panel-super-wiring-e2e.test.ts:17
+- node:fs | test/panel-super-wiring-e2e.test.ts:13
+- node:os | test/panel-super-wiring-e2e.test.ts:14
+- node:path | test/panel-super-wiring-e2e.test.ts:15
+- vitest | test/panel-super-wiring-e2e.test.ts:16
 
 ## Invariants
-残留项丢弃幂等；重试不超过 maxAttempts；子会话设置原样透传。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/panel-super-wiring-e2e.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

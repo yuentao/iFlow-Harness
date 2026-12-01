@@ -1,11 +1,42 @@
+# 模块 test/qqbot-protocol-client.test.ts
+
+- 路径: test/qqbot-protocol-client.test.ts
+- 符号数: 0
+
 ## Responsibility
-QqBotQrProtocol 单测：创建与轮询绑定任务、二维码渲染回调、retcode 错误分支、密钥加解密。
+
+- 由源文件 `test/qqbot-protocol-client.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/qq/qqbot/bind.ts
+
+- ../shared/messages.js (test/qqbot-protocol-client.test.ts:24)
+- ../src/qq/qqbot/bind.js (test/qqbot-protocol-client.test.ts:3)
+- ../src/qq/qqbot/protocol-client.js (test/qqbot-protocol-client.test.ts:4)
+- ../src/qq/qqbot/protocol.js (test/qqbot-protocol-client.test.ts:25)
+- node:crypto (test/qqbot-protocol-client.test.ts:2)
+- node:https (test/qqbot-protocol-client.test.ts:504)
+- vitest (test/qqbot-protocol-client.test.ts:1)
 
 ## Contract
-注入 http/crypto/renderQr；超时、响应体上限、上传请求构造均在测试内断言，不打真实网关。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages.js | test/qqbot-protocol-client.test.ts:24
+- ../src/qq/qqbot/bind.js | test/qqbot-protocol-client.test.ts:3
+- ../src/qq/qqbot/protocol-client.js | test/qqbot-protocol-client.test.ts:4
+- ../src/qq/qqbot/protocol.js | test/qqbot-protocol-client.test.ts:25
+- node:crypto | test/qqbot-protocol-client.test.ts:2
+- node:https | test/qqbot-protocol-client.test.ts:504
+- vitest | test/qqbot-protocol-client.test.ts:1
 
 ## Invariants
-错误信息中的 appSecret 值须被脱敏；上传文件名中的引号与 CRLF 须被转义。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/qqbot-protocol-client.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

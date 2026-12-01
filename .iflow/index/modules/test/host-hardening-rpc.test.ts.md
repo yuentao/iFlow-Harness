@@ -1,11 +1,38 @@
+# 模块 test/host-hardening-rpc.test.ts
+
+- 路径: test/host-hardening-rpc.test.ts
+- 符号数: 0
+
 ## Responsibility
-Vitest coverage for inbound JSON-RPC reply chain and session restore hardening.
+
+- 由源文件 `test/host-hardening-rpc.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/acp/jsonrpc.js, src/panel/session-restore.js, src/panel/store.js.
+
+- ../src/acp/jsonrpc.js (test/host-hardening-rpc.test.ts:2)
+- ../src/panel/session-restore.js (test/host-hardening-rpc.test.ts:3)
+- ../src/panel/store.js (test/host-hardening-rpc.test.ts:5)
+- node:fs/promises (test/host-hardening-rpc.test.ts:16)
+- vitest (test/host-hardening-rpc.test.ts:1)
 
 ## Contract
-Mocks fs rm/readdir and super-store seams; exercises JsonRpcPeer, SessionRestoreService, SessionStore.
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/acp/jsonrpc.js | test/host-hardening-rpc.test.ts:2
+- ../src/panel/session-restore.js | test/host-hardening-rpc.test.ts:3
+- ../src/panel/store.js | test/host-hardening-rpc.test.ts:5
+- node:fs/promises | test/host-hardening-rpc.test.ts:16
+- vitest | test/host-hardening-rpc.test.ts:1
 
 ## Invariants
-Uses vi.hoisted mocks; virtual paths; no real filesystem for orphan cleanup; M5/M6 cases.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/host-hardening-rpc.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

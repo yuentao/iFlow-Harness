@@ -1,8 +1,40 @@
+# 模块 test/modal-width.test.tsx
+
+- 路径: test/modal-width.test.tsx
+- 符号数: 0
+
 ## Responsibility
-验证模态框宽度层级、CSS 变量与宽屏提升契约。
+
+- 由源文件 `test/modal-width.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-耦合 ui、styles.css、SettingsModal、OnboardingWizard、MemoryReviewDialog、SuperAgentBoard、MemoryQuickAdd、ProfileSwitchCard。
+
+- ../webview/src/components/ui (test/modal-width.test.tsx:7)
+- node:fs (test/modal-width.test.tsx:2)
+- node:path (test/modal-width.test.tsx:3)
+- react (test/modal-width.test.tsx:4)
+- react-dom/client (test/modal-width.test.tsx:5)
+- vitest (test/modal-width.test.tsx:6)
+
 ## Contract
-覆盖 --modal-w、--modal-w-wide、--modal-w-settings；ModalShell、ConfirmDialog。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../webview/src/components/ui | test/modal-width.test.tsx:7
+- node:fs | test/modal-width.test.tsx:2
+- node:path | test/modal-width.test.tsx:3
+- react | test/modal-width.test.tsx:4
+- react-dom/client | test/modal-width.test.tsx:5
+- vitest | test/modal-width.test.tsx:6
+
 ## Invariants
-每层保留 16px 视口夹紧；宽对话框在宽面板提升到 settings 层；窄对话框保持 400px。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/modal-width.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

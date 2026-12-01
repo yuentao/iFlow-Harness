@@ -1,8 +1,11 @@
 ## Responsibility
-Release-branch CI quality gate for install, i18n check, typecheck, dependency lint/audit, coverage tests, build.
+定义 release 分支的跨平台 CI 质量门禁工作流。
+
 ## Coupled files
-package.json, vitest.config.ts.
+vitest.config.ts, .github/workflows/release.yml
+
 ## Contract
-Runs on ubuntu-latest, windows-latest, macos-latest with Node 22; uploads coverage/lcov.info.
+在 ubuntu/windows/macos 上运行 l10n:check、typecheck、lint:deps、audit、test:coverage 与 build。
+
 ## Invariants
-Triggers only on pushes and PRs targeting release; test coverage step uses --testTimeout=20000.
+仅限 release 分支 push/PR 触发；vitest.config.ts 超时保持 10000ms，CI 覆盖率传 20000。

@@ -1,11 +1,11 @@
 ## Responsibility
-QQ 远程任务配置的归一化、校验与启动门控；维护 secret 键名。
+负责 QQ 远程通道 `iflow.qq.*` 配置的归一化、校验、工作区兼容性判定与启动门控检查。
 
 ## Coupled files
-src/qq/settings-host.ts 是读设置入口；src/qq/qqbot/ws-transport.ts 与 src/qq/qqbot/adapter.ts 承载官方网关。
+依赖 `shared/qq-task.ts`；配合 `src/qq/settings-host.ts`、`src/qq/qqbot/adapter.ts`、`src/qq/qqbot/ws-transport.ts`。
 
 ## Contract
-导出 normalizeQqConfig、validateQqConfig、isWorkspaceCompatible、checkQqStartupGate、QQ_SECRET_KEYS 与 QqConfig 等类型。
+导出 `normalizeQqConfig`、`validateQqConfig`、`isWorkspaceCompatible`、`checkQqStartupGate` 与 `QQ_SECRET_KEYS`。
 
 ## Invariants
-脏值收敛到默认值或范围并记 warnings；校验只报问题；secret 只出现键名；QQ 走官方机器人网关。
+非法值收敛至默认值并记入 `warnings`；`validateQqConfig` 只报错不修正；不打印日志与密钥值。

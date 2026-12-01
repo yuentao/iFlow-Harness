@@ -1,8 +1,32 @@
+# 模块 test/context-window-overrides.test.ts
+
+- 路径: test/context-window-overrides.test.ts
+- 符号数: 0
+
 ## Responsibility
-测试 `shared/context-window-overrides` 的覆写行解析、校验、归一化与格式化。
+
+- 由源文件 `test/context-window-overrides.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`shared/context-window-overrides`。
+
+- ../shared/context-window-overrides (test/context-window-overrides.test.ts:8)
+- vitest (test/context-window-overrides.test.ts:7)
+
 ## Contract
-覆盖 parseContextWindowRow、validateContextWindowDraft、normalizeContextWindowRows、formatContextWindowRow。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/context-window-overrides | test/context-window-overrides.test.ts:8
+- vitest | test/context-window-overrides.test.ts:7
+
 ## Invariants
-带单位值判为无效；不可解析行逐字保留；模型名归一化。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/context-window-overrides.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

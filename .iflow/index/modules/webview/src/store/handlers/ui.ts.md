@@ -1,12 +1,32 @@
+# 模块 webview/src/store/handlers/ui.ts
+
+- 路径: webview/src/store/handlers/ui.ts
+- 符号数: 1
+
 ## Responsibility
-处理 UI 效果消息：主题与 aurora 强度、声音提示、/init 运行标志。
+
+- 由源文件 `webview/src/store/handlers/ui.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-- webview/src/store/runtime.ts
-- webview/src/store/handlers/context.ts
+
+- ../runtime (webview/src/store/handlers/ui.ts:1)
+- ./context (webview/src/store/handlers/ui.ts:2)
 
 ## Contract
-导出 handleUiMessage；initIndexProgress 仅在 active && running && !skipped 时置 initIndexRunning。
+
+### 关键导出
+
+- handleUiMessage | const | export const handleUiMessage: HostMessageHandler = (ctx, msg) => {
+
+### 显著依赖
+
+- ../runtime | webview/src/store/handlers/ui.ts:1
+- ./context | webview/src/store/handlers/ui.ts:2
 
 ## Invariants
-失败或跳过状态立即解锁；theme 设置 editorTheme 与 --aurora-opacity；playSound 调用 playCue。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `webview/src/store/handlers/ui.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../../../symbols.md
+@../../../../../deps.md

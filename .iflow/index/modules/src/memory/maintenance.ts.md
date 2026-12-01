@@ -1,11 +1,11 @@
 ## Responsibility
-Runs memory maintenance/curation: budgets, merge suggestions, file reports, conflict handling, events.
+执行记忆整理流程：按作用域预算读取托管区块、协调 L1/L2 语义合并并生成文件级整理报告。
 
 ## Coupled files
-- src/memory/maintenance-meta.ts
+被 src/memory/maintenance-scheduler.ts 导入并调用。
 
 ## Contract
-Exports budget constants, events file, maintenance types, MaintenanceConflictError, runMaintenance.
+导出 runMaintenance、MaintenanceDeps、MaintenanceReport、MaintenanceConflictError 与默认预算常量。
 
 ## Invariants
-Managed section starts at iFlow Added Memories. Actions avoid occupied lines. Conflicts are reported per file.
+仅处理 "## iFlow Added Memories" 区块；L2 合并需避开 L1 已占用行；冲突抛出 MaintenanceConflictError。

@@ -1,8 +1,11 @@
 ## Responsibility
-处理 OpenAI Compatible 凭据、SecretStorage 缓存与校验。
+管理 `SecretStore` 中的运行时凭据缓存、旧版配置读取、密钥脱敏与凭据校验。
+
 ## Coupled files
-`shared/messages.ts`、`shared/url.ts`
+`shared/url.ts` (`normalizeBaseUrl`)、`src/acp/api-profiles.ts` (引用 `ProfileMap`)。
+
 ## Contract
-导出凭据/配置读写函数、`maskKey`、`validateCredentials` 与 SecretStorage key 常量。
+导出 loadCredentials、saveCredentials、clearCredentials、loadProfiles、saveProfiles、maskKey 与 validateCredentials。
+
 ## Invariants
-SecretStorage 仅作运行时缓存；设置文件中的 `apiProfiles` 为持久化权威。
+`SecretStore` 仅作运行时缓存与迁移源；`validateCredentials` 仅对 `baseUrl` 做 `normalizeBaseUrl` 去尾斜杠。

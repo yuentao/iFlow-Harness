@@ -1,11 +1,40 @@
-# test/super-store-write-tracking.test.ts
+# 模块 test/super-store-write-tracking.test.ts
+
+- 路径: test/super-store-write-tracking.test.ts
+- 符号数: 0
 
 ## Responsibility
-用可开关的内存文件层验证 super-store 的写入计数与 lastWritten 有界（LRU 淘汰）行为。
+
+- 由源文件 `test/super-store-write-tracking.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../src/panel/super-store.js (test/super-store-write-tracking.test.ts:6)
+- node:fs (test/super-store-write-tracking.test.ts:1)
+- node:fs/promises (test/super-store-write-tracking.test.ts:2)
+- node:os (test/super-store-write-tracking.test.ts:3)
+- node:path (test/super-store-write-tracking.test.ts:4)
+- vitest (test/super-store-write-tracking.test.ts:5)
+
 ## Contract
-vi.mock 包装 node:fs 与 node:fs/promises，默认透传；enabled 时用 Map 承接写调用。断言 writeSuperSessionArchive 与 writeSuperTranscriptSnapshot。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../src/panel/super-store.js | test/super-store-write-tracking.test.ts:6
+- node:fs | test/super-store-write-tracking.test.ts:1
+- node:fs/promises | test/super-store-write-tracking.test.ts:2
+- node:os | test/super-store-write-tracking.test.ts:3
+- node:path | test/super-store-write-tracking.test.ts:4
+- vitest | test/super-store-write-tracking.test.ts:5
 
 ## Invariants
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-store-write-tracking.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

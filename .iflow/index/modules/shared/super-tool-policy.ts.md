@@ -1,11 +1,13 @@
+# shared/super-tool-policy.ts
+
 ## Responsibility
-子会话工具与 MCP 白名单的纯逻辑；归一化并构造 `SessionSettings`。
+实现子会话工具白名单与 MCP 服务器白名单的归一化及配置过滤纯逻辑。
 
 ## Coupled files
-导入 `src/acp/protocol.js` 的 `SessionSettings` 类型。
+含 SessionSettings 类型导入，解析后源路径未在受控文件列表中展开。
 
 ## Contract
-导出 `normalizeAllowlist`、`buildChildSessionSettings`、`effectiveMcpServerNames` 及 Trust 变体。
+导出 normalizeAllowlist、buildChildSessionSettings 及 Trust 变体函数。
 
 ## Invariants
-两白名单均空时返回 `undefined`；MCP 过滤走进程级参数；交集为空返回 `[]`。
+白名单均空时返回 undefined；MCP 过滤返回白名单与 broker 列表的交集。

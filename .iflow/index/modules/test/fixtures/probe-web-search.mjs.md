@@ -1,11 +1,32 @@
+# 模块 test/fixtures/probe-web-search.mjs
+
+- 路径: test/fixtures/probe-web-search.mjs
+- 符号数: 0
+
 ## Responsibility
-端到端探针：验证 IFLOW_WS_ENGINES=bing 走抓取链，工具输出含 Searched web 标记且无 90402 鉴权拒绝文本。
+
+- 由源文件 `test/fixtures/probe-web-search.mjs` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-test/fixtures/probe-usage-report.mjs
+
+- node:child_process (test/fixtures/probe-web-search.mjs:14)
+- node:readline (test/fixtures/probe-web-search.mjs:15)
 
 ## Contract
-IFLOW_CLI_ENTRY 指定入口；硬超时 240s；需要 ~/.iflow/settings.json 凭据；agent→client 请求一律回 cancelled。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- node:child_process | test/fixtures/probe-web-search.mjs:14
+- node:readline | test/fixtures/probe-web-search.mjs:15
 
 ## Invariants
-IFLOW_WEB_SEARCH=0 时回退上游路径，仅记录不断言；session/update 只携带 returnDisplay 文本。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/fixtures/probe-web-search.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../../symbols.md
+@../../../deps.md

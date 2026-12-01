@@ -1,11 +1,54 @@
+# 模块 test/super-spawn-credentials.test.ts
+
+- 路径: test/super-spawn-credentials.test.ts
+- 符号数: 0
+
 ## Responsibility
-覆盖子会话 spawn 的凭证解析、环境变量脱敏和 live 模型服务降级。
+
+- 由源文件 `test/super-spawn-credentials.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-test/mock-acp-agent.mjs
+
+- ../shared/super-agent.js (test/super-spawn-credentials.test.ts:30)
+- ../src/acp/client.js (test/super-spawn-credentials.test.ts:28)
+- ../src/panel/panel.js (test/super-spawn-credentials.test.ts:26)
+- ../src/panel/worktree.js (test/super-spawn-credentials.test.ts:29)
+- ./vscode-stub.js (test/super-spawn-credentials.test.ts:31)
+- node:child_process (test/super-spawn-credentials.test.ts:18)
+- node:fs (test/super-spawn-credentials.test.ts:19)
+- node:http (test/super-spawn-credentials.test.ts:20)
+- node:os (test/super-spawn-credentials.test.ts:21)
+- node:path (test/super-spawn-credentials.test.ts:22)
+- node:url (test/super-spawn-credentials.test.ts:23)
+- vitest (test/super-spawn-credentials.test.ts:17)
+- vscode (test/super-spawn-credentials.test.ts:24)
 
 ## Contract
-验证零配置、活动凭证、内核指针与任务模型的解析优先级。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent.js | test/super-spawn-credentials.test.ts:30
+- ../src/acp/client.js | test/super-spawn-credentials.test.ts:28
+- ../src/panel/panel.js | test/super-spawn-credentials.test.ts:26
+- ../src/panel/worktree.js | test/super-spawn-credentials.test.ts:29
+- ./vscode-stub.js | test/super-spawn-credentials.test.ts:31
+- node:child_process | test/super-spawn-credentials.test.ts:18
+- node:fs | test/super-spawn-credentials.test.ts:19
+- node:http | test/super-spawn-credentials.test.ts:20
+- node:os | test/super-spawn-credentials.test.ts:21
+- node:path | test/super-spawn-credentials.test.ts:22
+- node:url | test/super-spawn-credentials.test.ts:23
+- vitest | test/super-spawn-credentials.test.ts:17
+- vscode | test/super-spawn-credentials.test.ts:24
 
 ## Invariants
-子进程环境不泄露密钥；live 服务失败或空响应时按降级路径处理。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-spawn-credentials.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,8 +1,44 @@
+# 模块 test/super-delegation-fly.test.tsx
+
+- 路径: test/super-delegation-fly.test.tsx
+- 符号数: 0
+
 ## Responsibility
-回归委派成功后的飞入看板动效（SuperDelegationFly）。
+
+- 由源文件 `test/super-delegation-fly.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`webview/src/components/SuperDelegationFly`、`webview/src/components/SuperAgentBoard`、`shared/super-agent`
+
+- ../shared/super-agent (test/super-delegation-fly.test.tsx:17)
+- ../webview/src/components/SuperAgentBoard (test/super-delegation-fly.test.tsx:18)
+- ../webview/src/components/SuperDelegationFly (test/super-delegation-fly.test.tsx:19)
+- node:fs (test/super-delegation-fly.test.tsx:14)
+- node:path (test/super-delegation-fly.test.tsx:15)
+- react (test/super-delegation-fly.test.tsx:12)
+- react-dom/client (test/super-delegation-fly.test.tsx:13)
+- vitest (test/super-delegation-fly.test.tsx:16)
+
 ## Contract
-jsdom 渲染看板；mock store/i18n；读取 `webview/src/styles.css` 断言动效。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/super-agent | test/super-delegation-fly.test.tsx:17
+- ../webview/src/components/SuperAgentBoard | test/super-delegation-fly.test.tsx:18
+- ../webview/src/components/SuperDelegationFly | test/super-delegation-fly.test.tsx:19
+- node:fs | test/super-delegation-fly.test.tsx:14
+- node:path | test/super-delegation-fly.test.tsx:15
+- react | test/super-delegation-fly.test.tsx:12
+- react-dom/client | test/super-delegation-fly.test.tsx:13
+- vitest | test/super-delegation-fly.test.tsx:16
+
 ## Invariants
-同批 N 个只合成一个飞入体；飞行中不叠第二个；reduced-motion 跳过；卸载清理定时器。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-delegation-fly.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

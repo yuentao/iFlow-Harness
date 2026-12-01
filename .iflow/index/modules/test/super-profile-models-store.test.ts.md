@@ -1,8 +1,34 @@
+# 模块 test/super-profile-models-store.test.ts
+
+- 路径: test/super-profile-models-store.test.ts
+- 符号数: 0
+
 ## Responsibility
-回归超流体模型下拉专用通道的 store 侧闭环：requestId 配对、迟到回包丢弃、Profile 指针变化作废旧列表。
+
+- 由源文件 `test/super-profile-models-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+
 ## Coupled files
-`webview/src/store`、`shared/messages`
+
+- ../shared/messages (test/super-profile-models-store.test.ts:17)
+- ../webview/src/store (test/super-profile-models-store.test.ts:37)
+- vitest (test/super-profile-models-store.test.ts:16)
+
 ## Contract
-mock acquireVsCodeApi 捕获 webview→host 消息；applyHostMessage 处理 superProfileModels；dev 预览 mock host 语义。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/super-profile-models-store.test.ts:17
+- ../webview/src/store | test/super-profile-models-store.test.ts:37
+- vitest | test/super-profile-models-store.test.ts:16
+
 ## Invariants
-回包只在 requestId 与最近一次请求配对时入库；活动 Profile 名解析失败不放行迟到回包；指针一变旧列表作废。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/super-profile-models-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

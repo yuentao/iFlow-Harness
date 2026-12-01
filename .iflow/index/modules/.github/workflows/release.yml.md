@@ -1,8 +1,11 @@
 ## Responsibility
-Release-branch packaging and publishing workflow.
+定义 release 分支的打包与发布工作流。
+
 ## Coupled files
-package.json, CHANGELOG.md.
+package.json, CHANGELOG.md, .github/workflows/ci.yml
+
 ## Contract
-Reads version and notes from topmost CHANGELOG.md section; writes version into package.json before packaging.
+在 ubuntu-latest 运行 l10n:check、typecheck、lint:deps、test 并读取 CHANGELOG.md。
+
 ## Invariants
-Runs only on push to release or manual dispatch on release; concurrency does not cancel in-progress releases.
+concurrency 禁用 cancel-in-progress；具备 contents: write 与 id-token: write 权限。

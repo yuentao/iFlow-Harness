@@ -1,8 +1,11 @@
 ## Responsibility
-Reads/writes CLI settings, resolves active endpoint, queries model IDs, manages thinking rules.
+Reads and updates CLI settings, active endpoints, OAuth state, thinking rules, and model lists.
+
 ## Coupled files
-No coupled files confirmed in excerpt.
+Imported by src/acp/complete.ts and src/acp/internal-completion.ts.
+
 ## Contract
-Exports readActiveEndpoint, queryModelIds, readCliSettings, updateCliSettings, applyThinkingRules.
+Exports settings path/update helpers, readActiveEndpoint, queryModelIds, and thinking rules.
+
 ## Invariants
-Settings and thinking-rule writes use retryable atomic replace.
+Uses IFLOW_HOME or ~/.iflow; file replacement retries use ATOMIC_REPLACE_RETRY_DELAYS_MS.

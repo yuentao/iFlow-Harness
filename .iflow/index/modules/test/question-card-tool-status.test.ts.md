@@ -1,13 +1,36 @@
+# 模块 test/question-card-tool-status.test.ts
+
+- 路径: test/question-card-tool-status.test.ts
+- 符号数: 0
+
 ## Responsibility
-回归：用户回答问答卡后，ask_user_question 工具卡不得被回合末清扫标成失败。
+
+- 由源文件 `test/question-card-tool-status.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-shared/session-state.ts
-shared/messages.ts
-src/acp/protocol.ts
+
+- ../shared/messages (test/question-card-tool-status.test.ts:3)
+- ../shared/session-state (test/question-card-tool-status.test.ts:2)
+- ../src/acp/protocol (test/question-card-tool-status.test.ts:4)
+- vitest (test/question-card-tool-status.test.ts:1)
 
 ## Contract
-用 tool_call(pending) 帧复现；CLI 对 ask_user_question 提前返回，不发任何终态帧。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/question-card-tool-status.test.ts:3
+- ../shared/session-state | test/question-card-tool-status.test.ts:2
+- ../src/acp/protocol | test/question-card-tool-status.test.ts:4
+- vitest | test/question-card-tool-status.test.ts:1
 
 ## Invariants
-答完问卡后该工具卡状态为已完成；closeOpenToolBlocks 不得将其判为 failed。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/question-card-tool-status.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

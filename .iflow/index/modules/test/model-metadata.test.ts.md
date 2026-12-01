@@ -1,11 +1,32 @@
+# 模块 test/model-metadata.test.ts
+
+- 路径: test/model-metadata.test.ts
+- 符号数: 0
+
 ## Responsibility
-验证模型元数据查询、提示词、解析与合并逻辑。
+
+- 由源文件 `test/model-metadata.test.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-无直接耦合文件；通过导入的模型元数据函数交互。
+
+- ../shared/model-metadata.js (test/model-metadata.test.ts:2)
+- vitest (test/model-metadata.test.ts:1)
 
 ## Contract
-覆盖 buildMetadataQueries、buildModelMetadataPrompt、parseModelMetadata、planMetadataAdditions 及上限常量。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/model-metadata.js | test/model-metadata.test.ts:2
+- vitest | test/model-metadata.test.ts:1
 
 ## Invariants
-查询按模型去重并含市场查询；解析截断到上限；价格与上下文窗口经校验。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/model-metadata.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md

@@ -1,8 +1,11 @@
 ## Responsibility
-Discovers memory files across global, ancestor, and recursive project scopes. Returns path, scope, role, and editability.
+按作用域与角色发现全局、祖先目录、工作区及遗留记忆文件并标注可编辑与注入状态。
+
 ## Coupled files
-Import outline references messages and memory file helpers; uses Node fs/promises and path.
+shared/messages.ts, src/memory/files.ts
+
 ## Contract
-Exports MemoryDiscoveryOptions, DiscoveredMemoryFile, discoverMemoryFiles.
+导出 discoverMemoryFiles、MemoryDiscoveryOptions 与 DiscoveredMemoryFile。
+
 ## Invariants
-Ignores common build/vendor dirs. Caps default 200 files and 2000 dirs. Dedupes resolved paths.
+按规范化路径去重，跳过 IGNORE_DIRS 忽略目录，遵守 maxRecursiveFiles 与 maxDirectories 上限。

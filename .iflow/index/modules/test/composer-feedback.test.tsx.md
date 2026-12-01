@@ -1,10 +1,42 @@
+# 模块 test/composer-feedback.test.tsx
+
+- 路径: test/composer-feedback.test.tsx
+- 符号数: 0
+
 ## Responsibility
-验证 Composer 输入区反馈：暂存文件、@搜索、@文件夹解析、切换中与停止中状态。
+
+- 由源文件 `test/composer-feedback.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
 
+- ../shared/messages (test/composer-feedback.test.tsx:15)
+- ../webview/src/components/Composer (test/composer-feedback.test.tsx:14)
+- ../webview/src/components/ui (test/composer-feedback.test.tsx:55)
+- ./helpers/store-mock (test/composer-feedback.test.tsx:26)
+- react (test/composer-feedback.test.tsx:11)
+- react-dom/client (test/composer-feedback.test.tsx:12)
+- vitest (test/composer-feedback.test.tsx:13)
+
 ## Contract
-mock pending/send/notify；模拟 paste、hostMessage 与键盘事件；断言占位 chip 与按钮状态。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- ../shared/messages | test/composer-feedback.test.tsx:15
+- ../webview/src/components/Composer | test/composer-feedback.test.tsx:14
+- ../webview/src/components/ui | test/composer-feedback.test.tsx:55
+- ./helpers/store-mock | test/composer-feedback.test.tsx:26
+- react | test/composer-feedback.test.tsx:11
+- react-dom/client | test/composer-feedback.test.tsx:12
+- vitest | test/composer-feedback.test.tsx:13
 
 ## Invariants
-暂存 chip 在宿主回包后替换为真实 chip；pending 时切换按钮禁用；停止中按钮禁用。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `test/composer-feedback.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+@../../symbols.md
+@../../deps.md
