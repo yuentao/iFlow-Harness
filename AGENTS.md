@@ -4,49 +4,50 @@
 
 ## 1. 项目定位
 
-- 这是一个 VSCode 扩展，包名 `iflow-harness`（`package.json` 的 `name` / `displayName` / `version`，当前 `3.14.0`），激活事件 `onStartupFinished`，入口 `./dist/extension.cjs`（`package.json`）。
-- 用途：把 iFlow 内核的 agent 能力图形化接入编辑器——通过 ACP（Agent Client Protocol）驱动内置裁剪 CLI 子进程，以 NDJSON 分帧的 JSON-RPC 2.0 双向通信，在编辑器标签页完成对话、工具审批、Diff 回退、轮级回滚、会话持久化与恢复。**会话状态只保存在 Extension Host，面板是它的投影**（`README.md` 开头「架构」段）。
-- 前置条件：VSCode `^1.90.0`（`package.json` 的 `engines.vscode`）；无需单独安装 iFlow CLI——执行体固定为随包分发的内置裁剪 CLI，缺失即报错；需要可用的 OpenAI 兼容 API 端点（baseUrl + apiKey + modelName）（`README.md`「前置要求」）。
-- 版本唯一来源是 `CHANGELOG.md` 顶部的 `## [x.y.z]` 段：release 流程读取版本与摘要写入 `package.json`（`CHANGELOG.md` 首部、`scripts/read-changelog.mjs`、`.github/workflows/release.yml` 的 `Write version into package.json` 步骤）。新增版本必须同时更新两处再提交（`README.md`「发布」）。
+- 这是一个 VSCode 扩展：`package.json` 的 `name` 为 `iflow-harness`、`version` 为 `3.14.0`、`publisher` 为 `yuantao`、`license` 为 `MIT`；`displayName` 不是字面量而是 l10n 键 `%iflow.displayName%`（由 `l10n` / `package.nls*.json` 解析）。激活事件 `activationEvents: ["onStartupFinished"]`，入口 `main: "./dist/extension.cjs"`，清单 `l10n: "./l10n"`（`package.json`）。
+- 用途：把 iFlow 内核的 agent 能力图形化接入编辑器——通过 ACP（Agent Client Protocol）驱动内置裁剪 CLI 子进程，以 NDJSON 分帧的 JSON-RPC 2.0 双向通信，在编辑器标签页完成对话、工具审批、Diff 回退、轮级回滚、会话持久化与恢复。**会话状态只保存在 Extension Host，面板是它的投影**（`README.md` 开头「架构」段、`shared/session-state.ts` 文件头）。
+- 前置条件：VSCode `^1.90.0`（`package.json` 的 `engines.vscode`，`@types/vscode` 固定为 `1.90.0`）；无需单独安装 iFlow CLI——执行体固定为随包分发的内置裁剪 CLI（`vendor/iflow-cli`，源自仓库内 `vendor/iflow-fork` 快照），缺失即报错，不探测 PATH、不回退本机 CLI；需要可用的 OpenAI 兼容 API 端点（baseUrl + apiKey + modelName），内核的官方 OAuth 登录已由打包期 loader 剥离（`README.md`「前置要求」「内核兼容增强」、`esbuild.mjs` 注释）。
+- 版本唯一来源是 `CHANGELOG.md` 顶部 `## [x.y.z] - 日期` 段（当前顶部为 `## [3.14.0] - 2026-11-29`）：release 流程用 `scripts/read-changelog.mjs` 读取版本与摘要写入 `package.json`。新增版本必须同时更新两处再提交（`CHANGELOG.md` 头部、`scripts/read-changelog.mjs`、`.github/workflows/release.yml` 的 `Write version into package.json` 步骤）。
 
 ## 2. 技术栈
 
-- 语言与编译：TypeScript strict，Node16 模块解析 + `noUncheckedIndexedAccess` + `noUnusedLocals`（`tsconfig.json`）；ES2022 target（`tsconfig.json`）；宿主 bundle target `node20`（`esbuild.mjs`）。package.json 为 `"type": "module"`，故 esbuild 输出 CJS 时用 `.cjs` 扩展名（`package.json`、`esbuild.mjs` 注释）。TypeScript 版本由 `devDependencies.typescript` 声明（`package.json`）。
-- 前端：React + react-dom、zustand、lucide-react、marked + highlight.js + mermaid + dompurify（`package.json` 的 `dependencies`）；Vite + Tailwind CSS + `@vitejs/plugin-react`（`package.json` 的 `devDependencies`，`webview/vite.config.ts` 存在，`knip.json` 的 `vite.config` 指向它）。
-- 协议：ACP + NDJSON 分帧 JSON-RPC 2.0，单帧上限 8MB——`NdjsonParser.MAX_BUFFER_BYTES = 8 * 1024 * 1024`（`src/acp/jsonrpc.ts`）。协议层零 VSCode 依赖（`README.md`「架构」；`src/acp/jsonrpc.ts`）。
-- 测试：vitest 5 + jsdom + `@vitest/coverage-v8`（`package.json` 的 `devDependencies`、`vitest.config.ts`）。
-- 依赖治理与打包：knip 6（`package.json`、`knip.json`）；esbuild 0.28（`esbuild.mjs`）；`@vscode/vsce`（`package.json`、`.github/workflows/release.yml`）。
+- 语言与编译：TypeScript strict（`devDependencies.typescript: ^7.0.2`）；宿主 `tsconfig.json` 为 `target: ES2022`、`module/moduleResolution: Node16`、`strict: true`、`noUncheckedIndexedAccess: true`、`noUnusedLocals: true`、`include: ["src","shared","prompts"]`；`tsconfig.test.json` 继承宿主配置但改为 `module: ESNext` / `moduleResolution: Bundler` / `jsx: react-jsx`，`include` 增加 `test`、`scripts`；`webview/tsconfig.json` 独立配置 `module: ESNext` / `moduleResolution: Bundler` / `strict` / `noUnusedLocals` / `noEmit`，`include: ["src","../shared","../prompts/md.d.ts"]`（三份 tsconfig）。
+- Node16 模块解析下，`import` 一律带 `.js` 扩展名；`package.json` 为 `"type": "module"`，故 esbuild 输出 CJS 时用 `.cjs` 扩展名（`README.md`「架构」、`esbuild.mjs` 注释）。
+- 宿主 bundle：`esbuild` `^0.28.2`，入口 `src/extension.ts` → `dist/extension.cjs`，`bundle: true`、`external: ["vscode"]`、`format: cjs`、`platform: node`、`target: node20`、`minify: true`、`keepNames: true`、`sourcemap: true`、`loader: { ".md": "text" }`（`esbuild.mjs`）。
+- 前端：`react` / `react-dom` 19、`zustand` 5、`lucide-react`、`marked` + `highlight.js` + `mermaid` + `dompurify`、`gpt-tokenizer`、`ws`（`package.json` 的 `dependencies`）；`vite` `^8.4.0` + `tailwindcss` `^4.3.3` + `@vitejs/plugin-react`，webview 构建配置在 `webview/vite.config.ts`（`devDependencies`、该文件、`knip.json` 的 `vite.config`）。
+- 协议：ACP + NDJSON 分帧 JSON-RPC 2.0，单帧上限 8MB——`NdjsonParser.MAX_BUFFER_BYTES = 8 * 1024 * 1024`（`src/acp/jsonrpc.ts:285`）；`src/acp/jsonrpc.ts` 本身不依赖 VSCode（`README.md`「架构」）。
+- 测试：vitest `^5.0.0` + jsdom `^30.0.1` + `@vitest/coverage-v8`（`package.json` 的 `devDependencies`、`vitest.config.ts`）。
+- 依赖治理与打包：`knip` `^6.37.0`（`knip.json`）、`@vscode/vsce` `^4.1.1`（`package.json`、`.github/workflows/release.yml`）、`node-notifier` `^12.1.0`（仅用于 vendor 二进制来源，`devDependencies`、`esbuild.mjs` 注释）。
 
 ## 3. 命令（以 `package.json` 的 `scripts` 为准）
 
-下表命令均逐字存在于 `package.json` 的 `scripts` 字段：
+下表覆盖 `package.json` `scripts` 的**全部 19 项**，实际脚本逐字照录：
 
-| 命令 | 实际脚本 | 用途 |
+| 命令 | 实际脚本 | 用途（证据） |
 |---|---|---|
+| `npm run icon` | `node scripts/generate-icon.mjs` | 生成图标（`package.json`） |
+| `npm run l10n:gen` | `node scripts/gen-l10n.mjs` | 由单一源生成两个英文 i18n 产物（`scripts/gen-l10n.mjs`） |
+| `npm run l10n:check` | `node scripts/gen-l10n.mjs --check` | 检测 i18n 漂移，非零退出（`scripts/gen-l10n.mjs`） |
 | `npm run build` | `npm run l10n:check && npm run icon && tsc -p tsconfig.json && node esbuild.mjs && vite build webview` | 完整构建宿主 + webview（`package.json`） |
-| `npm run typecheck` | `npm run typecheck:host && npm run typecheck:webview && npm run typecheck:test` | 三段类型检查，全部 `--noEmit`（`package.json`；分别用 `tsconfig.json`、`webview/tsconfig.json`、`tsconfig.test.json`） |
+| `npm run webview:dev` | `vite build webview --watch` | webview 增量构建（`package.json`） |
+| `npm run webview:serve` | `node scripts/serve-webview.mjs` | 静态服务 webview/dist（`README.md`「开发与构建」记为默认 `127.0.0.1:8791`） |
+| `npm run typecheck` | `npm run typecheck:host && npm run typecheck:webview && npm run typecheck:test` | 三段类型检查汇总（`package.json`） |
+| `npm run typecheck:host` | `tsc -p tsconfig.json --noEmit` | 宿主类型检查（`package.json`） |
+| `npm run typecheck:webview` | `tsc -p webview/tsconfig.json --noEmit` | webview 类型检查（`package.json`） |
+| `npm run typecheck:test` | `tsc -p tsconfig.test.json --noEmit` | 测试类型检查（`package.json`） |
 | `npm test` | `vitest run` | 单次测试，非 watch（`package.json`） |
 | `npm run test:coverage` | `vitest run --coverage` | 覆盖率测试（`package.json`） |
-| `npm run lint:deps` | `knip` | 死代码 / 依赖检查，CI 闸门（`package.json`、`knip.json`、`.github/workflows/ci.yml`） |
-| `npm run l10n:gen` | `node scripts/gen-l10n.mjs` | 由单一源生成英文 i18n 产物（`package.json`、`scripts/gen-l10n.mjs`） |
-| `npm run l10n:check` | `node scripts/gen-l10n.mjs --check` | 检测 i18n 漂移，非零退出（`package.json`、`scripts/gen-l10n.mjs`） |
-| `npm run webview:dev` | `vite build webview --watch` | webview 增量构建（`package.json`） |
-| `npm run webview:serve` | `node scripts/serve-webview.mjs` | 静态服务 webview/dist（`package.json`、`README.md` 记为默认 `127.0.0.1:8791`） |
-| `npm run harness` | `node scripts/harness.mjs` | 驱动真实 CLI 跑 ACP 全流程，需先 build（`package.json`、`README.md`） |
-| `npm run vendor:cli` | `node scripts/vendor-cli.mjs` | 从 `vendor/iflow-fork` 快照生成 `vendor/iflow-cli`（`package.json`、`README.md`） |
-| `npm run defaults:sync` | `node scripts/vendor-cli.mjs --sync-defaults` | 同步默认规则到 `scripts/iflow-defaults/`（`package.json`、`scripts/iflow-defaults/` 存在） |
+| `npm run lint:deps` | `knip` | 死代码 / 依赖检查，CI 闸门（`knip.json`、`.github/workflows/ci.yml`） |
+| `npm run harness` | `node scripts/harness.mjs` | 驱动真实 CLI 跑 ACP 全流程，需先 build（`README.md`） |
+| `npm run probe:memory` | `node test/fixtures/probe-memory.mjs` | 记忆探针（`package.json`） |
+| `npm run probe:restore-concurrency` | `node test/fixtures/probe-restore-concurrency.mjs` | 恢复并发探针（`package.json`） |
+| `npm run vendor:cli` | `node scripts/vendor-cli.mjs` | 从 `vendor/iflow-fork` 快照生成 `vendor/iflow-cli`（`README.md`） |
+| `npm run defaults:sync` | `node scripts/vendor-cli.mjs --sync-defaults` | 同步本机默认规则到 `scripts/iflow-defaults/`（`package.json`；该目录存在 6 个 json） |
 | `npm run package` | `npm run vendor:cli -- --force && npm run build && vsce package --no-dependencies` | 打包 VSIX（`package.json`） |
-| `npm run icon` | `node scripts/generate-icon.mjs` | 生成图标（`package.json`） |
-| `npm run probe:memory` / `npm run probe:restore-concurrency` | `node test/fixtures/probe-memory.mjs` / `node test/fixtures/probe-restore-concurrency.mjs` | 探针脚本（`package.json`；`test/fixtures/` 下两文件存在） |
 
 安装依赖用 `npm ci`（`README.md`「开发与构建」、两份 workflow 的 `Install dependencies` 步骤）。
 
-关于「运行」：`package.json` 的 `scripts` **没有** `dev` / `start` 脚本，未找到独立的宿主启动 npm 脚本（依据：`package.json` 的 `scripts` 全量列表）。宿主调试走 VSCode F5，但必须先 `npm run build` 并至少跑一次 `npm run vendor:cli`（`README.md`「开发与构建」）；webview 单独联调用 `webview:dev` / `webview:serve`（`package.json`）。
-
-CI / 发布流水线（依据 `.github/workflows/ci.yml`、`.github/workflows/release.yml`）：
-
-- `ci.yml`：仅 `release` 分支的 push 与 PR 触发，三平台矩阵（ubuntu / windows / macos），Node 22；步骤顺序 `npm ci` → `npm run l10n:check` → `npm run typecheck` → `npm run lint:deps` → `npm audit --audit-level=high` → `npm run test:coverage -- --testTimeout=20000` → `npm run build`。
-- `release.yml`：仅 `release` 分支 push 与手动触发；`npm ci` → `l10n:check` → `typecheck` → `lint:deps` → `npm test` → `node scripts/read-changelog.mjs` → 写版本 → `npm run package` → `gh release` → `@vscode/vsce publish --oidc`。
+关于「运行」：`package.json` 的 `scripts` **没有** `dev` / `start` 脚本，未找到独立的宿主启动 npm 脚本（依据：`package.json` 的 `scripts` 全量清单）。宿主调试走 VSCode F5，但必须先 `npm run build` 并至少跑一次 `npm run vendor:cli`（`README.md`「开发与构建」）；webview 单独联调用 `webview:dev` / `webview:serve`（`package.json`）。
 
 ## 4. 高层架构与关键目录
 
@@ -57,22 +58,52 @@ webview/（React 投影）  ←── snapshot / blockPatch ←── shared/（
 webview/（用户操作）   ──→ WebviewToHost 消息 ──→ src/panel/panel.ts 路由 ──→ AcpClient 调用
 ```
 
-- `src/` — Extension Host 宿主进程：`extension.ts` 入口；`src/acp/` 放 ACP 客户端与 JSON-RPC（`client.ts`、`jsonrpc.ts`、`protocol.ts`、`auth.ts` 等）；`src/panel/` 放面板宿主、消息路由、store、Checkpoint、会话持久化、超流体宿主、工作区根等（`panel.ts`、`store.ts`、`checkpoint-service.ts`、`session-persistence.ts`、`super-agent-host.ts`、`worktree.ts` 等）；`src/memory/` 记忆、知识库与整理；`src/qq/` QQ 远程渠道；`src/skills/`、`src/assets/` 资产（目录清单）。
-- `shared/` — Host 与 WebView 共用的纯逻辑与类型层：`session-state.ts` 是处理所有 ACP 事件的纯 reducer（文件头注释：`Pure session-state reducer… WebView never runs protocol logic`），`messages.ts` 定义 Host ↔ WebView wire 消息类型，另有 `hunks.ts`、`context-window.ts`、`super-*` 等（目录清单）。
-- `webview/` — React 面板投影：`src/main.tsx` 入口、`src/store.ts`、`src/components/`、`src/i18n.ts`（生成产物）、`vite.config.ts`、独立 `tsconfig.json`。WebView 不跑协议逻辑、不持有会话真值（`README.md`「架构」、`shared/session-state.ts` 头注释）。
-- `prompts/` — 以 `.md` 存放的提示词模板 + `index.ts` 汇总；esbuild 以 `loader: { ".md": "text" }` 内联进 `extension.cjs`，`.vscodeignore` 排除 `prompts/**`（`esbuild.mjs`、`.vscodeignore`）。
-- `test/` — vitest 用例（`vitest.config.ts` 的 `include: ["test/**/*.test.{ts,tsx}"]`）、`test/fixtures/` 探针脚本、`test/vscode-stub.ts`（`vitest.config.ts` 把 `vscode` 别名指向它）。
-- `scripts/` — 构建 / 发布辅助 `.mjs`：`gen-l10n.mjs`、`generate-icon.mjs`、`harness.mjs`、`read-changelog.mjs`、`serve-webview.mjs`、`vendor-cli.mjs`、`iflow-defaults/`（目录清单）。
+- `src/` — Extension Host 宿主进程（67 个 `.ts`）：`extension.ts` 入口；`src/acp/` 放 ACP 客户端与协议（`client.ts`、`jsonrpc.ts`、`protocol.ts`、`auth.ts`、`api-profiles.ts`、`cli-locator.ts`、`complete.ts`、`internal-completion.ts`、`cli-tokens-limit.ts`、`models-query.ts`、`mcp-broker.ts`、`os-notify.ts`、`web-search.ts`）；`src/panel/` 放面板宿主、消息路由、store 与快照、Checkpoint、会话持久化/恢复、超流体宿主、工作区根等（`panel.ts`、`panel-routes.ts`、`store.ts`、`snapshot-builder.ts`、`checkpoint-service.ts`、`checkpoints.ts`、`session-persistence.ts`、`session-restore.ts`、`super-agent.ts`、`super-agent-host.ts`、`super-store.ts`、`worktree.ts`、`workspace-roots.ts` 等）；`src/memory/` 记忆、知识库、整理调度与项目索引（`service.ts`、`knowledge.ts`、`extract.ts`、`curate-llm.ts`、`maintenance*.ts`、`init-index.ts` 等）；`src/qq/` QQ 远程渠道（`service.ts`、`wiring.ts`、`qqbot/`、`adapter/` 等）；`src/skills/`、`src/assets/` 资产服务。
+- `shared/` — Host 与 WebView 共用的纯逻辑与类型层（49 个 `.ts`）：`session-state.ts` 是处理所有 ACP 事件的纯 reducer（文件头：`Pure session-state reducer… WebView never runs protocol logic`），`messages.ts` 定义 Host ↔ WebView wire 消息类型（文件头：`type-safe both sides`）；另有 `hunks.ts`、`context-window*.ts`、`checkpoints.ts`、`queue.ts`、`export.ts`、`redact.ts` 等；超流体与 QQ 的共享逻辑集中在 `super-*.ts`（`super-agent.ts`、`super-board.ts`、`super-status.ts`、`super-timeline.ts`、`super-tool-call.ts`、`super-tool-policy.ts`、`super-workspace.ts`、`super-profile.ts`、`super-agent-guard.ts`）与 `qq-*.ts`（`qq-task.ts`、`qq-lease.ts`、`qq-command.ts`、`qq-access.ts`）。注意 `session-state.ts` 会 `import { l10n } from "vscode"`：共用层并非零 VSCode 依赖，零依赖的是协议帧层 `src/acp/jsonrpc.ts`。
+- `webview/` — React 面板投影：`src/main.tsx` 入口、`src/App.tsx`、`src/store.ts` + `src/store/{slices,handlers}/`（UI/会话/设置/超流体/QQ/toast 分片）、`src/components/`（统一控件在 `components/ui.tsx`，其余含 `Composer.tsx`、`DiffView.tsx`、`SuperAgentBoard.tsx`、`SettingsModal.tsx` 等）、`src/i18n.ts`（生成产物）、`src/styles.css`；构建配置 `vite.config.ts`、独立 `tsconfig.json`、`index.html`。WebView 不跑协议逻辑、不持有会话真值（`README.md`「架构」、`shared/session-state.ts` 头注释）。
+- `prompts/` — 以 `.md` 存放的提示词模板 + `index.ts` 汇总 + `md.d.ts` 声明（如 `system-prompt.md`、`system-prompt-child.md`、`super-agent-task.md`、`init-index*.md`、`knowledge*.md`、`followup*.md`、`asset-gen*.md`、`efficiency-*.md`）；esbuild 以 `loader: { ".md": "text" }` 内联进 `extension.cjs`，`.vscodeignore` 排除 `prompts/**`（`esbuild.mjs`、`.vscodeignore`）。
+- `test/` — vitest 用例（`vitest.config.ts` 的 `include: ["test/**/*.test.{ts,tsx}"]`）、`test/fixtures/` 探针与复现脚本（`probe-*.mjs`、`repro-*.mjs`、`fake-mcp-server.mjs` 等）、`test/vscode-stub.ts`（`vitest.config.ts` 把 `vscode` 别名指向它）。
+- `scripts/` — 构建 / 发布辅助 `.mjs`：`gen-l10n.mjs`、`generate-icon.mjs`、`harness.mjs`、`read-changelog.mjs`、`serve-webview.mjs`、`vendor-cli.mjs`，以及 `iflow-defaults/`（6 个默认规则 json）。
 - `l10n/` — 英文 i18n 单一源 `source.en.json` 与生成产物 `bundle.l10n.en.json`；中文为源语言（`scripts/gen-l10n.mjs` 头注释）。
-- `vendor/` — `iflow-fork` 快照（源）与由 `npm run vendor:cli` 生成的 `iflow-cli`（gitignore，随包分发）；`esbuild.mjs` 另在构建时从 node-notifier 复制生成 `vendor/os-notify/`（依据：`README.md`「开发与构建」、`esbuild.mjs`）。
-- `docs/` — 文档与截图，被 `.vscodeignore` 排除（`.vscodeignore`）。
-- `.github/workflows/` — `ci.yml`、`release.yml`（目录清单）。
+- `vendor/` — `iflow-fork` 快照（源，git 跟踪）与由 `npm run vendor:cli` 生成的 `iflow-cli`（`.gitignore` 的 `vendor/*` 排除，随包分发时例外保留其 `node_modules`）；`esbuild.mjs` 另在构建时从 `node_modules/node-notifier/vendor` 复制生成 `vendor/os-notify/`（同样被 gitignore，但 `.vscodeignore` 不排除，故随 VSIX 分发）。
+- `docs/` — 文档与截图（含 `init-ai-first-index-design.md`、`images/`），被 `.vscodeignore` 排除。
+- `.github/workflows/` — `ci.yml`、`release.yml`（目录清单，仅此两个）。
 
-## 5. 开发约定
+## 5. 关键功能与模块索引
 
-1. **测试用 vitest**（`vitest.config.ts`、`package.json` 的 `scripts.test`）：`include` 为 `test/**/*.test.{ts,tsx}`；`testTimeout` / `hookTimeout` 均为 10000ms；`maxWorkers: 4` 且保留 per-file 隔离（注释明确禁止 `--no-isolate`，否则 `vi.mock` 跨文件泄漏）；`.md` 经自定义插件以文本加载，镜像 esbuild 的 text loader 契约；`vscode` 被别名到 `test/vscode-stub.ts`。覆盖率 provider 为 v8，`include` 覆盖 `src/**/*.ts`、`shared/**/*.ts`、`webview/src/**/*.{ts,tsx}`，阈值 lines 78 / functions 74 / statements 75 / branches 68；CI 额外加 `--testTimeout=20000`（`.github/workflows/ci.yml`）。
-2. **i18n 单一源与生成脚本**（`scripts/gen-l10n.mjs`、`package.json` 的 `l10n:gen` / `l10n:check`）：`l10n/source.en.json` 是唯一源，生成 `l10n/bundle.l10n.en.json` 与 `webview/src/i18n.ts`；后者头部注明 AUTO-GENERATED、勿手改，改源后跑 `npm run l10n:gen`。`npm run l10n:check` 检测到漂移则非零退出，且已进 CI 闸门。`test/l10n-drift.test.ts` 校验两个产物逐字节可再生成；`test/l10n-key-coverage.test.ts` 用自写词法扫描器校验：源码里每个字面量 `t()` / `l10n.t()` key 都在单一源登记，且源里无死 key，扫描范围为 `src`、`webview/src`、`shared` 并排除生成的 `i18n.ts`。
-3. **新增用户可见设置项**要同步 `package.nls.json` 与 `package.nls.zh-cn.json`（`README.md`「开发与构建」；两文件存在）。**新增 wire 消息**要同时更新 `shared/messages.ts` 两侧联合类型（`README.md`「开发与构建」；`shared/messages.ts` 头注释说明其为 Host ↔ WebView 类型安全协议）。
-4. **构建前依赖**：跑 `npm run build` 前需 `npm ci`——`esbuild.mjs` 在 `node_modules/node-notifier/vendor` 缺失时直接抛错提示先 `npm ci`；`vendor/iflow-cli` 被 gitignore，缺失时扩展报「内置 CLI 缺失」，这是刻意设计、无本机 CLI 兜底（`README.md`「开发与构建」）。F5 调试前先 build 并至少跑一次 `npm run vendor:cli`（`README.md`）。
-5. **发布流程**（`README.md`「发布」、`.github/workflows/release.yml`）：`CHANGELOG.md` 顶部与 `package.json` 的 `version` 双处同步；打包命令是 `vsce package --no-dependencies`，不带 `--baseContentUrl` / `--baseImagesUrl`；`docs/**` 被 `.vscodeignore` 排除，README 图片在 Marketplace 预览中打不开是已知取舍；改过默认规则后先 `npm run defaults:sync` 再提交。
-6. `AGENTS.md` 被 `.vscodeignore` 明确列为排除项，不进入 VSIX（`.vscodeignore` 注释：Internal agent/contributor notes）。
+- **状态与协议**：会话真值只在宿主，`shared/session-state.ts` 归约 ACP 事件，`src/panel/store.ts` 节流快照并由 `blockPatch` 增量下推；wire 消息类型统一在 `shared/messages.ts`（`README.md`「架构」、两文件头）。
+- **轮级 Checkpoint**：每轮前把工作区影子快照到独立 git 仓库，支持「回滚到此轮」（文件 / 对话 / 两者）；对应 `shared/checkpoints.ts`、`src/panel/checkpoint-service.ts`、`src/panel/checkpoints.ts`，开关与容量上限见 `package.json` 的 `iflow.checkpoints*` 设置（`README.md`「Checkpoint 与工作区回退」）。
+- **超流体（多子会话）**：主会话单层拆解派发，每个超流体独立 CLI 进程 + ACP 会话 + git worktree / 分支（`iflow/super/<slug>-<unique>`），免确认、宿主串行合并（合并前 `git merge-tree` 预演）；对应 `shared/super-*.ts`、`src/panel/super-agent*.ts`、`src/panel/worktree.ts`、`prompts/super-agent-task.md`，设置见 `iflow.superAgent*`（`README.md`「超流（多超流体）」、`package.json`）。
+- **QQ 远程渠道**：按 openid 白名单限用户 / 群，三档远程策略 `readonly` / `supervised` / `trusted`，并发与限流可配；对应 `src/qq/`、`shared/qq-*.ts`、`src/panel/qq-host.ts`、`qqbot-host.ts`，设置见 `iflow.qq.*`（`README.md`「QQ 远程渠道」、`package.json`）。
+- **记忆 / 知识库 / 项目索引**：层级记忆加载与面板内联编辑（`src/memory/service.ts`、`files.ts`、`extract.ts`、`curate-llm.ts`），项目知识库 `.iflow/knowledge/index.md` 增量刷新（`src/memory/knowledge.ts`、`prompts/knowledge*.md`），`/init` AI 项目索引（`shared/init-index.ts`、`src/memory/init-index.ts`、`prompts/init-index*.md`、`docs/init-ai-first-index-design.md`，设置 `iflow.initIndex.*`）。
+- **MCP / 模型元数据 / 安全**：MCP 供超流体使用、目录卡片与诊断对应 `src/acp/mcp-broker.ts`、`shared/mcp-catalog.ts`、`shared/mcp-diagnosis.ts`；模型列表查询 `/models` 与元数据补齐对应 `src/acp/models-query.ts`、`shared/model-metadata.ts`、`prompts/model-metadata.md`；API Key 只存 VSCode SecretStorage，审批默认拒绝并有 5 分钟超时看门狗，Webview 走 nonce CSP + DOMPurify（`README.md`「模型与配置」「凭据与审批安全」）。
+
+## 6. 测试与覆盖率
+
+- 配置来源 `vitest.config.ts`：`include: ["test/**/*.test.{ts,tsx}"]`；`testTimeout` / `hookTimeout` 均为 `10_000`ms；`maxWorkers: 4`（注释说明默认每文件一个 worker 在 Windows 偶发假红，限制并发并保留默认 per-file 隔离，**禁止 `--no-isolate`**，否则 `vi.mock` 跨文件泄漏）。
+- `.md` 经自定义插件 `iflow-md-text` 以文本加载，镜像 esbuild 的 `loader: { ".md": "text" }` 契约；`vscode` 被别名到 `test/vscode-stub.ts`（`vitest.config.ts`）。
+- 覆盖率 provider 为 `v8`，reporter `["text","lcov"]`，`include` 为 `src/**/*.ts`、`shared/**/*.ts`、`webview/src/**/*.{ts,tsx}`，阈值 lines 78 / functions 74 / statements 75 / branches 68（注释说明略低于实测基线）；CI 的覆盖率步骤额外加 `--testTimeout=20000`（`vitest.config.ts`、`.github/workflows/ci.yml`）。
+- i18n 相关测试：`test/l10n-drift.test.ts` 校验两个生成产物可由单一源逐字节再生成；`test/l10n-key-coverage.test.ts` 用自写词法扫描器校验源码里每个字面量 `t()` / `l10n.t()` key 都在单一源登记且无死 key，扫描范围 `SCAN_DIRS = ["src","webview/src","shared"]`，排除生成产物 `webview/src/i18n.ts`（两文件头注释）。
+
+## 7. CI 与发布
+
+仓库仅有两条 workflow，均只针对 `release` 分支（`README.md`「发布」、`.github/workflows/`）：
+
+- `ci.yml`：`push` 与 `pull_request` 到 `release` 触发；三平台矩阵 `ubuntu-latest` / `windows-latest` / `macos-latest`，`setup-node@v4` 用 Node 22；步骤顺序 `npm ci` → `npm run l10n:check` → `npm run typecheck` → `npm run lint:deps` → `npm audit --audit-level=high` → `npm run test:coverage -- --testTimeout=20000` → `Upload coverage report`（`actions/upload-artifact@v4`，`coverage/lcov.info`，`if: always()`）→ `npm run build`。
+- `release.yml`：`push` 到 `release` 与 `workflow_dispatch`（手动触发限制在 release ref）触发，`concurrency` 按 ref 串行且不取消进行中任务，权限 `contents: write` + `id-token: write`；步骤顺序 `npm ci` → `l10n:check` → `typecheck` → `lint:deps` → `npm test` → `node scripts/read-changelog.mjs` → 写版本 → `npm run package` → `gh release create/edit/upload` → `npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath <vsix>`；`master` 不跑 CI / 发布（`README.md`「发布」、两 workflow）。
+- 打包命令是 `vsce package --no-dependencies`，**不带** `--baseContentUrl` / `--baseImagesUrl`；`docs/**` 被 `.vscodeignore` 排除，README 图片在 Marketplace 预览中打不开是已知取舍；发布前若改过本机 `~/.iflow/` 默认规则，先 `npm run defaults:sync` 再提交（`README.md`「发布」、`.vscodeignore`）。
+
+## 8. 开发约定
+
+1. **分层边界**：纯逻辑放 `shared/`（或 `src/acp/jsonrpc.ts`，协议层零 VSCode 依赖）；状态变更集中在 `shared/session-state.ts` 的 reducer，不在 `src/panel/panel.ts` 就地改 state（`README.md`「架构」、`shared/session-state.ts` 头注释）。
+2. **新增 wire 消息**要同时更新 `shared/messages.ts` 的 `WebviewToHost` / `HostToWebview` 两侧联合类型；包内 `.md` 模板经 `prompts/index.ts` 汇总并被 esbuild / vitest 以 text 加载（`README.md`「开发与构建」、`shared/messages.ts` 头注释、`esbuild.mjs`、`vitest.config.ts`）。
+3. **新增用户可见设置项**要同步 `package.nls.json` 与 `package.nls.zh-cn.json`，并在 `package.json` 的 `contributes.configuration.properties` 声明（`README.md`「开发与构建」；两文件与键均存在）。
+4. **构建前依赖**：跑 `npm run build` 前需 `npm ci`——`esbuild.mjs` 在 `node_modules/node-notifier/vendor` 缺失时直接抛错提示先 `npm ci`；`vendor/iflow-cli` 被 gitignore，缺失时扩展报「内置 CLI 缺失」，这是刻意设计、无本机 CLI 兜底（`README.md`「开发与构建」、`esbuild.mjs`）。F5 调试前先 build 并至少跑一次 `npm run vendor:cli`。
+5. **i18n 单一源**：`l10n/source.en.json` 是唯一源，生成 `l10n/bundle.l10n.en.json` 与 `webview/src/i18n.ts`；后者头部注明 AUTO-GENERATED、勿手改，改源后跑 `npm run l10n:gen`。`npm run l10n:check` 检测到漂移则非零退出，且已进 CI 闸门（`scripts/gen-l10n.mjs`、`package.json`、两份 workflow）。
+6. **打包边界**：`.vscodeignore` 排除 `src/**`、`shared/**`、`scripts/**`、`prompts/**`、`test/**`、`docs/**`、`webview/src/**`、`.iflow/**` 及各类配置 / sourcemap，保留 `dist/extension.cjs`、`webview/dist/**`、`media/`、README / LICENSE / package.json、`vendor/os-notify/` 与 `vendor/iflow-cli/node_modules/**`；`AGENTS.md` 被明确列为排除项，不进入 VSIX（`.vscodeignore` 注释 `Internal agent/contributor notes`）。
+7. **安全边界**：内核执行类工具运行在本机真实 shell，**审批卡不是沙箱**；扩展侧 `fs/read_text_file` / `fs/write_text_file` 回调的目录边界校验只封住协议层通道，不替代 OS 级隔离（`README.md` 末尾「安全与信任边界」）。API Key 只存 SecretStorage，不打日志（`README.md`「凭据与审批安全」）。
+
+<!-- iflow-harness:init-index:start -->
+## 项目索引
+@.iflow/index/root.md
+<!-- iflow-harness:init-index:end -->
