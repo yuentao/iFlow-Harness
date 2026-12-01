@@ -8,8 +8,8 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 - `.iflow/index/manifest.json` — host-written. Fixed schema fields ONLY, no extras: `version` (schema version, for reader-side migration), `generatedAt`, `model`, `inputFingerprint` (hash of the input set), `modules` (array of `{ "id", "path", "hash" }` — stable id, repo-relative path, content hash), and `stats` (tokens, call count, cache-hit rate, degradation flags). Never invent a version number or a field.
 - `.iflow/index/root.md` — root index: project purpose, tech stack, and one short summary plus a managed `@.iflow/index/` pointer per top-level module. It MUST follow the mandatory structure and pointer format in "Root index structure" below (`# 项目索引`, `## 模块` or `## 分组`, no bare source paths). Each summary at most two sentences. Holds pointers only; never copy a module card's body here.
 - `.iflow/index/modules/<id>.md` — one module card per module. Its body MUST contain exactly these four second-level headings, in this order: `## Responsibility`, `## Coupled files`, `## Contract`, `## Invariants`. At most 120 characters of prose per section. No other `##` headings; a missing heading invalidates the card.
-- `.iflow/index/symbols.md` — symbol index: one line per symbol containing name, kind, signature summary (truncated to a fixed length) and definition location.
-- `.iflow/index/deps.md` — dependency edges: one line per edge containing source, target, kind and evidence location. De-duplicate and stable-sort.
+- `.iflow/index/symbols.md` — host-written. Statically extracted from the WHOLE repository: one line per symbol with name, kind, truncated signature summary and definition location. The model does NOT emit this file.
+- `.iflow/index/deps.md` — host-written. Statically extracted from the WHOLE repository: one line per edge with source, target, kind and evidence location, de-duplicated and stable-sorted. The model does NOT emit this file.
 - `.iflow/index/incomplete.md` — emitted ONLY when coverage is degraded: uncovered modules and the reason for each. Otherwise null.
 
 ## Granularity and stable ID rules — one card per source file
@@ -62,8 +62,8 @@ Counter-example (FORBIDDEN — no `##` section, bare source paths used as pointe
 - shared/util.ts
 ```
 
-## Full-repository coverage for `symbols` and `deps` (mandatory)
-This is a full build: there is no batch. `symbols` MUST contain one line for every symbol found anywhere in the entire file tree / controlled file list from the inputs, spanning all top-level directories (for example `src/`, `shared/`, `webview/`, `test/`, `scripts/`), not only the files in one excerpt block. `deps` MUST contain every dependency edge in the whole repository, including edges whose source and target are in DIFFERENT top-level directories (for example `src/...` → `shared/...`, `webview/...` → `shared/...`, `test/...` → `src/...`). Do not limit `deps` to within-directory edges and do not emit only the symbols/edges visible in the current set of excerpts: any import line or dependency edge present in the outlines must be represented. De-duplicate and stable-sort both files as required below.
+## `symbols.md` and `deps.md` are host-generated — do NOT emit these keys
+These two files are deterministic facts. The host statically extracts them from EVERY source file in the repository (all top-level directories, including cross-directory edges such as `src/...` → `shared/...`) and writes them itself. Never output a `symbols` or `deps` key: any such key is ignored by the host and only wastes output tokens, which can push the reply past its budget and cause a timeout. Emit only the keys listed under "What you emit" below.
 
 ## What you emit
 Exactly one JSON object and NOTHING else. Output the raw JSON object directly — do **not** wrap it in a Markdown code fence (no ```), do not prefix it with commentary, reasoning, a greeting or a summary, and do not append any explanation, note or text after the closing `}`. The very first character of your reply MUST be `{` and the very last MUST be `}`.
@@ -75,15 +75,13 @@ JSON syntax MUST be strict and valid: use double quotes for every key and string
   "moduleCards": [
     { "path": "modules/<id>.md", "content": "<full markdown body for that module card>" }
   ],
-  "symbols": "<full markdown body for symbols.md; one entry per line>",
-  "deps": "<full markdown body for deps.md; one edge per line>",
   "incomplete": "<full markdown body for incomplete.md, or null when nothing is degraded>"
 }
 
 Rules:
 - Each `moduleCards[]` item covers exactly one source file; its `path` is `modules/<id>.md` where `<id>` comes from that file's repo-relative path. Do not emit directory-level or aggregate cards.
 - Every `path` must follow the naming rules above and stay inside `.iflow/index/`.
-- Deterministic order: stable-sort `moduleCards` by path, `symbols` lines by symbol name, and `deps` lines by source then target.
+- Deterministic order: stable-sort `moduleCards` by path. `symbols.md` and `deps.md` are sorted by the host; do not emit them.
 - One fact per short sentence. No pronouns, no long causal chains, no rhetoric.
 - Write prose in the language of the repository's key documentation in the inputs; keep all identifiers, paths, commands and symbol names verbatim.
 - Keep each section of a module card to at most 120 characters and each root summary to at most two sentences. Do not add level-two headings beyond the four FRAS headings.
