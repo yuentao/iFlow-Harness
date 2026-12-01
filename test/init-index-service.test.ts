@@ -3090,6 +3090,70 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Root pointers emitted with the source file's original casing must still
+// resolve to the lowercase module-card ids that are actually written to disk.
+// ---------------------------------------------------------------------------
+
+describe("init-index service: root pointer case normalization", () => {
+  const card = `${INDEX_DIR}/modules/webview/src/components/initindexskipbar.tsx.md`;
+  const camelPointer = `${INDEX_DIR}/modules/webview/src/components/InitIndexSkipBar.tsx.md`;
+
+  it("treats a differently-cased pointer to an existing card as reachable", () => {
+    const check = checkPointerReachability([camelPointer], [card]);
+    expect(check.ok).toBe(true);
+    expect(check.missing).toEqual([]);
+    expect(check.reachable).toEqual([camelPointer]);
+  });
+
+  it("still reports a genuinely missing pointer as unreachable", () => {
+    const missingPointer = `${INDEX_DIR}/modules/webview/src/components/InitIndexSkipBarr.tsx.md`;
+    const check = checkPointerReachability([camelPointer, missingPointer], [card]);
+    expect(check.ok).toBe(false);
+    expect(check.reachable).toEqual([camelPointer]);
+    expect(check.missing).toEqual([missingPointer]);
+  });
+
+  it("adopts a model root whose pointers preserve CamelCase source paths", async () => {
+    const camelFiles: Record<string, string> = {
+      "webview/src/components/InitIndexSkipBar.tsx": "export function A(): void {}\n",
+      "webview/src/components/OtherThing.tsx": "export function B(): void {}\n",
+    };
+    const ids = [
+      "webview/src/components/initindexskipbar.tsx",
+      "webview/src/components/otherthing.tsx",
+    ];
+    const s = scene({
+      files: camelFiles,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(ids)) as Record<string, unknown>;
+        body.root = [
+          "# 项目索引",
+          "",
+          "- MODEL_ROOT_CAMEL — summary with original source casing",
+          "",
+          "## 模块",
+          "",
+          `@${INDEX_DIR}/modules/webview/src/components/InitIndexSkipBar.tsx.md`,
+          `@${INDEX_DIR}/modules/webview/src/components/OtherThing.tsx.md`,
+          "",
+        ].join("\n");
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+
+    const result = await runFull(s);
+    expect(result.degraded).toBe(false);
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toContain("MODEL_ROOT_CAMEL");
+    // Matching folds case; the model's bytes are adopted verbatim.
+    expect(rootText).toContain(camelPointer);
+    expect(checkPointerReachability(extractPointers(rootText), result.files).ok).toBe(true);
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // P1 diagnostics: manifest stats, deep-outline exports, card content↔symbols
 // ---------------------------------------------------------------------------
 
