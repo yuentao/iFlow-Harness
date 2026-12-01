@@ -1454,6 +1454,32 @@ function compactFrasCard(id: string): string {
   ].join("\n");
 }
 
+/** FRAS card padded with ~400 ASCII chars (~100 heuristic tokens) so a
+ * 100+ file run accumulates far beyond the retired 12K global cap. Each card
+ * still stays under the 1K per-card limit and each 8-file batch under 8K. */
+function paddedFrasCard(id: string): string {
+  return [
+    "## Responsibility",
+    `- ${id} owns a deliberately long responsibility description used to push cumulative model output past the retired fixed budget. ${"lorem ipsum dolor sit amet ".repeat(12)}`,
+    "## Coupled files",
+    `- ${id}`,
+    "## Contract",
+    "- x",
+    "## Invariants",
+    `- ${id}`,
+    "",
+  ].join("\n");
+}
+
+/** Batch-aware completion that emits padded cards from `paddedFrasCard`. */
+function paddedBatchEnvelope(prompt: string): string {
+  const ids = batchIdsFromPrompt(prompt);
+  return JSON.stringify({
+    upsertCards: ids.map((id) => ({ path: `modules/${id}.md`, content: paddedFrasCard(id) })),
+    removePaths: [],
+  });
+}
+
 /** Compact fake cards so a 500-file scene stays under the separate 12K
  * cumulative budget — this test targets the removed "sum of all cards" rule. */
 function compactBatchEnvelope(prompt: string): string {
@@ -1536,6 +1562,66 @@ describe("init-index service: arbitrary-size batching", () => {
       (write) => path.relative(root, write).replace(/\\/g, "/") === INDEX_MANIFEST,
     );
     expect(manifestWrites).toHaveLength(1);
+  });
+
+  it("completes every batch for a 100+ file repo without a global token-budget stop", async () => {
+    const files = manyFiles(120); // 15 batches of 8
+    const progress: EnrichmentBatchProgress[] = [];
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: paddedBatchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(s, { enrichConcurrency: 2 }, (p) => progress.push(p));
+
+    expect(result.batches).toBe(Math.ceil(120 / ENRICH_BATCH_MAX_FILES));
+    expect(result.calls).toBe(result.batches);
+    // Cumulative accepted output genuinely exceeds the retired 12K global
+    // cap, yet no batch is skipped — this is the regression the fixed cap
+    // caused (most files left with a static skeleton only).
+    expect(result.batchOutputTokens).toBeGreaterThan(INDEX_TOKEN_BUDGETS.enrichmentTotal);
+    expect(result.successfulBatches).toBe(result.batches);
+    expect(result.failedBatches).toBe(0);
+    expect(result.enrichmentStopReason).toBeNull();
+    expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(false);
+    expect(result.staticRetainedFiles).toEqual([]);
+    expect(result.degraded).toBe(false);
+    expect(progress).toHaveLength(result.batches);
+    expect(progress.filter((p) => p.status === "budget")).toHaveLength(0);
+
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+    expect(manifest.ok).toBe(true);
+    if (manifest.ok) {
+      expect(manifest.manifest.stats.batches).toBe(result.batches);
+      expect(manifest.manifest.stats.completedBatches).toBe(result.batches);
+      expect(manifest.manifest.stats.stopReason).toBeNull();
+      expect(manifest.manifest.stats.incomplete).toBe(false);
+    }
+    for (const rel of Object.keys(files)) {
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toBeTruthy();
+    }
+  });
+
+  it("honors an explicit finite token budget when the caller opts in", async () => {
+    const files = manyFiles(64); // 8 batches of 8
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: paddedBatchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(s, {
+      enrichConcurrency: 1,
+      enrichBatchFiles: 8,
+      enrichmentTokenBudget: 2_000,
+    });
+
+    expect(result.batches).toBe(8);
+    // A finite cap still stops dispatch early and records the reason.
+    expect(result.calls).toBeLessThan(result.batches);
+    expect(result.enrichmentStopReason).toBe("enrichmentTokenBudgetExceeded");
+    expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(true);
+    expect(result.failedBatches).toBeGreaterThan(0);
+    expect(result.degraded).toBe(true);
   });
 
   it("isolates a failed batch: other batches succeed, failed files stay static and no throw", async () => {
@@ -1765,20 +1851,29 @@ describe("init-index service: arbitrary-size batching", () => {
                 complete: async (prompt) => ({ text: compactBatchEnvelope(prompt), reason: "complete" }),
               });
               // Explicitly use the DEFAULT root budget (runBatched otherwise overrides it).
-        // FRAS cards are larger than the old one-liners; this case targets the
-        // removed "sum of all cards" rule, not the separate cumulative-output
-        // cap, so raise that cap explicitly to keep the intent unchanged.
+        // No enrichmentTokenBudget override: with the retired fixed 12K cap a
+        // 500-file run would stop early. The default is now unlimited.
         const result = await runBatched(s, {
           indexOutputBudget: INDEX_TOKEN_BUDGETS.rootIndex,
-          enrichmentTokenBudget: 1_000_000,
         });
-    
+
             // No longer marked incomplete merely because the on-disk cards are huge.
-    
+
             expect(result.degradationReason).toBeNull();
-    
+
             expect(result.degraded).toBe(false);
-    
+
+        // Every batch ran; no budget skip was recorded with the default caps.
+        expect(result.enrichmentStopReason).toBeNull();
+        expect(result.failedBatches).toBe(0);
+        expect(result.successfulBatches).toBe(result.batches);
+        expect(result.budgetExceeded.filter((r) => r.kind === "enrichmentTotal")).toHaveLength(0);
+        const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+        expect(manifest.ok).toBe(true);
+        if (manifest.ok) {
+          expect(manifest.manifest.stats.completedBatches).toBe(result.batches);
+          expect(manifest.manifest.stats.stopReason).toBeNull();
+        }
         
         expect(result.budgetExceeded.filter((r) => r.kind === "rootIndex")).toHaveLength(0);
         expect(result.cardTokensTotal).toBeGreaterThan(result.rootTokens);
@@ -2398,7 +2493,7 @@ describe("init-index service: enrichment defaults and time budget", () => {
     expect(ENRICH_DEFAULT_CONCURRENCY).toBe(6);
     expect(ENRICH_MAX_CONCURRENCY).toBe(8);
     expect(INDEX_RETRY_MAX_DEPTH).toBe(3);
-    expect(ENRICHMENT_TIME_BUDGET_MS).toBe(600_000);
+    expect(ENRICHMENT_TIME_BUDGET_MS).toBe(Infinity);
 
     const files = manyFiles(20);
     const docs = Object.entries(files).map(([rel, text]) => ({ rel, text }));
@@ -2422,9 +2517,39 @@ describe("init-index service: enrichment defaults and time budget", () => {
     expect(result.splitBatches).toBe(0);
     expect(result.enrichBatchFiles).toBe(8);
     expect(result.enrichRetryMaxDepth).toBe(3);
-    expect(result.enrichmentTimeBudgetMs).toBe(600_000);
+    expect(result.enrichmentTimeBudgetMs).toBe(Infinity);
     expect(result.enrichmentStopReason).toBeNull();
     expect(result.degraded).toBe(false);
+  });
+
+  it("does not stop on elapsed wall-clock time by default", async () => {
+    const files = manyFiles(24); // 3 batches of 8
+    let fakeMs = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      now: () => new Date(fakeMs),
+      complete: async (prompt) => {
+        fakeMs += 120_000; // each slow call burns two fake minutes
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1, enrichBatchFiles: 8 });
+
+    expect(result.batches).toBe(3);
+    expect(result.calls).toBe(3); // no time-based early stop
+    expect(result.successfulBatches).toBe(3);
+    expect(result.failedBatches).toBe(0);
+    expect(result.enrichmentStopReason).toBeNull();
+    expect(result.enrichmentTimeBudgetMs).toBe(Infinity);
+    expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(false);
+    expect(result.degraded).toBe(false);
+    // With no whole-phase ceiling, every request keeps the full 180s window.
+    expect(s.completionOpts.map((o) => o.timeoutMs)).toEqual([
+      INTERNAL_PROMPT_TIMEOUT_MS,
+      INTERNAL_PROMPT_TIMEOUT_MS,
+      INTERNAL_PROMPT_TIMEOUT_MS,
+    ]);
   });
 
   it("splits a timed-out 8-file batch into 4+4 and keeps every model card", async () => {
