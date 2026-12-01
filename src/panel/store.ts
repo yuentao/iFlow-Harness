@@ -462,8 +462,8 @@ export class SessionStore {
 
   /** Muted host status line in the transcript (init-index progress). Flushes
    * immediately so each throttled event reaches the conversation flow. */
-  systemStatus(text: string): void {
-    this.noteMutationIndex(appendSystemStatus(this.state, text));
+  systemStatus(text: string, systemKind?: "init-index"): void {
+    this.noteMutationIndex(appendSystemStatus(this.state, text, systemKind));
     this.flush();
   }
 

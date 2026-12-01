@@ -4914,7 +4914,7 @@ export class ChatPanel implements vscode.Disposable {
   private pushInitIndexStatus(text: string): void {
     if (this.disposed) return;
     try {
-      this.store.systemStatus(text);
+      this.store.systemStatus(text, "init-index");
     } catch {
       // swallow: status push is best-effort
     }

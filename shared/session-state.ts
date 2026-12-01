@@ -3128,12 +3128,13 @@ export function appendApprovalResolution(state: SessionState, toolName: string, 
  * so progress rides the normal blockPatch tail channel — no new wire message,
  * no new webview component. Callers throttle: one line per emitted event.
  */
-export function appendSystemStatus(state: SessionState, text: string): number {
+export function appendSystemStatus(state: SessionState, text: string, systemKind?: "init-index"): number {
   state.blocks.push({
     kind: "text",
     id: nextBlockId(),
     text,
     system: true,
+    ...(systemKind ? { systemKind } : {}),
   });
   return state.blocks.length - 1;
 }

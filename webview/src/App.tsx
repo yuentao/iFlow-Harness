@@ -22,7 +22,7 @@ import { t } from "./i18n";
 import { copyText } from "./components/Markdown";
 import { Button, Chip, ConfirmDialog, Dropdown, ICON_INLINE, ICON_TOOLBAR, IconButton, MenuItem, SearchInput, TextInput } from "./components/ui";
 import { MessageList } from "./components/MessageList";
-import { InitIndexSkipBar } from "./components/InitIndexSkipBar";
+import { InitIndexCard } from "./components/InitIndexCard";
 import { SuperAgentBoard } from "./components/SuperAgentBoard";
 import { Composer } from "./components/Composer";
 import { PendingCards } from "./components/PendingCards";
@@ -1079,7 +1079,7 @@ export function App() {
       <div className="flex min-h-0 flex-1 flex-col">
         <div ref={transcriptWrapRef} className="relative flex min-h-0 flex-1 flex-col">
           <MessageList />
-          <InitIndexSkipBar />
+          <InitIndexCard />
           {focusMode && focusHint && (
             <div
               className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
