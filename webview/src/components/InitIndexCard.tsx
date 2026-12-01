@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { AlertTriangle, Check, Loader2, SkipForward } from "lucide-react";
+import type { Block, HostToWebview } from "../../../shared/messages";
+import { t } from "../i18n";
+import { useChat } from "../store";
+import { useHostMessage } from "../use-host-message";
+import { Button, Chip } from "./ui";
+
+type InitIndexProgress = Extract<HostToWebview, { type: "initIndexProgress" }>;
+
+const EMPTY_BLOCKS: readonly Block[] = [];
+
+/** 完成行末尾的计数短语交给 chip 呈现，正文不再重复同一个数字。 */
+function withoutCountPhrase(text: string, phrase: string): string {
+  const idx = text.lastIndexOf(phrase);
+  if (idx < 0) return text;
+  let cut = idx;
+  while (cut > 0 && /[，,：:\s]/.test(text[cut - 1] ?? "")) cut--;
+  return text.slice(0, cut).trim();
+}
+
+/**
+ * `/init` 的统一视觉卡片。
+ *
+ * 宿主把索引的进度（`initIndexProgress` 消息）与各阶段状态行
+ * （`systemKind: "init-index"` 的 muted 文本块）分别投递过来。过去进度是
+ * 一条细条、状态行散落在转录里，看起来不像同一件事；这里把进行中 / 跳过 /
+ * 完成 / 失败全部收进同一张卡片，标题固定为「项目初始化」，用图标、进度条
+ * 与模块计数摘要表达阶段。状态机完全沿用宿主快照：本组件只做投影，不改
+ * `completed` / `total` / `canSkip` / `status` 的任何语义。
+ *
+ * token 自动注入 chip 属于 `InjectedContextCard`，语义不变，仍由转录渲染；
+ * 本卡片只接管索引过程本身的状态展示。
+ */
+export function InitIndexCard() {
+  const [progress, setProgress] = useState<InitIndexProgress | null>(null);
+  const [clicked, setClicked] = useState(false);
+  const send = useChat((s) => s.send);
+  // 选稳定的 blocks 引用，过滤放在组件体里做：zustand selector 返回新数组会
+  // 破坏 getSnapshot 缓存并触发重渲染循环。
+  const blocks = useChat((s) => s.state?.blocks ?? EMPTY_BLOCKS);
+  const sessionId = useChat((s) => s.state?.sessionId ?? null);
+
+  // 新会话不得继承上一轮留下的完成态卡片与本地跳过门。
+  useEffect(() => {
+    setProgress(null);
+    setClicked(false);
+  }, [sessionId]);
+
+  useHostMessage("initIndexProgress", (msg) => {
+    setProgress(msg);
+    // 新一轮索引 / 索引结束 / 已跳过都重置本地一次性门。
+    if (!msg.active || msg.skipped || msg.status !== "running") setClicked(false);
+  });
+
+  const statusLines = blocks.filter(
+    (b): b is Extract<Block, { kind: "text" }> =>
+      b.kind === "text" && b.system === true && b.systemKind === "init-index",
+  );
+  if (!progress && statusLines.length === 0) return null;
+
+  const latest = statusLines.at(-1)?.text?.trim() ?? "";
+  const failed = progress?.status === "failed";
+  const success = progress?.status === "success";
+  const skipped = progress?.skipped === true;
+  // 没有进度消息但仍有状态行（恢复的旧会话）：以最后一条状态行推断完成态。
+  const restoredDone = !progress && /(完成|complete)/i.test(latest);
+  const done = success || restoredDone;
+
+  const total = progress?.total ?? 0;
+  const rawCompleted = progress?.completed ?? 0;
+  const completed = total > 0 ? Math.min(rawCompleted, total) : rawCompleted;
+  const percent = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+  const showProgress = !done && !failed && !skipped && !clicked && progress?.active === true;
+
+  // 完成文案里恰好一个数字（zh「共 562 个模块」/ en「562 modules」），用作
+  // 计数摘要；没有可解析数字时不显示 chip，绝不编造。
+  const moduleCount = done ? Number(latest.match(/(\d+)/)?.[1] ?? NaN) : NaN;
+  const hasModuleCount = Number.isFinite(moduleCount);
+
+  const statusText =
+    latest ||
+    (failed
+      ? t("项目索引生成失败（不影响 /init）")
+      : done
+        ? t("项目索引完成")
+        : skipped
+          ? t("已跳过等待，索引将在后台继续完成")
+          : t("正在生成项目索引…"));
+
+  const displayText =
+    done && hasModuleCount ? withoutCountPhrase(statusText, t("共 {0} 个模块", moduleCount)) : statusText;
+
+  const Icon = failed ? AlertTriangle : done ? Check : skipped ? SkipForward : Loader2;
+
+  return (
+    <div
+      data-testid="init-index-card"
+      role="status"
+      aria-label={t("项目初始化")}
+      className={`system-note stream-in card-lift mx-3 mb-1 shrink-0 overflow-hidden rounded-lg border bg-card shadow-card ${
+        failed ? "border-destructive/40" : "border-border/60"
+      }`}
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-ui-caption leading-relaxed">
+        <Icon
+          className={`size-3.5 shrink-0 ${failed ? "text-destructive" : done ? "text-primary" : "text-muted-foreground"} ${
+            showProgress ? "animate-spin" : ""
+          }`}
+          aria-hidden="true"
+        />
+        <span className={`shrink-0 font-semibold ${failed ? "text-destructive" : "text-foreground"}`}>
+          {t("项目初始化")}
+        </span>
+        {hasModuleCount && <Chip tone="muted">{t("共 {0} 个模块", moduleCount)}</Chip>}
+        <span className="min-w-0 flex-1 truncate text-muted-foreground" title={displayText}>
+          {displayText}
+        </span>
+        {!done && (
+          <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
+            {total > 0 ? `${percent}% ${completed}/${total}` : t("生成中")}
+          </span>
+        )}
+        {showProgress && progress.canSkip && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+            onClick={() => {
+              setClicked(true);
+              send({ type: "initIndexSkip" });
+            }}
+          >
+            {t("暂时跳过")}
+          </Button>
+        )}
+      </div>
+      {showProgress && (
+        <div
+          className="h-1 w-full bg-border/40"
+          role="progressbar"
+          aria-label={t("项目索引进度")}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+        >
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300 ease-linear"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

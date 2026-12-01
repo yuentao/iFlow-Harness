@@ -1753,6 +1753,10 @@ export const BlockView = memo(function BlockView({
       // resolution notes): a muted system line — no brand avatar, and no
       // copy/regenerate actions (it is not an assistant reply).
       if (block.system) {
+        // /init index progress / completion / skip lines are folded into the
+        // unified InitIndexCard mounted above the transcript — rendering them
+        // here too would recreate the scattered inline text the card replaces.
+        if (block.systemKind === "init-index") return null;
         return (
           <div className="system-note stream-in pl-0.5 text-ui-label leading-relaxed text-muted-foreground">
             <Markdown text={block.text} />

@@ -744,7 +744,15 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
   const allCommands = useMemo(
     () => [
       { name: MEMORY_CURATE_COMMAND, description: t("立即整理记忆：去重、合并，把用处不大的内容移出常用记忆（不再每轮发送）") },
-      ...commands,
+      // The vendored CLI still describes /init as writing IFLOW.md, but the
+      // harness now generates .iflow/index/ first and the main session writes
+      // AGENTS.md. Override just that entry with the l10n-backed wording so
+      // both zh and en slash menus match what /init actually does.
+      ...commands.map((c) =>
+        c.name === "init"
+          ? { ...c, description: t("生成项目索引并创建或更新 AGENTS.md") }
+          : c,
+      ),
       ...skillCommands,
     ],
     [commands, skillCommands],

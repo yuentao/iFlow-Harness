@@ -1181,7 +1181,7 @@ function createMockHost(): HostApi {
       { id: "default", name: "Default" },
     ] },
     commands: [
-      { name: "init", description: "分析项目并创建或更新定制的 IFLOW.md 文件" },
+      { name: "init", description: "生成项目索引并创建或更新 AGENTS.md" },
       { name: "commit", description: "分析您的更改并创建有意义的提交消息" },
     ],
     // Skills the CLI reports on session/new (`_meta.availableSkills`) — the

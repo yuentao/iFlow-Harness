@@ -111,6 +111,13 @@ export interface TextBlock extends BlockBase {
    * without copy/regenerate actions.
    */
   system?: boolean;
+  /**
+   * Subclass of host status lines. `init-index` lines are folded into the
+   * unified InitIndexCard instead of rendering as standalone muted notes;
+   * other system lines (compression chatter, approval resolutions) still
+   * render inline. Optional so old persisted transcripts stay readable.
+   */
+  systemKind?: "init-index";
 }
 
 export interface ThoughtBlock extends BlockBase {
