@@ -624,34 +624,309 @@ const DECL_RE =
   /^[ \t]*export[ \t]+(?:default[ \t]+)?(?:async[ \t]+)?(function|class|const|let|var|interface|type|enum)[ \t]+([A-Za-z_$][\w$]*)/gm;
 
 /**
- * Matches the module specifier of a static/dynamic import or require.
+ * Zero-dependency lexer for import extraction.
  *
- * The capture is deliberately restricted to a *specifier-shaped* token:
- * only `[A-Za-z0-9_@./-]` (plus `:` for `node:` builtins) with no whitespace,
- * CJK or general punctuation. The old pattern `["']([^"']+)["']` accepted any
- * quoted prose following the word "from"/"import", so a sentence such as
- * `copied verbatim from "Model ids in the current API profile"` in a markdown
- * file produced a bogus dependency edge. Anchoring the literal here already
- * rejects those; `isValidModuleSpecifier` below is the final shape gate.
+ * Why not the TypeScript compiler API: this repo pins `typescript@7` (native
+ * tsgo). Its public entry only exports `version` / `versionMajorMinor` — the
+ * classic `ts.createSourceFile(fileName, text, ...)` parser no longer exists —
+ * and the `unstable/*` AST surfaces are native-process/WASM clients that
+ * cannot be bundled into the esbuild CJS host (measurement: +0.22 MB and a
+ * native binary that `.vscodeignore` strips). This lexer adds 0 bytes to
+ * `dist/extension.cjs`, keeps `typescript` a build-only devDependency and
+ * leaves the VSIX packaging boundary untouched.
+ *
+ * Comments, strings, template literals and regex literals are emitted as
+ * single opaque tokens. The import scanners below only inspect *tokens*, so
+ * `// import "./fake.js"` (comment) and `const s = "import(\"./x.js\")"`
+ * (string) can never produce an import site: their contents are not tokens.
+ * Every token records its 1-based start line, which is reused as the `deps`
+ * evidence line number. `masked` blanks comment/string bodies (newlines kept)
+ * for the outline's import-line guard.
  */
-const SPEC_RE = /(?:^|[^\w$])(?:from|import|require\s*\()\s*["']([\w@./-]+(?::[\w@./-]+)?)["']/g;
+type LexTokenType = "ident" | "string" | "template" | "regex" | "number" | "punct";
+
+interface LexToken {
+  type: LexTokenType;
+  /** Decoded value for string / constant-template tokens; source text otherwise. */
+  value: string;
+  /** 1-based line where the token starts (deps evidence). */
+  line: number;
+  /** True when a template contains `${...}` (non-constant specifier). */
+  interpolated: boolean;
+}
+
+interface LexResult {
+  tokens: LexToken[];
+  /** Source length preserved; comment/string bodies blanked, newlines kept. */
+  masked: string;
+}
+
+function isIdentStart(c: string | undefined): boolean {
+  return !!c && /[A-Za-z_$]/.test(c);
+}
+
+function isIdentPart(c: string | undefined): boolean {
+  return !!c && /[A-Za-z0-9_$]/.test(c);
+}
+
+/** Decode the short escapes that can legitimately appear in a specifier. */
+function decodeSimpleEscapes(raw: string): string {
+  return raw.replace(/\\(.)/gs, (_m, ch: string) => {
+    switch (ch) {
+      case "n": return "\n";
+      case "r": return "\r";
+      case "t": return "\t";
+      case "\\": return "\\";
+      case "'": return "'";
+      case '"': return '"';
+      case "`": return "`";
+      case "$": return "$";
+      default: return ch;
+    }
+  });
+}
+
+/** Whether a `/` starts a regex literal rather than division. */
+function isRegexStart(tokens: readonly LexToken[]): boolean {
+  const prev = tokens[tokens.length - 1];
+  if (!prev) return true;
+  if (prev.type === "ident") {
+    return /^(?:return|throw|case|typeof|instanceof|in|of|new|delete|void|yield|await|else|do)$/.test(prev.value);
+  }
+  if (prev.type === "punct") return !/^[)\]}]$/.test(prev.value);
+  return false;
+}
+
+function lex(text: string): LexResult {
+  const tokens: LexToken[] = [];
+  const masked = text.split("");
+  const blank = (from: number, to: number): void => {
+    for (let k = from; k < to; k++) {
+      const ch = text[k];
+      if (ch !== "\n" && ch !== "\r") masked[k] = " ";
+    }
+  };
+  const len = text.length;
+  let i = 0;
+  let line = 1;
+
+  while (i < len) {
+    const c = text[i] ?? "";
+    const startLine = line;
+
+    if (c === "\n") { line++; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+
+    // line comment
+    if (c === "/" && text[i + 1] === "/") {
+      let end = i + 2;
+      while (end < len && text[end] !== "\n" && text[end] !== "\r") end++;
+      blank(i, end);
+      i = end;
+      continue;
+    }
+    // block comment (may span lines — blank keeps newlines, line counter advances)
+    if (c === "/" && text[i + 1] === "*") {
+      let end = i + 2;
+      while (end < len && !(text[end] === "*" && text[end + 1] === "/")) {
+        if (text[end] === "\n") line++;
+        end++;
+      }
+      const stop = Math.min(end + 2, len);
+      blank(i, stop);
+      i = stop;
+      continue;
+    }
+
+    // string literal
+    if (c === "'" || c === '"') {
+      const start = i;
+      i++;
+      let closed = false;
+      while (i < len) {
+        const d = text[i] ?? "";
+        if (d === "\\") { if (text[i + 1] === "\n") line++; i += 2; continue; }
+        if (d === "\n") line++;
+        if (d === c) { closed = true; break; }
+        i++;
+      }
+      const innerStart = start + 1;
+      blank(innerStart, i);
+      tokens.push({
+        type: "string",
+        value: decodeSimpleEscapes(text.slice(innerStart, i)),
+        line: startLine,
+        interpolated: false,
+      });
+      i = closed ? i + 1 : i;
+      continue;
+    }
+
+    // template literal — `${...}` handled with balanced braces + nested strings
+    if (c === "`") {
+      const start = i;
+      i++;
+      let interpolated = false;
+      let closed = false;
+      let braceDepth = 0;
+      while (i < len) {
+        const d = text[i] ?? "";
+        if (d === "\\") { if (text[i + 1] === "\n") line++; i += 2; continue; }
+        if (braceDepth === 0 && d === "`") { closed = true; break; }
+        if (d === "$" && text[i + 1] === "{") {
+          interpolated = true;
+          braceDepth = 1;
+          i += 2;
+          continue;
+        }
+        if (braceDepth > 0) {
+          if (d === "{") braceDepth++;
+          else if (d === "}") braceDepth--;
+          else if (d === "'" || d === '"') {
+            const quote = d;
+            i++;
+            while (i < len) {
+              const e = text[i] ?? "";
+              if (e === "\\") { i += 2; continue; }
+              if (e === quote) { i++; break; }
+              if (e === "\n") line++;
+              i++;
+            }
+            continue;
+          } else if (d === "/" && text[i + 1] === "/") {
+            while (i < len && text[i] !== "\n") i++;
+            continue;
+          } else if (d === "/" && text[i + 1] === "*") {
+            i += 2;
+            while (i < len && !(text[i] === "*" && text[i + 1] === "/")) {
+              if (text[i] === "\n") line++;
+              i++;
+            }
+            i = Math.min(i + 2, len);
+            continue;
+          }
+        }
+        if (d === "\n") line++;
+        i++;
+      }
+      blank(start + 1, i);
+      tokens.push({
+        type: "template",
+        value: interpolated ? "" : decodeSimpleEscapes(text.slice(start + 1, i)),
+        line: startLine,
+        interpolated,
+      });
+      i = closed ? i + 1 : i;
+      continue;
+    }
+
+    // regex literal — blank it so its contents cannot masquerade as imports
+    if (c === "/" && isRegexStart(tokens)) {
+      const start = i;
+      i++;
+      let inClass = false;
+      let closed = false;
+      while (i < len) {
+        const d = text[i] ?? "";
+        if (d === "\\") { i += 2; continue; }
+        if (d === "[") { inClass = true; i++; continue; }
+        if (d === "]") { inClass = false; i++; continue; }
+        if (d === "/" && !inClass) { i++; closed = true; break; }
+        if (d === "\n") break;
+        i++;
+      }
+      if (closed) while (i < len && /[a-z]/.test(text[i] ?? "")) i++;
+      blank(start, i);
+      tokens.push({ type: "regex", value: "", line: startLine, interpolated: false });
+      continue;
+    }
+
+    if (isIdentStart(c)) {
+      const start = i;
+      i++;
+      while (i < len && isIdentPart(text[i])) i++;
+      tokens.push({ type: "ident", value: text.slice(start, i), line: startLine, interpolated: false });
+      continue;
+    }
+
+    if (/[0-9]/.test(c)) {
+      const start = i;
+      i++;
+      while (i < len && /[0-9a-fA-FxXoObBeE_.]/.test(text[i] ?? "")) i++;
+      tokens.push({ type: "number", value: text.slice(start, i), line: startLine, interpolated: false });
+      continue;
+    }
+
+    tokens.push({ type: "punct", value: c, line: startLine, interpolated: false });
+    i++;
+  }
+
+  return { tokens, masked: masked.join("") };
+}
+
+/** Constant module specifier from a string / non-interpolated template token. */
+function specifierOf(tok: LexToken | undefined): string | undefined {
+  if (!tok) return undefined;
+  if (tok.type === "string") return tok.value;
+  if (tok.type === "template" && !tok.interpolated) return tok.value;
+  return undefined;
+}
 
 /**
- * Matches dynamic `import("specifier")` / `import('specifier')` /
- * `` import(`specifier`) `` forms, including `await import(...)`,
- * `import(...).then(...)`, and type-position `import(...)` in `typeof`/casts.
- *
- * Kept separate from SPEC_RE because SPEC_RE expects whitespace then a quote
- * directly after `import`, so the `(` of a dynamic import blocks the match.
- * The same specifier-shaped capture is used, and `isValidModuleSpecifier`
- * remains the final gate. Template literals with `${...}` interpolation do
- * not match (the capture rejects `$`), so only constant specifiers become
- * edges. The prefix guard prevents suffix matches such as `myimport(...)`.
- * Scanned over the whole text (not line-by-line) so multi-line
- * `import(\n  "./x.js"\n)` is handled too.
+ * Find a `from <specifier>` clause after an import/export keyword. Scans until
+ * `;` or the next statement keyword so a later unrelated `from` is never
+ * captured; multi-line clauses and `from` used as a binding name are handled.
  */
-const DYNAMIC_IMPORT_RE =
-  /(?:^|[^\w$])import\s*\(\s*["'`]([\w@./-]+(?::[\w@./-]+)?)["'`]\s*\)/g;
+function findFromSpecifier(tokens: readonly LexToken[], after: number): string | undefined {
+  const limit = Math.min(tokens.length, after + 200);
+  for (let j = after; j < limit; j++) {
+    const t = tokens[j];
+    if (!t) break;
+    if (t.type === "punct" && t.value === ";") return undefined;
+    if (t.type === "ident" && (t.value === "import" || t.value === "export")) return undefined;
+    if (t.type === "ident" && t.value === "from") {
+      const spec = specifierOf(tokens[j + 1]);
+      if (spec !== undefined) return spec;
+    }
+  }
+  return undefined;
+}
+
+interface ImportSite {
+  specifier: string;
+  line: number;
+}
+
+/** Collect token-level import/require sites from a lexed source. */
+function collectImportSites(tokens: readonly LexToken[]): ImportSite[] {
+  const out: ImportSite[] = [];
+  const add = (spec: string | undefined, line: number): void => {
+    if (spec !== undefined) out.push({ specifier: spec, line });
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (!t || t.type !== "ident") continue;
+    const next = tokens[i + 1];
+    if (t.value === "import") {
+      if (next?.type === "punct" && next.value === ".") continue; // import.meta
+      if (next?.type === "punct" && next.value === "(") {
+        add(specifierOf(tokens[i + 2]), t.line); // dynamic import / typeof import
+        continue;
+      }
+      add(specifierOf(next), t.line); // side-effect import "x"
+      add(findFromSpecifier(tokens, i + 1), t.line); // static / type-only import clause
+      continue;
+    }
+    if (t.value === "export") {
+      add(findFromSpecifier(tokens, i + 1), t.line); // re-export
+      continue;
+    }
+    if (t.value === "require" && next?.type === "punct" && next.value === "(") {
+      add(specifierOf(tokens[i + 2]), t.line); // require("x")
+    }
+  }
+  return out;
+}
 
 /** Top-level directories that denote an in-repo path in an import specifier. */
 const REPO_TOP_DIRS = new Set([
@@ -700,6 +975,21 @@ function fencedCodeLineIndices(text: string): Set<number> {
   return result;
 }
 
+/**
+ * Markdown-only preprocessing: blank every line outside a fenced code block
+ * (newline layout preserved, so line numbers stay accurate). Without this the
+ * lexer would parse the ``` fences as template literals and swallow the whole
+ * block. Non-markdown sources are returned untouched.
+ */
+function codeOnlyText(doc: { rel: string; text: string }): string {
+  if (!/\.md$/i.test(doc.rel)) return doc.text;
+  const code = fencedCodeLineIndices(doc.text);
+  return doc.text
+    .split("\n")
+    .map((line, idx) => (code.has(idx) ? line : ""))
+    .join("\n");
+}
+
 export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] {
   const out: ExtractedSymbol[] = [];
   const fileModuleId = makeModuleId(doc.rel);
@@ -723,31 +1013,13 @@ export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] {
 }
 
 export function extractDependencies(doc: SourceDoc): DepEdge[] {
+  // Markdown prose/fences are blanked before lexing, so only fenced code can
+  // ever yield an import site (line numbers are preserved by codeOnlyText).
+  const { tokens } = lex(codeOnlyText(doc));
   const out: DepEdge[] = [];
-  const addEdge = (target: string | undefined, lineNo: number): void => {
-    if (!target || !isValidModuleSpecifier(target)) return;
-    out.push({ source: doc.rel, target, evidence: `${doc.rel}:${lineNo}` });
-  };
-  const lines = doc.text.split(/\r?\n/);
-  // Markdown rarely contains real imports. Only trust statements inside fenced
-  // code blocks; free-form prose (e.g. `copied verbatim from "Model ids ..."`)
-  // is never an import and must not produce an edge.
-  const isMarkdown = /\.md$/i.test(doc.rel);
-  const codeLines = isMarkdown ? fencedCodeLineIndices(doc.text) : null;
-  for (let i = 0; i < lines.length; i++) {
-    if (codeLines && !codeLines.has(i)) continue;
-    const line = lines[i] ?? "";
-    SPEC_RE.lastIndex = 0;
-    for (const match of line.matchAll(SPEC_RE)) addEdge(match[1], i + 1);
-  }
-  // Dynamic imports are scanned over the whole text (not line-by-line) so
-  // multi-line `import(\n  "./x.js"\n)` is captured too. The final Set-based
-  // dedup below collapses a static and a dynamic import of the same target.
-  DYNAMIC_IMPORT_RE.lastIndex = 0;
-  for (const match of doc.text.matchAll(DYNAMIC_IMPORT_RE)) {
-    const lineNo = doc.text.slice(0, match.index ?? 0).split("\n").length;
-    if (codeLines && !codeLines.has(lineNo - 1)) continue;
-    addEdge(match[1], lineNo);
+  for (const site of collectImportSites(tokens)) {
+    if (!isValidModuleSpecifier(site.specifier)) continue;
+    out.push({ source: doc.rel, target: site.specifier, evidence: `${doc.rel}:${site.line}` });
   }
   const seen = new Set<string>();
   return out
@@ -1083,7 +1355,14 @@ export function buildEnrichmentOutline(
   // Priority 2-4 — imports, leading body window, dependency edges. Useful
   // context, but deliberately DISPLACEABLE: a long file's first 60 lines
   // must never crowd out an export declared further down.
-  for (const line of sourceLines) if (OUTLINE_IMPORT_RE.test(line)) add(line);
+  // OUTLINE_IMPORT_RE now runs against the lexer's masked view: a commented-out
+  // `// import(...)` or a stringified import has its contents blanked, so it is
+  // not shown as a real import line (parity with extractDependencies). The
+  // original line is still added so the model sees the actual statement.
+  const maskedLines = lex(codeOnlyText(doc)).masked.split("\n");
+  for (let i = 0; i < sourceLines.length; i++) {
+    if (OUTLINE_IMPORT_RE.test(maskedLines[i] ?? "")) add(sourceLines[i] ?? "");
+  }
   for (const line of sourceLines.slice(0, headLines)) add(line);
   for (const edge of extractDependencies(doc)) add(`- import ${edge.target} (${edge.evidence})`);
 

@@ -1567,6 +1567,89 @@ describe("init-index service: static extraction", () => {
     expect(outline).toContain('await import("./lazy.js")');
     expect(outline).toContain("- import ./lazy.js (src/a.ts:2)");
   });
+
+  it("ignores import-like text inside comments, strings, templates and regexes", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        '// import "./fake.js"',
+        '// const x = await import("./fake2.js");',
+        '/* export { y } from "./fake3.js"; */',
+        'const s = "import(\\"./fake4.js\\")";',
+        "const t = `import(\"./fake5.js\")`;",
+        'const r = /import\\("fake6"\\)/g;',
+        'const real = await import("./real.js");',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([
+      { source: "src/a.ts", target: "./real.js", evidence: "src/a.ts:7" },
+    ]);
+  });
+
+  it("keeps real static and dynamic imports with precise line evidence", () => {
+    const doc = {
+      rel: "src/real.ts",
+      text: [
+        "export const head = 1;",
+        'import { a } from "./a.js";',
+        'const lazy = await import("./b.js");',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([
+      { source: "src/real.ts", target: "./a.js", evidence: "src/real.ts:2" },
+      { source: "src/real.ts", target: "./b.js", evidence: "src/real.ts:3" },
+    ]);
+  });
+
+  it("handles multi-line static imports, type-only imports and re-exports", () => {
+    const doc = {
+      rel: "src/shapes.ts",
+      text: [
+        "import {",
+        "  first,",
+        "  second,",
+        '} from "./multi.js";',
+        'import type { Thing } from "./types.js";',
+        'export { Thing } from "./types.js";',
+        'export * from "./star.js";',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual([
+      "./multi.js",
+      "./star.js",
+      "./types.js",
+    ]);
+    expect(extractDependencies(doc).find((e) => e.target === "./multi.js")?.evidence).toBe(
+      "src/shapes.ts:1",
+    );
+  });
+
+  it("still rejects non-specifier targets after lexing", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import x from "Model ids in the current API profile";',
+        'const y = require("等待选择…");',
+        'const z = import("Ask iFlow");',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([]);
+  });
+
+  it("does not promote commented-out or stringified imports to outline import lines", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        '// import { fake } from "./fake.js";',
+        'const s = "import(\\"./fake2.js\\")";',
+        'import { real } from "./real.js";',
+      ].join("\n"),
+    };
+    const outline = buildEnrichmentOutline(doc);
+    expect(outline).not.toContain("- import ./fake.js");
+    expect(outline).not.toContain("- import ./fake2.js");
+    expect(outline).toContain("- import ./real.js (src/a.ts:3)");
+  });
 });
 
 // ---------------------------------------------------------------------------
