@@ -6,9 +6,25 @@ import { useChat } from "../store";
 import { useHostMessage } from "../use-host-message";
 import { Chip } from "./ui";
 
-type InitIndexProgress = Extract<HostToWebview, { type: "initIndexProgress" }>;
+export type InitIndexProgress = Extract<HostToWebview, { type: "initIndexProgress" }>;
 
 const EMPTY_BLOCKS: readonly Block[] = [];
+
+/**
+ * `/init` 索引进度快照。卡片与消息列表各自订阅同一条 host 消息：
+ * 卡片用它决定自身内容，列表用它决定锚点行是否值得保留（气泡隐藏后
+ * 不能留下既无气泡又无卡片的空 `.cv-block`）。同一类型支持多个订阅者，
+ * 会话切换时两边都按 sessionId 重置，不会继承上一轮的进度。
+ */
+export function useInitIndexProgress(): InitIndexProgress | null {
+  const [progress, setProgress] = useState<InitIndexProgress | null>(null);
+  const sessionId = useChat((s) => s.state?.sessionId ?? null);
+  useEffect(() => {
+    setProgress(null);
+  }, [sessionId]);
+  useHostMessage("initIndexProgress", (msg) => setProgress(msg));
+  return progress;
+}
 
 /** 完成行末尾的计数短语交给 chip 呈现，正文不再重复同一个数字。 */
 function withoutCountPhrase(text: string, phrase: string): string {
@@ -30,21 +46,18 @@ function withoutCountPhrase(text: string, phrase: string): string {
  * 因为失败需要用户看见并处理（宿主另有 toast，但转录里的记录不应消失）。
  * token 自动注入 chip 属于 InjectedContextCard，语义不变。
  */
-export function InitIndexCard() {
-  const [progress, setProgress] = useState<InitIndexProgress | null>(null);
+export function InitIndexCard({
+  progress: progressProp,
+}: {
+  /** MessageList 已订阅同一条进度消息时直接注入：按需挂载的卡片会漏掉此前
+   *  到达的消息（实时 init 时进度先于状态行到达），走 props 才不会脱节。 */
+  progress?: InitIndexProgress | null;
+} = {}) {
+  const localProgress = useInitIndexProgress();
+  const progress = progressProp !== undefined ? progressProp : localProgress;
   // 选稳定的 blocks 引用，过滤放在组件体里做：zustand selector 返回新数组会
   // 破坏 getSnapshot 缓存并触发重渲染循环。
   const blocks = useChat((s) => s.state?.blocks ?? EMPTY_BLOCKS);
-  const sessionId = useChat((s) => s.state?.sessionId ?? null);
-
-  // 新会话不得继承上一轮留下的进度。
-  useEffect(() => {
-    setProgress(null);
-  }, [sessionId]);
-
-  useHostMessage("initIndexProgress", (msg) => {
-    setProgress(msg);
-  });
 
   const statusLines = blocks.filter(
     (b): b is Extract<Block, { kind: "text" }> =>
