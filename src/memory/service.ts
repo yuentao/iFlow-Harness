@@ -25,6 +25,7 @@ import { buildExtractionConversation, normalizeFact, parseCandidates } from "./e
 import {
   appendFact,
   deleteFacts,
+  GLOBAL_MEMORIES_FILE_NAME,
   isWithin,
   MEMORY_MARKER,
   memoryHome,
@@ -896,24 +897,34 @@ export class MemoryService {
   }
 
   /** Existing facts from every loaded memory file, each with a stable,
-   * scope-prefixed locator (G1… / P1…) the model echoes back on updates. */
+   * scope-prefixed locator (G1… / P1…) the model echoes back on updates.
+   * Read order is global first, project second; when the same fact exists in
+   * both scopes the project copy wins (the global duplicate is dropped).
+   * Legacy AGENTS.md / IFLOW.md marker sections are still read for
+   * compatibility — only new writes are redirected to memories.md. */
   private async collectExistingMemory(): Promise<MemoryExistingFact[]> {
     const files = await this.discover();
-    const facts: MemoryExistingFact[] = [];
-    let globalIndex = 0;
-    let projectIndex = 0;
+    const byScope: Record<MemoryScope, MemoryExistingFact[]> = { global: [], project: [] };
     for (const file of files) {
-      if (!file.exists || facts.length >= 60) continue;
+      if (!file.exists) continue;
       const content = await readIfExists(file.path);
       if (!content) continue;
       const scope = file.scope === "project" ? "project" : "global";
       for (const fact of parseFacts(content)) {
-        if (facts.length >= 60) break;
-        const id = scope === "project" ? `P${++projectIndex}` : `G${++globalIndex}`;
-        facts.push({ id, scope, text: fact.text, path: file.path });
+        byScope[scope].push({ id: "", scope, text: fact.text, path: file.path });
       }
     }
-    return facts;
+    const projectTexts = new Set(
+      byScope.project.map((fact) => normalizeFact(fact.text)).filter((text) => text.length > 0),
+    );
+    const keptGlobal = byScope.global.filter((fact) => {
+      const normalized = normalizeFact(fact.text);
+      return normalized.length === 0 || !projectTexts.has(normalized);
+    });
+    return [
+      ...keptGlobal.map((fact, index) => ({ ...fact, id: `G${index + 1}` })),
+      ...byScope.project.map((fact, index) => ({ ...fact, id: `P${index + 1}` })),
+    ].slice(0, 60);
   }
 
   // --- F3 Phase 3: project knowledge -----------------------------------------
@@ -942,7 +953,13 @@ export class MemoryService {
   }
 
   /** Every project memory file the CLI will load: primary, additional
-   * ancestors and recursively discovered hierarchy files. */
+   * ancestors, the dedicated `<root>/.iflow/memories.md` and recursively
+   * discovered hierarchy files. The memories file participates in knowledge
+   * import de-duplication/removal, but is NEVER selected as the import target:
+   * `memoryFileForKnowledge` still uses the `contextFileName` primary under
+   * the workspace root. `sourceRel` intentionally drops `.iflow/` paths, so
+   * writing the managed import into memories.md would make it invisible to
+   * the manifest's source fingerprints and look deleted on every refresh. */
   private async projectMemoryFiles(root: string): Promise<string[]> {
     const files = await this.discover();
     const paths = new Map<string, string>();
@@ -1544,12 +1561,24 @@ export class MemoryService {
     );
   }
 
+  /**
+   * New facts go to the dedicated `memories.md` file for the requested scope,
+   * never to AGENTS.md / IFLOW.md. Those remain project context files whose
+   * marker sections are still read for compatibility (deprecated), but new
+   * writes must land in `~/.iflow/memories.md` or `<root>/.iflow/memories.md`.
+   * Discovery always exposes both files, so there is deliberately no fallback
+   * to the `contextFileName` primary here.
+   */
   private async primaryTarget(scope: MemoryScope): Promise<DiscoveredMemoryFile | null> {
     const files = await this.discover();
-    if (scope === "global") {
-      return files.find((f) => f.scope === "global" && f.role === "primary") ?? null;
-    }
-    return files.find((f) => f.scope === "project" && f.role === "primary") ?? null;
+    return (
+      files.find(
+        (f) =>
+          f.scope === scope &&
+          path.basename(f.path) === GLOBAL_MEMORIES_FILE_NAME &&
+          f.editable,
+      ) ?? null
+    );
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
