@@ -118,7 +118,3 @@ webview/（用户操作）   ──→ WebviewToHost 消息 ──→ src/panel/
 ## 项目索引
 @.iflow/index/root.md
 <!-- iflow-harness:init-index:end -->
-
-## iFlow Added Memories
-- 本仓库以 `prompts/` 作为提示词唯一真源；新增提示词模板需在 `prompts/index.ts` 注册，机器注入模板应标记为不进入用户可见白名单。
-- 提示词文档中重复约束应只保留一处权威定义，其余改为交叉引用，避免多处漂移。

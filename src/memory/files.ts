@@ -24,6 +24,23 @@ import { renameWithRetry } from "../acp/models-query.js";
 export const MEMORY_MARKER = "## iFlow Added Memories";
 export const DEFAULT_CONTEXT_FILES = ["AGENTS.md", "IFLOW.md"] as const;
 
+/**
+ * Dedicated memory store. Both scopes share the file name but live under
+ * different roots: `~/.iflow/memories.md` (global) and
+ * `<projectRoot>/.iflow/memories.md` (project). Both use MEMORY_MARKER and the
+ * same `- fact` line format. Legacy AGENTS.md / IFLOW.md marker sections stay
+ * readable for compatibility (deprecated, never written by new code).
+ */
+export const GLOBAL_MEMORIES_FILE_NAME = "memories.md";
+
+export function globalMemoriesFile(): string {
+  return path.join(memoryHome(), GLOBAL_MEMORIES_FILE_NAME);
+}
+
+export function projectMemoriesFile(projectRoot: string): string {
+  return path.join(projectRoot, ".iflow", GLOBAL_MEMORIES_FILE_NAME);
+}
+
 export function memoryHome(): string {
   return path.join(os.homedir(), ".iflow");
 }

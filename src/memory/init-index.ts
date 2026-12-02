@@ -582,8 +582,14 @@ function selfReferenceIgnoreRules(
   const rels = memoryAbsPaths
     .map((abs) => normalizeRepoPath(path.relative(workspaceRoot, abs).replace(/\\/g, "/")))
     .filter((rel) => rel && !rel.startsWith("../") && !path.isAbsolute(rel));
-  // Leading `/` anchors each memory path to the workspace root.
-  return compileIgnoreRules([".iflow/", ...rels.map((rel) => `/${rel}`)]);
+  // Leading `/` anchors each memory path to the workspace root. The dedicated
+  // `.iflow/memories.md` is named explicitly (not just covered by `.iflow/`)
+  // so this contract survives narrowing the directory rule above.
+  return compileIgnoreRules([
+    ".iflow/",
+    "/.iflow/memories.md",
+    ...rels.map((rel) => `/${rel}`),
+  ]);
 }
 
 // ---------------------------------------------------------------------------

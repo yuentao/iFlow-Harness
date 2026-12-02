@@ -468,6 +468,14 @@ describe("/init 交主会话 · 宿主先串行生成索引再放行", () => {
     expect(systemPrompt).toContain("you can rely on `.iflow/index/root.md` already being ready");
     expect(systemPrompt).not.toContain("The host refreshes `.iflow/index/` in parallel");
     expect(systemPrompt).toContain("Analyze this repository and create or update `AGENTS.md`");
+    // 记忆落点契约：AGENTS.md 只写项目事实，memories.md 由记忆系统独占。
+    expect(systemPrompt).toContain("`AGENTS.md` holds project facts only");
+    expect(systemPrompt).toContain(
+      "never create, modify or delete `~/.iflow/memories.md` or `.iflow/memories.md`",
+    );
+    expect(systemPrompt).toContain(
+      "Do not create, modify or delete `~/.iflow/memories.md` or `.iflow/memories.md`",
+    );
     // 旧的「宿主拦截 /init 直接派发子会话」说法必须消失。
     expect(systemPrompt).not.toContain("the **host intercepts it before the CLI and delegates it directly to a child session**");
   });

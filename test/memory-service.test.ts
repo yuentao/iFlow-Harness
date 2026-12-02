@@ -78,17 +78,21 @@ describe("MemoryService", () => {
     expect(state.projectPrimary).toBe(projectPrimary);
     expect(state.files.some((f) => f.role === "legacy" && !f.injected)).toBe(true);
 
+    const globalMemory = path.join(home, "memories.md");
     await service.appendFact({ scope: "global", fact: "  ---  use pnpm  ", requestId: 42 });
     const saved = lastSaved(messages);
     expect(saved.ok).toBe(true);
     expect(saved.requestId).toBe(42);
-    expect(readFileSync(globalPrimary, "utf8")).toBe(
+    expect(saved.path).toBe(globalMemory);
+    expect(readFileSync(globalMemory, "utf8")).toBe(
       `${MEMORY_MARKER}\n- use pnpm\n`,
     );
+    // The legacy global context file is never written by the memory service.
+    expect(existsSync(globalPrimary)).toBe(false);
 
     await service.sendState();
     const after = lastState(messages);
-    const file = fileByPath(after, globalPrimary);
+    const file = fileByPath(after, globalMemory);
     expect(file.facts?.map((f) => f.text)).toContain("use pnpm");
   });
 
@@ -136,21 +140,31 @@ describe("MemoryService", () => {
     expect(lastState(messages).files.some((f) => f.path === created)).toBe(true);
   });
 
-  it("injectedContextItems excludes the legacy memory.md", async () => {
+  it("injectedContextItems includes both memories.md files but excludes the legacy memory.md", async () => {
     const home = tempDir("iflow-mem-home-");
     const root = tempDir("iflow-mem-ws-");
+    // `home` already stands in for ~/.iflow in these tests.
+    mkdirSync(path.join(root, ".iflow"), { recursive: true });
     writeFileSync(path.join(home, "AGENTS.md"), "GLOBAL_MARK\n", "utf8");
+    writeFileSync(path.join(home, "memories.md"), "GLOBAL_MEM_MARK\n", "utf8");
     writeFileSync(path.join(home, "memory.md"), "LEGACY_MARK\n", "utf8");
     writeFileSync(path.join(root, "AGENTS.md"), "PROJECT_MARK\n", "utf8");
+    writeFileSync(path.join(root, ".iflow", "memories.md"), "PROJECT_MEM_MARK\n", "utf8");
     const { service } = makeService(home, root);
 
     const items = await service.injectedContextItems();
     const contents = items.map((i) => i.content).join("\n");
     expect(contents).toContain("GLOBAL_MARK");
     expect(contents).toContain("PROJECT_MARK");
+    expect(contents).toContain("GLOBAL_MEM_MARK");
+    expect(contents).toContain("PROJECT_MEM_MARK");
     expect(contents).not.toContain("LEGACY_MARK");
     expect(items.some((i) => i.kind === "memory")).toBe(true);
     expect(items.some((i) => i.kind === "context-file")).toBe(true);
+    // Global memories precede project memories in the injected stream.
+    expect(contents.indexOf("GLOBAL_MEM_MARK")).toBeLessThan(
+      contents.indexOf("PROJECT_MEM_MARK"),
+    );
   });
 
   it("reports a missing project cwd instead of writing", async () => {
@@ -516,7 +530,9 @@ describe("MemoryService", () => {
     expect(review.candidates[0]?.text).toBe("以后用 pnpm 安装依赖");
 
     await service.applyCandidates(review.candidates, sessionId);
-    expect(readFileSync(path.join(home, "AGENTS.md"), "utf8")).toContain("- 以后用 pnpm 安装依赖");
+    const globalMemory = path.join(home, "memories.md");
+    expect(readFileSync(globalMemory, "utf8")).toContain("- 以后用 pnpm 安装依赖");
+    expect(existsSync(path.join(home, "AGENTS.md"))).toBe(false);
   });
 
   it("retires the loading pill on every settle path and drops stale replies", () => {
@@ -583,6 +599,52 @@ describe("MemoryService", () => {
         { id: "P1", scope: "project", text: "项目旧约定内容", path: project },
       ]),
     );
+  });
+
+  it("writes new facts to dedicated memories.md, never to AGENTS.md", async () => {
+    const home = tempDir("iflow-mem-home-");
+    const root = tempDir("iflow-mem-ws-");
+    const globalAgents = path.join(home, "AGENTS.md");
+    const projectAgents = path.join(root, "AGENTS.md");
+    writeFileSync(globalAgents, "# Global\n", "utf8");
+    writeFileSync(projectAgents, "# Project\n", "utf8");
+    const { service, messages } = makeService(home, root);
+
+    await service.appendFact({ scope: "global", fact: "全局新约定" });
+    expect(readFileSync(path.join(home, "memories.md"), "utf8")).toBe(
+      `${MEMORY_MARKER}\n- 全局新约定\n`,
+    );
+    await service.appendFact({ scope: "project", fact: "项目新约定" });
+    const projectMemory = path.join(root, ".iflow", "memories.md");
+    expect(readFileSync(projectMemory, "utf8")).toBe(`${MEMORY_MARKER}\n- 项目新约定\n`);
+    expect(lastSaved(messages).path).toBe(projectMemory);
+    expect(readFileSync(globalAgents, "utf8")).toBe("# Global\n");
+    expect(readFileSync(projectAgents, "utf8")).toBe("# Project\n");
+  });
+
+  it("reads global before project, dedupes with project winning, and keeps legacy AGENTS.md readable", async () => {
+    const home = tempDir("iflow-mem-home-");
+    const root = tempDir("iflow-mem-ws-");
+    // `home` is the injectable ~/.iflow; `root` is the project root.
+    const globalMemory = path.join(home, "memories.md");
+    mkdirSync(path.join(root, ".iflow"), { recursive: true });
+    const projectMemory = path.join(root, ".iflow", "memories.md");
+    writeFileSync(globalMemory, `${MEMORY_MARKER}\n- shared fact\n- global only\n`, "utf8");
+    writeFileSync(projectMemory, `${MEMORY_MARKER}\n- shared fact\n- project only\n`, "utf8");
+    // Legacy marker sections stay readable although no new writes go there.
+    writeFileSync(path.join(home, "AGENTS.md"), `${MEMORY_MARKER}\n- legacy global\n`, "utf8");
+    const { service } = makeService(home, root);
+    const input = await service.buildExtractionInput([{ kind: "user", text: "补充约定" }]);
+    const facts = input?.existingMemory ?? [];
+    const texts = facts.map((f) => f.text);
+    expect(texts.filter((t) => t === "shared fact")).toHaveLength(1);
+    expect(facts.find((f) => f.text === "shared fact")?.scope).toBe("project");
+    expect(facts.find((f) => f.text === "shared fact")?.path).toBe(projectMemory);
+    expect(texts).toContain("global only");
+    expect(texts).toContain("project only");
+    expect(texts).toContain("legacy global");
+    // All global facts (including legacy AGENTS.md) precede project facts.
+    expect(texts.indexOf("legacy global")).toBeLessThan(texts.indexOf("project only"));
   });
 
   it("applies an update candidate by replacing the original fact, not appending", async () => {

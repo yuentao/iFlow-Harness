@@ -1056,6 +1056,9 @@ describe("prompt templates (prompts/)", () => {
       expect(text).toContain("Never copy global prompts, global memory entries, user preferences");
       expect(text).toContain("cross-project conventions");
       expect(text).toContain("If you are unsure whether an item is project-specific, leave it out");
+      expect(text).toContain(
+        "Do not create, modify or delete `~/.iflow/memories.md` or `.iflow/memories.md`",
+      );
     }
     // /init 专节与任务书模板各自也要带上约束：子会话看不到主会话对话。
     expect(main).toContain("Project scope only — never copy global instructions into the project memory file");
