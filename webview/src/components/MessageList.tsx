@@ -58,6 +58,7 @@ import { useChat, type ToastItem } from "../store";
 import { t } from "../i18n";
 import { initializingLabel } from "../initializing-label";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { InitIndexCard, useInitIndexProgress } from "./InitIndexCard";
 import { Markdown, copyText } from "./Markdown";
 import { AssistantText, SuperActionsToolCallCard, SuperToolCallCard } from "./SuperDirectiveCard";
 import { DiffView } from "./DiffView";
@@ -1086,6 +1087,16 @@ function TaskList({ block, chrome = "card" }: { block: Extract<Block, { kind: "p
   );
 }
 
+/**
+ * `/init` 命令气泡只是触发器，进度与结果统一由 InitIndexCard 承载。普通转录里
+ * 保留它只会留下一个孤立的「/init」气泡，因此隐藏。focusMode 只保留用户块与
+ * 助手正文，而空状态按 `state.blocks`（非过滤后的列表）判定 —— 在仅含 /init
+ * 的会话里隐藏它会得到整屏空白，故 focusMode 仍然显示。
+ */
+function isInitPromptBlock(block: Block): boolean {
+  return block.kind === "user" && /^\/init(?:\s|$)/i.test(block.text.trim());
+}
+
 function UserMessage({
   block,
   canDelete,
@@ -1220,11 +1231,11 @@ function UserMessage({
           if (images.length === 0) return null;
           const single = images.length === 1;
           return (
-            <div className={`mt-2 ${single ? "flex flex-col items-start gap-1" : "grid grid-cols-3 gap-1.5"}`}>
+            <div className={`mt-2 grid w-fit gap-2 ${single ? "grid-cols-1" : "grid-cols-2"}`}>
               {images.map(({ src, index }, i) => {
                 const caption = (block.imageCaptions?.[index] ?? "").trim();
                 return (
-                  <div key={i} className="flex min-w-0 flex-col gap-1">
+                  <div key={i} className={`flex min-w-0 flex-col gap-1 ${single ? "" : "w-16"}`}>
                     <button
                       type="button"
                       className={`group relative block cursor-zoom-in overflow-hidden rounded-md border border-border bg-editor transition duration-200 hover:ring-1 hover:ring-primary/60 focus-visible:ring-1 focus-visible:ring-primary/60 ${
@@ -1260,7 +1271,7 @@ function UserMessage({
                     {caption && (
                       <span
                         className={`truncate text-ui-micro text-muted-foreground ${
-                          single ? "max-w-[260px]" : "w-16"
+                          single ? "max-w-[260px]" : "w-full"
                         }`}
                         title={caption}
                       >
@@ -1753,6 +1764,10 @@ export const BlockView = memo(function BlockView({
       // resolution notes): a muted system line — no brand avatar, and no
       // copy/regenerate actions (it is not an assistant reply).
       if (block.system) {
+        // /init index progress / completion / skip lines are folded into the
+        // unified InitIndexCard mounted above the transcript — rendering them
+        // here too would recreate the scattered inline text the card replaces.
+        if (block.systemKind === "init-index") return null;
         return (
           <div className="system-note stream-in pl-0.5 text-ui-label leading-relaxed text-muted-foreground">
             <Markdown text={block.text} />
@@ -1990,6 +2005,25 @@ function MessageListInner() {
     () => (focusMode ? state.blocks.filter((b) => b.kind === "user" || (b.kind === "text" && !b.system)) : state.blocks),
     [state.blocks, focusMode],
   );
+  // 卡片是否真的会渲染：与 InitIndexCard 的 null 分支严格同口径（progress 或
+  // init-index 状态行至少有一个）。列表据此决定锚点行在气泡隐藏后是否还要保留
+  // .cv-block 包装 —— 既无气泡又无卡片时必须整行跳过，不能留空占位。
+  const initProgress = useInitIndexProgress();
+  const hasInitStatusLine = useMemo(
+    () => state.blocks.some((b) => b.kind === "text" && b.system === true && b.systemKind === "init-index"),
+    [state.blocks],
+  );
+  const showInitCard = initProgress !== null || hasInitStatusLine;
+  // `/init` 统一卡片的锚点：第一条 init-index 说明行（宿主「正在生成项目索引…」
+  // 或 CLI「AGENTS.md 已存在…」）——卡片落在这里才与后续思考/工具连成一条流。
+  // 恢复的旧会话若没有状态行，退回 /init 用户消息本身；新会话未跑 init 则 -1。
+  const initAnchorIndex = useMemo(() => {
+    const statusIdx = visibleBlocks.findIndex(
+      (b) => b.kind === "text" && b.system === true && b.systemKind === "init-index",
+    );
+    if (statusIdx >= 0) return statusIdx;
+    return visibleBlocks.findIndex(isInitPromptBlock);
+  }, [visibleBlocks]);
   // Turn-review entry anchor: the user block that opened each rendered
   // segment. Rendered at the segment's end so the entry stays visible at the
   // bottom of the latest turn instead of scrolling away above a long reply.
@@ -2391,30 +2425,44 @@ function MessageListInner() {
               prev === undefined ||
               prev.kind !== "text" ||
               (prev.kind === "text" && prev.system === true);
+            // 普通模式下 /init 只是命令触发器，气泡不渲染；卡片仍落在锚点行。
+            // focusMode 保留气泡：空状态按 state.blocks 判定，仅含 /init 的会话
+            // 隐藏后会整屏空白。
+            const hideInitBubble = !focusMode && isInitPromptBlock(block);
+            const cardHere = index === initAnchorIndex && showInitCard;
+            const reviewHere =
+              !!atTurnEnd && !!turnId && turnsWithDiffs.has(turnId) && canReviewTurn(state as SessionState, turnId);
+            // 气泡隐藏后，若这一行既没有卡片也没有审阅入口，整行不渲染。
+            // 空 .cv-block 的负 margin 虽抵消 padding，但 content-visibility:auto
+            // 仍会为离屏空块预留 contain-intrinsic-size，形成无意义空白。
+            if (hideInitBubble && !cardHere && !reviewHere) return null;
             return (
               <div key={block.id ?? `idx-${index}`} className="cv-block">
-                <BlockView
-                  block={block}
-                  isLatest={index === total - 1}
-                  turnActive={turnActive}
-                  canCopy={!state.replaying}
-                  canRegenerate={canRegenerate && index === total - 1}
-                  checkpoint={block.kind === "user" && block.id ? checkpointByBlockId.get(block.id) : undefined}
-                  showAvatar={showAvatar}
-                  canDelete={
-                    !state.replaying &&
-                    !state.initializing &&
-                    state.status !== "connecting" &&
-                    state.status !== "streaming" &&
-                    !state.pendingApproval &&
-                    !state.pendingQuestions
-                  }
-                  onRegenerate={onRegenerate}
-                  onRemember={onRemember}
-                  onEditingChange={handleEditingChange}
-                />
-                {atTurnEnd && turnId && turnsWithDiffs.has(turnId) && canReviewTurn(state as SessionState, turnId) && (
-                  <TurnChanges key={turnId} sessionId={state.sessionId!} userBlockId={turnId} />
+                {!hideInitBubble && (
+                  <BlockView
+                    block={block}
+                    isLatest={index === total - 1}
+                    turnActive={turnActive}
+                    canCopy={!state.replaying}
+                    canRegenerate={canRegenerate && index === total - 1}
+                    checkpoint={block.kind === "user" && block.id ? checkpointByBlockId.get(block.id) : undefined}
+                    showAvatar={showAvatar}
+                    canDelete={
+                      !state.replaying &&
+                      !state.initializing &&
+                      state.status !== "connecting" &&
+                      state.status !== "streaming" &&
+                      !state.pendingApproval &&
+                      !state.pendingQuestions
+                    }
+                    onRegenerate={onRegenerate}
+                    onRemember={onRemember}
+                    onEditingChange={handleEditingChange}
+                  />
+                )}
+                {cardHere && <InitIndexCard progress={initProgress} />}
+                {reviewHere && (
+                  <TurnChanges key={turnId} sessionId={state.sessionId!} userBlockId={turnId!} />
                 )}
               </div>
             );

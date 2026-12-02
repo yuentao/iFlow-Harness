@@ -1,0 +1,3420 @@
+{
+  "version": 4,
+  "generatedAt": "2026-12-01T23:04:11.031Z",
+  "model": "agy-cli/gemini-4-hydrogen",
+  "inputFingerprint": "455f1472",
+  "modules": [
+    {
+      "id": ".gitattributes",
+      "path": ".gitattributes",
+      "hash": "e255ba5a"
+    },
+    {
+      "id": ".github/workflows/ci.yml",
+      "path": ".github/workflows/ci.yml",
+      "hash": "2a1ad50f"
+    },
+    {
+      "id": ".github/workflows/release.yml",
+      "path": ".github/workflows/release.yml",
+      "hash": "daaf788a"
+    },
+    {
+      "id": ".gitignore",
+      "path": ".gitignore",
+      "hash": "109b0eb8"
+    },
+    {
+      "id": ".iflowignore",
+      "path": ".iflowignore",
+      "hash": "34be8a62"
+    },
+    {
+      "id": ".vscode/launch.json",
+      "path": ".vscode/launch.json",
+      "hash": "9c5eeb7c"
+    },
+    {
+      "id": ".vscode/tasks.json",
+      "path": ".vscode/tasks.json",
+      "hash": "1cad73b5"
+    },
+    {
+      "id": ".vscodeignore",
+      "path": ".vscodeignore",
+      "hash": "c703aaa0"
+    },
+    {
+      "id": "changelog.md",
+      "path": "CHANGELOG.md",
+      "hash": "15b98ac1"
+    },
+    {
+      "id": "docs/init-ai-first-index-design.md",
+      "path": "docs/init-ai-first-index-design.md",
+      "hash": "f262f373"
+    },
+    {
+      "id": "esbuild.mjs",
+      "path": "esbuild.mjs",
+      "hash": "f7ab6eea"
+    },
+    {
+      "id": "knip.json",
+      "path": "knip.json",
+      "hash": "38dec0f1"
+    },
+    {
+      "id": "l10n/bundle.l10n.en.json",
+      "path": "l10n/bundle.l10n.en.json",
+      "hash": "0c9a990e"
+    },
+    {
+      "id": "l10n/source.en.json",
+      "path": "l10n/source.en.json",
+      "hash": "aaa74599"
+    },
+    {
+      "id": "license",
+      "path": "LICENSE",
+      "hash": "ea93033d"
+    },
+    {
+      "id": "media/iflow-title.svg",
+      "path": "media/iflow-title.svg",
+      "hash": "cd05dc4f"
+    },
+    {
+      "id": "media/iflow.svg",
+      "path": "media/iflow.svg",
+      "hash": "52e02fd2"
+    },
+    {
+      "id": "package-lock.json",
+      "path": "package-lock.json",
+      "hash": "312b427b"
+    },
+    {
+      "id": "package.json",
+      "path": "package.json",
+      "hash": "6dffa9a5"
+    },
+    {
+      "id": "package.nls.json",
+      "path": "package.nls.json",
+      "hash": "4a01491d"
+    },
+    {
+      "id": "package.nls.zh-cn.json",
+      "path": "package.nls.zh-cn.json",
+      "hash": "f6dd6947"
+    },
+    {
+      "id": "prompts/ask-selection.md",
+      "path": "prompts/ask-selection.md",
+      "hash": "8576d54d"
+    },
+    {
+      "id": "prompts/asset-gen-contracts.md",
+      "path": "prompts/asset-gen-contracts.md",
+      "hash": "9a90e65e"
+    },
+    {
+      "id": "prompts/asset-gen-nouns.md",
+      "path": "prompts/asset-gen-nouns.md",
+      "hash": "f5e4d659"
+    },
+    {
+      "id": "prompts/asset-gen.md",
+      "path": "prompts/asset-gen.md",
+      "hash": "9dac4802"
+    },
+    {
+      "id": "prompts/efficiency-steady.md",
+      "path": "prompts/efficiency-steady.md",
+      "hash": "3ce90b73"
+    },
+    {
+      "id": "prompts/efficiency-turbo.md",
+      "path": "prompts/efficiency-turbo.md",
+      "hash": "206815ee"
+    },
+    {
+      "id": "prompts/enhance.md",
+      "path": "prompts/enhance.md",
+      "hash": "1abaafc5"
+    },
+    {
+      "id": "prompts/followup-keys.md",
+      "path": "prompts/followup-keys.md",
+      "hash": "6b2341b0"
+    },
+    {
+      "id": "prompts/followup-memory.md",
+      "path": "prompts/followup-memory.md",
+      "hash": "c66f33e7"
+    },
+    {
+      "id": "prompts/followup-next-steps.md",
+      "path": "prompts/followup-next-steps.md",
+      "hash": "72f00cda"
+    },
+    {
+      "id": "prompts/followup-title.md",
+      "path": "prompts/followup-title.md",
+      "hash": "54196af2"
+    },
+    {
+      "id": "prompts/followup.md",
+      "path": "prompts/followup.md",
+      "hash": "0ec9edc8"
+    },
+    {
+      "id": "prompts/index.ts",
+      "path": "prompts/index.ts",
+      "hash": "d0dced4f"
+    },
+    {
+      "id": "prompts/init-index-incremental.md",
+      "path": "prompts/init-index-incremental.md",
+      "hash": "7e192da2"
+    },
+    {
+      "id": "prompts/init-index.md",
+      "path": "prompts/init-index.md",
+      "hash": "7ed23d5f"
+    },
+    {
+      "id": "prompts/knowledge-incremental.md",
+      "path": "prompts/knowledge-incremental.md",
+      "hash": "473ab186"
+    },
+    {
+      "id": "prompts/knowledge.md",
+      "path": "prompts/knowledge.md",
+      "hash": "e602ec7f"
+    },
+    {
+      "id": "prompts/md.d.ts",
+      "path": "prompts/md.d.ts",
+      "hash": "10b46d6a"
+    },
+    {
+      "id": "prompts/memory-curate.md",
+      "path": "prompts/memory-curate.md",
+      "hash": "c6e03687"
+    },
+    {
+      "id": "prompts/model-metadata.md",
+      "path": "prompts/model-metadata.md",
+      "hash": "69550bf4"
+    },
+    {
+      "id": "prompts/super-agent-task.md",
+      "path": "prompts/super-agent-task.md",
+      "hash": "a601e7ea"
+    },
+    {
+      "id": "prompts/system-prompt-child.md",
+      "path": "prompts/system-prompt-child.md",
+      "hash": "17af914a"
+    },
+    {
+      "id": "prompts/system-prompt.md",
+      "path": "prompts/system-prompt.md",
+      "hash": "4886221d"
+    },
+    {
+      "id": "readme.md",
+      "path": "README.md",
+      "hash": "b894b5ee"
+    },
+    {
+      "id": "scripts/gen-l10n.mjs",
+      "path": "scripts/gen-l10n.mjs",
+      "hash": "c7049400"
+    },
+    {
+      "id": "scripts/generate-icon.mjs",
+      "path": "scripts/generate-icon.mjs",
+      "hash": "b90e4140"
+    },
+    {
+      "id": "scripts/harness.mjs",
+      "path": "scripts/harness.mjs",
+      "hash": "f97a503d"
+    },
+    {
+      "id": "scripts/iflow-defaults/kimi-request-overrides.json",
+      "path": "scripts/iflow-defaults/kimi-request-overrides.json",
+      "hash": "d8124daf"
+    },
+    {
+      "id": "scripts/iflow-defaults/multimodal-models.json",
+      "path": "scripts/iflow-defaults/multimodal-models.json",
+      "hash": "078837cf"
+    },
+    {
+      "id": "scripts/iflow-defaults/output-token-limits.json",
+      "path": "scripts/iflow-defaults/output-token-limits.json",
+      "hash": "998b300e"
+    },
+    {
+      "id": "scripts/iflow-defaults/stream-toolcall-repair.json",
+      "path": "scripts/iflow-defaults/stream-toolcall-repair.json",
+      "hash": "475483fa"
+    },
+    {
+      "id": "scripts/iflow-defaults/thinking-models.json",
+      "path": "scripts/iflow-defaults/thinking-models.json",
+      "hash": "88c1b69c"
+    },
+    {
+      "id": "scripts/iflow-defaults/web-search.json",
+      "path": "scripts/iflow-defaults/web-search.json",
+      "hash": "53e7b2bc"
+    },
+    {
+      "id": "scripts/read-changelog.mjs",
+      "path": "scripts/read-changelog.mjs",
+      "hash": "20b98389"
+    },
+    {
+      "id": "scripts/serve-webview.mjs",
+      "path": "scripts/serve-webview.mjs",
+      "hash": "ad23a065"
+    },
+    {
+      "id": "scripts/vendor-cli.mjs",
+      "path": "scripts/vendor-cli.mjs",
+      "hash": "f4a4e97c"
+    },
+    {
+      "id": "shared/asset-gen.ts",
+      "path": "shared/asset-gen.ts",
+      "hash": "6e5ae5ce"
+    },
+    {
+      "id": "shared/asset-toml.ts",
+      "path": "shared/asset-toml.ts",
+      "hash": "d7d07127"
+    },
+    {
+      "id": "shared/checkpoints.ts",
+      "path": "shared/checkpoints.ts",
+      "hash": "54b40d4b"
+    },
+    {
+      "id": "shared/command-preexec.ts",
+      "path": "shared/command-preexec.ts",
+      "hash": "7446b372"
+    },
+    {
+      "id": "shared/context-source.ts",
+      "path": "shared/context-source.ts",
+      "hash": "95253234"
+    },
+    {
+      "id": "shared/context-window-overrides.ts",
+      "path": "shared/context-window-overrides.ts",
+      "hash": "2085e426"
+    },
+    {
+      "id": "shared/context-window.ts",
+      "path": "shared/context-window.ts",
+      "hash": "39b17d70"
+    },
+    {
+      "id": "shared/error-advice.ts",
+      "path": "shared/error-advice.ts",
+      "hash": "d8cd20d7"
+    },
+    {
+      "id": "shared/error-patterns.ts",
+      "path": "shared/error-patterns.ts",
+      "hash": "e5318c10"
+    },
+    {
+      "id": "shared/export.ts",
+      "path": "shared/export.ts",
+      "hash": "7acda798"
+    },
+    {
+      "id": "shared/gpt-tokenizer.d.ts",
+      "path": "shared/gpt-tokenizer.d.ts",
+      "hash": "1d4fc8d2"
+    },
+    {
+      "id": "shared/hunks.ts",
+      "path": "shared/hunks.ts",
+      "hash": "e65c5f25"
+    },
+    {
+      "id": "shared/init-index.ts",
+      "path": "shared/init-index.ts",
+      "hash": "2f2ca204"
+    },
+    {
+      "id": "shared/json-extract.ts",
+      "path": "shared/json-extract.ts",
+      "hash": "48d81c86"
+    },
+    {
+      "id": "shared/mcp-catalog.ts",
+      "path": "shared/mcp-catalog.ts",
+      "hash": "422ea070"
+    },
+    {
+      "id": "shared/mcp-diagnosis.ts",
+      "path": "shared/mcp-diagnosis.ts",
+      "hash": "367a85d8"
+    },
+    {
+      "id": "shared/memory-curate.ts",
+      "path": "shared/memory-curate.ts",
+      "hash": "ff157167"
+    },
+    {
+      "id": "shared/memory-format.ts",
+      "path": "shared/memory-format.ts",
+      "hash": "9f98717c"
+    },
+    {
+      "id": "shared/messages.ts",
+      "path": "shared/messages.ts",
+      "hash": "268de972"
+    },
+    {
+      "id": "shared/model-metadata.ts",
+      "path": "shared/model-metadata.ts",
+      "hash": "416c7e25"
+    },
+    {
+      "id": "shared/notifications.ts",
+      "path": "shared/notifications.ts",
+      "hash": "1c83142c"
+    },
+    {
+      "id": "shared/panel-constants.ts",
+      "path": "shared/panel-constants.ts",
+      "hash": "3bc109f9"
+    },
+    {
+      "id": "shared/path-key.ts",
+      "path": "shared/path-key.ts",
+      "hash": "783ff4ca"
+    },
+    {
+      "id": "shared/provider-presets.ts",
+      "path": "shared/provider-presets.ts",
+      "hash": "be3b35f9"
+    },
+    {
+      "id": "shared/qq-access.ts",
+      "path": "shared/qq-access.ts",
+      "hash": "d122c21b"
+    },
+    {
+      "id": "shared/qq-command.ts",
+      "path": "shared/qq-command.ts",
+      "hash": "87e17d58"
+    },
+    {
+      "id": "shared/qq-lease.ts",
+      "path": "shared/qq-lease.ts",
+      "hash": "603336a7"
+    },
+    {
+      "id": "shared/qq-task.ts",
+      "path": "shared/qq-task.ts",
+      "hash": "f8eb0f68"
+    },
+    {
+      "id": "shared/queue.ts",
+      "path": "shared/queue.ts",
+      "hash": "b283d313"
+    },
+    {
+      "id": "shared/reasoning-salvage.ts",
+      "path": "shared/reasoning-salvage.ts",
+      "hash": "ed0a0cfe"
+    },
+    {
+      "id": "shared/redact.ts",
+      "path": "shared/redact.ts",
+      "hash": "89a89472"
+    },
+    {
+      "id": "shared/restore-machine.ts",
+      "path": "shared/restore-machine.ts",
+      "hash": "3f38161f"
+    },
+    {
+      "id": "shared/session-nav.ts",
+      "path": "shared/session-nav.ts",
+      "hash": "4757e50b"
+    },
+    {
+      "id": "shared/session-state.ts",
+      "path": "shared/session-state.ts",
+      "hash": "fb0196b8"
+    },
+    {
+      "id": "shared/skill-scan.ts",
+      "path": "shared/skill-scan.ts",
+      "hash": "e8996184"
+    },
+    {
+      "id": "shared/skills.ts",
+      "path": "shared/skills.ts",
+      "hash": "9368cf20"
+    },
+    {
+      "id": "shared/super-agent-guard.ts",
+      "path": "shared/super-agent-guard.ts",
+      "hash": "96c316b5"
+    },
+    {
+      "id": "shared/super-agent.ts",
+      "path": "shared/super-agent.ts",
+      "hash": "5fd50252"
+    },
+    {
+      "id": "shared/super-board.ts",
+      "path": "shared/super-board.ts",
+      "hash": "dbf0d11a"
+    },
+    {
+      "id": "shared/super-profile.ts",
+      "path": "shared/super-profile.ts",
+      "hash": "c3c80375"
+    },
+    {
+      "id": "shared/super-status.ts",
+      "path": "shared/super-status.ts",
+      "hash": "4cc210b6"
+    },
+    {
+      "id": "shared/super-timeline.ts",
+      "path": "shared/super-timeline.ts",
+      "hash": "e8b856b9"
+    },
+    {
+      "id": "shared/super-tool-call.ts",
+      "path": "shared/super-tool-call.ts",
+      "hash": "6d27f781"
+    },
+    {
+      "id": "shared/super-tool-policy.ts",
+      "path": "shared/super-tool-policy.ts",
+      "hash": "eeddff33"
+    },
+    {
+      "id": "shared/super-workspace.ts",
+      "path": "shared/super-workspace.ts",
+      "hash": "aee375c4"
+    },
+    {
+      "id": "shared/swallow.ts",
+      "path": "shared/swallow.ts",
+      "hash": "a3fb21fd"
+    },
+    {
+      "id": "shared/turn-changes.ts",
+      "path": "shared/turn-changes.ts",
+      "hash": "65b7bbac"
+    },
+    {
+      "id": "shared/turn-followup.ts",
+      "path": "shared/turn-followup.ts",
+      "hash": "a6d163eb"
+    },
+    {
+      "id": "shared/url.ts",
+      "path": "shared/url.ts",
+      "hash": "21c5075a"
+    },
+    {
+      "id": "src/acp/api-profiles.ts",
+      "path": "src/acp/api-profiles.ts",
+      "hash": "a457d949"
+    },
+    {
+      "id": "src/acp/auth.ts",
+      "path": "src/acp/auth.ts",
+      "hash": "779109c3"
+    },
+    {
+      "id": "src/acp/cli-locator.ts",
+      "path": "src/acp/cli-locator.ts",
+      "hash": "050c3037"
+    },
+    {
+      "id": "src/acp/cli-tokens-limit.ts",
+      "path": "src/acp/cli-tokens-limit.ts",
+      "hash": "3cc7c5fd"
+    },
+    {
+      "id": "src/acp/client.ts",
+      "path": "src/acp/client.ts",
+      "hash": "7e8928c1"
+    },
+    {
+      "id": "src/acp/complete.ts",
+      "path": "src/acp/complete.ts",
+      "hash": "20f006b6"
+    },
+    {
+      "id": "src/acp/internal-completion.ts",
+      "path": "src/acp/internal-completion.ts",
+      "hash": "a41390fe"
+    },
+    {
+      "id": "src/acp/jsonrpc.ts",
+      "path": "src/acp/jsonrpc.ts",
+      "hash": "4fa2e716"
+    },
+    {
+      "id": "src/acp/mcp-broker.ts",
+      "path": "src/acp/mcp-broker.ts",
+      "hash": "7ce12668"
+    },
+    {
+      "id": "src/acp/models-query.ts",
+      "path": "src/acp/models-query.ts",
+      "hash": "02676bb6"
+    },
+    {
+      "id": "src/acp/os-notify.ts",
+      "path": "src/acp/os-notify.ts",
+      "hash": "e6bbfcf0"
+    },
+    {
+      "id": "src/acp/protocol.ts",
+      "path": "src/acp/protocol.ts",
+      "hash": "6a10d765"
+    },
+    {
+      "id": "src/acp/web-search.ts",
+      "path": "src/acp/web-search.ts",
+      "hash": "3bb903cc"
+    },
+    {
+      "id": "src/assets/service.ts",
+      "path": "src/assets/service.ts",
+      "hash": "d2862b5b"
+    },
+    {
+      "id": "src/extension.ts",
+      "path": "src/extension.ts",
+      "hash": "212b9c9e"
+    },
+    {
+      "id": "src/memory/backup.ts",
+      "path": "src/memory/backup.ts",
+      "hash": "b57b83f3"
+    },
+    {
+      "id": "src/memory/curate-llm.ts",
+      "path": "src/memory/curate-llm.ts",
+      "hash": "9adad625"
+    },
+    {
+      "id": "src/memory/discovery.ts",
+      "path": "src/memory/discovery.ts",
+      "hash": "ce373308"
+    },
+    {
+      "id": "src/memory/extract.ts",
+      "path": "src/memory/extract.ts",
+      "hash": "84142972"
+    },
+    {
+      "id": "src/memory/files.ts",
+      "path": "src/memory/files.ts",
+      "hash": "6e6a790e"
+    },
+    {
+      "id": "src/memory/init-index.ts",
+      "path": "src/memory/init-index.ts",
+      "hash": "7e78c62c"
+    },
+    {
+      "id": "src/memory/knowledge.ts",
+      "path": "src/memory/knowledge.ts",
+      "hash": "c99d0820"
+    },
+    {
+      "id": "src/memory/maintenance-meta.ts",
+      "path": "src/memory/maintenance-meta.ts",
+      "hash": "5bfb1c80"
+    },
+    {
+      "id": "src/memory/maintenance-scheduler.ts",
+      "path": "src/memory/maintenance-scheduler.ts",
+      "hash": "ff431450"
+    },
+    {
+      "id": "src/memory/maintenance.ts",
+      "path": "src/memory/maintenance.ts",
+      "hash": "0f66e807"
+    },
+    {
+      "id": "src/memory/service.ts",
+      "path": "src/memory/service.ts",
+      "hash": "b4eacc55"
+    },
+    {
+      "id": "src/panel/attachments.ts",
+      "path": "src/panel/attachments.ts",
+      "hash": "56681fb7"
+    },
+    {
+      "id": "src/panel/checkpoint-service.ts",
+      "path": "src/panel/checkpoint-service.ts",
+      "hash": "28410619"
+    },
+    {
+      "id": "src/panel/checkpoints.ts",
+      "path": "src/panel/checkpoints.ts",
+      "hash": "4440d158"
+    },
+    {
+      "id": "src/panel/context-window-overrides.ts",
+      "path": "src/panel/context-window-overrides.ts",
+      "hash": "eddaf0cb"
+    },
+    {
+      "id": "src/panel/panel-routes.ts",
+      "path": "src/panel/panel-routes.ts",
+      "hash": "089605bb"
+    },
+    {
+      "id": "src/panel/panel.ts",
+      "path": "src/panel/panel.ts",
+      "hash": "02e4626a"
+    },
+    {
+      "id": "src/panel/qq-host.ts",
+      "path": "src/panel/qq-host.ts",
+      "hash": "6ba355b6"
+    },
+    {
+      "id": "src/panel/qqbot-host.ts",
+      "path": "src/panel/qqbot-host.ts",
+      "hash": "dee4bbb8"
+    },
+    {
+      "id": "src/panel/session-persistence.ts",
+      "path": "src/panel/session-persistence.ts",
+      "hash": "8c23e63d"
+    },
+    {
+      "id": "src/panel/session-restore.ts",
+      "path": "src/panel/session-restore.ts",
+      "hash": "f2ea04b9"
+    },
+    {
+      "id": "src/panel/settings-write-service.ts",
+      "path": "src/panel/settings-write-service.ts",
+      "hash": "99d2c3cc"
+    },
+    {
+      "id": "src/panel/snapshot-builder.ts",
+      "path": "src/panel/snapshot-builder.ts",
+      "hash": "7039a28a"
+    },
+    {
+      "id": "src/panel/status-presenter.ts",
+      "path": "src/panel/status-presenter.ts",
+      "hash": "92f3b09f"
+    },
+    {
+      "id": "src/panel/store.ts",
+      "path": "src/panel/store.ts",
+      "hash": "2a6a10b2"
+    },
+    {
+      "id": "src/panel/super-agent-host.ts",
+      "path": "src/panel/super-agent-host.ts",
+      "hash": "95fdffb0"
+    },
+    {
+      "id": "src/panel/super-agent.ts",
+      "path": "src/panel/super-agent.ts",
+      "hash": "4487f629"
+    },
+    {
+      "id": "src/panel/super-store.ts",
+      "path": "src/panel/super-store.ts",
+      "hash": "65bb0ad2"
+    },
+    {
+      "id": "src/panel/terminal.ts",
+      "path": "src/panel/terminal.ts",
+      "hash": "5448e308"
+    },
+    {
+      "id": "src/panel/tool-diff-service.ts",
+      "path": "src/panel/tool-diff-service.ts",
+      "hash": "b73b8dbe"
+    },
+    {
+      "id": "src/panel/usage-provenance-service.ts",
+      "path": "src/panel/usage-provenance-service.ts",
+      "hash": "f189aa03"
+    },
+    {
+      "id": "src/panel/wire-log.ts",
+      "path": "src/panel/wire-log.ts",
+      "hash": "13b03441"
+    },
+    {
+      "id": "src/panel/workspace-roots-service.ts",
+      "path": "src/panel/workspace-roots-service.ts",
+      "hash": "14e2b517"
+    },
+    {
+      "id": "src/panel/workspace-roots.ts",
+      "path": "src/panel/workspace-roots.ts",
+      "hash": "565bb53a"
+    },
+    {
+      "id": "src/panel/worktree.ts",
+      "path": "src/panel/worktree.ts",
+      "hash": "34a56b82"
+    },
+    {
+      "id": "src/qq/adapter/types.ts",
+      "path": "src/qq/adapter/types.ts",
+      "hash": "5497a734"
+    },
+    {
+      "id": "src/qq/config.ts",
+      "path": "src/qq/config.ts",
+      "hash": "f1dc6ed9"
+    },
+    {
+      "id": "src/qq/lease-host.ts",
+      "path": "src/qq/lease-host.ts",
+      "hash": "7084dd52"
+    },
+    {
+      "id": "src/qq/panel-host.ts",
+      "path": "src/qq/panel-host.ts",
+      "hash": "0b08c15a"
+    },
+    {
+      "id": "src/qq/pending-users.ts",
+      "path": "src/qq/pending-users.ts",
+      "hash": "60616564"
+    },
+    {
+      "id": "src/qq/qqbot/adapter.ts",
+      "path": "src/qq/qqbot/adapter.ts",
+      "hash": "baebdffa"
+    },
+    {
+      "id": "src/qq/qqbot/bind.ts",
+      "path": "src/qq/qqbot/bind.ts",
+      "hash": "9692d8d0"
+    },
+    {
+      "id": "src/qq/qqbot/protocol-client.ts",
+      "path": "src/qq/qqbot/protocol-client.ts",
+      "hash": "ff5c5fe3"
+    },
+    {
+      "id": "src/qq/qqbot/protocol.ts",
+      "path": "src/qq/qqbot/protocol.ts",
+      "hash": "38a69575"
+    },
+    {
+      "id": "src/qq/qqbot/qr-png.ts",
+      "path": "src/qq/qqbot/qr-png.ts",
+      "hash": "379cbe88"
+    },
+    {
+      "id": "src/qq/qqbot/ws-transport.ts",
+      "path": "src/qq/qqbot/ws-transport.ts",
+      "hash": "f2cf5c2b"
+    },
+    {
+      "id": "src/qq/service.ts",
+      "path": "src/qq/service.ts",
+      "hash": "17a34ac4"
+    },
+    {
+      "id": "src/qq/settings-host.ts",
+      "path": "src/qq/settings-host.ts",
+      "hash": "76425da8"
+    },
+    {
+      "id": "src/qq/store.ts",
+      "path": "src/qq/store.ts",
+      "hash": "0ae9d4c3"
+    },
+    {
+      "id": "src/qq/translate.ts",
+      "path": "src/qq/translate.ts",
+      "hash": "93aecd5d"
+    },
+    {
+      "id": "src/qq/wiring.ts",
+      "path": "src/qq/wiring.ts",
+      "hash": "c0dedaae"
+    },
+    {
+      "id": "src/skills/service.ts",
+      "path": "src/skills/service.ts",
+      "hash": "c6781bcf"
+    },
+    {
+      "id": "test/acp-client.test.ts",
+      "path": "test/acp-client.test.ts",
+      "hash": "6f4f82a4"
+    },
+    {
+      "id": "test/api-config-isolation-loader.test.ts",
+      "path": "test/api-config-isolation-loader.test.ts",
+      "hash": "106c97be"
+    },
+    {
+      "id": "test/approval-diff-preview.test.ts",
+      "path": "test/approval-diff-preview.test.ts",
+      "hash": "c3fd29e8"
+    },
+    {
+      "id": "test/approval-timeout.test.ts",
+      "path": "test/approval-timeout.test.ts",
+      "hash": "e8365e34"
+    },
+    {
+      "id": "test/asset-gen.test.ts",
+      "path": "test/asset-gen.test.ts",
+      "hash": "4610f5af"
+    },
+    {
+      "id": "test/assets-card.test.tsx",
+      "path": "test/assets-card.test.tsx",
+      "hash": "68dfdbb0"
+    },
+    {
+      "id": "test/assets.test.ts",
+      "path": "test/assets.test.ts",
+      "hash": "0930071d"
+    },
+    {
+      "id": "test/atomic-replace.test.ts",
+      "path": "test/atomic-replace.test.ts",
+      "hash": "2923008c"
+    },
+    {
+      "id": "test/attachments.test.ts",
+      "path": "test/attachments.test.ts",
+      "hash": "fb797160"
+    },
+    {
+      "id": "test/auth.test.ts",
+      "path": "test/auth.test.ts",
+      "hash": "b9e5430c"
+    },
+    {
+      "id": "test/cards-shortcuts.test.tsx",
+      "path": "test/cards-shortcuts.test.tsx",
+      "hash": "add5f61e"
+    },
+    {
+      "id": "test/checkpoint-consistency.test.ts",
+      "path": "test/checkpoint-consistency.test.ts",
+      "hash": "91059f71"
+    },
+    {
+      "id": "test/checkpoints.test.ts",
+      "path": "test/checkpoints.test.ts",
+      "hash": "a91b807a"
+    },
+    {
+      "id": "test/cli-tokens-limit-env.test.ts",
+      "path": "test/cli-tokens-limit-env.test.ts",
+      "hash": "7a1c5cd8"
+    },
+    {
+      "id": "test/complete-disable-thinking.test.ts",
+      "path": "test/complete-disable-thinking.test.ts",
+      "hash": "a32664ad"
+    },
+    {
+      "id": "test/complete-empty-content.test.ts",
+      "path": "test/complete-empty-content.test.ts",
+      "hash": "bf9eddf8"
+    },
+    {
+      "id": "test/complete-panel-gateway.test.ts",
+      "path": "test/complete-panel-gateway.test.ts",
+      "hash": "69f22f34"
+    },
+    {
+      "id": "test/composer-action-row.test.tsx",
+      "path": "test/composer-action-row.test.tsx",
+      "hash": "4963921a"
+    },
+    {
+      "id": "test/composer-compress-button.test.tsx",
+      "path": "test/composer-compress-button.test.tsx",
+      "hash": "8f25a798"
+    },
+    {
+      "id": "test/composer-efficiency-mode.test.tsx",
+      "path": "test/composer-efficiency-mode.test.tsx",
+      "hash": "977593c8"
+    },
+    {
+      "id": "test/composer-enhance.test.tsx",
+      "path": "test/composer-enhance.test.tsx",
+      "hash": "6337ab01"
+    },
+    {
+      "id": "test/composer-feedback.test.tsx",
+      "path": "test/composer-feedback.test.tsx",
+      "hash": "70a7f6c1"
+    },
+    {
+      "id": "test/composer-history.test.tsx",
+      "path": "test/composer-history.test.tsx",
+      "hash": "ac003350"
+    },
+    {
+      "id": "test/composer-image-read-error.test.tsx",
+      "path": "test/composer-image-read-error.test.tsx",
+      "hash": "0dabee9c"
+    },
+    {
+      "id": "test/composer-workspace-roots.test.tsx",
+      "path": "test/composer-workspace-roots.test.tsx",
+      "hash": "025bf411"
+    },
+    {
+      "id": "test/confirm-dialog.test.tsx",
+      "path": "test/confirm-dialog.test.tsx",
+      "hash": "2cb9f55b"
+    },
+    {
+      "id": "test/context-autocompress.test.ts",
+      "path": "test/context-autocompress.test.ts",
+      "hash": "f7e7dab4"
+    },
+    {
+      "id": "test/context-source.test.ts",
+      "path": "test/context-source.test.ts",
+      "hash": "d0ea944c"
+    },
+    {
+      "id": "test/context-warning.test.ts",
+      "path": "test/context-warning.test.ts",
+      "hash": "8dc98ff2"
+    },
+    {
+      "id": "test/context-window-overrides.test.ts",
+      "path": "test/context-window-overrides.test.ts",
+      "hash": "a028a0c4"
+    },
+    {
+      "id": "test/context-window-unified.test.ts",
+      "path": "test/context-window-unified.test.ts",
+      "hash": "1d79f9be"
+    },
+    {
+      "id": "test/context-window.test.ts",
+      "path": "test/context-window.test.ts",
+      "hash": "5d8dd70b"
+    },
+    {
+      "id": "test/diff-view-windowing.test.tsx",
+      "path": "test/diff-view-windowing.test.tsx",
+      "hash": "56c286fe"
+    },
+    {
+      "id": "test/error-advice.test.ts",
+      "path": "test/error-advice.test.ts",
+      "hash": "5e32bfbf"
+    },
+    {
+      "id": "test/error-boundary.test.tsx",
+      "path": "test/error-boundary.test.tsx",
+      "hash": "f9d9d775"
+    },
+    {
+      "id": "test/export.test.ts",
+      "path": "test/export.test.ts",
+      "hash": "e04f20d7"
+    },
+    {
+      "id": "test/fixtures/fake-mcp-server.mjs",
+      "path": "test/fixtures/fake-mcp-server.mjs",
+      "hash": "497e4d61"
+    },
+    {
+      "id": "test/fixtures/probe-agent-cancel.mjs",
+      "path": "test/fixtures/probe-agent-cancel.mjs",
+      "hash": "0e06a45b"
+    },
+    {
+      "id": "test/fixtures/probe-context-report.mjs",
+      "path": "test/fixtures/probe-context-report.mjs",
+      "hash": "ef601c43"
+    },
+    {
+      "id": "test/fixtures/probe-gateway-sse.mjs",
+      "path": "test/fixtures/probe-gateway-sse.mjs",
+      "hash": "ea484728"
+    },
+    {
+      "id": "test/fixtures/probe-main-session-task.mjs",
+      "path": "test/fixtures/probe-main-session-task.mjs",
+      "hash": "5bfed325"
+    },
+    {
+      "id": "test/fixtures/probe-main-session-tools.mjs",
+      "path": "test/fixtures/probe-main-session-tools.mjs",
+      "hash": "c2b81362"
+    },
+    {
+      "id": "test/fixtures/probe-mcp-status.mjs",
+      "path": "test/fixtures/probe-mcp-status.mjs",
+      "hash": "9cc95181"
+    },
+    {
+      "id": "test/fixtures/probe-memory.mjs",
+      "path": "test/fixtures/probe-memory.mjs",
+      "hash": "a41cfdb8"
+    },
+    {
+      "id": "test/fixtures/probe-restore-concurrency.mjs",
+      "path": "test/fixtures/probe-restore-concurrency.mjs",
+      "hash": "38eaa340"
+    },
+    {
+      "id": "test/fixtures/probe-super-agent.mjs",
+      "path": "test/fixtures/probe-super-agent.mjs",
+      "hash": "92b152d4"
+    },
+    {
+      "id": "test/fixtures/probe-usage-report.mjs",
+      "path": "test/fixtures/probe-usage-report.mjs",
+      "hash": "1233f07f"
+    },
+    {
+      "id": "test/fixtures/probe-web-search.mjs",
+      "path": "test/fixtures/probe-web-search.mjs",
+      "hash": "2b89ac9f"
+    },
+    {
+      "id": "test/fixtures/repro-approval-timeout.mjs",
+      "path": "test/fixtures/repro-approval-timeout.mjs",
+      "hash": "c7e98c53"
+    },
+    {
+      "id": "test/fixtures/repro-internal-prompt.mjs",
+      "path": "test/fixtures/repro-internal-prompt.mjs",
+      "hash": "bc0d3715"
+    },
+    {
+      "id": "test/fixtures/vscode-stub-loader.mjs",
+      "path": "test/fixtures/vscode-stub-loader.mjs",
+      "hash": "7b7448b0"
+    },
+    {
+      "id": "test/followup-title-language.test.ts",
+      "path": "test/followup-title-language.test.ts",
+      "hash": "b4012de9"
+    },
+    {
+      "id": "test/helpers/store-mock.ts",
+      "path": "test/helpers/store-mock.ts",
+      "hash": "76b88f0a"
+    },
+    {
+      "id": "test/helpers/temp-dir.ts",
+      "path": "test/helpers/temp-dir.ts",
+      "hash": "9cf687b4"
+    },
+    {
+      "id": "test/host-hardening-rpc.test.ts",
+      "path": "test/host-hardening-rpc.test.ts",
+      "hash": "fd708456"
+    },
+    {
+      "id": "test/host-message-bus.test.ts",
+      "path": "test/host-message-bus.test.ts",
+      "hash": "b9fe14cb"
+    },
+    {
+      "id": "test/hunks.test.ts",
+      "path": "test/hunks.test.ts",
+      "hash": "9c561ff6"
+    },
+    {
+      "id": "test/image-attachment-limit.test.ts",
+      "path": "test/image-attachment-limit.test.ts",
+      "hash": "2bd5f9aa"
+    },
+    {
+      "id": "test/image-lightbox.test.tsx",
+      "path": "test/image-lightbox.test.tsx",
+      "hash": "d411682e"
+    },
+    {
+      "id": "test/init-index-card-in-flow.test.tsx",
+      "path": "test/init-index-card-in-flow.test.tsx",
+      "hash": "e415a0c4"
+    },
+    {
+      "id": "test/init-index-card-lifecycle.test.tsx",
+      "path": "test/init-index-card-lifecycle.test.tsx",
+      "hash": "1cb732ea"
+    },
+    {
+      "id": "test/init-index-guards.test.tsx",
+      "path": "test/init-index-guards.test.tsx",
+      "hash": "e42ab600"
+    },
+    {
+      "id": "test/init-index-prompt-contract.test.ts",
+      "path": "test/init-index-prompt-contract.test.ts",
+      "hash": "3339f59d"
+    },
+    {
+      "id": "test/init-index-scope-drift.test.ts",
+      "path": "test/init-index-scope-drift.test.ts",
+      "hash": "90bbbada"
+    },
+    {
+      "id": "test/init-index-service.test.ts",
+      "path": "test/init-index-service.test.ts",
+      "hash": "95644575"
+    },
+    {
+      "id": "test/init-index-skip-bar.test.tsx",
+      "path": "test/init-index-skip-bar.test.tsx",
+      "hash": "285dff0b"
+    },
+    {
+      "id": "test/init-index.test.ts",
+      "path": "test/init-index.test.ts",
+      "hash": "aa570c3a"
+    },
+    {
+      "id": "test/initializing-chip-label.test.tsx",
+      "path": "test/initializing-chip-label.test.tsx",
+      "hash": "703c3fa6"
+    },
+    {
+      "id": "test/internal-host-strip-loader.test.ts",
+      "path": "test/internal-host-strip-loader.test.ts",
+      "hash": "1d2e3f0f"
+    },
+    {
+      "id": "test/internal-prompt.test.ts",
+      "path": "test/internal-prompt.test.ts",
+      "hash": "57c1de08"
+    },
+    {
+      "id": "test/json-extract-repair.test.ts",
+      "path": "test/json-extract-repair.test.ts",
+      "hash": "c4927368"
+    },
+    {
+      "id": "test/jsonrpc-rpc-fixes.test.ts",
+      "path": "test/jsonrpc-rpc-fixes.test.ts",
+      "hash": "70694f76"
+    },
+    {
+      "id": "test/jsonrpc.test.ts",
+      "path": "test/jsonrpc.test.ts",
+      "hash": "3e1f3cf7"
+    },
+    {
+      "id": "test/l10n-drift.test.ts",
+      "path": "test/l10n-drift.test.ts",
+      "hash": "044422fd"
+    },
+    {
+      "id": "test/l10n-key-coverage.test.ts",
+      "path": "test/l10n-key-coverage.test.ts",
+      "hash": "9a641419"
+    },
+    {
+      "id": "test/markdown-copy-i18n.test.ts",
+      "path": "test/markdown-copy-i18n.test.ts",
+      "hash": "cd3edcbe"
+    },
+    {
+      "id": "test/markdown-highlight.test.ts",
+      "path": "test/markdown-highlight.test.ts",
+      "hash": "3f67b157"
+    },
+    {
+      "id": "test/markdown-throttle.test.tsx",
+      "path": "test/markdown-throttle.test.tsx",
+      "hash": "4ec2f33c"
+    },
+    {
+      "id": "test/mcp-broker-stability.test.ts",
+      "path": "test/mcp-broker-stability.test.ts",
+      "hash": "54bf9ac3"
+    },
+    {
+      "id": "test/mcp-broker.test.ts",
+      "path": "test/mcp-broker.test.ts",
+      "hash": "10f0fa0f"
+    },
+    {
+      "id": "test/mcp-card.test.tsx",
+      "path": "test/mcp-card.test.tsx",
+      "hash": "5bc49f2c"
+    },
+    {
+      "id": "test/mcp-catalog.test.ts",
+      "path": "test/mcp-catalog.test.ts",
+      "hash": "9898ca42"
+    },
+    {
+      "id": "test/mcp-diagnosis.test.ts",
+      "path": "test/mcp-diagnosis.test.ts",
+      "hash": "1e77fd1f"
+    },
+    {
+      "id": "test/memory-backup.test.ts",
+      "path": "test/memory-backup.test.ts",
+      "hash": "e0480002"
+    },
+    {
+      "id": "test/memory-curate-entry.test.tsx",
+      "path": "test/memory-curate-entry.test.tsx",
+      "hash": "f5d4cdc4"
+    },
+    {
+      "id": "test/memory-curate-llm.test.ts",
+      "path": "test/memory-curate-llm.test.ts",
+      "hash": "6ef681f4"
+    },
+    {
+      "id": "test/memory-curate.test.ts",
+      "path": "test/memory-curate.test.ts",
+      "hash": "4347a0ed"
+    },
+    {
+      "id": "test/memory-discovery.test.ts",
+      "path": "test/memory-discovery.test.ts",
+      "hash": "2173e2e1"
+    },
+    {
+      "id": "test/memory-extract.test.ts",
+      "path": "test/memory-extract.test.ts",
+      "hash": "fcd44a29"
+    },
+    {
+      "id": "test/memory-files.test.ts",
+      "path": "test/memory-files.test.ts",
+      "hash": "c4672069"
+    },
+    {
+      "id": "test/memory-knowledge.test.ts",
+      "path": "test/memory-knowledge.test.ts",
+      "hash": "a9ee86d6"
+    },
+    {
+      "id": "test/memory-maintenance-meta.test.ts",
+      "path": "test/memory-maintenance-meta.test.ts",
+      "hash": "93e746ae"
+    },
+    {
+      "id": "test/memory-maintenance-scheduler.test.ts",
+      "path": "test/memory-maintenance-scheduler.test.ts",
+      "hash": "a3f7b986"
+    },
+    {
+      "id": "test/memory-maintenance.test.ts",
+      "path": "test/memory-maintenance.test.ts",
+      "hash": "0b243d3e"
+    },
+    {
+      "id": "test/memory-scope-loader.test.ts",
+      "path": "test/memory-scope-loader.test.ts",
+      "hash": "f2ddd05e"
+    },
+    {
+      "id": "test/memory-service.test.ts",
+      "path": "test/memory-service.test.ts",
+      "hash": "cb2b0e76"
+    },
+    {
+      "id": "test/message-list-feedback.test.tsx",
+      "path": "test/message-list-feedback.test.tsx",
+      "hash": "6e6b222f"
+    },
+    {
+      "id": "test/mock-acp-agent.mjs",
+      "path": "test/mock-acp-agent.mjs",
+      "hash": "e377d9a6"
+    },
+    {
+      "id": "test/mock-host-messages.test.ts",
+      "path": "test/mock-host-messages.test.ts",
+      "hash": "f52eb80b"
+    },
+    {
+      "id": "test/modal-width.test.tsx",
+      "path": "test/modal-width.test.tsx",
+      "hash": "1aa2a36c"
+    },
+    {
+      "id": "test/model-metadata.test.ts",
+      "path": "test/model-metadata.test.ts",
+      "hash": "72ca3ecd"
+    },
+    {
+      "id": "test/models-query.test.ts",
+      "path": "test/models-query.test.ts",
+      "hash": "4d7d4940"
+    },
+    {
+      "id": "test/notification-merge.test.tsx",
+      "path": "test/notification-merge.test.tsx",
+      "hash": "c7e2a383"
+    },
+    {
+      "id": "test/notifications.test.ts",
+      "path": "test/notifications.test.ts",
+      "hash": "e3074a29"
+    },
+    {
+      "id": "test/onboarding-wizard.test.tsx",
+      "path": "test/onboarding-wizard.test.tsx",
+      "hash": "8379b1bb"
+    },
+    {
+      "id": "test/os-notification.test.ts",
+      "path": "test/os-notification.test.ts",
+      "hash": "e6befcea"
+    },
+    {
+      "id": "test/os-notify-exit.test.ts",
+      "path": "test/os-notify-exit.test.ts",
+      "hash": "f80f39c9"
+    },
+    {
+      "id": "test/os-notify.test.ts",
+      "path": "test/os-notify.test.ts",
+      "hash": "37be34d7"
+    },
+    {
+      "id": "test/panel-attachment-e2e.test.ts",
+      "path": "test/panel-attachment-e2e.test.ts",
+      "hash": "c4aba8fc"
+    },
+    {
+      "id": "test/panel-attachment-header.test.ts",
+      "path": "test/panel-attachment-header.test.ts",
+      "hash": "5a4d3a5c"
+    },
+    {
+      "id": "test/panel-busy-receipts.test.ts",
+      "path": "test/panel-busy-receipts.test.ts",
+      "hash": "1ff46ab7"
+    },
+    {
+      "id": "test/panel-command-preexec.test.ts",
+      "path": "test/panel-command-preexec.test.ts",
+      "hash": "044296d7"
+    },
+    {
+      "id": "test/panel-compress-command.test.ts",
+      "path": "test/panel-compress-command.test.ts",
+      "hash": "17c6d80f"
+    },
+    {
+      "id": "test/panel-compress-warning.test.ts",
+      "path": "test/panel-compress-warning.test.ts",
+      "hash": "a3aec6b0"
+    },
+    {
+      "id": "test/panel-constants.test.ts",
+      "path": "test/panel-constants.test.ts",
+      "hash": "f1cb9b75"
+    },
+    {
+      "id": "test/panel-dispose.test.ts",
+      "path": "test/panel-dispose.test.ts",
+      "hash": "cae02975"
+    },
+    {
+      "id": "test/panel-edit-resend.test.ts",
+      "path": "test/panel-edit-resend.test.ts",
+      "hash": "9663d8a2"
+    },
+    {
+      "id": "test/panel-efficiency-mode.test.ts",
+      "path": "test/panel-efficiency-mode.test.ts",
+      "hash": "f2742630"
+    },
+    {
+      "id": "test/panel-init-delegate.test.ts",
+      "path": "test/panel-init-delegate.test.ts",
+      "hash": "c0aab131"
+    },
+    {
+      "id": "test/panel-mcp-status.test.ts",
+      "path": "test/panel-mcp-status.test.ts",
+      "hash": "f7267498"
+    },
+    {
+      "id": "test/panel-memory-maintenance.test.ts",
+      "path": "test/panel-memory-maintenance.test.ts",
+      "hash": "8f033479"
+    },
+    {
+      "id": "test/panel-message-routing.test.ts",
+      "path": "test/panel-message-routing.test.ts",
+      "hash": "8f09c6fc"
+    },
+    {
+      "id": "test/panel-mode-sync.test.ts",
+      "path": "test/panel-mode-sync.test.ts",
+      "hash": "35708122"
+    },
+    {
+      "id": "test/panel-qq-main.test.ts",
+      "path": "test/panel-qq-main.test.ts",
+      "hash": "ed77213b"
+    },
+    {
+      "id": "test/panel-qq-managed.test.ts",
+      "path": "test/panel-qq-managed.test.ts",
+      "hash": "2408327d"
+    },
+    {
+      "id": "test/panel-qq-rescue-final.test.ts",
+      "path": "test/panel-qq-rescue-final.test.ts",
+      "hash": "c096b2b3"
+    },
+    {
+      "id": "test/panel-qq-wiring.test.ts",
+      "path": "test/panel-qq-wiring.test.ts",
+      "hash": "9899e6d5"
+    },
+    {
+      "id": "test/panel-qq-workspace-switch.test.ts",
+      "path": "test/panel-qq-workspace-switch.test.ts",
+      "hash": "8ec508fe"
+    },
+    {
+      "id": "test/panel-qqbot.test.ts",
+      "path": "test/panel-qqbot.test.ts",
+      "hash": "6676ca6d"
+    },
+    {
+      "id": "test/panel-queue.test.ts",
+      "path": "test/panel-queue.test.ts",
+      "hash": "e87e0fd8"
+    },
+    {
+      "id": "test/panel-restore-abort.test.ts",
+      "path": "test/panel-restore-abort.test.ts",
+      "hash": "3db6945e"
+    },
+    {
+      "id": "test/panel-session-tools.test.ts",
+      "path": "test/panel-session-tools.test.ts",
+      "hash": "e4fdd796"
+    },
+    {
+      "id": "test/panel-set-tokens-limit.test.ts",
+      "path": "test/panel-set-tokens-limit.test.ts",
+      "hash": "c9283a59"
+    },
+    {
+      "id": "test/panel-settings-write.test.ts",
+      "path": "test/panel-settings-write.test.ts",
+      "hash": "d269dd34"
+    },
+    {
+      "id": "test/panel-spawn-env.test.ts",
+      "path": "test/panel-spawn-env.test.ts",
+      "hash": "60ab5fe4"
+    },
+    {
+      "id": "test/panel-stage-compress-routing.test.ts",
+      "path": "test/panel-stage-compress-routing.test.ts",
+      "hash": "bd4be72f"
+    },
+    {
+      "id": "test/panel-super-actions.test.ts",
+      "path": "test/panel-super-actions.test.ts",
+      "hash": "34db3e41"
+    },
+    {
+      "id": "test/panel-super-cleanup-batch.test.ts",
+      "path": "test/panel-super-cleanup-batch.test.ts",
+      "hash": "be46d766"
+    },
+    {
+      "id": "test/panel-super-lane.test.ts",
+      "path": "test/panel-super-lane.test.ts",
+      "hash": "ecdc54cd"
+    },
+    {
+      "id": "test/panel-super-merge.test.ts",
+      "path": "test/panel-super-merge.test.ts",
+      "hash": "d271b33d"
+    },
+    {
+      "id": "test/panel-super-notifications.test.ts",
+      "path": "test/panel-super-notifications.test.ts",
+      "hash": "367b7990"
+    },
+    {
+      "id": "test/panel-super-race.test.ts",
+      "path": "test/panel-super-race.test.ts",
+      "hash": "60007986"
+    },
+    {
+      "id": "test/panel-super-report.test.ts",
+      "path": "test/panel-super-report.test.ts",
+      "hash": "a2d9ad86"
+    },
+    {
+      "id": "test/panel-super-residue-cleanup.test.ts",
+      "path": "test/panel-super-residue-cleanup.test.ts",
+      "hash": "32560d77"
+    },
+    {
+      "id": "test/panel-super-restore.test.ts",
+      "path": "test/panel-super-restore.test.ts",
+      "hash": "1668bb0f"
+    },
+    {
+      "id": "test/panel-super-route.test.ts",
+      "path": "test/panel-super-route.test.ts",
+      "hash": "a922162f"
+    },
+    {
+      "id": "test/panel-super-tool-call.test.ts",
+      "path": "test/panel-super-tool-call.test.ts",
+      "hash": "d1bbccaa"
+    },
+    {
+      "id": "test/panel-super-trust.test.ts",
+      "path": "test/panel-super-trust.test.ts",
+      "hash": "da0c7ede"
+    },
+    {
+      "id": "test/panel-super-waiting.test.ts",
+      "path": "test/panel-super-waiting.test.ts",
+      "hash": "f7199ef5"
+    },
+    {
+      "id": "test/panel-super-watchdog.test.ts",
+      "path": "test/panel-super-watchdog.test.ts",
+      "hash": "37f26783"
+    },
+    {
+      "id": "test/panel-super-wave-dispatch.test.ts",
+      "path": "test/panel-super-wave-dispatch.test.ts",
+      "hash": "6b527a27"
+    },
+    {
+      "id": "test/panel-super-wiring-e2e.test.ts",
+      "path": "test/panel-super-wiring-e2e.test.ts",
+      "hash": "7d1e483e"
+    },
+    {
+      "id": "test/panel-super-worktree-memory.test.ts",
+      "path": "test/panel-super-worktree-memory.test.ts",
+      "hash": "f6f436df"
+    },
+    {
+      "id": "test/panel-usage-provenance.test.ts",
+      "path": "test/panel-usage-provenance.test.ts",
+      "hash": "894536cc"
+    },
+    {
+      "id": "test/pending-cards-stack.test.tsx",
+      "path": "test/pending-cards-stack.test.tsx",
+      "hash": "42e7d10b"
+    },
+    {
+      "id": "test/profile-switch-card.test.tsx",
+      "path": "test/profile-switch-card.test.tsx",
+      "hash": "5d69f907"
+    },
+    {
+      "id": "test/profile-switch-choice.test.ts",
+      "path": "test/profile-switch-choice.test.ts",
+      "hash": "f0f5e10e"
+    },
+    {
+      "id": "test/prompt-language-contract.test.ts",
+      "path": "test/prompt-language-contract.test.ts",
+      "hash": "bbfdb069"
+    },
+    {
+      "id": "test/provider-presets.test.ts",
+      "path": "test/provider-presets.test.ts",
+      "hash": "02122f19"
+    },
+    {
+      "id": "test/qq-access.test.ts",
+      "path": "test/qq-access.test.ts",
+      "hash": "82f0972e"
+    },
+    {
+      "id": "test/qq-active-lease.test.ts",
+      "path": "test/qq-active-lease.test.ts",
+      "hash": "9b7b49c7"
+    },
+    {
+      "id": "test/qq-answer-forward.test.ts",
+      "path": "test/qq-answer-forward.test.ts",
+      "hash": "bdb4fc3c"
+    },
+    {
+      "id": "test/qq-command.test.ts",
+      "path": "test/qq-command.test.ts",
+      "hash": "8948e2b7"
+    },
+    {
+      "id": "test/qq-config.test.ts",
+      "path": "test/qq-config.test.ts",
+      "hash": "ebda1a1f"
+    },
+    {
+      "id": "test/qq-delivery-fallback.test.ts",
+      "path": "test/qq-delivery-fallback.test.ts",
+      "hash": "83d4fbe8"
+    },
+    {
+      "id": "test/qq-final-report-e2e.test.ts",
+      "path": "test/qq-final-report-e2e.test.ts",
+      "hash": "205fefa2"
+    },
+    {
+      "id": "test/qq-lease.test.ts",
+      "path": "test/qq-lease.test.ts",
+      "hash": "0e1d84fd"
+    },
+    {
+      "id": "test/qq-login-messages.test.ts",
+      "path": "test/qq-login-messages.test.ts",
+      "hash": "1ca9efda"
+    },
+    {
+      "id": "test/qq-main-route.test.ts",
+      "path": "test/qq-main-route.test.ts",
+      "hash": "4068ca56"
+    },
+    {
+      "id": "test/qq-managed-ui.test.tsx",
+      "path": "test/qq-managed-ui.test.tsx",
+      "hash": "054e1260"
+    },
+    {
+      "id": "test/qq-mount.test.tsx",
+      "path": "test/qq-mount.test.tsx",
+      "hash": "3997081b"
+    },
+    {
+      "id": "test/qq-notification-dedup.test.ts",
+      "path": "test/qq-notification-dedup.test.ts",
+      "hash": "b807d215"
+    },
+    {
+      "id": "test/qq-outbound-recovery.test.ts",
+      "path": "test/qq-outbound-recovery.test.ts",
+      "hash": "30caaffe"
+    },
+    {
+      "id": "test/qq-panel-host.test.ts",
+      "path": "test/qq-panel-host.test.ts",
+      "hash": "30046c6b"
+    },
+    {
+      "id": "test/qq-pending-users.test.ts",
+      "path": "test/qq-pending-users.test.ts",
+      "hash": "e1370adc"
+    },
+    {
+      "id": "test/qq-service-access.test.ts",
+      "path": "test/qq-service-access.test.ts",
+      "hash": "54e8f209"
+    },
+    {
+      "id": "test/qq-service-approval.test.ts",
+      "path": "test/qq-service-approval.test.ts",
+      "hash": "5ee0c9d9"
+    },
+    {
+      "id": "test/qq-service-capacity.test.ts",
+      "path": "test/qq-service-capacity.test.ts",
+      "hash": "d4a5c541"
+    },
+    {
+      "id": "test/qq-service-command.test.ts",
+      "path": "test/qq-service-command.test.ts",
+      "hash": "fa21dc40"
+    },
+    {
+      "id": "test/qq-service-delivery-regression.test.ts",
+      "path": "test/qq-service-delivery-regression.test.ts",
+      "hash": "3a385c48"
+    },
+    {
+      "id": "test/qq-service-delivery.test.ts",
+      "path": "test/qq-service-delivery.test.ts",
+      "hash": "93c95f6e"
+    },
+    {
+      "id": "test/qq-service-dispatch.test.ts",
+      "path": "test/qq-service-dispatch.test.ts",
+      "hash": "b49acf91"
+    },
+    {
+      "id": "test/qq-service-guard.test.ts",
+      "path": "test/qq-service-guard.test.ts",
+      "hash": "023cc130"
+    },
+    {
+      "id": "test/qq-service-lifecycle.test.ts",
+      "path": "test/qq-service-lifecycle.test.ts",
+      "hash": "1a06b0dc"
+    },
+    {
+      "id": "test/qq-service-notify.test.ts",
+      "path": "test/qq-service-notify.test.ts",
+      "hash": "57a4e6e3"
+    },
+    {
+      "id": "test/qq-service-security.test.ts",
+      "path": "test/qq-service-security.test.ts",
+      "hash": "421712a9"
+    },
+    {
+      "id": "test/qq-service.fixtures.ts",
+      "path": "test/qq-service.fixtures.ts",
+      "hash": "64226686"
+    },
+    {
+      "id": "test/qq-session-state.test.ts",
+      "path": "test/qq-session-state.test.ts",
+      "hash": "c4e2228b"
+    },
+    {
+      "id": "test/qq-settings-declared.test.ts",
+      "path": "test/qq-settings-declared.test.ts",
+      "hash": "baa15a65"
+    },
+    {
+      "id": "test/qq-settings-host.test.ts",
+      "path": "test/qq-settings-host.test.ts",
+      "hash": "1b4da784"
+    },
+    {
+      "id": "test/qq-settings-messages.test.ts",
+      "path": "test/qq-settings-messages.test.ts",
+      "hash": "ed0f3910"
+    },
+    {
+      "id": "test/qq-settings-ui.test.tsx",
+      "path": "test/qq-settings-ui.test.tsx",
+      "hash": "bba91f26"
+    },
+    {
+      "id": "test/qq-store.test.ts",
+      "path": "test/qq-store.test.ts",
+      "hash": "92ceb138"
+    },
+    {
+      "id": "test/qq-takeover-collapse.test.tsx",
+      "path": "test/qq-takeover-collapse.test.tsx",
+      "hash": "3f265d38"
+    },
+    {
+      "id": "test/qq-takeover-host.test.ts",
+      "path": "test/qq-takeover-host.test.ts",
+      "hash": "0ac7a6ee"
+    },
+    {
+      "id": "test/qq-takeover-report-e2e.test.ts",
+      "path": "test/qq-takeover-report-e2e.test.ts",
+      "hash": "a2e19cfe"
+    },
+    {
+      "id": "test/qq-takeover-store.test.ts",
+      "path": "test/qq-takeover-store.test.ts",
+      "hash": "45907de6"
+    },
+    {
+      "id": "test/qq-takeover-topbar.test.tsx",
+      "path": "test/qq-takeover-topbar.test.tsx",
+      "hash": "1bea1388"
+    },
+    {
+      "id": "test/qq-takeover-webview.test.tsx",
+      "path": "test/qq-takeover-webview.test.tsx",
+      "hash": "4f55556d"
+    },
+    {
+      "id": "test/qq-task.test.ts",
+      "path": "test/qq-task.test.ts",
+      "hash": "5ecd0107"
+    },
+    {
+      "id": "test/qq-wiring.test.ts",
+      "path": "test/qq-wiring.test.ts",
+      "hash": "6603c83d"
+    },
+    {
+      "id": "test/qqbot-adapter.test.ts",
+      "path": "test/qqbot-adapter.test.ts",
+      "hash": "41dab8ca"
+    },
+    {
+      "id": "test/qqbot-bind.test.ts",
+      "path": "test/qqbot-bind.test.ts",
+      "hash": "e821386c"
+    },
+    {
+      "id": "test/qqbot-host.test.ts",
+      "path": "test/qqbot-host.test.ts",
+      "hash": "ccae9b8f"
+    },
+    {
+      "id": "test/qqbot-protocol-client.test.ts",
+      "path": "test/qqbot-protocol-client.test.ts",
+      "hash": "9d5e9982"
+    },
+    {
+      "id": "test/qqbot-ws-bundled.test.ts",
+      "path": "test/qqbot-ws-bundled.test.ts",
+      "hash": "c1df592b"
+    },
+    {
+      "id": "test/qqbot-ws-transport.test.ts",
+      "path": "test/qqbot-ws-transport.test.ts",
+      "hash": "23bcba88"
+    },
+    {
+      "id": "test/qr-png.test.ts",
+      "path": "test/qr-png.test.ts",
+      "hash": "04991d67"
+    },
+    {
+      "id": "test/question-card-tool-status.test.ts",
+      "path": "test/question-card-tool-status.test.ts",
+      "hash": "be904e1c"
+    },
+    {
+      "id": "test/queue.test.ts",
+      "path": "test/queue.test.ts",
+      "hash": "9efc2b1f"
+    },
+    {
+      "id": "test/reasoning-salvage.test.ts",
+      "path": "test/reasoning-salvage.test.ts",
+      "hash": "ff83fbac"
+    },
+    {
+      "id": "test/release-version-guard.test.ts",
+      "path": "test/release-version-guard.test.ts",
+      "hash": "d0189bfb"
+    },
+    {
+      "id": "test/repro-attachment-header.test.ts",
+      "path": "test/repro-attachment-header.test.ts",
+      "hash": "b8446498"
+    },
+    {
+      "id": "test/restore-interrupt-button.test.tsx",
+      "path": "test/restore-interrupt-button.test.tsx",
+      "hash": "676e8013"
+    },
+    {
+      "id": "test/restore-machine.test.ts",
+      "path": "test/restore-machine.test.ts",
+      "hash": "81bf7000"
+    },
+    {
+      "id": "test/resync-throttle.test.ts",
+      "path": "test/resync-throttle.test.ts",
+      "hash": "2651d896"
+    },
+    {
+      "id": "test/rm-temp-dir.ts",
+      "path": "test/rm-temp-dir.ts",
+      "hash": "a92c2466"
+    },
+    {
+      "id": "test/save-settings-atomic.test.ts",
+      "path": "test/save-settings-atomic.test.ts",
+      "hash": "90647dbc"
+    },
+    {
+      "id": "test/session-nav.test.ts",
+      "path": "test/session-nav.test.ts",
+      "hash": "f402f83e"
+    },
+    {
+      "id": "test/session-persistence.test.ts",
+      "path": "test/session-persistence.test.ts",
+      "hash": "43a3106d"
+    },
+    {
+      "id": "test/session-state-classification.test.ts",
+      "path": "test/session-state-classification.test.ts",
+      "hash": "25f1ddf0"
+    },
+    {
+      "id": "test/session-state-compression.test.ts",
+      "path": "test/session-state-compression.test.ts",
+      "hash": "2188ab0a"
+    },
+    {
+      "id": "test/session-state-stability.test.ts",
+      "path": "test/session-state-stability.test.ts",
+      "hash": "e9f453f5"
+    },
+    {
+      "id": "test/session-state-subagent.test.ts",
+      "path": "test/session-state-subagent.test.ts",
+      "hash": "4cd20cbe"
+    },
+    {
+      "id": "test/session-state-tokens.test.ts",
+      "path": "test/session-state-tokens.test.ts",
+      "hash": "796ac21e"
+    },
+    {
+      "id": "test/session-state-tools.test.ts",
+      "path": "test/session-state-tools.test.ts",
+      "hash": "77516b51"
+    },
+    {
+      "id": "test/session-state-transcript.test.ts",
+      "path": "test/session-state-transcript.test.ts",
+      "hash": "bac4cd4f"
+    },
+    {
+      "id": "test/session-state-updates.test.ts",
+      "path": "test/session-state-updates.test.ts",
+      "hash": "72bdf6b4"
+    },
+    {
+      "id": "test/settings-declared.test.ts",
+      "path": "test/settings-declared.test.ts",
+      "hash": "a1e13453"
+    },
+    {
+      "id": "test/settings-modal-tabs-smoke.test.tsx",
+      "path": "test/settings-modal-tabs-smoke.test.tsx",
+      "hash": "8d5e7007"
+    },
+    {
+      "id": "test/settings-write-service-direct.test.ts",
+      "path": "test/settings-write-service-direct.test.ts",
+      "hash": "740a5932"
+    },
+    {
+      "id": "test/shared-text-rules.test.ts",
+      "path": "test/shared-text-rules.test.ts",
+      "hash": "dc37ac44"
+    },
+    {
+      "id": "test/skill-scan.test.ts",
+      "path": "test/skill-scan.test.ts",
+      "hash": "6a2ad116"
+    },
+    {
+      "id": "test/skills.test.tsx",
+      "path": "test/skills.test.tsx",
+      "hash": "f3f69f1d"
+    },
+    {
+      "id": "test/snapshot-builder.test.ts",
+      "path": "test/snapshot-builder.test.ts",
+      "hash": "f029c259"
+    },
+    {
+      "id": "test/splash-restart.test.tsx",
+      "path": "test/splash-restart.test.tsx",
+      "hash": "9cfe1dba"
+    },
+    {
+      "id": "test/store-snapshot.test.ts",
+      "path": "test/store-snapshot.test.ts",
+      "hash": "2e62a762"
+    },
+    {
+      "id": "test/super-action-scan.test.ts",
+      "path": "test/super-action-scan.test.ts",
+      "hash": "fc7c8361"
+    },
+    {
+      "id": "test/super-agent-contract.test.ts",
+      "path": "test/super-agent-contract.test.ts",
+      "hash": "0d1c8170"
+    },
+    {
+      "id": "test/super-agent-endpoint-settings.test.tsx",
+      "path": "test/super-agent-endpoint-settings.test.tsx",
+      "hash": "073b2d64"
+    },
+    {
+      "id": "test/super-agent-guard.test.ts",
+      "path": "test/super-agent-guard.test.ts",
+      "hash": "4d134856"
+    },
+    {
+      "id": "test/super-agent-manager-attachments.test.ts",
+      "path": "test/super-agent-manager-attachments.test.ts",
+      "hash": "f02dc9ee"
+    },
+    {
+      "id": "test/super-agent-manager-concurrency.test.ts",
+      "path": "test/super-agent-manager-concurrency.test.ts",
+      "hash": "fe2b74b5"
+    },
+    {
+      "id": "test/super-agent-manager-integration.test.ts",
+      "path": "test/super-agent-manager-integration.test.ts",
+      "hash": "d70c91da"
+    },
+    {
+      "id": "test/super-agent-manager-orchestration.test.ts",
+      "path": "test/super-agent-manager-orchestration.test.ts",
+      "hash": "338ccd82"
+    },
+    {
+      "id": "test/super-agent-manager-ownership.test.ts",
+      "path": "test/super-agent-manager-ownership.test.ts",
+      "hash": "4533fb04"
+    },
+    {
+      "id": "test/super-agent-manager-projection.test.ts",
+      "path": "test/super-agent-manager-projection.test.ts",
+      "hash": "674bf08e"
+    },
+    {
+      "id": "test/super-agent-manager-prompt.test.ts",
+      "path": "test/super-agent-manager-prompt.test.ts",
+      "hash": "12c0eba6"
+    },
+    {
+      "id": "test/super-agent-manager-retry.test.ts",
+      "path": "test/super-agent-manager-retry.test.ts",
+      "hash": "2a957b1f"
+    },
+    {
+      "id": "test/super-agent-policy.test.ts",
+      "path": "test/super-agent-policy.test.ts",
+      "hash": "3c483c43"
+    },
+    {
+      "id": "test/super-agent-settings.test.ts",
+      "path": "test/super-agent-settings.test.ts",
+      "hash": "fb0a69cb"
+    },
+    {
+      "id": "test/super-agent-slash-origin.test.ts",
+      "path": "test/super-agent-slash-origin.test.ts",
+      "hash": "8ab9216b"
+    },
+    {
+      "id": "test/super-agent-transcript.test.tsx",
+      "path": "test/super-agent-transcript.test.tsx",
+      "hash": "37324ed2"
+    },
+    {
+      "id": "test/super-agent.test.ts",
+      "path": "test/super-agent.test.ts",
+      "hash": "b5d11b95"
+    },
+    {
+      "id": "test/super-auto-turn-map.test.ts",
+      "path": "test/super-auto-turn-map.test.ts",
+      "hash": "e8e828af"
+    },
+    {
+      "id": "test/super-board-activity-residue.test.tsx",
+      "path": "test/super-board-activity-residue.test.tsx",
+      "hash": "c941aa32"
+    },
+    {
+      "id": "test/super-board-aggregate.test.ts",
+      "path": "test/super-board-aggregate.test.ts",
+      "hash": "f87362f1"
+    },
+    {
+      "id": "test/super-board-pending.test.tsx",
+      "path": "test/super-board-pending.test.tsx",
+      "hash": "ced9ef85"
+    },
+    {
+      "id": "test/super-board-surface.test.tsx",
+      "path": "test/super-board-surface.test.tsx",
+      "hash": "ba21500a"
+    },
+    {
+      "id": "test/super-board-ux.test.tsx",
+      "path": "test/super-board-ux.test.tsx",
+      "hash": "32c232ad"
+    },
+    {
+      "id": "test/super-board-waves.test.tsx",
+      "path": "test/super-board-waves.test.tsx",
+      "hash": "10531621"
+    },
+    {
+      "id": "test/super-card-short-description.test.tsx",
+      "path": "test/super-card-short-description.test.tsx",
+      "hash": "e2cfff85"
+    },
+    {
+      "id": "test/super-delegation-fly.test.tsx",
+      "path": "test/super-delegation-fly.test.tsx",
+      "hash": "5a71d647"
+    },
+    {
+      "id": "test/super-directive-card.test.tsx",
+      "path": "test/super-directive-card.test.tsx",
+      "hash": "81af0655"
+    },
+    {
+      "id": "test/super-directive-scan.test.ts",
+      "path": "test/super-directive-scan.test.ts",
+      "hash": "a2258f13"
+    },
+    {
+      "id": "test/super-prepare-cancel.test.ts",
+      "path": "test/super-prepare-cancel.test.ts",
+      "hash": "dfdfd7c3"
+    },
+    {
+      "id": "test/super-profile-models-store.test.ts",
+      "path": "test/super-profile-models-store.test.ts",
+      "hash": "5c950a2c"
+    },
+    {
+      "id": "test/super-profile-models.test.ts",
+      "path": "test/super-profile-models.test.ts",
+      "hash": "301573b4"
+    },
+    {
+      "id": "test/super-profile.test.ts",
+      "path": "test/super-profile.test.ts",
+      "hash": "ca7a6475"
+    },
+    {
+      "id": "test/super-prompt-schema.test.ts",
+      "path": "test/super-prompt-schema.test.ts",
+      "hash": "45d22488"
+    },
+    {
+      "id": "test/super-qq-tags.test.tsx",
+      "path": "test/super-qq-tags.test.tsx",
+      "hash": "9d358341"
+    },
+    {
+      "id": "test/super-report-aggregate.test.ts",
+      "path": "test/super-report-aggregate.test.ts",
+      "hash": "9c239cd9"
+    },
+    {
+      "id": "test/super-report-ownership.test.ts",
+      "path": "test/super-report-ownership.test.ts",
+      "hash": "905a79a5"
+    },
+    {
+      "id": "test/super-residue-confirm.test.tsx",
+      "path": "test/super-residue-confirm.test.tsx",
+      "hash": "1a409237"
+    },
+    {
+      "id": "test/super-residue-list-store.test.ts",
+      "path": "test/super-residue-list-store.test.ts",
+      "hash": "a25bc9cc"
+    },
+    {
+      "id": "test/super-retry-policy.test.ts",
+      "path": "test/super-retry-policy.test.ts",
+      "hash": "46eef017"
+    },
+    {
+      "id": "test/super-spawn-credentials.test.ts",
+      "path": "test/super-spawn-credentials.test.ts",
+      "hash": "fe3e93d2"
+    },
+    {
+      "id": "test/super-status.test.ts",
+      "path": "test/super-status.test.ts",
+      "hash": "e877a6be"
+    },
+    {
+      "id": "test/super-store-write-tracking.test.ts",
+      "path": "test/super-store-write-tracking.test.ts",
+      "hash": "ccee93f1"
+    },
+    {
+      "id": "test/super-store.test.ts",
+      "path": "test/super-store.test.ts",
+      "hash": "6a84377e"
+    },
+    {
+      "id": "test/super-task-text.test.ts",
+      "path": "test/super-task-text.test.ts",
+      "hash": "28858d09"
+    },
+    {
+      "id": "test/super-timeline.test.ts",
+      "path": "test/super-timeline.test.ts",
+      "hash": "ae9fd565"
+    },
+    {
+      "id": "test/super-tool-call.test.ts",
+      "path": "test/super-tool-call.test.ts",
+      "hash": "b72d3be9"
+    },
+    {
+      "id": "test/super-tool-channel-protocol.test.ts",
+      "path": "test/super-tool-channel-protocol.test.ts",
+      "hash": "66ba87cc"
+    },
+    {
+      "id": "test/super-tool-policy.test.ts",
+      "path": "test/super-tool-policy.test.ts",
+      "hash": "7088a857"
+    },
+    {
+      "id": "test/super-transcript-sanitize.test.tsx",
+      "path": "test/super-transcript-sanitize.test.tsx",
+      "hash": "d5faefed"
+    },
+    {
+      "id": "test/super-waiting-busy.test.tsx",
+      "path": "test/super-waiting-busy.test.tsx",
+      "hash": "af2e4d52"
+    },
+    {
+      "id": "test/super-waves-e2e.test.ts",
+      "path": "test/super-waves-e2e.test.ts",
+      "hash": "8b07748f"
+    },
+    {
+      "id": "test/super-waves.test.ts",
+      "path": "test/super-waves.test.ts",
+      "hash": "98f58eda"
+    },
+    {
+      "id": "test/super-workspace.test.ts",
+      "path": "test/super-workspace.test.ts",
+      "hash": "a248717b"
+    },
+    {
+      "id": "test/super-worktree-cleanup.test.ts",
+      "path": "test/super-worktree-cleanup.test.ts",
+      "hash": "5f5c1d13"
+    },
+    {
+      "id": "test/super-worktree-merge-safety.test.ts",
+      "path": "test/super-worktree-merge-safety.test.ts",
+      "hash": "96a01fa8"
+    },
+    {
+      "id": "test/super-worktree-recycle.test.ts",
+      "path": "test/super-worktree-recycle.test.ts",
+      "hash": "9e27229c"
+    },
+    {
+      "id": "test/super-worktree-root.test.ts",
+      "path": "test/super-worktree-root.test.ts",
+      "hash": "b9778293"
+    },
+    {
+      "id": "test/terminal-recorder.test.ts",
+      "path": "test/terminal-recorder.test.ts",
+      "hash": "5ad0efef"
+    },
+    {
+      "id": "test/tool-diff-revert.test.ts",
+      "path": "test/tool-diff-revert.test.ts",
+      "hash": "87c2f0f4"
+    },
+    {
+      "id": "test/tool-status-preserve.test.ts",
+      "path": "test/tool-status-preserve.test.ts",
+      "hash": "2e1e2a8a"
+    },
+    {
+      "id": "test/transcript-write-failure.test.ts",
+      "path": "test/transcript-write-failure.test.ts",
+      "hash": "67532e96"
+    },
+    {
+      "id": "test/truncate-title-recovery.test.tsx",
+      "path": "test/truncate-title-recovery.test.tsx",
+      "hash": "57c6c78a"
+    },
+    {
+      "id": "test/turn-changes-ui.test.tsx",
+      "path": "test/turn-changes-ui.test.tsx",
+      "hash": "50e6d44b"
+    },
+    {
+      "id": "test/turn-changes.test.ts",
+      "path": "test/turn-changes.test.ts",
+      "hash": "34fe7f11"
+    },
+    {
+      "id": "test/ui-kit-business-buttons.test.ts",
+      "path": "test/ui-kit-business-buttons.test.ts",
+      "hash": "e975a77b"
+    },
+    {
+      "id": "test/ui-kit-guard.test.ts",
+      "path": "test/ui-kit-guard.test.ts",
+      "hash": "4f1efb3f"
+    },
+    {
+      "id": "test/ui-settings-store.test.ts",
+      "path": "test/ui-settings-store.test.ts",
+      "hash": "f158b61c"
+    },
+    {
+      "id": "test/ui-settings.test.tsx",
+      "path": "test/ui-settings.test.tsx",
+      "hash": "f003e8a9"
+    },
+    {
+      "id": "test/usage-provenance-service.test.ts",
+      "path": "test/usage-provenance-service.test.ts",
+      "hash": "c89fee75"
+    },
+    {
+      "id": "test/usage-source-provenance.test.ts",
+      "path": "test/usage-source-provenance.test.ts",
+      "hash": "d6d9f125"
+    },
+    {
+      "id": "test/usage-source-ui.test.tsx",
+      "path": "test/usage-source-ui.test.tsx",
+      "hash": "9d340f48"
+    },
+    {
+      "id": "test/vendor-oauth-strip-loader.test.ts",
+      "path": "test/vendor-oauth-strip-loader.test.ts",
+      "hash": "d959147d"
+    },
+    {
+      "id": "test/vendor-telemetry-strip-loader.test.ts",
+      "path": "test/vendor-telemetry-strip-loader.test.ts",
+      "hash": "c533edb6"
+    },
+    {
+      "id": "test/vscode-stub.ts",
+      "path": "test/vscode-stub.ts",
+      "hash": "840b4d0a"
+    },
+    {
+      "id": "test/web-search-timeout.test.ts",
+      "path": "test/web-search-timeout.test.ts",
+      "hash": "3983ea16"
+    },
+    {
+      "id": "test/web-search.test.ts",
+      "path": "test/web-search.test.ts",
+      "hash": "14d0b3de"
+    },
+    {
+      "id": "test/webview-audio-boundary.test.tsx",
+      "path": "test/webview-audio-boundary.test.tsx",
+      "hash": "d078f535"
+    },
+    {
+      "id": "test/wire-log.test.ts",
+      "path": "test/wire-log.test.ts",
+      "hash": "5c4e5ec2"
+    },
+    {
+      "id": "test/workspace-roots-service.test.ts",
+      "path": "test/workspace-roots-service.test.ts",
+      "hash": "965b6108"
+    },
+    {
+      "id": "test/workspace-roots.test.ts",
+      "path": "test/workspace-roots.test.ts",
+      "hash": "c7c861fd"
+    },
+    {
+      "id": "test/worktree-dependencies.test.ts",
+      "path": "test/worktree-dependencies.test.ts",
+      "hash": "2fc6c9f4"
+    },
+    {
+      "id": "test/worktree.test.ts",
+      "path": "test/worktree.test.ts",
+      "hash": "3bfc9d64"
+    },
+    {
+      "id": "tsconfig.json",
+      "path": "tsconfig.json",
+      "hash": "739f3ada"
+    },
+    {
+      "id": "tsconfig.test.json",
+      "path": "tsconfig.test.json",
+      "hash": "c62e9257"
+    },
+    {
+      "id": "vitest.config.ts",
+      "path": "vitest.config.ts",
+      "hash": "2eaee3ed"
+    },
+    {
+      "id": "webview/index.html",
+      "path": "webview/index.html",
+      "hash": "9e868f76"
+    },
+    {
+      "id": "webview/src/app.tsx",
+      "path": "webview/src/App.tsx",
+      "hash": "75d57ec3"
+    },
+    {
+      "id": "webview/src/assets/iflow.svg",
+      "path": "webview/src/assets/iflow.svg",
+      "hash": "52e02fd2"
+    },
+    {
+      "id": "webview/src/components/approvalcard.tsx",
+      "path": "webview/src/components/ApprovalCard.tsx",
+      "hash": "814ae747"
+    },
+    {
+      "id": "webview/src/components/assetcard.tsx",
+      "path": "webview/src/components/AssetCard.tsx",
+      "hash": "c2371446"
+    },
+    {
+      "id": "webview/src/components/composer.tsx",
+      "path": "webview/src/components/Composer.tsx",
+      "hash": "c16596aa"
+    },
+    {
+      "id": "webview/src/components/composerattachments.tsx",
+      "path": "webview/src/components/ComposerAttachments.tsx",
+      "hash": "bf8a458a"
+    },
+    {
+      "id": "webview/src/components/composerenhance.tsx",
+      "path": "webview/src/components/ComposerEnhance.tsx",
+      "hash": "8d1a263b"
+    },
+    {
+      "id": "webview/src/components/composerhistory.tsx",
+      "path": "webview/src/components/ComposerHistory.tsx",
+      "hash": "a964ab52"
+    },
+    {
+      "id": "webview/src/components/composermentionmenu.tsx",
+      "path": "webview/src/components/ComposerMentionMenu.tsx",
+      "hash": "7023b514"
+    },
+    {
+      "id": "webview/src/components/composerslashmenu.tsx",
+      "path": "webview/src/components/ComposerSlashMenu.tsx",
+      "hash": "2e837285"
+    },
+    {
+      "id": "webview/src/components/composersuggestions.tsx",
+      "path": "webview/src/components/ComposerSuggestions.tsx",
+      "hash": "967990c0"
+    },
+    {
+      "id": "webview/src/components/composertoolbar.tsx",
+      "path": "webview/src/components/ComposerToolbar.tsx",
+      "hash": "29277858"
+    },
+    {
+      "id": "webview/src/components/composerusagechip.tsx",
+      "path": "webview/src/components/ComposerUsageChip.tsx",
+      "hash": "09030d6a"
+    },
+    {
+      "id": "webview/src/components/composerworkspaceroots.tsx",
+      "path": "webview/src/components/ComposerWorkspaceRoots.tsx",
+      "hash": "a80c9f60"
+    },
+    {
+      "id": "webview/src/components/diffview.tsx",
+      "path": "webview/src/components/DiffView.tsx",
+      "hash": "218670bc"
+    },
+    {
+      "id": "webview/src/components/errorboundary.tsx",
+      "path": "webview/src/components/ErrorBoundary.tsx",
+      "hash": "37bec489"
+    },
+    {
+      "id": "webview/src/components/initindexcard.tsx",
+      "path": "webview/src/components/InitIndexCard.tsx",
+      "hash": "b7aaad94"
+    },
+    {
+      "id": "webview/src/components/markdown.tsx",
+      "path": "webview/src/components/Markdown.tsx",
+      "hash": "ca93707f"
+    },
+    {
+      "id": "webview/src/components/mcp-servers.ts",
+      "path": "webview/src/components/mcp-servers.ts",
+      "hash": "cd943780"
+    },
+    {
+      "id": "webview/src/components/mcpcard.tsx",
+      "path": "webview/src/components/McpCard.tsx",
+      "hash": "fbbc726d"
+    },
+    {
+      "id": "webview/src/components/memorycard.tsx",
+      "path": "webview/src/components/MemoryCard.tsx",
+      "hash": "61b0a779"
+    },
+    {
+      "id": "webview/src/components/memoryquickadd.tsx",
+      "path": "webview/src/components/MemoryQuickAdd.tsx",
+      "hash": "bc1cbdc0"
+    },
+    {
+      "id": "webview/src/components/memoryreviewdialog.tsx",
+      "path": "webview/src/components/MemoryReviewDialog.tsx",
+      "hash": "20e7b685"
+    },
+    {
+      "id": "webview/src/components/messagelist.tsx",
+      "path": "webview/src/components/MessageList.tsx",
+      "hash": "69b11dba"
+    },
+    {
+      "id": "webview/src/components/onboardingwizard.tsx",
+      "path": "webview/src/components/OnboardingWizard.tsx",
+      "hash": "79ddd6ca"
+    },
+    {
+      "id": "webview/src/components/pendingcards.tsx",
+      "path": "webview/src/components/PendingCards.tsx",
+      "hash": "febae9b0"
+    },
+    {
+      "id": "webview/src/components/profileswitchcard.tsx",
+      "path": "webview/src/components/ProfileSwitchCard.tsx",
+      "hash": "0eadb023"
+    },
+    {
+      "id": "webview/src/components/qqsettings.tsx",
+      "path": "webview/src/components/QqSettings.tsx",
+      "hash": "9b7c7875"
+    },
+    {
+      "id": "webview/src/components/questionbody.tsx",
+      "path": "webview/src/components/QuestionBody.tsx",
+      "hash": "25f6301e"
+    },
+    {
+      "id": "webview/src/components/questioncard.tsx",
+      "path": "webview/src/components/QuestionCard.tsx",
+      "hash": "66c89a43"
+    },
+    {
+      "id": "webview/src/components/settings-header-context.ts",
+      "path": "webview/src/components/settings-header-context.ts",
+      "hash": "af615934"
+    },
+    {
+      "id": "webview/src/components/settings-types.ts",
+      "path": "webview/src/components/settings-types.ts",
+      "hash": "f3e7099e"
+    },
+    {
+      "id": "webview/src/components/settingsmodal.tsx",
+      "path": "webview/src/components/SettingsModal.tsx",
+      "hash": "bab5565b"
+    },
+    {
+      "id": "webview/src/components/super-task-text.ts",
+      "path": "webview/src/components/super-task-text.ts",
+      "hash": "318b8636"
+    },
+    {
+      "id": "webview/src/components/superagentboard.tsx",
+      "path": "webview/src/components/SuperAgentBoard.tsx",
+      "hash": "63222998"
+    },
+    {
+      "id": "webview/src/components/superbatchgroups.tsx",
+      "path": "webview/src/components/SuperBatchGroups.tsx",
+      "hash": "62001cb5"
+    },
+    {
+      "id": "webview/src/components/superdelegationfly.tsx",
+      "path": "webview/src/components/SuperDelegationFly.tsx",
+      "hash": "edd13097"
+    },
+    {
+      "id": "webview/src/components/superdiagnostictimeline.tsx",
+      "path": "webview/src/components/SuperDiagnosticTimeline.tsx",
+      "hash": "aabc20d2"
+    },
+    {
+      "id": "webview/src/components/superdirectivecard.tsx",
+      "path": "webview/src/components/SuperDirectiveCard.tsx",
+      "hash": "41082ca7"
+    },
+    {
+      "id": "webview/src/components/superresidueconfirmdialog.tsx",
+      "path": "webview/src/components/SuperResidueConfirmDialog.tsx",
+      "hash": "6b45aa9e"
+    },
+    {
+      "id": "webview/src/components/turnchanges.tsx",
+      "path": "webview/src/components/TurnChanges.tsx",
+      "hash": "8fdcae37"
+    },
+    {
+      "id": "webview/src/components/ui.tsx",
+      "path": "webview/src/components/ui.tsx",
+      "hash": "cc7968cc"
+    },
+    {
+      "id": "webview/src/format.ts",
+      "path": "webview/src/format.ts",
+      "hash": "f4b4e674"
+    },
+    {
+      "id": "webview/src/highlight.ts",
+      "path": "webview/src/highlight.ts",
+      "hash": "15973c26"
+    },
+    {
+      "id": "webview/src/host-message-bus.ts",
+      "path": "webview/src/host-message-bus.ts",
+      "hash": "3bf145c3"
+    },
+    {
+      "id": "webview/src/i18n.ts",
+      "path": "webview/src/i18n.ts",
+      "hash": "0a7c4908"
+    },
+    {
+      "id": "webview/src/initializing-label.ts",
+      "path": "webview/src/initializing-label.ts",
+      "hash": "db4e8163"
+    },
+    {
+      "id": "webview/src/main.tsx",
+      "path": "webview/src/main.tsx",
+      "hash": "a9ad74b3"
+    },
+    {
+      "id": "webview/src/store.ts",
+      "path": "webview/src/store.ts",
+      "hash": "615d3a8a"
+    },
+    {
+      "id": "webview/src/store/handlers/context.ts",
+      "path": "webview/src/store/handlers/context.ts",
+      "hash": "a70f3fcd"
+    },
+    {
+      "id": "webview/src/store/handlers/index.ts",
+      "path": "webview/src/store/handlers/index.ts",
+      "hash": "1b23a8d3"
+    },
+    {
+      "id": "webview/src/store/handlers/qq.ts",
+      "path": "webview/src/store/handlers/qq.ts",
+      "hash": "f5c2ef94"
+    },
+    {
+      "id": "webview/src/store/handlers/session.ts",
+      "path": "webview/src/store/handlers/session.ts",
+      "hash": "1130262a"
+    },
+    {
+      "id": "webview/src/store/handlers/settings.ts",
+      "path": "webview/src/store/handlers/settings.ts",
+      "hash": "f13519ef"
+    },
+    {
+      "id": "webview/src/store/handlers/super.ts",
+      "path": "webview/src/store/handlers/super.ts",
+      "hash": "472b86f3"
+    },
+    {
+      "id": "webview/src/store/handlers/toast.ts",
+      "path": "webview/src/store/handlers/toast.ts",
+      "hash": "2a1809e2"
+    },
+    {
+      "id": "webview/src/store/handlers/ui.ts",
+      "path": "webview/src/store/handlers/ui.ts",
+      "hash": "6580ece0"
+    },
+    {
+      "id": "webview/src/store/runtime.ts",
+      "path": "webview/src/store/runtime.ts",
+      "hash": "0089c95b"
+    },
+    {
+      "id": "webview/src/store/slices/host.ts",
+      "path": "webview/src/store/slices/host.ts",
+      "hash": "2d5e4984"
+    },
+    {
+      "id": "webview/src/store/slices/qq.ts",
+      "path": "webview/src/store/slices/qq.ts",
+      "hash": "08f5b6b4"
+    },
+    {
+      "id": "webview/src/store/slices/session.ts",
+      "path": "webview/src/store/slices/session.ts",
+      "hash": "4898fde6"
+    },
+    {
+      "id": "webview/src/store/slices/settings.ts",
+      "path": "webview/src/store/slices/settings.ts",
+      "hash": "7025bb77"
+    },
+    {
+      "id": "webview/src/store/slices/super.ts",
+      "path": "webview/src/store/slices/super.ts",
+      "hash": "82d6cb76"
+    },
+    {
+      "id": "webview/src/store/slices/toast.ts",
+      "path": "webview/src/store/slices/toast.ts",
+      "hash": "2169ead5"
+    },
+    {
+      "id": "webview/src/store/slices/ui.ts",
+      "path": "webview/src/store/slices/ui.ts",
+      "hash": "d7372f06"
+    },
+    {
+      "id": "webview/src/store/types.ts",
+      "path": "webview/src/store/types.ts",
+      "hash": "a5f885ed"
+    },
+    {
+      "id": "webview/src/styles.css",
+      "path": "webview/src/styles.css",
+      "hash": "95b4225b"
+    },
+    {
+      "id": "webview/src/use-host-message.ts",
+      "path": "webview/src/use-host-message.ts",
+      "hash": "3e41348c"
+    },
+    {
+      "id": "webview/tsconfig.json",
+      "path": "webview/tsconfig.json",
+      "hash": "4618ee41"
+    },
+    {
+      "id": "webview/vite.config.ts",
+      "path": "webview/vite.config.ts",
+      "hash": "420c004f"
+    }
+  ],
+  "aliases": {
+    ".gitattributes": ".gitattributes",
+    ".github/workflows/ci.yml": ".github/workflows/ci.yml",
+    ".github/workflows/release.yml": ".github/workflows/release.yml",
+    ".gitignore": ".gitignore",
+    ".iflowignore": ".iflowignore",
+    ".vscode/launch.json": ".vscode/launch.json",
+    ".vscode/tasks.json": ".vscode/tasks.json",
+    ".vscodeignore": ".vscodeignore",
+    "CHANGELOG.md": "changelog.md",
+    "LICENSE": "license",
+    "README.md": "readme.md",
+    "docs/init-ai-first-index-design.md": "docs/init-ai-first-index-design.md",
+    "esbuild.mjs": "esbuild.mjs",
+    "knip.json": "knip.json",
+    "l10n/bundle.l10n.en.json": "l10n/bundle.l10n.en.json",
+    "l10n/source.en.json": "l10n/source.en.json",
+    "media/iflow-title.svg": "media/iflow-title.svg",
+    "media/iflow.svg": "media/iflow.svg",
+    "package-lock.json": "package-lock.json",
+    "package.json": "package.json",
+    "package.nls.json": "package.nls.json",
+    "package.nls.zh-cn.json": "package.nls.zh-cn.json",
+    "prompts/ask-selection.md": "prompts/ask-selection.md",
+    "prompts/asset-gen-contracts.md": "prompts/asset-gen-contracts.md",
+    "prompts/asset-gen-nouns.md": "prompts/asset-gen-nouns.md",
+    "prompts/asset-gen.md": "prompts/asset-gen.md",
+    "prompts/efficiency-steady.md": "prompts/efficiency-steady.md",
+    "prompts/efficiency-turbo.md": "prompts/efficiency-turbo.md",
+    "prompts/enhance.md": "prompts/enhance.md",
+    "prompts/followup-keys.md": "prompts/followup-keys.md",
+    "prompts/followup-memory.md": "prompts/followup-memory.md",
+    "prompts/followup-next-steps.md": "prompts/followup-next-steps.md",
+    "prompts/followup-title.md": "prompts/followup-title.md",
+    "prompts/followup.md": "prompts/followup.md",
+    "prompts/index.ts": "prompts/index.ts",
+    "prompts/init-index-incremental.md": "prompts/init-index-incremental.md",
+    "prompts/init-index.md": "prompts/init-index.md",
+    "prompts/knowledge-incremental.md": "prompts/knowledge-incremental.md",
+    "prompts/knowledge.md": "prompts/knowledge.md",
+    "prompts/md.d.ts": "prompts/md.d.ts",
+    "prompts/memory-curate.md": "prompts/memory-curate.md",
+    "prompts/model-metadata.md": "prompts/model-metadata.md",
+    "prompts/super-agent-task.md": "prompts/super-agent-task.md",
+    "prompts/system-prompt-child.md": "prompts/system-prompt-child.md",
+    "prompts/system-prompt.md": "prompts/system-prompt.md",
+    "scripts/gen-l10n.mjs": "scripts/gen-l10n.mjs",
+    "scripts/generate-icon.mjs": "scripts/generate-icon.mjs",
+    "scripts/harness.mjs": "scripts/harness.mjs",
+    "scripts/iflow-defaults/kimi-request-overrides.json": "scripts/iflow-defaults/kimi-request-overrides.json",
+    "scripts/iflow-defaults/multimodal-models.json": "scripts/iflow-defaults/multimodal-models.json",
+    "scripts/iflow-defaults/output-token-limits.json": "scripts/iflow-defaults/output-token-limits.json",
+    "scripts/iflow-defaults/stream-toolcall-repair.json": "scripts/iflow-defaults/stream-toolcall-repair.json",
+    "scripts/iflow-defaults/thinking-models.json": "scripts/iflow-defaults/thinking-models.json",
+    "scripts/iflow-defaults/web-search.json": "scripts/iflow-defaults/web-search.json",
+    "scripts/read-changelog.mjs": "scripts/read-changelog.mjs",
+    "scripts/serve-webview.mjs": "scripts/serve-webview.mjs",
+    "scripts/vendor-cli.mjs": "scripts/vendor-cli.mjs",
+    "shared/asset-gen.ts": "shared/asset-gen.ts",
+    "shared/asset-toml.ts": "shared/asset-toml.ts",
+    "shared/checkpoints.ts": "shared/checkpoints.ts",
+    "shared/command-preexec.ts": "shared/command-preexec.ts",
+    "shared/context-source.ts": "shared/context-source.ts",
+    "shared/context-window-overrides.ts": "shared/context-window-overrides.ts",
+    "shared/context-window.ts": "shared/context-window.ts",
+    "shared/error-advice.ts": "shared/error-advice.ts",
+    "shared/error-patterns.ts": "shared/error-patterns.ts",
+    "shared/export.ts": "shared/export.ts",
+    "shared/gpt-tokenizer.d.ts": "shared/gpt-tokenizer.d.ts",
+    "shared/hunks.ts": "shared/hunks.ts",
+    "shared/init-index.ts": "shared/init-index.ts",
+    "shared/json-extract.ts": "shared/json-extract.ts",
+    "shared/mcp-catalog.ts": "shared/mcp-catalog.ts",
+    "shared/mcp-diagnosis.ts": "shared/mcp-diagnosis.ts",
+    "shared/memory-curate.ts": "shared/memory-curate.ts",
+    "shared/memory-format.ts": "shared/memory-format.ts",
+    "shared/messages.ts": "shared/messages.ts",
+    "shared/model-metadata.ts": "shared/model-metadata.ts",
+    "shared/notifications.ts": "shared/notifications.ts",
+    "shared/panel-constants.ts": "shared/panel-constants.ts",
+    "shared/path-key.ts": "shared/path-key.ts",
+    "shared/provider-presets.ts": "shared/provider-presets.ts",
+    "shared/qq-access.ts": "shared/qq-access.ts",
+    "shared/qq-command.ts": "shared/qq-command.ts",
+    "shared/qq-lease.ts": "shared/qq-lease.ts",
+    "shared/qq-task.ts": "shared/qq-task.ts",
+    "shared/queue.ts": "shared/queue.ts",
+    "shared/reasoning-salvage.ts": "shared/reasoning-salvage.ts",
+    "shared/redact.ts": "shared/redact.ts",
+    "shared/restore-machine.ts": "shared/restore-machine.ts",
+    "shared/session-nav.ts": "shared/session-nav.ts",
+    "shared/session-state.ts": "shared/session-state.ts",
+    "shared/skill-scan.ts": "shared/skill-scan.ts",
+    "shared/skills.ts": "shared/skills.ts",
+    "shared/super-agent-guard.ts": "shared/super-agent-guard.ts",
+    "shared/super-agent.ts": "shared/super-agent.ts",
+    "shared/super-board.ts": "shared/super-board.ts",
+    "shared/super-profile.ts": "shared/super-profile.ts",
+    "shared/super-status.ts": "shared/super-status.ts",
+    "shared/super-timeline.ts": "shared/super-timeline.ts",
+    "shared/super-tool-call.ts": "shared/super-tool-call.ts",
+    "shared/super-tool-policy.ts": "shared/super-tool-policy.ts",
+    "shared/super-workspace.ts": "shared/super-workspace.ts",
+    "shared/swallow.ts": "shared/swallow.ts",
+    "shared/turn-changes.ts": "shared/turn-changes.ts",
+    "shared/turn-followup.ts": "shared/turn-followup.ts",
+    "shared/url.ts": "shared/url.ts",
+    "src/acp/api-profiles.ts": "src/acp/api-profiles.ts",
+    "src/acp/auth.ts": "src/acp/auth.ts",
+    "src/acp/cli-locator.ts": "src/acp/cli-locator.ts",
+    "src/acp/cli-tokens-limit.ts": "src/acp/cli-tokens-limit.ts",
+    "src/acp/client.ts": "src/acp/client.ts",
+    "src/acp/complete.ts": "src/acp/complete.ts",
+    "src/acp/internal-completion.ts": "src/acp/internal-completion.ts",
+    "src/acp/jsonrpc.ts": "src/acp/jsonrpc.ts",
+    "src/acp/mcp-broker.ts": "src/acp/mcp-broker.ts",
+    "src/acp/models-query.ts": "src/acp/models-query.ts",
+    "src/acp/os-notify.ts": "src/acp/os-notify.ts",
+    "src/acp/protocol.ts": "src/acp/protocol.ts",
+    "src/acp/web-search.ts": "src/acp/web-search.ts",
+    "src/assets/service.ts": "src/assets/service.ts",
+    "src/extension.ts": "src/extension.ts",
+    "src/memory/backup.ts": "src/memory/backup.ts",
+    "src/memory/curate-llm.ts": "src/memory/curate-llm.ts",
+    "src/memory/discovery.ts": "src/memory/discovery.ts",
+    "src/memory/extract.ts": "src/memory/extract.ts",
+    "src/memory/files.ts": "src/memory/files.ts",
+    "src/memory/init-index.ts": "src/memory/init-index.ts",
+    "src/memory/knowledge.ts": "src/memory/knowledge.ts",
+    "src/memory/maintenance-meta.ts": "src/memory/maintenance-meta.ts",
+    "src/memory/maintenance-scheduler.ts": "src/memory/maintenance-scheduler.ts",
+    "src/memory/maintenance.ts": "src/memory/maintenance.ts",
+    "src/memory/service.ts": "src/memory/service.ts",
+    "src/panel/attachments.ts": "src/panel/attachments.ts",
+    "src/panel/checkpoint-service.ts": "src/panel/checkpoint-service.ts",
+    "src/panel/checkpoints.ts": "src/panel/checkpoints.ts",
+    "src/panel/context-window-overrides.ts": "src/panel/context-window-overrides.ts",
+    "src/panel/panel-routes.ts": "src/panel/panel-routes.ts",
+    "src/panel/panel.ts": "src/panel/panel.ts",
+    "src/panel/qq-host.ts": "src/panel/qq-host.ts",
+    "src/panel/qqbot-host.ts": "src/panel/qqbot-host.ts",
+    "src/panel/session-persistence.ts": "src/panel/session-persistence.ts",
+    "src/panel/session-restore.ts": "src/panel/session-restore.ts",
+    "src/panel/settings-write-service.ts": "src/panel/settings-write-service.ts",
+    "src/panel/snapshot-builder.ts": "src/panel/snapshot-builder.ts",
+    "src/panel/status-presenter.ts": "src/panel/status-presenter.ts",
+    "src/panel/store.ts": "src/panel/store.ts",
+    "src/panel/super-agent-host.ts": "src/panel/super-agent-host.ts",
+    "src/panel/super-agent.ts": "src/panel/super-agent.ts",
+    "src/panel/super-store.ts": "src/panel/super-store.ts",
+    "src/panel/terminal.ts": "src/panel/terminal.ts",
+    "src/panel/tool-diff-service.ts": "src/panel/tool-diff-service.ts",
+    "src/panel/usage-provenance-service.ts": "src/panel/usage-provenance-service.ts",
+    "src/panel/wire-log.ts": "src/panel/wire-log.ts",
+    "src/panel/workspace-roots-service.ts": "src/panel/workspace-roots-service.ts",
+    "src/panel/workspace-roots.ts": "src/panel/workspace-roots.ts",
+    "src/panel/worktree.ts": "src/panel/worktree.ts",
+    "src/qq/adapter/types.ts": "src/qq/adapter/types.ts",
+    "src/qq/config.ts": "src/qq/config.ts",
+    "src/qq/lease-host.ts": "src/qq/lease-host.ts",
+    "src/qq/panel-host.ts": "src/qq/panel-host.ts",
+    "src/qq/pending-users.ts": "src/qq/pending-users.ts",
+    "src/qq/qqbot/adapter.ts": "src/qq/qqbot/adapter.ts",
+    "src/qq/qqbot/bind.ts": "src/qq/qqbot/bind.ts",
+    "src/qq/qqbot/protocol-client.ts": "src/qq/qqbot/protocol-client.ts",
+    "src/qq/qqbot/protocol.ts": "src/qq/qqbot/protocol.ts",
+    "src/qq/qqbot/qr-png.ts": "src/qq/qqbot/qr-png.ts",
+    "src/qq/qqbot/ws-transport.ts": "src/qq/qqbot/ws-transport.ts",
+    "src/qq/service.ts": "src/qq/service.ts",
+    "src/qq/settings-host.ts": "src/qq/settings-host.ts",
+    "src/qq/store.ts": "src/qq/store.ts",
+    "src/qq/translate.ts": "src/qq/translate.ts",
+    "src/qq/wiring.ts": "src/qq/wiring.ts",
+    "src/skills/service.ts": "src/skills/service.ts",
+    "test/acp-client.test.ts": "test/acp-client.test.ts",
+    "test/api-config-isolation-loader.test.ts": "test/api-config-isolation-loader.test.ts",
+    "test/approval-diff-preview.test.ts": "test/approval-diff-preview.test.ts",
+    "test/approval-timeout.test.ts": "test/approval-timeout.test.ts",
+    "test/asset-gen.test.ts": "test/asset-gen.test.ts",
+    "test/assets-card.test.tsx": "test/assets-card.test.tsx",
+    "test/assets.test.ts": "test/assets.test.ts",
+    "test/atomic-replace.test.ts": "test/atomic-replace.test.ts",
+    "test/attachments.test.ts": "test/attachments.test.ts",
+    "test/auth.test.ts": "test/auth.test.ts",
+    "test/cards-shortcuts.test.tsx": "test/cards-shortcuts.test.tsx",
+    "test/checkpoint-consistency.test.ts": "test/checkpoint-consistency.test.ts",
+    "test/checkpoints.test.ts": "test/checkpoints.test.ts",
+    "test/cli-tokens-limit-env.test.ts": "test/cli-tokens-limit-env.test.ts",
+    "test/complete-disable-thinking.test.ts": "test/complete-disable-thinking.test.ts",
+    "test/complete-empty-content.test.ts": "test/complete-empty-content.test.ts",
+    "test/complete-panel-gateway.test.ts": "test/complete-panel-gateway.test.ts",
+    "test/composer-action-row.test.tsx": "test/composer-action-row.test.tsx",
+    "test/composer-compress-button.test.tsx": "test/composer-compress-button.test.tsx",
+    "test/composer-efficiency-mode.test.tsx": "test/composer-efficiency-mode.test.tsx",
+    "test/composer-enhance.test.tsx": "test/composer-enhance.test.tsx",
+    "test/composer-feedback.test.tsx": "test/composer-feedback.test.tsx",
+    "test/composer-history.test.tsx": "test/composer-history.test.tsx",
+    "test/composer-image-read-error.test.tsx": "test/composer-image-read-error.test.tsx",
+    "test/composer-workspace-roots.test.tsx": "test/composer-workspace-roots.test.tsx",
+    "test/confirm-dialog.test.tsx": "test/confirm-dialog.test.tsx",
+    "test/context-autocompress.test.ts": "test/context-autocompress.test.ts",
+    "test/context-source.test.ts": "test/context-source.test.ts",
+    "test/context-warning.test.ts": "test/context-warning.test.ts",
+    "test/context-window-overrides.test.ts": "test/context-window-overrides.test.ts",
+    "test/context-window-unified.test.ts": "test/context-window-unified.test.ts",
+    "test/context-window.test.ts": "test/context-window.test.ts",
+    "test/diff-view-windowing.test.tsx": "test/diff-view-windowing.test.tsx",
+    "test/error-advice.test.ts": "test/error-advice.test.ts",
+    "test/error-boundary.test.tsx": "test/error-boundary.test.tsx",
+    "test/export.test.ts": "test/export.test.ts",
+    "test/fixtures/fake-mcp-server.mjs": "test/fixtures/fake-mcp-server.mjs",
+    "test/fixtures/probe-agent-cancel.mjs": "test/fixtures/probe-agent-cancel.mjs",
+    "test/fixtures/probe-context-report.mjs": "test/fixtures/probe-context-report.mjs",
+    "test/fixtures/probe-gateway-sse.mjs": "test/fixtures/probe-gateway-sse.mjs",
+    "test/fixtures/probe-main-session-task.mjs": "test/fixtures/probe-main-session-task.mjs",
+    "test/fixtures/probe-main-session-tools.mjs": "test/fixtures/probe-main-session-tools.mjs",
+    "test/fixtures/probe-mcp-status.mjs": "test/fixtures/probe-mcp-status.mjs",
+    "test/fixtures/probe-memory.mjs": "test/fixtures/probe-memory.mjs",
+    "test/fixtures/probe-restore-concurrency.mjs": "test/fixtures/probe-restore-concurrency.mjs",
+    "test/fixtures/probe-super-agent.mjs": "test/fixtures/probe-super-agent.mjs",
+    "test/fixtures/probe-usage-report.mjs": "test/fixtures/probe-usage-report.mjs",
+    "test/fixtures/probe-web-search.mjs": "test/fixtures/probe-web-search.mjs",
+    "test/fixtures/repro-approval-timeout.mjs": "test/fixtures/repro-approval-timeout.mjs",
+    "test/fixtures/repro-internal-prompt.mjs": "test/fixtures/repro-internal-prompt.mjs",
+    "test/fixtures/vscode-stub-loader.mjs": "test/fixtures/vscode-stub-loader.mjs",
+    "test/followup-title-language.test.ts": "test/followup-title-language.test.ts",
+    "test/helpers/store-mock.ts": "test/helpers/store-mock.ts",
+    "test/helpers/temp-dir.ts": "test/helpers/temp-dir.ts",
+    "test/host-hardening-rpc.test.ts": "test/host-hardening-rpc.test.ts",
+    "test/host-message-bus.test.ts": "test/host-message-bus.test.ts",
+    "test/hunks.test.ts": "test/hunks.test.ts",
+    "test/image-attachment-limit.test.ts": "test/image-attachment-limit.test.ts",
+    "test/image-lightbox.test.tsx": "test/image-lightbox.test.tsx",
+    "test/init-index-card-in-flow.test.tsx": "test/init-index-card-in-flow.test.tsx",
+    "test/init-index-card-lifecycle.test.tsx": "test/init-index-card-lifecycle.test.tsx",
+    "test/init-index-guards.test.tsx": "test/init-index-guards.test.tsx",
+    "test/init-index-prompt-contract.test.ts": "test/init-index-prompt-contract.test.ts",
+    "test/init-index-scope-drift.test.ts": "test/init-index-scope-drift.test.ts",
+    "test/init-index-service.test.ts": "test/init-index-service.test.ts",
+    "test/init-index-skip-bar.test.tsx": "test/init-index-skip-bar.test.tsx",
+    "test/init-index.test.ts": "test/init-index.test.ts",
+    "test/initializing-chip-label.test.tsx": "test/initializing-chip-label.test.tsx",
+    "test/internal-host-strip-loader.test.ts": "test/internal-host-strip-loader.test.ts",
+    "test/internal-prompt.test.ts": "test/internal-prompt.test.ts",
+    "test/json-extract-repair.test.ts": "test/json-extract-repair.test.ts",
+    "test/jsonrpc-rpc-fixes.test.ts": "test/jsonrpc-rpc-fixes.test.ts",
+    "test/jsonrpc.test.ts": "test/jsonrpc.test.ts",
+    "test/l10n-drift.test.ts": "test/l10n-drift.test.ts",
+    "test/l10n-key-coverage.test.ts": "test/l10n-key-coverage.test.ts",
+    "test/markdown-copy-i18n.test.ts": "test/markdown-copy-i18n.test.ts",
+    "test/markdown-highlight.test.ts": "test/markdown-highlight.test.ts",
+    "test/markdown-throttle.test.tsx": "test/markdown-throttle.test.tsx",
+    "test/mcp-broker-stability.test.ts": "test/mcp-broker-stability.test.ts",
+    "test/mcp-broker.test.ts": "test/mcp-broker.test.ts",
+    "test/mcp-card.test.tsx": "test/mcp-card.test.tsx",
+    "test/mcp-catalog.test.ts": "test/mcp-catalog.test.ts",
+    "test/mcp-diagnosis.test.ts": "test/mcp-diagnosis.test.ts",
+    "test/memory-backup.test.ts": "test/memory-backup.test.ts",
+    "test/memory-curate-entry.test.tsx": "test/memory-curate-entry.test.tsx",
+    "test/memory-curate-llm.test.ts": "test/memory-curate-llm.test.ts",
+    "test/memory-curate.test.ts": "test/memory-curate.test.ts",
+    "test/memory-discovery.test.ts": "test/memory-discovery.test.ts",
+    "test/memory-extract.test.ts": "test/memory-extract.test.ts",
+    "test/memory-files.test.ts": "test/memory-files.test.ts",
+    "test/memory-knowledge.test.ts": "test/memory-knowledge.test.ts",
+    "test/memory-maintenance-meta.test.ts": "test/memory-maintenance-meta.test.ts",
+    "test/memory-maintenance-scheduler.test.ts": "test/memory-maintenance-scheduler.test.ts",
+    "test/memory-maintenance.test.ts": "test/memory-maintenance.test.ts",
+    "test/memory-scope-loader.test.ts": "test/memory-scope-loader.test.ts",
+    "test/memory-service.test.ts": "test/memory-service.test.ts",
+    "test/message-list-feedback.test.tsx": "test/message-list-feedback.test.tsx",
+    "test/mock-acp-agent.mjs": "test/mock-acp-agent.mjs",
+    "test/mock-host-messages.test.ts": "test/mock-host-messages.test.ts",
+    "test/modal-width.test.tsx": "test/modal-width.test.tsx",
+    "test/model-metadata.test.ts": "test/model-metadata.test.ts",
+    "test/models-query.test.ts": "test/models-query.test.ts",
+    "test/notification-merge.test.tsx": "test/notification-merge.test.tsx",
+    "test/notifications.test.ts": "test/notifications.test.ts",
+    "test/onboarding-wizard.test.tsx": "test/onboarding-wizard.test.tsx",
+    "test/os-notification.test.ts": "test/os-notification.test.ts",
+    "test/os-notify-exit.test.ts": "test/os-notify-exit.test.ts",
+    "test/os-notify.test.ts": "test/os-notify.test.ts",
+    "test/panel-attachment-e2e.test.ts": "test/panel-attachment-e2e.test.ts",
+    "test/panel-attachment-header.test.ts": "test/panel-attachment-header.test.ts",
+    "test/panel-busy-receipts.test.ts": "test/panel-busy-receipts.test.ts",
+    "test/panel-command-preexec.test.ts": "test/panel-command-preexec.test.ts",
+    "test/panel-compress-command.test.ts": "test/panel-compress-command.test.ts",
+    "test/panel-compress-warning.test.ts": "test/panel-compress-warning.test.ts",
+    "test/panel-constants.test.ts": "test/panel-constants.test.ts",
+    "test/panel-dispose.test.ts": "test/panel-dispose.test.ts",
+    "test/panel-edit-resend.test.ts": "test/panel-edit-resend.test.ts",
+    "test/panel-efficiency-mode.test.ts": "test/panel-efficiency-mode.test.ts",
+    "test/panel-init-delegate.test.ts": "test/panel-init-delegate.test.ts",
+    "test/panel-mcp-status.test.ts": "test/panel-mcp-status.test.ts",
+    "test/panel-memory-maintenance.test.ts": "test/panel-memory-maintenance.test.ts",
+    "test/panel-message-routing.test.ts": "test/panel-message-routing.test.ts",
+    "test/panel-mode-sync.test.ts": "test/panel-mode-sync.test.ts",
+    "test/panel-qq-main.test.ts": "test/panel-qq-main.test.ts",
+    "test/panel-qq-managed.test.ts": "test/panel-qq-managed.test.ts",
+    "test/panel-qq-rescue-final.test.ts": "test/panel-qq-rescue-final.test.ts",
+    "test/panel-qq-wiring.test.ts": "test/panel-qq-wiring.test.ts",
+    "test/panel-qq-workspace-switch.test.ts": "test/panel-qq-workspace-switch.test.ts",
+    "test/panel-qqbot.test.ts": "test/panel-qqbot.test.ts",
+    "test/panel-queue.test.ts": "test/panel-queue.test.ts",
+    "test/panel-restore-abort.test.ts": "test/panel-restore-abort.test.ts",
+    "test/panel-session-tools.test.ts": "test/panel-session-tools.test.ts",
+    "test/panel-set-tokens-limit.test.ts": "test/panel-set-tokens-limit.test.ts",
+    "test/panel-settings-write.test.ts": "test/panel-settings-write.test.ts",
+    "test/panel-spawn-env.test.ts": "test/panel-spawn-env.test.ts",
+    "test/panel-stage-compress-routing.test.ts": "test/panel-stage-compress-routing.test.ts",
+    "test/panel-super-actions.test.ts": "test/panel-super-actions.test.ts",
+    "test/panel-super-cleanup-batch.test.ts": "test/panel-super-cleanup-batch.test.ts",
+    "test/panel-super-lane.test.ts": "test/panel-super-lane.test.ts",
+    "test/panel-super-merge.test.ts": "test/panel-super-merge.test.ts",
+    "test/panel-super-notifications.test.ts": "test/panel-super-notifications.test.ts",
+    "test/panel-super-race.test.ts": "test/panel-super-race.test.ts",
+    "test/panel-super-report.test.ts": "test/panel-super-report.test.ts",
+    "test/panel-super-residue-cleanup.test.ts": "test/panel-super-residue-cleanup.test.ts",
+    "test/panel-super-restore.test.ts": "test/panel-super-restore.test.ts",
+    "test/panel-super-route.test.ts": "test/panel-super-route.test.ts",
+    "test/panel-super-tool-call.test.ts": "test/panel-super-tool-call.test.ts",
+    "test/panel-super-trust.test.ts": "test/panel-super-trust.test.ts",
+    "test/panel-super-waiting.test.ts": "test/panel-super-waiting.test.ts",
+    "test/panel-super-watchdog.test.ts": "test/panel-super-watchdog.test.ts",
+    "test/panel-super-wave-dispatch.test.ts": "test/panel-super-wave-dispatch.test.ts",
+    "test/panel-super-wiring-e2e.test.ts": "test/panel-super-wiring-e2e.test.ts",
+    "test/panel-super-worktree-memory.test.ts": "test/panel-super-worktree-memory.test.ts",
+    "test/panel-usage-provenance.test.ts": "test/panel-usage-provenance.test.ts",
+    "test/pending-cards-stack.test.tsx": "test/pending-cards-stack.test.tsx",
+    "test/profile-switch-card.test.tsx": "test/profile-switch-card.test.tsx",
+    "test/profile-switch-choice.test.ts": "test/profile-switch-choice.test.ts",
+    "test/prompt-language-contract.test.ts": "test/prompt-language-contract.test.ts",
+    "test/provider-presets.test.ts": "test/provider-presets.test.ts",
+    "test/qq-access.test.ts": "test/qq-access.test.ts",
+    "test/qq-active-lease.test.ts": "test/qq-active-lease.test.ts",
+    "test/qq-answer-forward.test.ts": "test/qq-answer-forward.test.ts",
+    "test/qq-command.test.ts": "test/qq-command.test.ts",
+    "test/qq-config.test.ts": "test/qq-config.test.ts",
+    "test/qq-delivery-fallback.test.ts": "test/qq-delivery-fallback.test.ts",
+    "test/qq-final-report-e2e.test.ts": "test/qq-final-report-e2e.test.ts",
+    "test/qq-lease.test.ts": "test/qq-lease.test.ts",
+    "test/qq-login-messages.test.ts": "test/qq-login-messages.test.ts",
+    "test/qq-main-route.test.ts": "test/qq-main-route.test.ts",
+    "test/qq-managed-ui.test.tsx": "test/qq-managed-ui.test.tsx",
+    "test/qq-mount.test.tsx": "test/qq-mount.test.tsx",
+    "test/qq-notification-dedup.test.ts": "test/qq-notification-dedup.test.ts",
+    "test/qq-outbound-recovery.test.ts": "test/qq-outbound-recovery.test.ts",
+    "test/qq-panel-host.test.ts": "test/qq-panel-host.test.ts",
+    "test/qq-pending-users.test.ts": "test/qq-pending-users.test.ts",
+    "test/qq-service-access.test.ts": "test/qq-service-access.test.ts",
+    "test/qq-service-approval.test.ts": "test/qq-service-approval.test.ts",
+    "test/qq-service-capacity.test.ts": "test/qq-service-capacity.test.ts",
+    "test/qq-service-command.test.ts": "test/qq-service-command.test.ts",
+    "test/qq-service-delivery-regression.test.ts": "test/qq-service-delivery-regression.test.ts",
+    "test/qq-service-delivery.test.ts": "test/qq-service-delivery.test.ts",
+    "test/qq-service-dispatch.test.ts": "test/qq-service-dispatch.test.ts",
+    "test/qq-service-guard.test.ts": "test/qq-service-guard.test.ts",
+    "test/qq-service-lifecycle.test.ts": "test/qq-service-lifecycle.test.ts",
+    "test/qq-service-notify.test.ts": "test/qq-service-notify.test.ts",
+    "test/qq-service-security.test.ts": "test/qq-service-security.test.ts",
+    "test/qq-service.fixtures.ts": "test/qq-service.fixtures.ts",
+    "test/qq-session-state.test.ts": "test/qq-session-state.test.ts",
+    "test/qq-settings-declared.test.ts": "test/qq-settings-declared.test.ts",
+    "test/qq-settings-host.test.ts": "test/qq-settings-host.test.ts",
+    "test/qq-settings-messages.test.ts": "test/qq-settings-messages.test.ts",
+    "test/qq-settings-ui.test.tsx": "test/qq-settings-ui.test.tsx",
+    "test/qq-store.test.ts": "test/qq-store.test.ts",
+    "test/qq-takeover-collapse.test.tsx": "test/qq-takeover-collapse.test.tsx",
+    "test/qq-takeover-host.test.ts": "test/qq-takeover-host.test.ts",
+    "test/qq-takeover-report-e2e.test.ts": "test/qq-takeover-report-e2e.test.ts",
+    "test/qq-takeover-store.test.ts": "test/qq-takeover-store.test.ts",
+    "test/qq-takeover-topbar.test.tsx": "test/qq-takeover-topbar.test.tsx",
+    "test/qq-takeover-webview.test.tsx": "test/qq-takeover-webview.test.tsx",
+    "test/qq-task.test.ts": "test/qq-task.test.ts",
+    "test/qq-wiring.test.ts": "test/qq-wiring.test.ts",
+    "test/qqbot-adapter.test.ts": "test/qqbot-adapter.test.ts",
+    "test/qqbot-bind.test.ts": "test/qqbot-bind.test.ts",
+    "test/qqbot-host.test.ts": "test/qqbot-host.test.ts",
+    "test/qqbot-protocol-client.test.ts": "test/qqbot-protocol-client.test.ts",
+    "test/qqbot-ws-bundled.test.ts": "test/qqbot-ws-bundled.test.ts",
+    "test/qqbot-ws-transport.test.ts": "test/qqbot-ws-transport.test.ts",
+    "test/qr-png.test.ts": "test/qr-png.test.ts",
+    "test/question-card-tool-status.test.ts": "test/question-card-tool-status.test.ts",
+    "test/queue.test.ts": "test/queue.test.ts",
+    "test/reasoning-salvage.test.ts": "test/reasoning-salvage.test.ts",
+    "test/release-version-guard.test.ts": "test/release-version-guard.test.ts",
+    "test/repro-attachment-header.test.ts": "test/repro-attachment-header.test.ts",
+    "test/restore-interrupt-button.test.tsx": "test/restore-interrupt-button.test.tsx",
+    "test/restore-machine.test.ts": "test/restore-machine.test.ts",
+    "test/resync-throttle.test.ts": "test/resync-throttle.test.ts",
+    "test/rm-temp-dir.ts": "test/rm-temp-dir.ts",
+    "test/save-settings-atomic.test.ts": "test/save-settings-atomic.test.ts",
+    "test/session-nav.test.ts": "test/session-nav.test.ts",
+    "test/session-persistence.test.ts": "test/session-persistence.test.ts",
+    "test/session-state-classification.test.ts": "test/session-state-classification.test.ts",
+    "test/session-state-compression.test.ts": "test/session-state-compression.test.ts",
+    "test/session-state-stability.test.ts": "test/session-state-stability.test.ts",
+    "test/session-state-subagent.test.ts": "test/session-state-subagent.test.ts",
+    "test/session-state-tokens.test.ts": "test/session-state-tokens.test.ts",
+    "test/session-state-tools.test.ts": "test/session-state-tools.test.ts",
+    "test/session-state-transcript.test.ts": "test/session-state-transcript.test.ts",
+    "test/session-state-updates.test.ts": "test/session-state-updates.test.ts",
+    "test/settings-declared.test.ts": "test/settings-declared.test.ts",
+    "test/settings-modal-tabs-smoke.test.tsx": "test/settings-modal-tabs-smoke.test.tsx",
+    "test/settings-write-service-direct.test.ts": "test/settings-write-service-direct.test.ts",
+    "test/shared-text-rules.test.ts": "test/shared-text-rules.test.ts",
+    "test/skill-scan.test.ts": "test/skill-scan.test.ts",
+    "test/skills.test.tsx": "test/skills.test.tsx",
+    "test/snapshot-builder.test.ts": "test/snapshot-builder.test.ts",
+    "test/splash-restart.test.tsx": "test/splash-restart.test.tsx",
+    "test/store-snapshot.test.ts": "test/store-snapshot.test.ts",
+    "test/super-action-scan.test.ts": "test/super-action-scan.test.ts",
+    "test/super-agent-contract.test.ts": "test/super-agent-contract.test.ts",
+    "test/super-agent-endpoint-settings.test.tsx": "test/super-agent-endpoint-settings.test.tsx",
+    "test/super-agent-guard.test.ts": "test/super-agent-guard.test.ts",
+    "test/super-agent-manager-attachments.test.ts": "test/super-agent-manager-attachments.test.ts",
+    "test/super-agent-manager-concurrency.test.ts": "test/super-agent-manager-concurrency.test.ts",
+    "test/super-agent-manager-integration.test.ts": "test/super-agent-manager-integration.test.ts",
+    "test/super-agent-manager-orchestration.test.ts": "test/super-agent-manager-orchestration.test.ts",
+    "test/super-agent-manager-ownership.test.ts": "test/super-agent-manager-ownership.test.ts",
+    "test/super-agent-manager-projection.test.ts": "test/super-agent-manager-projection.test.ts",
+    "test/super-agent-manager-prompt.test.ts": "test/super-agent-manager-prompt.test.ts",
+    "test/super-agent-manager-retry.test.ts": "test/super-agent-manager-retry.test.ts",
+    "test/super-agent-policy.test.ts": "test/super-agent-policy.test.ts",
+    "test/super-agent-settings.test.ts": "test/super-agent-settings.test.ts",
+    "test/super-agent-slash-origin.test.ts": "test/super-agent-slash-origin.test.ts",
+    "test/super-agent-transcript.test.tsx": "test/super-agent-transcript.test.tsx",
+    "test/super-agent.test.ts": "test/super-agent.test.ts",
+    "test/super-auto-turn-map.test.ts": "test/super-auto-turn-map.test.ts",
+    "test/super-board-activity-residue.test.tsx": "test/super-board-activity-residue.test.tsx",
+    "test/super-board-aggregate.test.ts": "test/super-board-aggregate.test.ts",
+    "test/super-board-pending.test.tsx": "test/super-board-pending.test.tsx",
+    "test/super-board-surface.test.tsx": "test/super-board-surface.test.tsx",
+    "test/super-board-ux.test.tsx": "test/super-board-ux.test.tsx",
+    "test/super-board-waves.test.tsx": "test/super-board-waves.test.tsx",
+    "test/super-card-short-description.test.tsx": "test/super-card-short-description.test.tsx",
+    "test/super-delegation-fly.test.tsx": "test/super-delegation-fly.test.tsx",
+    "test/super-directive-card.test.tsx": "test/super-directive-card.test.tsx",
+    "test/super-directive-scan.test.ts": "test/super-directive-scan.test.ts",
+    "test/super-prepare-cancel.test.ts": "test/super-prepare-cancel.test.ts",
+    "test/super-profile-models-store.test.ts": "test/super-profile-models-store.test.ts",
+    "test/super-profile-models.test.ts": "test/super-profile-models.test.ts",
+    "test/super-profile.test.ts": "test/super-profile.test.ts",
+    "test/super-prompt-schema.test.ts": "test/super-prompt-schema.test.ts",
+    "test/super-qq-tags.test.tsx": "test/super-qq-tags.test.tsx",
+    "test/super-report-aggregate.test.ts": "test/super-report-aggregate.test.ts",
+    "test/super-report-ownership.test.ts": "test/super-report-ownership.test.ts",
+    "test/super-residue-confirm.test.tsx": "test/super-residue-confirm.test.tsx",
+    "test/super-residue-list-store.test.ts": "test/super-residue-list-store.test.ts",
+    "test/super-retry-policy.test.ts": "test/super-retry-policy.test.ts",
+    "test/super-spawn-credentials.test.ts": "test/super-spawn-credentials.test.ts",
+    "test/super-status.test.ts": "test/super-status.test.ts",
+    "test/super-store-write-tracking.test.ts": "test/super-store-write-tracking.test.ts",
+    "test/super-store.test.ts": "test/super-store.test.ts",
+    "test/super-task-text.test.ts": "test/super-task-text.test.ts",
+    "test/super-timeline.test.ts": "test/super-timeline.test.ts",
+    "test/super-tool-call.test.ts": "test/super-tool-call.test.ts",
+    "test/super-tool-channel-protocol.test.ts": "test/super-tool-channel-protocol.test.ts",
+    "test/super-tool-policy.test.ts": "test/super-tool-policy.test.ts",
+    "test/super-transcript-sanitize.test.tsx": "test/super-transcript-sanitize.test.tsx",
+    "test/super-waiting-busy.test.tsx": "test/super-waiting-busy.test.tsx",
+    "test/super-waves-e2e.test.ts": "test/super-waves-e2e.test.ts",
+    "test/super-waves.test.ts": "test/super-waves.test.ts",
+    "test/super-workspace.test.ts": "test/super-workspace.test.ts",
+    "test/super-worktree-cleanup.test.ts": "test/super-worktree-cleanup.test.ts",
+    "test/super-worktree-merge-safety.test.ts": "test/super-worktree-merge-safety.test.ts",
+    "test/super-worktree-recycle.test.ts": "test/super-worktree-recycle.test.ts",
+    "test/super-worktree-root.test.ts": "test/super-worktree-root.test.ts",
+    "test/terminal-recorder.test.ts": "test/terminal-recorder.test.ts",
+    "test/tool-diff-revert.test.ts": "test/tool-diff-revert.test.ts",
+    "test/tool-status-preserve.test.ts": "test/tool-status-preserve.test.ts",
+    "test/transcript-write-failure.test.ts": "test/transcript-write-failure.test.ts",
+    "test/truncate-title-recovery.test.tsx": "test/truncate-title-recovery.test.tsx",
+    "test/turn-changes-ui.test.tsx": "test/turn-changes-ui.test.tsx",
+    "test/turn-changes.test.ts": "test/turn-changes.test.ts",
+    "test/ui-kit-business-buttons.test.ts": "test/ui-kit-business-buttons.test.ts",
+    "test/ui-kit-guard.test.ts": "test/ui-kit-guard.test.ts",
+    "test/ui-settings-store.test.ts": "test/ui-settings-store.test.ts",
+    "test/ui-settings.test.tsx": "test/ui-settings.test.tsx",
+    "test/usage-provenance-service.test.ts": "test/usage-provenance-service.test.ts",
+    "test/usage-source-provenance.test.ts": "test/usage-source-provenance.test.ts",
+    "test/usage-source-ui.test.tsx": "test/usage-source-ui.test.tsx",
+    "test/vendor-oauth-strip-loader.test.ts": "test/vendor-oauth-strip-loader.test.ts",
+    "test/vendor-telemetry-strip-loader.test.ts": "test/vendor-telemetry-strip-loader.test.ts",
+    "test/vscode-stub.ts": "test/vscode-stub.ts",
+    "test/web-search-timeout.test.ts": "test/web-search-timeout.test.ts",
+    "test/web-search.test.ts": "test/web-search.test.ts",
+    "test/webview-audio-boundary.test.tsx": "test/webview-audio-boundary.test.tsx",
+    "test/wire-log.test.ts": "test/wire-log.test.ts",
+    "test/workspace-roots-service.test.ts": "test/workspace-roots-service.test.ts",
+    "test/workspace-roots.test.ts": "test/workspace-roots.test.ts",
+    "test/worktree-dependencies.test.ts": "test/worktree-dependencies.test.ts",
+    "test/worktree.test.ts": "test/worktree.test.ts",
+    "tsconfig.json": "tsconfig.json",
+    "tsconfig.test.json": "tsconfig.test.json",
+    "vitest.config.ts": "vitest.config.ts",
+    "webview/index.html": "webview/index.html",
+    "webview/src/App.tsx": "webview/src/app.tsx",
+    "webview/src/assets/iflow.svg": "webview/src/assets/iflow.svg",
+    "webview/src/components/ApprovalCard.tsx": "webview/src/components/approvalcard.tsx",
+    "webview/src/components/AssetCard.tsx": "webview/src/components/assetcard.tsx",
+    "webview/src/components/Composer.tsx": "webview/src/components/composer.tsx",
+    "webview/src/components/ComposerAttachments.tsx": "webview/src/components/composerattachments.tsx",
+    "webview/src/components/ComposerEnhance.tsx": "webview/src/components/composerenhance.tsx",
+    "webview/src/components/ComposerHistory.tsx": "webview/src/components/composerhistory.tsx",
+    "webview/src/components/ComposerMentionMenu.tsx": "webview/src/components/composermentionmenu.tsx",
+    "webview/src/components/ComposerSlashMenu.tsx": "webview/src/components/composerslashmenu.tsx",
+    "webview/src/components/ComposerSuggestions.tsx": "webview/src/components/composersuggestions.tsx",
+    "webview/src/components/ComposerToolbar.tsx": "webview/src/components/composertoolbar.tsx",
+    "webview/src/components/ComposerUsageChip.tsx": "webview/src/components/composerusagechip.tsx",
+    "webview/src/components/ComposerWorkspaceRoots.tsx": "webview/src/components/composerworkspaceroots.tsx",
+    "webview/src/components/DiffView.tsx": "webview/src/components/diffview.tsx",
+    "webview/src/components/ErrorBoundary.tsx": "webview/src/components/errorboundary.tsx",
+    "webview/src/components/InitIndexCard.tsx": "webview/src/components/initindexcard.tsx",
+    "webview/src/components/InitIndexSkipBar.tsx": "webview/src/components/initindexskipbar.tsx",
+    "webview/src/components/Markdown.tsx": "webview/src/components/markdown.tsx",
+    "webview/src/components/McpCard.tsx": "webview/src/components/mcpcard.tsx",
+    "webview/src/components/MemoryCard.tsx": "webview/src/components/memorycard.tsx",
+    "webview/src/components/MemoryQuickAdd.tsx": "webview/src/components/memoryquickadd.tsx",
+    "webview/src/components/MemoryReviewDialog.tsx": "webview/src/components/memoryreviewdialog.tsx",
+    "webview/src/components/MessageList.tsx": "webview/src/components/messagelist.tsx",
+    "webview/src/components/OnboardingWizard.tsx": "webview/src/components/onboardingwizard.tsx",
+    "webview/src/components/PendingCards.tsx": "webview/src/components/pendingcards.tsx",
+    "webview/src/components/ProfileSwitchCard.tsx": "webview/src/components/profileswitchcard.tsx",
+    "webview/src/components/QqSettings.tsx": "webview/src/components/qqsettings.tsx",
+    "webview/src/components/QuestionBody.tsx": "webview/src/components/questionbody.tsx",
+    "webview/src/components/QuestionCard.tsx": "webview/src/components/questioncard.tsx",
+    "webview/src/components/SettingsModal.tsx": "webview/src/components/settingsmodal.tsx",
+    "webview/src/components/SuperAgentBoard.tsx": "webview/src/components/superagentboard.tsx",
+    "webview/src/components/SuperBatchGroups.tsx": "webview/src/components/superbatchgroups.tsx",
+    "webview/src/components/SuperDelegationFly.tsx": "webview/src/components/superdelegationfly.tsx",
+    "webview/src/components/SuperDiagnosticTimeline.tsx": "webview/src/components/superdiagnostictimeline.tsx",
+    "webview/src/components/SuperDirectiveCard.tsx": "webview/src/components/superdirectivecard.tsx",
+    "webview/src/components/SuperResidueConfirmDialog.tsx": "webview/src/components/superresidueconfirmdialog.tsx",
+    "webview/src/components/TurnChanges.tsx": "webview/src/components/turnchanges.tsx",
+    "webview/src/components/mcp-servers.ts": "webview/src/components/mcp-servers.ts",
+    "webview/src/components/settings-header-context.ts": "webview/src/components/settings-header-context.ts",
+    "webview/src/components/settings-types.ts": "webview/src/components/settings-types.ts",
+    "webview/src/components/super-task-text.ts": "webview/src/components/super-task-text.ts",
+    "webview/src/components/ui.tsx": "webview/src/components/ui.tsx",
+    "webview/src/format.ts": "webview/src/format.ts",
+    "webview/src/highlight.ts": "webview/src/highlight.ts",
+    "webview/src/host-message-bus.ts": "webview/src/host-message-bus.ts",
+    "webview/src/i18n.ts": "webview/src/i18n.ts",
+    "webview/src/initializing-label.ts": "webview/src/initializing-label.ts",
+    "webview/src/main.tsx": "webview/src/main.tsx",
+    "webview/src/store.ts": "webview/src/store.ts",
+    "webview/src/store/handlers/context.ts": "webview/src/store/handlers/context.ts",
+    "webview/src/store/handlers/index.ts": "webview/src/store/handlers/index.ts",
+    "webview/src/store/handlers/qq.ts": "webview/src/store/handlers/qq.ts",
+    "webview/src/store/handlers/session.ts": "webview/src/store/handlers/session.ts",
+    "webview/src/store/handlers/settings.ts": "webview/src/store/handlers/settings.ts",
+    "webview/src/store/handlers/super.ts": "webview/src/store/handlers/super.ts",
+    "webview/src/store/handlers/toast.ts": "webview/src/store/handlers/toast.ts",
+    "webview/src/store/handlers/ui.ts": "webview/src/store/handlers/ui.ts",
+    "webview/src/store/runtime.ts": "webview/src/store/runtime.ts",
+    "webview/src/store/slices/host.ts": "webview/src/store/slices/host.ts",
+    "webview/src/store/slices/qq.ts": "webview/src/store/slices/qq.ts",
+    "webview/src/store/slices/session.ts": "webview/src/store/slices/session.ts",
+    "webview/src/store/slices/settings.ts": "webview/src/store/slices/settings.ts",
+    "webview/src/store/slices/super.ts": "webview/src/store/slices/super.ts",
+    "webview/src/store/slices/toast.ts": "webview/src/store/slices/toast.ts",
+    "webview/src/store/slices/ui.ts": "webview/src/store/slices/ui.ts",
+    "webview/src/store/types.ts": "webview/src/store/types.ts",
+    "webview/src/styles.css": "webview/src/styles.css",
+    "webview/src/use-host-message.ts": "webview/src/use-host-message.ts",
+    "webview/tsconfig.json": "webview/tsconfig.json",
+    "webview/vite.config.ts": "webview/vite.config.ts"
+  },
+  "stats": {
+    "tokens": 538,
+    "calls": 81,
+    "cacheHitRate": 0,
+    "incomplete": true,
+    "stopReason": null,
+    "batches": 75,
+    "completedBatches": 24,
+    "partialBatches": [],
+    "degradedReasons": [
+      "模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式"
+    ]
+  }
+}

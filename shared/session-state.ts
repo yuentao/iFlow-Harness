@@ -75,13 +75,17 @@ function appendTextToLast(
   kind: "text" | "thought" | "user",
   text: string,
   system = false,
+  systemKind?: "init-index",
 ): number | undefined {
   if (!text) return undefined;
   const last = lastBlock(blocks);
   if (
     last &&
     last.kind === kind &&
-    (kind !== "text" || last.kind !== "text" || Boolean(last.system) === system)
+    (kind !== "text" ||
+      last.kind !== "text" ||
+      (Boolean(last.system) === system &&
+        ("systemKind" in last ? last.systemKind : undefined) === systemKind))
   ) {
     last.text += text;
     // Incremental token accumulation (real-time usage): add the appended
@@ -104,6 +108,7 @@ function appendTextToLast(
     id: nextBlockId(),
     tokens: estimateTokens(text),
     ...(system ? { system: true } : {}),
+    ...(systemKind ? { systemKind } : {}),
   } as Block);
   return blocks.length - 1;
 }
@@ -138,6 +143,31 @@ function isSystemStatusText(text: string): boolean {
   // with "Compressing" is never misclassified.
   const t = text.trimStart().toLowerCase();
   return SYSTEM_STATUS_PREFIXES.some((p) => t.startsWith(p.toLowerCase()));
+}
+
+/**
+ * `/init` CLI info lines (vendored bundle `initCommand.existingFileFound` /
+ * `emptyFileCreated`) that belong to the unified init card, NOT to the
+ * assistant reply. The CLI emits them as `ui.addItem({type:"info"})` which the
+ * ACP adapter forwards as a plain `agent_message_chunk` — the `type` never
+ * reaches the wire, so the only reliable signal is the localized template.
+ * `{{contextFileName}}` is AGENTS.md or IFLOW.md. Tagged `systemKind=init-index`
+ * so the webview folds them into InitIndexCard instead of an inline note.
+ */
+const INIT_INFO_LINE =
+  /^(?:AGENTS|IFLOW)\.md (?:已存在。正在读取当前内容并分析项目以进行优化。|already exists\. Reading current content and analyzing project to optimize it\.)/i;
+const INIT_CREATED_LINE =
+  /^(?:已创建空的 (?:AGENTS|IFLOW)\.md。现在正在分析项目以填充内容。|Empty (?:AGENTS|IFLOW)\.md created\. Now analyzing the project to populate it\.)/i;
+
+function isInitInfoText(text: string): boolean {
+  const s = text.trimStart();
+  return INIT_INFO_LINE.test(s) || INIT_CREATED_LINE.test(s);
+}
+
+/** Whether a text block is an init-index status line (host status push or a
+ * CLI `/init` info line) — reused when re-deriving `systemKind` on restore. */
+export function isInitIndexStatusText(text: string): boolean {
+  return isInitInfoText(text) || /^(正在生成项目索引|项目索引(?:完成|生成失败)|已跳过等待，索引将在后台继续完成|索引已在后台完成)/.test(text.trimStart());
 }
 
 /**
@@ -877,8 +907,11 @@ function appendAgentChunk(blocks: Block[], text: string): number | null {
   const note = (i: number | undefined): void => {
     if (i !== undefined && (first === null || i < first)) first = i;
   };
-  const append = (segment: string): number | undefined =>
-    appendTextToLast(blocks, "text", segment, isSystemStatusText(segment));
+  const append = (segment: string): number | undefined => {
+    const system = isSystemStatusText(segment);
+    const initKind = !system && isInitInfoText(segment) ? "init-index" : undefined;
+    return appendTextToLast(blocks, "text", segment, system || initKind !== undefined, initKind);
+  };
   for (;;) {
     const idx = rest.indexOf(MARKER);
     if (idx < 0) break;
@@ -2812,7 +2845,13 @@ export function backfillBlockIds(blocks: Block[]): void {
     // when absent: an explicit value (host-written) is authoritative.
     if (block.kind === "text" && block.system === undefined) {
       block.system =
-        isSystemStatusText(block.text) || LEGACY_RESOLUTION_NOTE.test(block.text) || undefined;
+        isSystemStatusText(block.text) ||
+        isInitIndexStatusText(block.text) ||
+        LEGACY_RESOLUTION_NOTE.test(block.text) ||
+        undefined;
+    }
+    if (block.kind === "text" && block.system === true && block.systemKind === undefined && isInitIndexStatusText(block.text)) {
+      block.systemKind = "init-index";
     }
     if (block.kind === "subagent") backfillBlockIds(block.entries);
   }
@@ -3116,6 +3155,25 @@ export function appendApprovalResolution(state: SessionState, toolName: string, 
     id: nextBlockId(),
     text: `*${label} — ${resolution}*`,
     system: true,
+  });
+  return state.blocks.length - 1;
+}
+
+// --- host-authored muted status lines ---------------------------------------
+/**
+ * Append a host status line (init-index progress / completion / failure) as a
+ * `system: true` TextBlock. The webview already renders these as muted notes
+ * without avatar or copy/regenerate actions (the compression-chatter path),
+ * so progress rides the normal blockPatch tail channel — no new wire message,
+ * no new webview component. Callers throttle: one line per emitted event.
+ */
+export function appendSystemStatus(state: SessionState, text: string, systemKind?: "init-index"): number {
+  state.blocks.push({
+    kind: "text",
+    id: nextBlockId(),
+    text,
+    system: true,
+    ...(systemKind ? { systemKind } : {}),
   });
   return state.blocks.length - 1;
 }

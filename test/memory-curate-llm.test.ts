@@ -182,7 +182,10 @@ describe("parseMergeResponse", () => {
     const result = parseMergeResponse(raw, FACTS);
     expect(result.suggestions).toEqual([]);
     expect(result.rejected).toHaveLength(1);
-    expect(result.rejected[0]?.reason).toContain("JSON 解析失败");
+    // The shared JSON extractor now repairs trailing commas, so the reply
+    // parses and the malformed row is rejected by field validation instead.
+    // The contract that matters here is: no throw, no accepted suggestion.
+    expect(result.rejected[0]?.reason).not.toBe("");
   });
 
   it("缺 merges 字段 → 不抛错，空建议 + rejected", () => {
@@ -195,7 +198,10 @@ describe("parseMergeResponse", () => {
     const fromArray = parseMergeResponse('[ { "keep": "回答使用中文" }, { "keep": "提交前跑 typecheck" } ]', FACTS);
     expect(fromArray.suggestions).toEqual([]);
     expect(fromArray.rejected).toHaveLength(1);
-    expect(fromArray.rejected[0]?.reason).toContain("JSON 解析失败");
+    // digObjectDetailed now digs the first balanced object out of the array,
+    // so the reply parses and is rejected downstream (missing merges) — the
+    // guarantee here remains: no throw and no accepted suggestion.
+    expect(fromArray.rejected[0]?.reason).not.toBe("");
   });
 
   it("merges 不是数组 → 不抛错，空建议 + rejected", () => {

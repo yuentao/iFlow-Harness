@@ -133,6 +133,8 @@ export function Composer() {
   const status = useChat((s) => s.state?.status ?? null);
   const replaying = useChat((s) => s.state?.replaying ?? false);
   const initializing = useChat((s) => s.state?.initializing ?? false);
+  /** 宿主 `/init` 索引进行中：防呆，禁用发送（按钮/回车）。 */
+  const initIndexRunning = useChat((s) => s.initIndexRunning);
   /** 宿主权威的「正在停止」标记（见 SessionState.cancelling）。 */
   const hostCancelling = useChat((s) => s.state?.cancelling ?? false);
   const needsSetup = useChat((s) => s.state?.auth.needsSetup ?? false);
@@ -704,7 +706,7 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
   const controlsLocked = streaming || replaying || initializing || pending !== null || hasPendingInteraction || remoteTakeover;
   // 模型下拉额外跟随活跃子会话；发送 / enhance / 附件仍只看 controlsLocked。
   const modelLocked = controlsLocked || superActive;
-  const sendBlocked = replaying || initializing || pending !== null || needsSetup || remoteTakeover;
+  const sendBlocked = replaying || initializing || initIndexRunning || pending !== null || needsSetup || remoteTakeover;
   /** Enter/发送 while a real turn streams → the host spawns a child session. */
   const delegateMode = streaming && !replaying && !initializing && !remoteTakeover;
   /** Optimistic switch in flight (`store.pending`, cleared by the confirming
@@ -744,7 +746,15 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
   const allCommands = useMemo(
     () => [
       { name: MEMORY_CURATE_COMMAND, description: t("立即整理记忆：去重、合并，把用处不大的内容移出常用记忆（不再每轮发送）") },
-      ...commands,
+      // The vendored CLI still describes /init as writing IFLOW.md, but the
+      // harness now generates .iflow/index/ first and the main session writes
+      // AGENTS.md. Override just that entry with the l10n-backed wording so
+      // both zh and en slash menus match what /init actually does.
+      ...commands.map((c) =>
+        c.name === "init"
+          ? { ...c, description: t("生成项目索引并创建或更新 AGENTS.md") }
+          : c,
+      ),
       ...skillCommands,
     ],
     [commands, skillCommands],

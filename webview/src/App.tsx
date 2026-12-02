@@ -492,6 +492,8 @@ export function App() {
   // 冻结，避免误操作打断远端流程（输入区、审批卡、提问卡另行冻结，关闭接续
   // 的出口在 Composer）。这里订阅一次，下面各顶栏控件统一并入门控。
   const remoteTakeover = useChat((s) => s.remoteTakeover ?? false);
+  /** 宿主 `/init` 索引进行中：防呆门控新会话 / 切换会话 / 发送。 */
+  const initIndexRunning = useChat((s) => s.initIndexRunning);
   // Shared gating for the header actions and the Alt+←/→ / Alt+N shortcuts:
   // switching session / mode / model / profile mid-turn would desync the
   // in-flight ACP request, and a profile switch is itself an optimistic lock.
@@ -503,7 +505,9 @@ export function App() {
   const newSessionWaiting = newSessionPhase === "waiting";
   const busy = status === "streaming" || replaying || initializing || newSessionBusy;
   const switching = pending !== null;
-  const locked = busy || switching || superActive;
+  // init 索引进行中也并入 locked：切换会话 / 新建会话会让 /init 的索引与
+  // 后续 AGENTS.md 写入落到被替换的会话上，必须锁到完成态为止。
+  const locked = busy || switching || superActive || initIndexRunning;
 
   // M1 P1-3: Ctrl/Cmd+Alt+F toggles Focus view from anywhere (also while the
   // composer has focus — Alt+F is not a text-editing chord). Declared BEFORE
@@ -887,7 +891,12 @@ export function App() {
               {t("会话历史")}
             </div>
           )}
-          {newSessionWaiting ? (
+          {initIndexRunning ? (
+            <Chip tone="primary">
+              <Loader2 className="size-2.5 animate-spin" />{" "}
+              <span className="@max-[320px]:hidden">{t("正在初始化项目…")}</span>
+            </Chip>
+          ) : newSessionWaiting ? (
             <Chip tone="primary">
               <Loader2 className="size-2.5 animate-spin" />{" "}
               <span aria-busy="true" className="@max-[320px]:hidden">
@@ -949,22 +958,24 @@ export function App() {
               // 不能/能新建会话」时才覆盖它（title={undefined} 会把默认
               // tooltip 抹掉）。
               aria-busy={newSessionBusy ? true : undefined}
-              {...(newSessionBusy
-                ? { title: newSessionWaiting ? t("正在等待后台任务结束") : t("正在新建会话…") }
-                : superWaiting && !superHeld
-                  ? { title: t("超流体还在运行，等它们汇报完才能新建会话") }
-                  : superWaiting && superHeld
-                    ? { title: t("已停止：可以新建会话，待处理的汇报仍留在原会话") }
-                    : replaying
-                      ? { title: t("取消正在进行的会话恢复并新建会话") }
-                      : {})}
+              {...(initIndexRunning
+                ? { title: t("项目初始化进行中，完成后才能新建会话") }
+                : newSessionBusy
+                  ? { title: newSessionWaiting ? t("正在等待后台任务结束") : t("正在新建会话…") }
+                  : superWaiting && !superHeld
+                    ? { title: t("超流体还在运行，等它们汇报完才能新建会话") }
+                    : superWaiting && superHeld
+                      ? { title: t("已停止：可以新建会话，待处理的汇报仍留在原会话") }
+                      : replaying
+                        ? { title: t("取消正在进行的会话恢复并新建会话") }
+                        : {})}
               // 恢复中（replaying）不禁用：宿主会放弃这次恢复并立刻新建会话，
               // 用户不必等恢复跑完再点一次。其余忙碌态（生成中 / 正在新建会话 /
               // 正在切换会话）仍然禁用；newSessionBusy 显式优先，因为恢复中发起
               // 新建后 `busy && !replaying` 仍会为 false。
               // superWaiting 且是「用户已停止、汇报被压住」时**不禁用** —— 那时
               // 没有汇报在飞，新建会话不会串台，而是用户停止后唯一的出路。
-              disabled={newSessionBusy || switching || (superWaiting && !superHeld) || (busy && !replaying) || remoteTakeover}
+              disabled={initIndexRunning || newSessionBusy || switching || (superWaiting && !superHeld) || (busy && !replaying) || remoteTakeover}
               onClick={() => {
                 // 进行中重复点击直接忽略：不发第二次请求（宿主侧也会 join 同一个 run）。
                 if (newSessionBusy) return;

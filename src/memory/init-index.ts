@@ -25,11 +25,14 @@ import {
   type InitIndexEntry,
   type InitIndexManifest,
   type Tokenizer,
-  checkManagedPointers,
+  checkPointerReachability,
+  checkIndexReferences,
   computeIndexDrift,
   diffIndexEntries,
   emptyIndexDrift,
   estimateIndexTokens,
+  extractIndexReferences,
+  extractPointers,
   groupEntriesByTopDir,
   hasCentrality,
   hasIndexChanges,
@@ -42,6 +45,8 @@ import {
   parseIndexScopeConfig,
   parseManifest,
   rankPathsByCentrality,
+  renderIndexReference,
+  resolveIndexPointer,
   sanitizeCardPathRefs,
   serializeManifest,
   sortAndDedupEntries,
@@ -49,6 +54,7 @@ import {
   type IndexDrift,
   type IndexRootGroup,
 } from "../../shared/init-index.js";
+import { digObjectDetailed, type JsonRepair } from "../../shared/json-extract.js";
 import { buildWorkspaceTreeSummary } from "./knowledge.js";
 import { isWithin, resolveContextFileNames } from "./files.js";
 import type { CompletionResult } from "../acp/complete.js";
@@ -99,19 +105,32 @@ const MAX_CARD_CHARS = 50_000;
 /**
  * Enrichment batching (arbitrary project sizes). A batch is cut when ANY of
  * three ceilings is reached: model-output estimate (8K, design §7), input
- * `excerpts` characters (24K) or file count (8). All are inclusive. The
+ * `excerpts` characters (48K) or file count (8). All are inclusive. The
  * outline cap keeps a single huge source file from monopolising a request.
- * Small batches matter on slow gateways: one 8-file request often completes
- * where a 16-file request stalls for minutes.
+ *
+ * Sizing evidence (diagnosis/P1 task): the output estimate used when
+ * partitioning is `estimateIndexTokens(outline)` — a bounded 4,000-char
+ * outline is ~1,000 heuristic tokens, so 8 files ≈ 8,000, exactly the 8K
+ * output ceiling; the 48K char cap is still roomy (8 × 4,000 = 32K). The file
+ * count was lowered from 16 to 8 because larger prompts materially raised
+ * single-request timeout/stall rates on slow gateways, and a timed-out
+ * 16-file batch loses all 16 cards; 8 halves that blast radius while keeping
+ * the output estimate within the same ceiling. `buildEnrichmentOutline`
+ * emits exported declarations BEFORE the leading body window, so raising the
+ * per-file cap actually exposes deep exports (e.g. line 500+) instead of
+ * spending all chars on the first 60 lines of the file.
  */
-export const ENRICH_BATCH_MAX_CHARS = 24_000;
+export const ENRICH_BATCH_MAX_CHARS = 48_000;
 export const ENRICH_BATCH_MAX_FILES = 8;
 export const ENRICH_BATCH_MAX_OUTPUT_TOKENS = INDEX_TOKEN_BUDGETS.llmWrite;
-export const ENRICH_FILE_OUTLINE_CHARS = 1_500;
+export const ENRICH_FILE_OUTLINE_CHARS = 4_000;
 export const ENRICH_OUTLINE_HEAD_LINES = 60;
-/** Requests in flight (default 3, hard ceiling 4). */
-export const ENRICH_DEFAULT_CONCURRENCY = 3;
-export const ENRICH_MAX_CONCURRENCY = 4;
+/** Requests in flight (default 6, hard ceiling 8). Raised from 3/4: each
+ * request is independent and the gateway is the bottleneck; 6 in flight
+ * roughly doubles throughput on a slow gateway. `enrichConcurrency` still
+ * clamps to this ceiling so a caller cannot amplify into a request storm. */
+export const ENRICH_DEFAULT_CONCURRENCY = 6;
+export const ENRICH_MAX_CONCURRENCY = 8;
 
 /** Max hub pointers kept directly in the root when it exceeds its budget. */
 export const ROOT_CENTRALITY_HUB_LIMIT = 16;
@@ -128,13 +147,14 @@ export const ROOT_CENTRALITY_HUB_LIMIT = 16;
 export const INDEX_RETRY_MAX_DEPTH = 3;
 
 /**
- * Wall-clock ceiling for the WHOLE enrichment phase (default 10 minutes),
- * accumulated across every batch and split retry. Once exhausted, no new
- * batch or retry is dispatched and the unfinished files keep their static
- * card. Overridable via `IndexGenerationOptions.enrichmentTimeBudgetMs`;
- * 0 disables the ceiling.
+ * Default wall-clock ceiling for the WHOLE enrichment phase. Unlimited by
+ * default: repository size is unbounded, so elapsed time must never truncate
+ * an index run. A caller can pass a finite
+ * `IndexGenerationOptions.enrichmentTimeBudgetMs` to opt back into a ceiling
+ * (tests / deliberate limits); 0 also disables it. This is independent of the
+ * per-request timeout below, which still bounds every single completion call.
  */
-export const ENRICHMENT_TIME_BUDGET_MS = 10 * 60 * 1000;
+export const ENRICHMENT_TIME_BUDGET_MS = Number.POSITIVE_INFINITY;
 
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -209,9 +229,9 @@ export interface IndexGenerationOptions {
   cardOutputBudget?: number;
   /** Treat an incremental run as a full rebuild. */
   forceFull?: boolean;
-  /** Max files in one enrichment batch (default 8, any positive integer). */
+  /** Max files in one enrichment batch (default 16, any positive integer). */
   enrichBatchFiles?: number;
-  /** Max `{{excerpts}}` characters in one batch (default 24000). */
+  /** Max `{{excerpts}}` characters in one batch (default 48000). */
   enrichBatchChars?: number;
   /** Max estimated output tokens in one batch (default 8000, design §7). */
   enrichBatchOutputTokens?: number;
@@ -219,17 +239,23 @@ export interface IndexGenerationOptions {
   enrichOutlineChars?: number;
   /** Number of leading source lines kept in a file outline (default 60). */
   enrichHeadLines?: number;
-  /** Requests in flight (default 3, hard ceiling 4). */
+  /** Requests in flight (default 6, hard ceiling 8). */
   enrichConcurrency?: number;
-  /** Global output-token budget accumulated across ALL batches. Once the
-   * accepted card text crosses this ceiling, no further batch is dispatched
-   * and the remaining files stay static + `incomplete` (no silent truncation). */
+  /**
+   * OPTIONAL global output-token ceiling accumulated across ALL batches.
+   * DEFAULT: unlimited — a finite value is honoured when a caller deliberately
+   * opts in (tests / a user-set limit), but no fixed ceiling is imposed by
+   * default because any repository can outgrow it. When a finite cap is hit,
+   * no further batch is dispatched and the remaining files stay static +
+   * `incomplete` (no silent truncation).
+   */
   enrichmentTokenBudget?: number;
-  /** Global wall-clock budget for the WHOLE enrichment phase, in milliseconds
-   * (default `ENRICHMENT_TIME_BUDGET_MS` = 10 minutes). Accumulated across all
-   * batches and split retries. Once exhausted, no new batch or retry is
-   * dispatched and the remaining files stay static + `incomplete`. 0 disables
-   * the ceiling. */
+  /**
+   * OPTIONAL global wall-clock budget for the WHOLE enrichment phase, in ms.
+   * DEFAULT: unlimited (`ENRICHMENT_TIME_BUDGET_MS` is `Infinity`); 0 also
+   * disables it. A finite value is honoured when explicitly passed. This does
+   * not change the per-request timeout applied to each completion call.
+   */
   enrichmentTimeBudgetMs?: number;
 }
 
@@ -346,10 +372,14 @@ export interface IndexGenerationResult {
   /** Number of half-batch completion attempts dispatched by split retries
    * (included in `calls`). Zero when no batch needed a retry. */
   splitBatches: number;
+  /** Batches whose reply needed at least one JSON repair (fence / prose /
+   * single quotes / trailing comma / truncation) before it would parse. */
+  jsonRepairedBatches: number;
   /** Effective enrichment settings used this run (after option overrides). */
   enrichBatchFiles: number;
   enrichRetryMaxDepth: number;
-  /** Effective wall-clock ceiling in ms (0 = disabled). */
+  /** Effective wall-clock ceiling in ms (`Infinity` by default = unlimited;
+   * 0 also disables it). */
   enrichmentTimeBudgetMs: number;
   /** Set when a global budget stopped enrichment early; null otherwise. */
   enrichmentStopReason: EnrichmentStopReason | null;
@@ -595,7 +625,373 @@ interface ModuleView {
 
 const DECL_RE =
   /^[ \t]*export[ \t]+(?:default[ \t]+)?(?:async[ \t]+)?(function|class|const|let|var|interface|type|enum)[ \t]+([A-Za-z_$][\w$]*)/gm;
-const SPEC_RE = /(?:from|import|require\s*\()\s*["']([^"']+)["']/g;
+
+/**
+ * Zero-dependency lexer for import extraction.
+ *
+ * Why not the TypeScript compiler API: this repo pins `typescript@7` (native
+ * tsgo). Its public entry only exports `version` / `versionMajorMinor` — the
+ * classic `ts.createSourceFile(fileName, text, ...)` parser no longer exists —
+ * and the `unstable/*` AST surfaces are native-process/WASM clients that
+ * cannot be bundled into the esbuild CJS host (measurement: +0.22 MB and a
+ * native binary that `.vscodeignore` strips). This lexer adds 0 bytes to
+ * `dist/extension.cjs`, keeps `typescript` a build-only devDependency and
+ * leaves the VSIX packaging boundary untouched.
+ *
+ * Comments, strings, template literals and regex literals are emitted as
+ * single opaque tokens. The import scanners below only inspect *tokens*, so
+ * `// import "./fake.js"` (comment) and `const s = "import(\"./x.js\")"`
+ * (string) can never produce an import site: their contents are not tokens.
+ * Every token records its 1-based start line, which is reused as the `deps`
+ * evidence line number. `masked` blanks comment/string bodies (newlines kept)
+ * for the outline's import-line guard.
+ */
+type LexTokenType = "ident" | "string" | "template" | "regex" | "number" | "punct";
+
+interface LexToken {
+  type: LexTokenType;
+  /** Decoded value for string / constant-template tokens; source text otherwise. */
+  value: string;
+  /** 1-based line where the token starts (deps evidence). */
+  line: number;
+  /** True when a template contains `${...}` (non-constant specifier). */
+  interpolated: boolean;
+}
+
+interface LexResult {
+  tokens: LexToken[];
+  /** Source length preserved; comment/string bodies blanked, newlines kept. */
+  masked: string;
+}
+
+function isIdentStart(c: string | undefined): boolean {
+  return !!c && /[A-Za-z_$]/.test(c);
+}
+
+function isIdentPart(c: string | undefined): boolean {
+  return !!c && /[A-Za-z0-9_$]/.test(c);
+}
+
+/** Decode the short escapes that can legitimately appear in a specifier. */
+function decodeSimpleEscapes(raw: string): string {
+  return raw.replace(/\\(.)/gs, (_m, ch: string) => {
+    switch (ch) {
+      case "n": return "\n";
+      case "r": return "\r";
+      case "t": return "\t";
+      case "\\": return "\\";
+      case "'": return "'";
+      case '"': return '"';
+      case "`": return "`";
+      case "$": return "$";
+      default: return ch;
+    }
+  });
+}
+
+/** Whether a `/` starts a regex literal rather than division. */
+function isRegexStart(tokens: readonly LexToken[]): boolean {
+  const prev = tokens[tokens.length - 1];
+  if (!prev) return true;
+  if (prev.type === "ident") {
+    return /^(?:return|throw|case|typeof|instanceof|in|of|new|delete|void|yield|await|else|do)$/.test(prev.value);
+  }
+  if (prev.type === "punct") return !/^[)\]}]$/.test(prev.value);
+  return false;
+}
+
+function lex(text: string): LexResult {
+  const tokens: LexToken[] = [];
+  const masked = text.split("");
+  const blank = (from: number, to: number): void => {
+    for (let k = from; k < to; k++) {
+      const ch = text[k];
+      if (ch !== "\n" && ch !== "\r") masked[k] = " ";
+    }
+  };
+  const len = text.length;
+  let i = 0;
+  let line = 1;
+
+  while (i < len) {
+    const c = text[i] ?? "";
+    const startLine = line;
+
+    if (c === "\n") { line++; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+
+    // line comment
+    if (c === "/" && text[i + 1] === "/") {
+      let end = i + 2;
+      while (end < len && text[end] !== "\n" && text[end] !== "\r") end++;
+      blank(i, end);
+      i = end;
+      continue;
+    }
+    // block comment (may span lines — blank keeps newlines, line counter advances)
+    if (c === "/" && text[i + 1] === "*") {
+      let end = i + 2;
+      while (end < len && !(text[end] === "*" && text[end + 1] === "/")) {
+        if (text[end] === "\n") line++;
+        end++;
+      }
+      const stop = Math.min(end + 2, len);
+      blank(i, stop);
+      i = stop;
+      continue;
+    }
+
+    // string literal
+    if (c === "'" || c === '"') {
+      const start = i;
+      i++;
+      let closed = false;
+      while (i < len) {
+        const d = text[i] ?? "";
+        if (d === "\\") { if (text[i + 1] === "\n") line++; i += 2; continue; }
+        if (d === "\n") line++;
+        if (d === c) { closed = true; break; }
+        i++;
+      }
+      const innerStart = start + 1;
+      blank(innerStart, i);
+      tokens.push({
+        type: "string",
+        value: decodeSimpleEscapes(text.slice(innerStart, i)),
+        line: startLine,
+        interpolated: false,
+      });
+      i = closed ? i + 1 : i;
+      continue;
+    }
+
+    // template literal — `${...}` handled with balanced braces + nested strings
+    if (c === "`") {
+      const start = i;
+      i++;
+      let interpolated = false;
+      let closed = false;
+      let braceDepth = 0;
+      while (i < len) {
+        const d = text[i] ?? "";
+        if (d === "\\") { if (text[i + 1] === "\n") line++; i += 2; continue; }
+        if (braceDepth === 0 && d === "`") { closed = true; break; }
+        if (d === "$" && text[i + 1] === "{") {
+          interpolated = true;
+          braceDepth = 1;
+          i += 2;
+          continue;
+        }
+        if (braceDepth > 0) {
+          if (d === "{") braceDepth++;
+          else if (d === "}") braceDepth--;
+          else if (d === "'" || d === '"') {
+            const quote = d;
+            i++;
+            while (i < len) {
+              const e = text[i] ?? "";
+              if (e === "\\") { i += 2; continue; }
+              if (e === quote) { i++; break; }
+              if (e === "\n") line++;
+              i++;
+            }
+            continue;
+          } else if (d === "/" && text[i + 1] === "/") {
+            while (i < len && text[i] !== "\n") i++;
+            continue;
+          } else if (d === "/" && text[i + 1] === "*") {
+            i += 2;
+            while (i < len && !(text[i] === "*" && text[i + 1] === "/")) {
+              if (text[i] === "\n") line++;
+              i++;
+            }
+            i = Math.min(i + 2, len);
+            continue;
+          }
+        }
+        if (d === "\n") line++;
+        i++;
+      }
+      blank(start + 1, i);
+      tokens.push({
+        type: "template",
+        value: interpolated ? "" : decodeSimpleEscapes(text.slice(start + 1, i)),
+        line: startLine,
+        interpolated,
+      });
+      i = closed ? i + 1 : i;
+      continue;
+    }
+
+    // regex literal — blank it so its contents cannot masquerade as imports
+    if (c === "/" && isRegexStart(tokens)) {
+      const start = i;
+      i++;
+      let inClass = false;
+      let closed = false;
+      while (i < len) {
+        const d = text[i] ?? "";
+        if (d === "\\") { i += 2; continue; }
+        if (d === "[") { inClass = true; i++; continue; }
+        if (d === "]") { inClass = false; i++; continue; }
+        if (d === "/" && !inClass) { i++; closed = true; break; }
+        if (d === "\n") break;
+        i++;
+      }
+      if (closed) while (i < len && /[a-z]/.test(text[i] ?? "")) i++;
+      blank(start, i);
+      tokens.push({ type: "regex", value: "", line: startLine, interpolated: false });
+      continue;
+    }
+
+    if (isIdentStart(c)) {
+      const start = i;
+      i++;
+      while (i < len && isIdentPart(text[i])) i++;
+      tokens.push({ type: "ident", value: text.slice(start, i), line: startLine, interpolated: false });
+      continue;
+    }
+
+    if (/[0-9]/.test(c)) {
+      const start = i;
+      i++;
+      while (i < len && /[0-9a-fA-FxXoObBeE_.]/.test(text[i] ?? "")) i++;
+      tokens.push({ type: "number", value: text.slice(start, i), line: startLine, interpolated: false });
+      continue;
+    }
+
+    tokens.push({ type: "punct", value: c, line: startLine, interpolated: false });
+    i++;
+  }
+
+  return { tokens, masked: masked.join("") };
+}
+
+/** Constant module specifier from a string / non-interpolated template token. */
+function specifierOf(tok: LexToken | undefined): string | undefined {
+  if (!tok) return undefined;
+  if (tok.type === "string") return tok.value;
+  if (tok.type === "template" && !tok.interpolated) return tok.value;
+  return undefined;
+}
+
+/**
+ * Find a `from <specifier>` clause after an import/export keyword. Scans until
+ * `;` or the next statement keyword so a later unrelated `from` is never
+ * captured; multi-line clauses and `from` used as a binding name are handled.
+ */
+function findFromSpecifier(tokens: readonly LexToken[], after: number): string | undefined {
+  const limit = Math.min(tokens.length, after + 200);
+  for (let j = after; j < limit; j++) {
+    const t = tokens[j];
+    if (!t) break;
+    if (t.type === "punct" && t.value === ";") return undefined;
+    if (t.type === "ident" && (t.value === "import" || t.value === "export")) return undefined;
+    if (t.type === "ident" && t.value === "from") {
+      const spec = specifierOf(tokens[j + 1]);
+      if (spec !== undefined) return spec;
+    }
+  }
+  return undefined;
+}
+
+interface ImportSite {
+  specifier: string;
+  line: number;
+}
+
+/** Collect token-level import/require sites from a lexed source. */
+function collectImportSites(tokens: readonly LexToken[]): ImportSite[] {
+  const out: ImportSite[] = [];
+  const add = (spec: string | undefined, line: number): void => {
+    if (spec !== undefined) out.push({ specifier: spec, line });
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (!t || t.type !== "ident") continue;
+    const next = tokens[i + 1];
+    if (t.value === "import") {
+      if (next?.type === "punct" && next.value === ".") continue; // import.meta
+      if (next?.type === "punct" && next.value === "(") {
+        add(specifierOf(tokens[i + 2]), t.line); // dynamic import / typeof import
+        continue;
+      }
+      add(specifierOf(next), t.line); // side-effect import "x"
+      add(findFromSpecifier(tokens, i + 1), t.line); // static / type-only import clause
+      continue;
+    }
+    if (t.value === "export") {
+      add(findFromSpecifier(tokens, i + 1), t.line); // re-export
+      continue;
+    }
+    if (t.value === "require" && next?.type === "punct" && next.value === "(") {
+      add(specifierOf(tokens[i + 2]), t.line); // require("x")
+    }
+  }
+  return out;
+}
+
+/** Top-level directories that denote an in-repo path in an import specifier. */
+const REPO_TOP_DIRS = new Set([
+  "src", "shared", "webview", "test", "prompts", "scripts", "vendor", "docs", "dist", "l10n", "media", ".github",
+]);
+
+/**
+ * Final shape gate for a captured specifier. Accepts:
+ *  - relative paths: `./b.js`, `../../shared/x.js`
+ *  - `node:` builtins: `node:fs`, `node:fs/promises`
+ *  - scoped packages: `@scope/pkg`, `@scope/pkg/sub`
+ *  - bare npm packages: `react`, `gpt-tokenizer`, `lodash-es`
+ *  - in-repo paths starting at a known top-level dir: `src/memory/x.ts`
+ * Rejects anything with whitespace, CJK, or punctuation outside `[A-Za-z0-9_@./:-]`.
+ */
+function isValidModuleSpecifier(target: string): boolean {
+  if (!target || /\s/.test(target)) return false;
+  if (!/^[\w@./:-]+$/.test(target)) return false;
+  if (target.startsWith("./") || target.startsWith("../")) return true;
+  if (target.startsWith("node:")) return /^node:[\w./-]+$/.test(target);
+  if (target.startsWith("@")) {
+    // @scope/pkg (optional subpath); scope name must not be empty.
+    return /^@[\w.-]+\/[\w@./-]+$/.test(target);
+  }
+  const first = target.split("/", 1)[0];
+  if (REPO_TOP_DIRS.has(first ?? "")) return true;
+  // Bare npm package: name starts with a letter/underscore, no leading dot or
+  // slash; may contain `-`, `.`, `_` and subpaths.
+  return /^[A-Za-z_][\w.-]*(?:\/[\w@./-]+)*$/.test(target);
+}
+
+/** 0-based line indices that fall inside a fenced code block (` ``` ` or `~~~`).
+ * Markdown prose outside a fence must not be scanned for import statements. */
+function fencedCodeLineIndices(text: string): Set<number> {
+  const result = new Set<number>();
+  let inFence = false;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (/^[ \t]*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) result.add(i);
+  }
+  return result;
+}
+
+/**
+ * Markdown-only preprocessing: blank every line outside a fenced code block
+ * (newline layout preserved, so line numbers stay accurate). Without this the
+ * lexer would parse the ``` fences as template literals and swallow the whole
+ * block. Non-markdown sources are returned untouched.
+ */
+function codeOnlyText(doc: { rel: string; text: string }): string {
+  if (!/\.md$/i.test(doc.rel)) return doc.text;
+  const code = fencedCodeLineIndices(doc.text);
+  return doc.text
+    .split("\n")
+    .map((line, idx) => (code.has(idx) ? line : ""))
+    .join("\n");
+}
 
 export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] {
   const out: ExtractedSymbol[] = [];
@@ -620,16 +1016,13 @@ export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] {
 }
 
 export function extractDependencies(doc: SourceDoc): DepEdge[] {
+  // Markdown prose/fences are blanked before lexing, so only fenced code can
+  // ever yield an import site (line numbers are preserved by codeOnlyText).
+  const { tokens } = lex(codeOnlyText(doc));
   const out: DepEdge[] = [];
-  const lines = doc.text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    SPEC_RE.lastIndex = 0;
-    for (const match of line.matchAll(SPEC_RE)) {
-      const target = match[1];
-      if (!target) continue;
-      out.push({ source: doc.rel, target, evidence: `${doc.rel}:${i + 1}` });
-    }
+  for (const site of collectImportSites(tokens)) {
+    if (!isValidModuleSpecifier(site.specifier)) continue;
+    out.push({ source: doc.rel, target: site.specifier, evidence: `${doc.rel}:${site.line}` });
   }
   const seen = new Set<string>();
   return out
@@ -688,6 +1081,7 @@ function renderStaticCard(module: ModuleView): string {
   const coupled = module.deps.length
     ? module.deps.map((dep) => `- ${dep.target} (${dep.evidence})`)
     : [`- ${module.path}`];
+  const cardRel = cardIndexPath(module.id);
   const lines = [
     `# 模块 ${module.id}`,
     "",
@@ -717,8 +1111,8 @@ function renderStaticCard(module: ModuleView): string {
     "- 静态骨架仅含可验证事实；细节见符号与依赖索引。",
     `- \`${module.path}\` 的模块 ID 由仓库相对路径确定，行号不参与。`,
     "",
-    `@${INDEX_DIR}/symbols.md`,
-    `@${INDEX_DIR}/deps.md`,
+    renderIndexReference(cardRel, `${INDEX_DIR}/symbols.md`),
+    renderIndexReference(cardRel, `${INDEX_DIR}/deps.md`),
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -740,7 +1134,7 @@ function renderFlatStaticRoot(modules: readonly ModuleView[]): string {
   ];
   for (const module of modules) {
     lines.push(`- ${module.path} — ${module.symbols.length} symbols`);
-    lines.push(`@${cardIndexPath(module.id)}`);
+    lines.push(renderIndexReference(INDEX_ROOT_CARD, cardIndexPath(module.id)));
     lines.push("");
   }
   return `${lines.join("\n").trimEnd()}\n`;
@@ -824,8 +1218,8 @@ function renderDegradedRoot(
     ...(hubs.length > 0 ? [`- 中心性枢纽: ${hubs.length}`] : []),
     "",
     hubs.length > 0
-      ? "> 根索引超出 token 预算，已保留高中心性模块指针，其余按顶层目录分组；所有模块指针可达。"
-      : "> 根索引超出 token 预算，已按顶层目录分组；所有模块指针经分组文件可达。",
+      ? "> 根索引超出 token 预算，已保留高中心性模块引用，其余按顶层目录分组；所有模块引用可达。"
+      : "> 根索引超出 token 预算，已按顶层目录分组；所有模块引用经分组文件可达。",
     "",
   ];
   if (hubs.length > 0) {
@@ -833,7 +1227,7 @@ function renderDegradedRoot(
     for (const path of hubs) {
       const module = modules.find((candidate) => candidate.path === path);
       lines.push(`- ${path} — ${module?.symbols.length ?? 0} symbols`);
-      lines.push(`@${cardIndexPath(makeModuleId(path))}`);
+      lines.push(renderIndexReference(INDEX_ROOT_CARD, cardIndexPath(makeModuleId(path))));
       lines.push("");
     }
   }
@@ -842,7 +1236,7 @@ function renderDegradedRoot(
   for (const group of activeGroups) {
     const rel = rootGroupIndexPath(group.dir);
     lines.push(`- ${group.dir} — ${group.paths.length} 个模块`);
-    lines.push(`@${rel}`);
+    lines.push(renderIndexReference(INDEX_ROOT_CARD, rel));
     lines.push("");
     const body = [
       `# 分组 ${group.dir}`,
@@ -854,7 +1248,7 @@ function renderDegradedRoot(
     ];
     for (const path of group.paths) {
       body.push(`- ${path}`);
-      body.push(`@${cardIndexPath(makeModuleId(path))}`);
+      body.push(renderIndexReference(rel, cardIndexPath(makeModuleId(path))));
       body.push("");
     }
     groupFiles.set(rel, `${body.join("\n").trimEnd()}\n`);
@@ -927,7 +1321,7 @@ function renderIncomplete(reason: string): string {
 // Prompt building
 // ---------------------------------------------------------------------------
 
-const OUTLINE_IMPORT_RE = /^\s*(?:import\b|export\s+.*\bfrom\b|.*\brequire\s*\()/;
+const OUTLINE_IMPORT_RE = /^\s*(?:import\b|export\s+.*\bfrom\b|.*\b(?:require|import)\s*\()/;
 const OUTLINE_DECL_RE =
   /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type|enum)\b/;
 
@@ -944,29 +1338,70 @@ export function buildEnrichmentOutline(
   headLines = ENRICH_OUTLINE_HEAD_LINES,
 ): string {
   const sourceLines = doc.text.split("\n");
-  const unique: string[] = [];
   const seen = new Set<string>();
+  const unique: string[] = [];
   const add = (line: string): void => {
     const trimmed = line.trim();
     if (!trimmed || seen.has(trimmed)) return;
     seen.add(trimmed);
     unique.push(trimmed);
   };
-  for (const line of sourceLines) if (OUTLINE_IMPORT_RE.test(line)) add(line);
-  for (const line of sourceLines) if (OUTLINE_DECL_RE.test(line)) add(line);
+
+  // Priority 1 — exported symbols and declaration signatures. These are the
+  // verifiable API surface and may live at line 500+; they must reach the
+  // model even when the leading body window has to be dropped entirely.
+  // `extractSymbols` scans the WHOLE file (not just the head window), so
+  // deep exports such as `queryModelIds` are captured before any prose.
   for (const symbol of extractSymbols(doc)) add(`- ${symbol.kind} ${symbol.name}: ${symbol.signature}`);
+  for (const line of sourceLines) if (OUTLINE_DECL_RE.test(line)) add(line);
+  const essentialCount = unique.length;
+
+  // Priority 2-4 — imports, leading body window, dependency edges. Useful
+  // context, but deliberately DISPLACEABLE: a long file's first 60 lines
+  // must never crowd out an export declared further down.
+  // OUTLINE_IMPORT_RE now runs against the lexer's masked view: a commented-out
+  // `// import(...)` or a stringified import has its contents blanked, so it is
+  // not shown as a real import line (parity with extractDependencies). The
+  // original line is still added so the model sees the actual statement.
+  const maskedLines = lex(codeOnlyText(doc)).masked.split("\n");
+  for (let i = 0; i < sourceLines.length; i++) {
+    if (OUTLINE_IMPORT_RE.test(maskedLines[i] ?? "")) add(sourceLines[i] ?? "");
+  }
   for (const line of sourceLines.slice(0, headLines)) add(line);
   for (const edge of extractDependencies(doc)) add(`- import ${edge.target} (${edge.evidence})`);
-  const text = `### ${doc.rel}\n${unique.join("\n")}`;
-  if (text.length <= maxChars) return text;
-  return `${text.slice(0, Math.max(0, maxChars - 1))}…`;
+
+  const header = `### ${doc.rel}\n`;
+  const body = unique.join("\n");
+  if (header.length + body.length <= maxChars) return header + body;
+
+  // Priority-aware truncation: keep as many high-priority lines as fit,
+  // reserving one char for the ellipsis marker. Lower-priority lines are
+  // only admitted with the remaining budget, never at the cost of a symbol.
+  const budget = Math.max(0, maxChars - header.length);
+  const ellipsis = "…";
+  const kept: string[] = [];
+  let used = 0;
+  for (const line of unique.slice(0, essentialCount)) {
+    const cost = kept.length === 0 ? line.length : 1 + line.length;
+    if (used + cost + ellipsis.length > budget) break;
+    used += cost;
+    kept.push(line);
+  }
+  for (const line of unique.slice(essentialCount)) {
+    const cost = kept.length === 0 ? line.length : 1 + line.length;
+    if (used + cost + ellipsis.length > budget) break;
+    used += cost;
+    kept.push(line);
+  }
+  const truncated = kept.length < unique.length;
+  return header + kept.join("\n") + (truncated ? ellipsis : "");
 }
 
 /**
  * Partition files into enrichment batches. Ordering is code-point sorted by
  * repo-relative path and a batch closes as soon as ANY of the three ceilings
- * is reached: estimated output tokens (8K), excerpt characters (24K) or file
- * count (8). Same input → same batches, independent of completion timing or
+ * is reached: estimated output tokens (8K), excerpt characters (48K) or file
+ * count (16). Same input → same batches, independent of completion timing or
  * map insertion order.
  */
 export function partitionEnrichmentBatches(
@@ -1071,6 +1506,10 @@ export interface ParsedIndexEnvelope {
   /** Cards rejected because one or more FRAS `##` headings were missing.
    * Only the offending file falls back to its static card. */
   invalidCards: string[];
+  /** Subset of `invalidCards`: FRAS-valid cards whose `## Contract` did not
+   * mention any real export of the target file. The enrichment path retries
+   * exactly these files individually; parser-only callers see an empty list. */
+  symbolMismatchCards: string[];
   /** Hallucinated repo-relative paths stripped out of `Coupled files` /
    * `Invariants` sections. Logged, never a reason to drop the whole card. */
   hallucinatedPaths: string[];
@@ -1087,8 +1526,8 @@ export interface ParsedIndexEnvelope {
 }
 
 export type EnvelopeParseResult =
-  | { ok: true; envelope: ParsedIndexEnvelope }
-  | { ok: false; reason: string };
+  | { ok: true; envelope: ParsedIndexEnvelope; repairs: JsonRepair[] }
+  | { ok: false; reason: string; repairs: JsonRepair[] };
 
 /** Validate a model-emitted card path (`modules/<id>.md`) and map it to the
  * workspace-relative path under `.iflow/index/`. Rejects `..`, absolute and
@@ -1110,6 +1549,9 @@ export function validateIndexCardPath(raw: unknown): string | null {
 interface IndexCardModule {
   id: string;
   path: string;
+  /** Real exported symbol names extracted from this file. Optional so
+   * direct `parseIndexEnvelope` callers keep the legacy behaviour. */
+  symbols?: readonly string[];
 }
 
 /** Strip a trailing file extension (`src/mod16.ts` → `src/mod16`). A leading
@@ -1209,6 +1651,56 @@ function stripJsonFence(raw: string): string {
 }
 
 /**
+ * Content↔symbol consistency gate for enrichment cards. A model can emit a
+ * perfectly shaped FRAS card that describes a DIFFERENT file (a common
+ * crossover when several file outlines share one prompt). We only inspect
+ * the `## Contract` section and only when `batchModules` carries real export
+ * symbols. Acceptance rules, in order:
+ *   1. the file has NO extractable export → accept (nothing to anchor on);
+ *   2. Contract mentions any real symbol name (case-insensitive substring)
+ *      or the file's basename-without-extension → accept. The basename
+ *      fallback covers cards written in Chinese / prose-only that never
+ *      spell out an identifier;
+ *   3. Contract contains NO identifier-like token (≥3 alnum chars, minus a
+ *      small generic stoplist) → accept: the text is too generic / entirely
+ *      non-Latin to judge, so rejecting it would be a false positive;
+ *   4. otherwise the card names a DIFFERENT code identifier → reject.
+ * Files with very few exports are therefore still tolerated via rules 1–3.
+ */
+function cardMentionsModuleFacts(
+  content: string,
+  rel: string,
+  modules: readonly IndexCardModule[],
+): boolean {
+  const module = modules.find((candidate) => cardIndexPath(candidate.id) === rel);
+  const symbols = module?.symbols ?? [];
+  if (symbols.length === 0) return true;
+  const lines = content.split("\n");
+  const start = lines.findIndex((line) => /^##\s+Contract\s*$/i.test(line.trim()));
+  if (start < 0) return true; // FRAS validation already handles a missing section.
+  const section: string[] = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^##\s+/.test(lines[i]!.trim())) break;
+    section.push(lines[i]!);
+  }
+  const haystack = section.join("\n").toLowerCase();
+  if (symbols.some((symbol) => haystack.includes(symbol.toLowerCase()))) return true;
+  const stem = stripCardExtension(path.basename(module!.path)).toLowerCase();
+  if (stem && haystack.includes(stem)) return true;
+  const generic = new Set([
+    "api", "the", "and", "for", "with", "this", "that", "from", "into", "are",
+    "not", "use", "used", "using", "const", "let", "var", "function", "class",
+    "type", "interface", "enum", "export", "return", "module", "file", "true",
+    "false", "null", "void", "string", "number", "boolean",
+  ]);
+  const identifiers = haystack.match(/\b[a-z_$][a-z0-9_$]*\b/g) ?? [];
+  const hasForeignIdentifier = identifiers.some(
+    (token) => token.length >= 3 && !generic.has(token),
+  );
+  return !hasForeignIdentifier;
+}
+
+/**
  * Read a card array into path→content maps. Empty/whitespace-only content is
  * dropped into `empty`, and content over the per-card token budget into
  * `overBudget` — in BOTH cases only that file falls back to its static card.
@@ -1217,11 +1709,13 @@ function stripJsonFence(raw: string): string {
  * instead of rejecting the envelope; the caller keeps that file static. A
  * malformed array/row still rejects the whole envelope (contract violation).
  * A card missing any FRAS heading goes to `invalid` (that one file falls back
- * to static). When `isKnownPath` is supplied, unresolvable path references in
- * `Coupled files` / `Invariants` are stripped into `hallucinatedPaths` while
- * the card itself is kept. There is intentionally NO "sum of all cards"
- * rejection: cards are lazy loaded and a large repo has a legitimately large
- * on-disk total.
+ * to static). A card whose `## Contract` disagrees with the file's real
+ * exports is also recorded in `symbolMismatch` (a subset of `invalid`) so the
+ * caller can retry that file individually. When `isKnownPath` is supplied,
+ * unresolvable path references in `Coupled files` / `Invariants` are stripped
+ * into `hallucinatedPaths` while the card itself is kept. There is
+ * intentionally NO "sum of all cards" rejection: cards are lazy loaded and a
+ * large repo has a legitimately large on-disk total.
  */
 function readCardArray(
   value: unknown,
@@ -1236,6 +1730,7 @@ function readCardArray(
   overBudget: OverBudgetCard[];
   dropped: string[];
   invalid: string[];
+  symbolMismatch: string[];
   hallucinatedPaths: string[];
 } | null {
   if (!Array.isArray(value)) return null;
@@ -1244,6 +1739,7 @@ function readCardArray(
   const overBudget: OverBudgetCard[] = [];
   const dropped: string[] = [];
   const invalid: string[] = [];
+  const symbolMismatch: string[] = [];
   const hallucinatedPaths: string[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
@@ -1277,6 +1773,13 @@ function readCardArray(
       invalid.push(rel);
       continue;
     }
+    if (batchModules && !cardMentionsModuleFacts(row.content, rel, batchModules)) {
+      // The card is well-formed but describes different symbols. Fall back to
+      // the static card AND flag it for a single-file retry (see dispatchBatch).
+      invalid.push(rel);
+      symbolMismatch.push(rel);
+      continue;
+    }
     let content = row.content;
     if (isKnownPath) {
       const sanitized = sanitizeCardPathRefs(content, isKnownPath);
@@ -1286,7 +1789,7 @@ function readCardArray(
     if (mode === "full" && cards.has(rel)) return null;
     cards.set(rel, content);
   }
-  return { cards, empty, overBudget, dropped, invalid, hallucinatedPaths };
+  return { cards, empty, overBudget, dropped, invalid, symbolMismatch, hallucinatedPaths };
 }
 
 function readOptionalText(value: unknown): string | null | undefined {
@@ -1296,12 +1799,41 @@ function readOptionalText(value: unknown): string | null | undefined {
   return value;
 }
 
+type EnvelopeParseCore =
+  | { ok: true; envelope: ParsedIndexEnvelope }
+  | { ok: false; reason: string };
+
+/**
+ * Parse a model reply into an index envelope. The reply is first run through
+ * `digObjectDetailed`, which repairs the malformed shapes a real gateway
+ * produces (fences, prose, single quotes, trailing commas and — crucially — a
+ * response truncated mid-string). The previous strict parser is kept as a
+ * fallback so every existing rejection reason stays byte-for-byte identical.
+ */
 export function parseIndexEnvelope(
   raw: string,
   mode: IndexMode,
   budget: { cardTokenLimit?: number; tokenizer?: Tokenizer; knownPaths?: ReadonlySet<string> } = {},
   batchModules?: readonly IndexCardModule[],
 ): EnvelopeParseResult {
+  const extracted = digObjectDetailed(raw);
+  const core = parseIndexEnvelopeCore(
+    raw,
+    extracted.ok ? extracted.value : undefined,
+    mode,
+    budget,
+    batchModules,
+  );
+  return { ...core, repairs: extracted.repairs };
+}
+
+function parseIndexEnvelopeCore(
+  raw: string,
+  repaired: Record<string, unknown> | undefined,
+  mode: IndexMode,
+  budget: { cardTokenLimit?: number; tokenizer?: Tokenizer; knownPaths?: ReadonlySet<string> } = {},
+  batchModules?: readonly IndexCardModule[],
+): EnvelopeParseCore {
   const cardTokenLimit = Math.max(0, budget.cardTokenLimit ?? INDEX_TOKEN_BUDGETS.cardOutput);
   const tokenizer = budget.tokenizer;
   const knownPaths = budget.knownPaths;
@@ -1313,10 +1845,14 @@ export function parseIndexEnvelope(
       }
     : undefined;
   let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripJsonFence(raw));
-  } catch {
-    return { ok: false, reason: "invalid-json" };
+  if (repaired) {
+    parsed = repaired;
+  } else {
+    try {
+      parsed = JSON.parse(stripJsonFence(raw));
+    } catch {
+      return { ok: false, reason: "invalid-json" };
+    }
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return { ok: false, reason: "not-an-object" };
@@ -1335,6 +1871,7 @@ export function parseIndexEnvelope(
     emptyCards: [],
     overBudgetCards: [],
     invalidCards: [],
+    symbolMismatchCards: [],
     hallucinatedPaths: [],
     droppedCards: [],
     removePaths: [],
@@ -1345,7 +1882,11 @@ export function parseIndexEnvelope(
   };
 
   if (mode === "full") {
-    if (typeof obj.root !== "string" || typeof obj.symbols !== "string" || typeof obj.deps !== "string") {
+    // Contract alignment (P0): symbols.md/deps.md are host-generated repo-wide
+    // facts. The model never emits these keys, so a full envelope must not
+    // require them, adopt them, or mark them as overrides. Legacy envelopes
+    // may still carry them — they are tolerated by `allowed` but ignored here.
+    if (typeof obj.root !== "string") {
       return { ok: false, reason: "missing-required-fields" };
     }
     const parsedCards = readCardArray(
@@ -1358,15 +1899,14 @@ export function parseIndexEnvelope(
     );
     if (!parsedCards) return { ok: false, reason: "invalid-moduleCards" };
     envelope.root = obj.root;
-    envelope.symbols = obj.symbols;
-    envelope.deps = obj.deps;
     envelope.cards = parsedCards.cards;
     envelope.emptyCards = parsedCards.empty;
     envelope.overBudgetCards = parsedCards.overBudget;
     envelope.invalidCards = parsedCards.invalid;
+    envelope.symbolMismatchCards = parsedCards.symbolMismatch;
     envelope.hallucinatedPaths = parsedCards.hallucinatedPaths;
     envelope.droppedCards = parsedCards.dropped;
-    envelope.overrides = new Set(["root", "symbols", "deps"]);
+    envelope.overrides = new Set(["root"]);
     const incomplete = readOptionalText(obj.incomplete);
     if (incomplete === undefined && obj.incomplete !== undefined) {
       return { ok: false, reason: "invalid-incomplete" };
@@ -1385,9 +1925,14 @@ export function parseIndexEnvelope(
     isKnownPath,
   );
   if (!parsedCards) return { ok: false, reason: "invalid-upsertCards" };
-  if (!Array.isArray(obj.removePaths)) return { ok: false, reason: "invalid-removePaths" };
+  // A truncated reply (repaired by digObjectDetailed) legitimately loses
+  // trailing keys, and enrichment batches only ever upsert — removals are
+  // gated separately by `staleCards`. Default a MISSING removePaths to empty
+  // instead of voiding the whole batch; only a present non-array is invalid.
+  const rawRemoves = obj.removePaths === undefined ? [] : obj.removePaths;
+  if (!Array.isArray(rawRemoves)) return { ok: false, reason: "invalid-removePaths" };
   const removes: string[] = [];
-  for (const item of obj.removePaths) {
+  for (const item of rawRemoves) {
     const rel = validateIndexCardPath(item);
     if (!rel) return { ok: false, reason: "invalid-removePaths" };
     removes.push(rel);
@@ -1396,6 +1941,7 @@ export function parseIndexEnvelope(
   envelope.emptyCards = parsedCards.empty;
   envelope.overBudgetCards = parsedCards.overBudget;
   envelope.invalidCards = parsedCards.invalid;
+  envelope.symbolMismatchCards = parsedCards.symbolMismatch;
   envelope.hallucinatedPaths = parsedCards.hallucinatedPaths;
   envelope.droppedCards = parsedCards.dropped;
   envelope.removePaths = [...new Set(removes)].sort(cmp);
@@ -1683,6 +2229,120 @@ interface AssembledIndex {
   removes: string[];
 }
 
+/**
+ * Minimum share of this run's module cards a model-written root must make
+ * reachable before it may replace the deterministic static root. An enrichment
+ * batch only sees a bounded slice of the repository, so a partial batch root
+ * cannot clear this bar on a larger repo, while a genuine repo-wide root (all
+ * cards, or all group files) always can.
+ */
+const ROOT_COVERAGE_MIN_RATIO = 0.8;
+
+/** True when the root keeps the whole module set reachable: either it points
+ * at every group file of this run (root → group → card stays intact), or it
+ * reaches enough module cards directly / through the group files it points at.
+ * References are v4 backtick plain-text paths (see `renderIndexReference`).
+ * Used only as an adoption guard; it never rewrites the model's bytes. */
+function rootCoversModules(
+  references: readonly string[],
+  availableFiles: ReadonlySet<string>,
+  groupFiles: ReadonlyMap<string, string>,
+): boolean {
+  const cardPrefix = `${INDEX_DIR}/modules/`;
+  const groupPrefix = `${INDEX_DIR}/groups/`;
+  // Root references are relative to root.md's directory (`.iflow/index/`), not
+  // the workspace root. Resolve them the same way the CLI would before
+  // comparing with the canonical workspace-relative file set.
+  const resolved = references.map((p) => resolveIndexPointer(INDEX_ROOT_CARD, p));
+  // Compare on folded keys: card/group files are emitted with lowercase ids
+  // (`makeModuleId`), while a model root may keep the original CamelCase path.
+  const expectedCards = new Set(
+    [...availableFiles].filter((p) => p.startsWith(cardPrefix)).map((p) => p.toLowerCase()),
+  );
+  if (expectedCards.size === 0) return true;
+
+  const pointed = new Set(resolved.map((p) => p.toLowerCase()));
+  const expectedGroups = [...availableFiles].filter((p) => p.startsWith(groupPrefix));
+  if (expectedGroups.length > 0 && expectedGroups.every((group) => pointed.has(group.toLowerCase()))) {
+    return true;
+  }
+
+  const groupBodies = new Map(
+    [...groupFiles].map(([rel, body]) => [rel.toLowerCase(), { rel, body }] as const),
+  );
+  const covered = new Set<string>();
+  for (const absRel of resolved) {
+    const key = absRel.toLowerCase();
+    if (expectedCards.has(key)) {
+      covered.add(key);
+      continue;
+    }
+    const entry = groupBodies.get(key);
+    if (!entry) continue;
+    // Inner references live in a group file (`.iflow/index/groups/`), so they
+    // are relative to THAT file's directory, not root.md's.
+    for (const inner of extractIndexReferences(entry.body)) {
+      const innerKey = resolveIndexPointer(entry.rel, inner).toLowerCase();
+      if (expectedCards.has(innerKey)) covered.add(innerKey);
+    }
+  }
+  return covered.size / expectedCards.size >= ROOT_COVERAGE_MIN_RATIO;
+}
+
+/**
+ * P0 guard for the model-written root. An enrichment batch only sees a subset
+ * of the repository, so its `root` is a partial summary, not a repo-wide index
+ * root. Adopt it only when it still looks like a real index root:
+ *   - it contains at least one `## ` section,
+ *   - it contains NO `@`-prefixed index import (an `@` in root.md would be
+ *     recursively inlined by the CLI and blow the context — reject outright),
+ *   - it carries at least one backtick index reference to a module card or
+ *     group file, and every such reference resolves to a file that exists
+ *     after this run, and
+ *   - it covers the whole module set (every group file, or enough module cards).
+ * Otherwise fall back to the deterministic static root, which always covers
+ * the full module set. Applied in both full and incremental modes.
+ */
+function resolveIndexRoot(
+  llmRoot: string | null | undefined,
+  staticRoot: string,
+  availableFiles: ReadonlySet<string>,
+  groupFiles: ReadonlyMap<string, string>,
+): string {
+  if (llmRoot) {
+    const hasSection = /^##[ \t]+\S/m.test(llmRoot);
+    // Safety: any `@` index import in the root would be recursively inlined by
+    // the CLI (root.md → groups → every card). Reject such a root outright.
+    const hasAtImport = extractPointers(llmRoot).some(
+      (pointer) =>
+        pointer.startsWith("modules/") ||
+        pointer.startsWith("groups/") ||
+        pointer.startsWith(`${INDEX_DIR}/modules/`) ||
+        pointer.startsWith(`${INDEX_DIR}/groups/`) ||
+        pointer === "symbols.md" ||
+        pointer === "deps.md",
+    );
+    // v4 references are backtick plain-text paths relative to root.md's
+    // directory; only those targeting the card/group tree count for coverage.
+    const scopedReferences = extractIndexReferences(llmRoot).filter(
+      (reference) => reference.startsWith("modules/") || reference.startsWith("groups/"),
+    );
+    // root.md lives in `.iflow/index/`; resolve references relative to that
+    // directory (CLI sfr semantics), not the workspace root.
+    const check = checkPointerReachability(scopedReferences, [...availableFiles], INDEX_ROOT_CARD);
+    if (
+      hasSection &&
+      !hasAtImport &&
+      scopedReferences.length > 0 &&
+      check.ok &&
+      rootCoversModules(scopedReferences, availableFiles, groupFiles)
+    ) {
+      return llmRoot;
+    }
+  }
+  return staticRoot;
+}
+
 function assembleIndex(args: {
   mode: IndexMode;
   modules: readonly ModuleView[];
@@ -1711,14 +2371,29 @@ function assembleIndex(args: {
   const staticRoot = args.rootRender.root;
   const staticSymbols = renderStaticSymbols(args.symbols);
   const staticDeps = renderStaticDeps(args.edges);
+  // Every managed index path that exists (or is written) after this run, used
+  // by the root guard. In incremental mode unchanged cards stay on disk, so we
+  // enumerate all modules rather than only the upserts.
+  const availableFiles = new Set<string>([
+    INDEX_ROOT_CARD,
+    `${INDEX_DIR}/symbols.md`,
+    `${INDEX_DIR}/deps.md`,
+    ...args.rootRender.groupFiles.keys(),
+    ...modules.map((module) => cardIndexPath(module.id)),
+  ]);
 
   if (mode === "full") {
-    files.set(INDEX_ROOT_CARD, useLlm && envelope ? envelope.root ?? staticRoot : staticRoot);
     files.set(
-      `${INDEX_DIR}/symbols.md`,
-      useLlm && envelope ? envelope.symbols ?? staticSymbols : staticSymbols,
+      INDEX_ROOT_CARD,
+      useLlm && envelope
+        ? resolveIndexRoot(envelope.root, staticRoot, availableFiles, args.rootRender.groupFiles)
+        : staticRoot,
     );
-    files.set(`${INDEX_DIR}/deps.md`, useLlm && envelope ? envelope.deps ?? staticDeps : staticDeps);
+    // P0 invariant: symbols.md/deps.md are repo-wide static facts extracted
+    // from the full module/edge sets. A single batch's model output must never
+    // overwrite them — the model only owns module cards and the root summary.
+    files.set(`${INDEX_DIR}/symbols.md`, staticSymbols);
+    files.set(`${INDEX_DIR}/deps.md`, staticDeps);
     for (const module of modules) {
       const rel = cardIndexPath(module.id);
       const llmCard = useLlm ? envelope?.cards.get(rel) : undefined;
@@ -1737,14 +2412,19 @@ function assembleIndex(args: {
     files.set(rel, envelope?.cards.get(rel) ?? renderStaticCard(module));
   }
   for (const rel of [...(envelope?.removePaths ?? []), ...(args.staleCards ?? [])]) removes.push(rel);
-  if (useLlm && envelope) {
-    if (envelope.overrides.has("root")) files.set(INDEX_ROOT_CARD, envelope.root ?? "");
-    if (envelope.overrides.has("symbols")) files.set(`${INDEX_DIR}/symbols.md`, envelope.symbols ?? "");
-    if (envelope.overrides.has("deps")) files.set(`${INDEX_DIR}/deps.md`, envelope.deps ?? "");
-    if (envelope.overrides.has("incomplete")) {
-      if (envelope.incomplete) files.set(`${INDEX_DIR}/incomplete.md`, envelope.incomplete);
-      else removes.push(`${INDEX_DIR}/incomplete.md`);
-    }
+  if (useLlm && envelope && envelope.overrides.has("root")) {
+    files.set(
+      INDEX_ROOT_CARD,
+      resolveIndexRoot(envelope.root, staticRoot, availableFiles, args.rootRender.groupFiles),
+    );
+  }
+  // Same repo-wide invariant as full mode: these two files are always static
+  // extracts over the whole workspace, never a batch's model override.
+  files.set(`${INDEX_DIR}/symbols.md`, staticSymbols);
+  files.set(`${INDEX_DIR}/deps.md`, staticDeps);
+  if (useLlm && envelope && envelope.overrides.has("incomplete")) {
+    if (envelope.incomplete) files.set(`${INDEX_DIR}/incomplete.md`, envelope.incomplete);
+    else removes.push(`${INDEX_DIR}/incomplete.md`);
   }
   if (degraded && !files.has(`${INDEX_DIR}/incomplete.md`)) {
     if (!removes.includes(`${INDEX_DIR}/incomplete.md`)) {
@@ -1774,11 +2454,17 @@ export async function runIndexGeneration(input: {
   let calls = 0;
   let degraded = false;
   let reason: string | null = null;
+  /** Every degradation reason observed this run, in first-seen order. The
+   * first one stays `reason` (incomplete.md / degradationReason) for
+   * backwards compatibility; the full list is persisted in manifest stats. */
+  const degradationReasons: string[] = [];
   const degrade = (why: string): void => {
+    if (!why.trim()) return;
     if (!degraded) {
       degraded = true;
       reason = why;
     }
+    if (!degradationReasons.includes(why)) degradationReasons.push(why);
   };
 
   // 1. Optional repo-level scope config (design §13). Absent → today's exact
@@ -1930,6 +2616,10 @@ export async function runIndexGeneration(input: {
   targetDocs.sort((a, b) => cmp(a.rel, b.rel));
 
   const batchDurationsMs: number[] = [];
+  /** Per-batch status messages (1:1 with the deterministic plan), persisted
+   * into `stats.partialBatches` for partial-batch diagnostics. */
+  const batchMessages: string[] = [];
+  let batchStatuses: Array<EnrichmentBatchProgress["status"] | undefined> = [];
   const staticRetainedFiles: string[] = [];
   const merged: ParsedIndexEnvelope = {
     root: null,
@@ -1937,6 +2627,7 @@ export async function runIndexGeneration(input: {
     emptyCards: [],
     overBudgetCards: [],
     invalidCards: [],
+    symbolMismatchCards: [],
     hallucinatedPaths: [],
     droppedCards: [],
     removePaths: [],
@@ -1951,8 +2642,14 @@ export async function runIndexGeneration(input: {
   let failedBatches = 0;
   let batchRetries = 0;
   let splitBatches = 0;
+  let jsonRepairedBatches = 0;
   let batchOutputTokens = 0;
-  const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? INDEX_TOKEN_BUDGETS.enrichmentTotal);
+  // No global hard cap by default: a finite ceiling is only applied when a
+  // caller explicitly opts in. The per-batch output cap (partitioning) and the
+  // per-card cap remain in force regardless.
+  const budgetCeiling = Math.max(0, options.enrichmentTokenBudget ?? Number.POSITIVE_INFINITY);
+  // `ENRICHMENT_TIME_BUDGET_MS` is `Infinity` by default, so elapsed time can
+  // never stop the run unless a finite value is explicitly supplied.
   const timeBudgetMs = Math.max(0, options.enrichmentTimeBudgetMs ?? ENRICHMENT_TIME_BUDGET_MS);
   let enrichmentStopReason: EnrichmentStopReason | null = null;
   let enrichmentDurationMs = 0;
@@ -1987,6 +2684,7 @@ export async function runIndexGeneration(input: {
     batches = batchesPlan.length;
     const statuses: Array<EnrichmentBatchProgress["status"] | undefined> =
       new Array(batchesPlan.length).fill(undefined);
+    batchStatuses = statuses;
     /** A retried batch can yield one accepted envelope per successful half, so
      * each ORIGINAL batch index maps to a list instead of a single envelope. */
     const accepted: Array<Array<{ envelope: ParsedIndexEnvelope; partial: boolean }>> =
@@ -1997,6 +2695,7 @@ export async function runIndexGeneration(input: {
     const report = (i: number, status: EnrichmentBatchProgress["status"], message: string): void => {
       if (reported.has(i)) return;
       reported.add(i);
+      batchMessages[i] = message;
       try {
         const maybe = deps.onBatch?.({
           index: i + 1,
@@ -2074,6 +2773,7 @@ export async function runIndexGeneration(input: {
       type AttemptOutcome =
         | { kind: "accepted"; envelope: ParsedIndexEnvelope; partial: boolean; message: string }
         | { kind: "retryable"; reason: string; message: string }
+        | { kind: "contract"; reason: string; message: string; repairs: JsonRepair[] }
         | { kind: "failed"; reason: string; message: string }
         | { kind: "budget"; reason: string; message: string };
 
@@ -2091,9 +2791,12 @@ export async function runIndexGeneration(input: {
         const t0 = now().getTime();
         let outcome: AttemptOutcome;
         try {
-          // Never let one in-flight request overshoot the global deadline by
-          // a full 180s; clamp both ceilings to the remaining wall-clock time.
-          const remaining = timeBudgetMs > 0
+          // With no whole-phase ceiling (the default), each request keeps its
+          // full 180s/90s timeout. Only a caller-supplied FINITE wall-clock
+          // budget is split across in-flight requests — an unlimited budget
+          // must never shrink the per-request window just because earlier
+          // batches took a long time.
+          const remaining = Number.isFinite(timeBudgetMs) && timeBudgetMs > 0
             ? Math.max(1, timeBudgetMs - (now().getTime() - enrichmentStartedAt))
             : Number.POSITIVE_INFINITY;
           const timeoutMs = Math.min(options.timeoutMs ?? INTERNAL_PROMPT_TIMEOUT_MS, remaining);
@@ -2144,20 +2847,40 @@ export async function runIndexGeneration(input: {
               ? { kind: "retryable", reason: why, message }
               : { kind: "failed", reason: why, message };
           } else {
-            const batchModules = batch.files.map((rel) => ({ id: makeModuleId(rel), path: rel }));
+            const batchModules = batch.files.map((rel) => {
+              const id = makeModuleId(rel);
+              return {
+                id,
+                path: rel,
+                // Real exports from the source module, not model claims.
+                symbols: (moduleById.get(id)?.symbols ?? []).map((symbol) => symbol.name),
+              };
+            });
             const parsed = parseIndexEnvelope(result.text, "incremental", {
               cardTokenLimit: cardBudget,
               tokenizer,
               knownPaths,
             }, batchModules);
             if (!parsed.ok) {
-              const why = vscode.l10n.t("模型结果不符合索引契约：{0}", parsed.reason);
+              // A JSON-contract failure used to void the ENTIRE batch (the
+              // repeated `invalid-json` in the wild). Mark it `contract` so
+              // `dispatchBatch` retries each card individually — the cards
+              // that parse are kept, only the truly broken ones stay static.
+              // Fold the attempted repairs into the {0} argument so the reason
+              // is specific (truncation / single-quote / trailing-comma) while
+              // reusing the existing l10n keys — no new UI strings.
+              const detail = parsed.repairs.length > 0
+                ? `${parsed.reason}（JSON 修复尝试：${parsed.repairs.join(", ")}）`
+                : parsed.reason;
+              const why = vscode.l10n.t("模型结果不符合索引契约：{0}", detail);
               outcome = {
-                kind: "failed",
+                kind: "contract",
                 reason: why,
-                message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, parsed.reason),
+                repairs: parsed.repairs,
+                message: vscode.l10n.t("索引补全第 {0}/{1} 批失败：{2}", index + 1, batchesPlan.length, detail),
               };
             } else {
+              if (parsed.repairs.length > 0) jsonRepairedBatches += 1;
               const allowedRemoves = new Set(staleCards);
               // Card paths are resolved to this batch's canonical paths by
               // `parseIndexEnvelope` (see `batchModules`), so an unresolvable
@@ -2183,6 +2906,9 @@ export async function runIndexGeneration(input: {
                 });
                 outcome = { kind: "failed", reason: why, message: why };
               } else if (batchOutputTokens + charge > budgetCeiling) {
+                // Reachable ONLY with an explicit finite `enrichmentTokenBudget`
+                // — the default ceiling is Infinity. Kept so a deliberate cap
+                // still stops cleanly and records full diagnostics.
                 budgetStopped = true;
                 enrichmentStopReason ??= "enrichmentTokenBudgetExceeded";
                 const why = vscode.l10n.t("索引补全预算耗尽，剩余 {0} 个文件保留静态卡片", batch.files.length);
@@ -2196,6 +2922,18 @@ export async function runIndexGeneration(input: {
               } else {
                 batchOutputTokens += charge;
                 const partial = result.reason !== "complete";
+                if (partial) {
+                  // P0: a partial/timeout reply is a truncated view of ONE
+                  // batch. Its global keys must never overwrite repo-wide
+                  // facts — keep only the file cards (merged by path later).
+                  for (const key of ["root", "symbols", "deps", "incomplete"] as const) {
+                    parsed.envelope.overrides.delete(key);
+                  }
+                  parsed.envelope.root = null;
+                  parsed.envelope.symbols = null;
+                  parsed.envelope.deps = null;
+                  parsed.envelope.incomplete = null;
+                }
                 outcome = {
                   kind: "accepted",
                   envelope: parsed.envelope,
@@ -2214,10 +2952,19 @@ export async function runIndexGeneration(input: {
                   }
                 }
                 if (parsed.envelope.invalidCards.length > 0) {
-                  degrade(vscode.l10n.t(
-                    "卡片缺少 FRAS 四字段标题，已回退静态骨架：{0}",
-                    parsed.envelope.invalidCards.join(", "),
-                  ));
+                  const mismatchOnly =
+                    parsed.envelope.symbolMismatchCards.length === parsed.envelope.invalidCards.length;
+                  const why = mismatchOnly
+                    // Reuse the existing contract l10n key; no new UI string.
+                    ? vscode.l10n.t(
+                        "模型结果不符合索引契约：{0}",
+                        `卡片内容与文件导出符号不一致，已回退静态骨架：${parsed.envelope.invalidCards.join(", ")}`,
+                      )
+                    : vscode.l10n.t(
+                        "卡片缺少 FRAS 四字段标题，已回退静态骨架：{0}",
+                        parsed.envelope.invalidCards.join(", "),
+                      );
+                  degrade(why);
                   for (const rel of parsed.envelope.invalidCards) {
                     const source = cardToSource.get(rel);
                     if (source && !staticRetainedFiles.includes(source)) staticRetainedFiles.push(source);
@@ -2263,13 +3010,22 @@ export async function runIndexGeneration(input: {
                   degrade(vscode.l10n.t("模型响应超时或部分返回：{0}", result.reason));
                 }
                 if (parsed.envelope.overrides.has("root")) {
+                  // Reachability only: a root may reference any card/group that
+                  // will exist after this run, not just this batch's cards.
+                  // Coverage (no partial root) is enforced later by
+                  // `resolveIndexRoot` when the root is assembled.
                   const expected = new Set([
                     INDEX_ROOT_CARD,
                     `${INDEX_DIR}/symbols.md`,
                     `${INDEX_DIR}/deps.md`,
-                    ...batch.files.map((rel) => cardIndexPath(makeModuleId(rel))),
+                    ...rootRender.groupFiles.keys(),
+                    ...modules.map((module) => cardIndexPath(module.id)),
                   ]);
-                  const check = checkManagedPointers(parsed.envelope.root ?? "", [...expected]);
+                  const check = checkIndexReferences(
+                    parsed.envelope.root ?? "",
+                    [...expected],
+                    INDEX_ROOT_CARD,
+                  );
                   if (!check.ok) degrade(vscode.l10n.t("索引指针不可达：{0}", check.missing.join(", ")));
                 }
               }
@@ -2296,16 +3052,80 @@ export async function runIndexGeneration(input: {
       };
 
       /**
+       * Per-card degradation for a JSON/contract failure OR a card whose
+       * `## Contract` disagrees with the file's real exports. The old code
+       * made `invalid-json` final, so ONE malformed reply voided all cards in
+       * the batch (the repeated failures in the wild). Retry each affected
+       * card as its own 1-file completion: cards that parse and match are
+       * kept, only the truly broken ones fall back to their static skeleton.
+       * Bounded by any explicitly configured wall-clock/token budget; no
+       * recursion. Neither bound applies by default.
+       */
+      const retryCardsIndividually = async (
+        batch: EnrichmentBatch,
+        index: number,
+        failure: { reason: string; message: string },
+        filesToRetry: readonly string[] = batch.files,
+      ): Promise<{ status: EnrichmentBatchProgress["status"]; message: string }> => {
+        let recovered = 0;
+        let partial = false;
+        const failedFiles: string[] = [];
+        for (const rel of filesToRetry) {
+          if (timeExceeded() || budgetStopped) {
+            failedFiles.push(rel);
+            continue;
+          }
+          const single = makeSubBatch([rel], index);
+          const outcome = await attemptBatch(single, index);
+          const cardPath = cardIndexPath(makeModuleId(rel));
+          // "Accepted" only means the envelope parsed. A card that is still
+          // empty / invalid / symbol-mismatched / over budget contributes no
+          // usable content, so it must NOT count as a recovery (that would
+          // wrongly clear the static fallback decided by the first attempt).
+          if (outcome.kind === "accepted" && outcome.envelope.cards.has(cardPath)) {
+            accepted[index]!.push({ envelope: outcome.envelope, partial: outcome.partial });
+            // The retry adopted a model card: undo the static fallback that
+            // the original (rejected) card had queued for this file.
+            const fallbackIndex = staticRetainedFiles.indexOf(rel);
+            if (fallbackIndex >= 0) staticRetainedFiles.splice(fallbackIndex, 1);
+            recovered += 1;
+            if (outcome.partial) partial = true;
+          } else {
+            failedFiles.push(rel);
+          }
+        }
+        retained[index]!.push(...failedFiles);
+        // A retry that still fails keeps the static card and records WHY in
+        // `degradedReasons` (first reason remains the primary one).
+        if (failedFiles.length > 0) recordFailure({ reason: failure.reason });
+        if (recovered === 0) return { status: "failed", message: failure.message };
+        const message = failedFiles.length === 0
+          ? vscode.l10n.t("索引补全第 {0}/{1} 批拆分重试后完成：{2} 个文件", index + 1, batchesPlan.length, batch.files.length)
+          : vscode.l10n.t("索引补全第 {0}/{1} 批拆分重试后仍有失败，保留静态卡片", index + 1, batchesPlan.length);
+        return {
+          status: failedFiles.length === 0 ? (partial ? "partial" : "ok") : "partial",
+          message,
+        };
+      };
+
+      /**
        * Bounded adaptive binary split-retry for slow gateways:
-       *  - only `retryable` outcomes are retried (timeout/stalled/failed or a
-       *    thrown error); parse/contract/budget/cancel/empty-content failures
-       *    are final so we never burn calls on a deterministic error.
+       *  - only `retryable` outcomes are split-retried (timeout/stalled/failed
+       *    or a thrown error); budget/cancel/empty-content failures are final;
+       *  - a `contract` (JSON) failure is degraded per-card — each card is
+       *    retried as a 1-file batch so the parseable cards survive instead of
+       *    one malformed reply voiding the whole batch;
+       *  - an ACCEPTED batch can still contain FRAS-valid cards whose Contract
+       *    names different symbols — exactly those files are retried once
+       *    individually; a retry that still fails stays static and is
+       *    recorded in `degradedReasons`;
        *  - a retry splits the batch into two deterministic halves (the files
        *    are code-point sorted) and retries EACH half once per level, capped
        *    at INDEX_RETRY_MAX_DEPTH (8 → 4 → 2 → stop; ≤ 15 attempts/batch).
-       *  - the global wall-clock budget is checked before every attempt, before
-       *    a split and before each half. Once exhausted nothing new is sent, so
-       *    one slow gateway can never amplify into dozens of slow requests.
+       *  - when explicitly configured, a finite wall-clock budget is checked
+       *    before every attempt, before a split and before each half. Once
+       *    exhausted nothing new is sent. No budget is active by default, so
+       *    retries are bounded only by `INDEX_RETRY_MAX_DEPTH`.
        *  - a half that still fails keeps its static card and is listed in
        *    `incomplete` via `retained`; no exception escapes this function.
        */
@@ -2314,7 +3134,7 @@ export async function runIndexGeneration(input: {
         index: number,
         depth: number,
       ): Promise<{ status: EnrichmentBatchProgress["status"]; message: string }> => {
-        // No new attempt (including a retry half) once the wall clock is up.
+        // Only when an explicit finite wall-clock budget has elapsed.
         if (timeExceeded()) {
           retained[index]!.push(...batch.files);
           return { status: "budget", message: stopForTime(batch.files.length) };
@@ -2322,11 +3142,47 @@ export async function runIndexGeneration(input: {
         const outcome = await attemptBatch(batch, index);
         if (outcome.kind === "accepted") {
           accepted[index]!.push({ envelope: outcome.envelope, partial: outcome.partial });
+          // FRAS-valid cards whose Contract names a DIFFERENT file's symbols
+          // are retried individually. Cards from the original reply that did
+          // match are kept; only the mismatching files get a second chance.
+          const mismatch = outcome.envelope.symbolMismatchCards;
+          if (mismatch.length > 0 && !timeExceeded() && !budgetStopped) {
+            const retryFiles = [...new Set(
+              mismatch.map((rel) => cardToSource.get(rel)).filter((rel): rel is string => Boolean(rel)),
+            )];
+            if (retryFiles.length > 0) {
+              const why = vscode.l10n.t(
+                "模型结果不符合索引契约：{0}",
+                "卡片内容与文件导出符号不一致，逐卡重试后仍保留静态卡片",
+              );
+              const retry = await retryCardsIndividually(
+                batch,
+                index,
+                { reason: why, message: why },
+                retryFiles,
+              );
+              if (retry.status === "failed") return { status: "failed", message: retry.message };
+              if (outcome.partial || retry.status === "partial") {
+                return { status: "partial", message: outcome.message };
+              }
+            }
+          }
           return { status: outcome.partial ? "partial" : "ok", message: outcome.message };
         }
         if (outcome.kind === "budget") {
           recordFailure(outcome);
           return { status: "budget", message: outcome.message };
+        }
+        if (outcome.kind === "contract") {
+          // A full-batch JSON/contract failure is no longer final: retry each
+          // card on its own so the parseable ones survive. Single-file batches
+          // (and an exhausted clock) fall back to their static card directly.
+          if (batch.files.length < 2 || timeExceeded()) {
+            recordFailure(outcome);
+            retained[index]!.push(...batch.files);
+            return { status: "failed", message: outcome.message };
+          }
+          return retryCardsIndividually(batch, index, outcome);
         }
         if (outcome.kind === "retryable" && timeExceeded()) {
           // The gateway failed AND the budget is gone: stop splitting instead
@@ -2376,6 +3232,8 @@ export async function runIndexGeneration(input: {
 
       const worker = async (): Promise<void> => {
         while (true) {
+          // Both guards are inert by default (Infinity ceilings): every batch
+          // is dispatched. They only fire for an explicit finite budget.
           if (budgetStopped || batchOutputTokens >= budgetCeiling) break;
           if (timeExceeded()) {
             // Stop dispatching new batches; the cleanup pass below marks every
@@ -2397,8 +3255,10 @@ export async function runIndexGeneration(input: {
       enrichmentDurationMs = now().getTime() - enrichmentStartedAt;
     }
 
-    // A batch that never got dispatched (budget exhausted before its turn)
-    // is a budget skip: its files stay static and are reported as such.
+    // A batch that never got dispatched (an explicit finite budget exhausted
+    // before its turn) is a budget skip: its files stay static and are
+    // reported as such. With the default unlimited budgets this loop never
+    // finds an un-dispatched batch, so no budget skip is ever recorded.
     for (let i = 0; i < batchesPlan.length; i++) {
       if (statuses[i] === undefined) {
         statuses[i] = "budget";
@@ -2448,11 +3308,15 @@ export async function runIndexGeneration(input: {
         const env = acc.envelope;
         for (const [rel, content] of env.cards) merged.cards.set(rel, content);
         merged.removePaths.push(...env.removePaths);
-        for (const key of ["root", "symbols", "deps"] as const) {
-          if (env.overrides.has(key)) {
-            merged[key] = env[key] ?? "";
-            merged.overrides.add(key);
-          }
+        // P0: symbols/deps are repo-wide static facts and are never adopted
+        // from a batch — `assembleIndex` regenerates them over the full
+        // module/edge sets. The old `merged[key] = env[key] ?? ""` was a
+        // last-writer-wins overwrite that could silently replace the whole
+        // repo value with one batch's partial text (or an empty string).
+        // The model contributes module cards and (guarded) root summary only.
+        if (env.overrides.has("root") && env.root && !merged.overrides.has("root")) {
+          merged.root = env.root;
+          merged.overrides.add("root");
         }
         if (env.overrides.has("incomplete")) {
           merged.incomplete = env.incomplete;
@@ -2461,6 +3325,7 @@ export async function runIndexGeneration(input: {
         merged.emptyCards.push(...env.emptyCards);
         merged.overBudgetCards.push(...env.overBudgetCards);
         merged.invalidCards.push(...env.invalidCards);
+        merged.symbolMismatchCards.push(...env.symbolMismatchCards);
         merged.hallucinatedPaths.push(...env.hallucinatedPaths);
         merged.droppedCards.push(...env.droppedCards);
       }
@@ -2476,11 +3341,21 @@ export async function runIndexGeneration(input: {
   for (const entry of currentEntries) aliases[entry.path] = entry.id;
   const unchanged = diff?.unchanged.length ?? 0;
   const cacheHitRate = currentEntries.length > 0 ? unchanged / currentEntries.length : 0;
+  const partialBatches = batchStatuses.flatMap((status, i) =>
+    status === "partial" ? [{ index: i + 1, reason: batchMessages[i] ?? "" }] : [],
+  );
   const stats = {
     tokens: 0,
     calls,
     cacheHitRate,
     incomplete: degraded,
+    // Optional diagnostics — persisted alongside the existing counters so a
+    // degraded/full run is explainable without re-running generation.
+    stopReason: enrichmentStopReason,
+    batches,
+    completedBatches: successfulBatches,
+    partialBatches,
+    degradedReasons: [...degradationReasons],
   };
   const nextManifest: InitIndexManifest = {
     version: INIT_INDEX_SCHEMA_VERSION,
@@ -2576,6 +3451,7 @@ export async function runIndexGeneration(input: {
   // Refresh after step-6 per-item degradations (root still over, over-budget
   // cards) so the manifest and the zero-diff check see the final state.
   nextManifest.stats.incomplete = degraded;
+  nextManifest.stats.degradedReasons = [...degradationReasons];
 
   // F1: a no-op incremental run must be byte-for-byte silent. The manifest's
   // stats (cacheHitRate/calls/tokens) are a historical record, not a reason to
@@ -2696,16 +3572,29 @@ export async function runIndexGeneration(input: {
   const fallbackName = contextNames[0] ?? "AGENTS.md";
   const gated = typeof deps.canInjectPointer === "function";
   const injectCandidates: string[] = [];
+  const deferredTargets: string[] = [];
   for (const file of memoryFiles) {
     const allowed = deps.canInjectPointer ? await deps.canInjectPointer(file) : true;
-    if (allowed) injectCandidates.push(file);
+    if (!allowed) {
+      // Only real, on-disk files count as skipped: a missing memory file must
+      // not be reported under the fallback name — there is nothing to
+      // re-inject until a real file appears (applyIndexPointers still never
+      // fabricates one).
+      if ((await fs.readFile(file)) !== null) deferredTargets.push(file);
+      continue;
+    }
+    const content = await fs.readFile(file);
+    // A 0-byte file is historical residue: applyIndexPointers deliberately
+    // leaves it byte-for-byte untouched, but the host MUST still register it
+    // as deferred so that once a child writes real content the quiet-point
+    // flush re-injects the managed pointer. Without this the skip was silent
+    // and the pointer never arrived.
+    if (content !== null && content.length === 0) {
+      deferredTargets.push(file);
+      continue;
+    }
+    injectCandidates.push(file);
   }
-  // Only real, on-disk files count as skipped: a missing memory file must not
-  // be reported under the fallback name — there is nothing to re-inject until
-  // a real file appears (applyIndexPointers still never fabricates one).
-  const deferredTargets = gated
-    ? memoryFiles.filter((file) => !injectCandidates.some((c) => pathKey(c) === pathKey(file)))
-    : [];
   const skippedInjectionFiles = [...new Set(deferredTargets.map(relOf))].sort(cmp);
   // applyIndexPointers NEVER fabricates a memory file: with no existing
   // non-empty memory file it is a no-op and only the .iflow/index/* files are
@@ -2753,6 +3642,7 @@ export async function runIndexGeneration(input: {
     staticRetainedFiles: [...staticRetainedFiles].sort(cmp),
     batchRetries,
     splitBatches,
+    jsonRepairedBatches,
     enrichBatchFiles: Math.max(1, options.enrichBatchFiles ?? ENRICH_BATCH_MAX_FILES),
     enrichRetryMaxDepth: INDEX_RETRY_MAX_DEPTH,
     enrichmentTimeBudgetMs: timeBudgetMs,

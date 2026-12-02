@@ -111,6 +111,13 @@ export interface TextBlock extends BlockBase {
    * without copy/regenerate actions.
    */
   system?: boolean;
+  /**
+   * Subclass of host status lines. `init-index` lines are folded into the
+   * unified InitIndexCard instead of rendering as standalone muted notes;
+   * other system lines (compression chatter, approval resolutions) still
+   * render inline. Optional so old persisted transcripts stay readable.
+   */
+  systemKind?: "init-index";
 }
 
 export interface ThoughtBlock extends BlockBase {
@@ -2582,6 +2589,27 @@ export type HostToWebview =
       message: string;
       progress?: number;
     }
+  /**
+   * `/init` 宿主侧索引进度（含兼容保留的跳过位）。宿主在索引开始、每批完成、
+   * 阈值、跳过、索引结束以及 CLI 进程退出等时点推送；`completed` 是单调递增的
+   * 已完成批次数（批次并发完成，绝不能用刚完成批次的序号），`total` 是固定的
+   * 总批次数。webview 只渲染一个进度条，不再逐批往对话流刷文本行。
+   *
+   * `status=running/success/failed` 表示运行状态：`success` 时 webview 收起
+   * 整条进度条；`failed` 时显示失败态。`active && status==="running" && !skipped`
+   * 是 webview 防呆锁的唯一来源；索引成功 / 失败 / 跳过（兼容旧宿主与其它入口）
+   * 以及 CLI 进程退出都会由宿主投影成终态立即解锁，不设任何基于时长的兜底。
+   * `canSkip` 仅作 wire 兼容字段保留，webview 已不再渲染跳过按钮。
+   */
+  | {
+      type: "initIndexProgress";
+      active: boolean;
+      canSkip: boolean;
+      skipped: boolean;
+      completed: number;
+      total: number;
+      status: "running" | "success" | "failed";
+    }
   /** Right-click "加入 iFlow 上下文": the host pushes the editor selection
    * here so the webview renders a styled, removable code-context card above
    * the composer. Host→Webview only — the card rides back via `sendPrompt`. */
@@ -3004,6 +3032,14 @@ export type WebviewToHost =
    * block's FULL stored output (up to the 512K store cap) to a temp file
    * and opens it in the editor. `blockId` is the stable block id (P4). */
   | { type: "exportToolOutput"; blockId: string }
+  /**
+   * 兼容保留的「跳过等待 /init 索引」通道。旧版 webview 的进度条按钮会发这条；
+   * 当前 webview 已彻底移除该按钮，宿主侧保留处理以兼容旧客户端与其它入口。
+   * 宿主立刻放行主会话回合，但索引任务不取消、继续在后台跑完（完成后仍走既有
+   * 幂等补注入路径）。宿主只在「当前确实在等待 /init 索引」时兑现；重复发送 /
+   * 索引已完成后发送都是 no-op。
+   */
+  | { type: "initIndexSkip" }
   /**
    * QQ 远程任务（Wave2-B）：看板/通知对单条任务的操作。`taskId` 是宿主分配的
    * 任务 id；`text` 只在 `answer` 时携带（用户对提问的自由文本作答）。

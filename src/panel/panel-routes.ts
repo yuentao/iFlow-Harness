@@ -114,6 +114,7 @@ export const WEBVIEW_ROUTES = {
   cancelEnhance: toSession,
   toastAction: toSession,
   exportToolOutput: toSession,
+  initIndexSkip: toSession,
 
   // --- 审批 / 提问 / Plan / diff 回退确认 ---
   respondApproval: toApproval,

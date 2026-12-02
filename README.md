@@ -140,7 +140,7 @@ webview/（用户操作）   ──→ WebviewToHost 消息 ──→ src/panel/
 
 ## 扩展设置
 
-以下键全部来自扩展清单声明（共 57 项）；默认值即 `package.json` 中的 `default`。
+以下键全部来自扩展清单声明（共 59 项）；默认值即 `package.json` 中的 `default`。
 
 **面板行为**
 

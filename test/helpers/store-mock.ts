@@ -247,6 +247,7 @@ export function createStoreMock(overrides: StoreMockOverrides = {}): StoreMock {
     qqLoginQr: null,
     qqManagedStatus: null,
     editorTheme: null,
+    initIndexRunning: false,
     hostSettings: Object.assign({}, DEFAULT_HOST_SETTINGS),
     contextWindowOverridesView: null,
     superProfileModelsView: null,

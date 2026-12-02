@@ -62,6 +62,7 @@ import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind,
 import { extractCorePrompt, normalizeUserPromptText, splitReportedContextSections, AGENT_ATTACHMENT_HEADER, QQ_LEASE_TAKEOVER_ACTION, QQ_LEASE_WAIT_ACTION } from "../../shared/messages.js";
 import {
   APPROVAL_TIMEOUT_MS,
+  INIT_INDEX_SKIP_BUTTON_DELAY_MS,
   INTERNAL_PROMPT_IDLE_MS,
   INTERNAL_PROMPT_TIMEOUT_MS,
   KNOWLEDGE_PROMPT_IDLE_MS,
@@ -98,7 +99,6 @@ import { CheckpointService } from "./checkpoint-service.js";
 import { SessionRestoreService, type RestoreOutcome } from "./session-restore.js";
 import { WEBVIEW_ROUTES, type WebviewRouteCtx, type WebviewRouteHandler } from "./panel-routes.js";
 import { SuperAgentHost } from "./super-agent-host.js";
-import { inspectWorkingTree } from "./worktree.js";
 import {
   clampMaxConcurrentSuperSessions,
   clampMaxSuperWorktrees,
@@ -1033,6 +1033,16 @@ type PromptTurnOptions = {
   imageCaptions?: string[];
 };
 
+/** `/init` 进度快照：postInitIndexProgress 以 patch 合并，4 个推送点无需各拼全字段。 */
+type InitIndexProgressState = {
+  active: boolean;
+  canSkip: boolean;
+  skipped: boolean;
+  completed: number;
+  total: number;
+  status: "running" | "success" | "failed";
+};
+
 export class ChatPanel implements vscode.Disposable {
   public static readonly viewId = "iflow.chatPanel";
 
@@ -1119,8 +1129,33 @@ export class ChatPanel implements vscode.Disposable {
    */
   private connectGeneration = 0;
   private disposed = false;
-  /** /init 宿主侧并行索引生成的在途 promise（不阻塞委派，仅用于串行化与测试观察）。 */
+  /** /init 宿主侧索引生成的在途 promise（串行化时 await，测试亦用于观察）。 */
   private initIndexTask: Promise<void> | null = null;
+  /**
+   * `/init` 索引代际标识：每次 `generateInitIndex` 真正启动一轮时 ++。旧轮的
+   * 定时器回调 / onBatch 进度 / 完成状态行 / finally 收尾都只在
+   * `runId === this.initIndexRunId` 时生效，避免 A 轮收尾清掉 B 轮的定时器、
+   * `initIndexSkipped`、`serializingInitIndex`、进度状态位与跳过 resolver。
+   */
+  private initIndexRunId = 0;
+  /**
+   * `/init` 索引等待的「暂时跳过」通道。`initIndexSkipTimer` 到点后允许
+   * webview 显示按钮；`initIndexSkipResolver` 存在 == 当前确实在等待 /init
+   * 索引（点击跳过即刻兑现并置空，重复点击 / 索引完成后点击均为 no-op）。
+   * 兑现只放行主会话回合，不取消 `initIndexTask` —— 索引继续后台跑完。
+   */
+  private initIndexSkipTimer: ReturnType<typeof setTimeout> | null = null;
+  private initIndexSkipResolver: (() => void) | null = null;
+  private initIndexSkipped = false;
+  /** `/init` 当前进度快照；`postInitIndexProgress` 做 patch 合并后整条推送。 */
+  private initIndexProgressState: InitIndexProgressState = {
+    active: false, canSkip: false, skipped: false,
+    completed: 0, total: 0, status: "running",
+  };
+  /** True only while the serialized init-index generation runs; inside this
+   * window the super lock is ignored for injection (idempotent block write)
+   * so the pointer lands before the main session delegates any child. */
+  private serializingInitIndex = false;
   /** Workspace root whose `/init` pointer injection was deferred by the
    * single-writer gate; retried deterministically when the workspace settles. */
   private pendingIndexInjectionRoot: string | null = null;
@@ -2277,6 +2312,12 @@ export class ChatPanel implements vscode.Disposable {
     // re-running teardown against an already-destroyed panel.
     if (this.disposed) return;
     this.disposed = true;
+    // 索引代际自增：让所有在途轮的定时器回调 / onBatch / 完成行 / finally 收尾
+    // 都因代际失配成为 no-op，销毁后无论多少轮在跑都不会再写共享状态。
+    this.initIndexRunId++;
+    // /init 索引的「暂时跳过」阈值定时器纯属内存态，会话关闭必须清掉。
+    this.clearInitIndexSkipTimer();
+    this.initIndexSkipResolver = null;
     // QQ 主会话渠道：等空闲的注入立刻放手。否则它会在宿主销毁后继续排空，
     // 往已销毁的 store 写一轮 prompt（服务侧看到 canceled 会自行收尾）。
     for (const controller of this.qqHost.qqInjectAborts.values()) controller.abort();
@@ -3442,6 +3483,9 @@ export class ChatPanel implements vscode.Disposable {
         break;
       case "exportToolOutput":
         await this.exportToolOutput(msg.blockId);
+        break;
+      case "initIndexSkip":
+        this.skipWaitingForInitIndex();
         break;
     }
   }
@@ -4621,10 +4665,11 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
-   * `/init` 宿主侧并行索引生成。命令本身交主会话，由主会话规划并委派具体工作；
-   * 这里只由 `handleBusyGate` 在识别到可提交的 `/init` 时 fire-and-forget 触发，
-   * 刷新 `.iflow/index/` 这一宿主内部服务。失败记日志并弹携带真实原因的 toast，
-   * 但不回滚/阻塞主会话回合，也不代替主会话做规划。
+   * `/init` 宿主侧索引生成（串行化）。命令本身仍交主会话，由主会话规划并委派
+   * 具体工作；但放行之前先 await 索引落盘 + 指针注入，保证子会话写 AGENTS.md
+   * 时索引已存在。失败记日志、推送错误状态行并弹 toast，降级后仍放行；超时
+   * 上限保证任何挂起都不会卡死 /init。期间每批进度、收尾与失败都作为 muted
+   * 状态行进入对话流（不阻塞主线程：await 让出事件循环，store 照常 flush）。
    *
    * 根目录必须与 ensureClient 的 cwd 同源：真实宿主 `new ChatPanel(context)`
    * 不带 services，`services.workspaceRoot` 只是测试钩子，永远为空；这里按
@@ -4636,7 +4681,7 @@ export class ChatPanel implements vscode.Disposable {
    * incomplete。token 预算来自 `iflow.initIndex.tokenBudget` 设置，按调用时
    * 读取（陷阱 #8）。
    */
-  private generateInitIndex(): void {
+  private async generateInitIndex(): Promise<void> {
     const enabled = this.readUserSetting<boolean>("initIndex.enabled", true);
     if (!enabled) {
       this.store.sendToast("info", vscode.l10n.t("项目索引生成已跳过：设置 iflow.initIndex.enabled 为 false"));
@@ -4654,85 +4699,252 @@ export class ChatPanel implements vscode.Disposable {
       return;
     }
 
-    const task = (async (): Promise<void> => {
-      let model = this.store.getState().currentModelId ?? "";
-      let complete: ReturnType<typeof createInternalCompletion> | null = null;
+    // 代际标识：每次真正启动一轮 ++。之后所有共享状态的写入 / 清理都必须先
+    // 校验 runId === this.initIndexRunId，旧轮收尾才不会清掉新一轮的定时器、
+    // 跳过标志、串行窗口与进度状态位。
+    const runId = ++this.initIndexRunId;
+    // 新一轮先清掉上一轮遗留的阈值定时器：否则旧定时器会在新一轮启动后 30s
+    // 再次触发一次 canSkip，造成「暂时跳过」按钮幽灵复现。
+    this.clearInitIndexSkipTimer();
+    // Reset the one-shot skip gate for this run. The webview learns the index
+    // is active immediately, and only gets the button once the threshold
+    // timer fires (clearable on completion / skip / dispose — no dangling
+    // timers or test leaks).
+    this.initIndexSkipped = false;
+    this.postInitIndexProgress({
+      active: true, canSkip: false, skipped: false, completed: 0, total: 0, status: "running",
+    });
+    this.initIndexSkipTimer = setTimeout(() => {
+      // 失配（已被新一轮取代 / 已销毁）的旧定时器一律 no-op，且不得把当前轮
+      // 正在计时的定时器引用置空。
+      if (runId !== this.initIndexRunId || this.disposed || this.initIndexSkipped) return;
+      this.initIndexSkipTimer = null;
+      this.postInitIndexProgress({ canSkip: true });
+    }, INIT_INDEX_SKIP_BUTTON_DELAY_MS);
+
+    const runIndexTask = async (): Promise<void> => {
+      if (runId === this.initIndexRunId) this.serializingInitIndex = true;
       try {
-        const endpoint =
-          (await this.resolveWorkspaceHandshakeCreds()) ??
-          (await loadCredentials(this.context.secrets)) ??
-          readActiveEndpoint();
-        if (!model) model = endpoint?.modelName ?? "";
-        // Index enrichment expects a structured envelope, so it is the one
-        // internal task that opts into reasoning salvage. Zero-diff/static-first
-        // semantics stay in runIndexGeneration — only the transport changes.
-        if (endpoint && model) {
-          complete = createInternalCompletion(endpoint, model, { salvageFromReasoning: true });
+        let model = this.store.getState().currentModelId ?? "";
+        let complete: ReturnType<typeof createInternalCompletion> | null = null;
+        try {
+          const endpoint =
+            (await this.resolveWorkspaceHandshakeCreds()) ??
+            (await loadCredentials(this.context.secrets)) ??
+            readActiveEndpoint();
+          if (!model) model = endpoint?.modelName ?? "";
+          // Index enrichment expects a structured envelope, so it is the one
+          // internal task that opts into reasoning salvage. Zero-diff/static-first
+          // semantics stay in runIndexGeneration — only the transport changes.
+          if (endpoint && model) {
+            complete = createInternalCompletion(endpoint, model, { salvageFromReasoning: true });
+          }
+        } catch {
+          // 凭据/端点解析失败不得吞掉整次生成：静态索引必须先落盘，模型增强
+          // 最多降级为 incomplete。保留 complete=null 继续调用服务。
+          complete = null;
         }
-      } catch {
-        // 凭据/端点解析失败不得吞掉整次生成：静态索引必须先落盘，模型增强
-        // 最多降级为 incomplete。保留 complete=null 继续调用服务。
-        complete = null;
-      }
-      if (this.disposed) return;
-      const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
-      // Single-writer gate: compute the dirty tracked paths lazily, at
-      // injection time (after the enrichment phase, when a child may have been
-      // spawned). Kept behind a cached promise so no extra await is introduced
-      // before runIndexGeneration — its fire-and-forget timing must not change.
-      let dirtyPromise: Promise<Set<string>> | null = null;
-      const dirtyPaths = (): Promise<Set<string>> => {
-        if (!dirtyPromise) {
-          dirtyPromise = inspectWorkingTree(workspaceRoot)
-            .then((tree) => tree.available ? new Set(tree.trackedPaths) : new Set<string>())
-            .catch(() => new Set<string>());
-        }
-        return dirtyPromise;
-      };
-      const result = await runIndexGeneration({
-        workspaceRoot,
-        mode: "full",
-        options: { indexOutputBudget: tokenBudget, model },
-        deps: {
-          fs: createVscodeIndexFs(workspaceRoot),
-          complete,
-          discoverMemoryFiles: () => this.discoverIndexMemoryFiles(workspaceRoot),
-          canInjectPointer: async (abs) => {
-            if (this.superHost.hasSuperWork() || this.superMergeRunning) return false;
-            const rel = path.relative(workspaceRoot, abs).replace(/\\/g, "/");
-            return !(await dirtyPaths()).has(rel);
+        if (this.disposed) return;
+        const tokenBudget = this.readUserSetting<number>("initIndex.tokenBudget", 20_000);
+        // 立即给出可感知状态：await 期间用户能看到索引正在跑。
+        this.pushInitIndexStatus(vscode.l10n.t("正在生成项目索引…"));
+        const result = await runIndexGeneration({
+          workspaceRoot,
+          mode: "full",
+          options: { indexOutputBudget: tokenBudget, model },
+          deps: {
+            fs: createVscodeIndexFs(workspaceRoot),
+            complete,
+            discoverMemoryFiles: () => this.discoverIndexMemoryFiles(workspaceRoot),
+            // Single-writer gate: only a running/settling super task may defer
+            // injection. A dirty AGENTS.md must NOT block it — setManagedIndexBlock
+            // only replaces its own marker block, and the super lock already
+            // covers the real conflict (a child writing the same path in its
+            // own worktree would be lost at merge). During the serialized
+            // window we bypass the super lock so the pointer lands before the
+            // main session delegates any child; the managed block stays
+            // idempotent, so this cannot duplicate an existing pointer.
+            canInjectPointer: () => this.serializingInitIndex
+              ? true
+              : !(this.superHost.hasSuperWork() || this.superMergeRunning),
+            // onBatch 每个原始批次最多回调一次（服务层已去重）。批次并发完成，
+            // progress.index 是「刚完成批次的序号」而非已完成数量，会造成 3→1→2
+            // 的乱序；这里用本地计数器累加，保证 completed 单调递增且终值等于
+            // progress.total。逐批明细只写日志，不再往对话流刷文本行。
+            onBatch: (progress) => {
+              // 旧轮的进度批次不得覆盖新一代的进度快照。
+              if (runId !== this.initIndexRunId) return;
+              // 宿主侧硬钳制：上游「每批恰好回调一次」是契约，但重试/降级/
+              // 补报多报或脏数据都不能让 completed 越过 total（否则 UI 显示
+              // 3/2）。total=0 时 Math.min(1, 0) === 0，无除零、无异常。
+              const completed = Math.min(
+                this.initIndexProgressState.completed + 1,
+                progress.total,
+              );
+              this.postInitIndexProgress({ completed, total: progress.total });
+              this.log.info(
+                vscode.l10n.t("项目索引进度 {0}/{1}：{2}", completed, progress.total, progress.message),
+              );
+            },
           },
-        },
-      });
-      const deferred = result.skippedInjectionFiles?.length ?? 0;
-      // A skipped injection is not a lost one: remember the root and retry
-      // deterministically once no super task is running and the file is clean
-      // (turn end / super-work settle). Idempotent — re-injection is a no-op
-      // when the block is already correct. No eager retry here: the very next
-      // quiet point is guaranteed (the /init turn end, then the hidden report
-      // turn after all children settle). Only a REAL skipped file triggers
-      // this: with none (e.g. a project with no memory file at all) there is
-      // nothing to re-inject, so no pending marker and no misleading log.
-      if (!this.disposed && deferred > 0) {
-        this.pendingIndexInjectionRoot = workspaceRoot;
+        });
+        const deferred = result.skippedInjectionFiles?.length ?? 0;
+        // A skipped injection is not a lost one: remember the root and retry
+        // deterministically once no super task is running (turn end / super-work
+        // settle). Idempotent — re-injection is a no-op when the block is already
+        // correct. No eager retry here: the very next quiet point is guaranteed
+        // (the /init turn end, then the hidden report turn after all children
+        // settle). Only a REAL skipped file triggers this: with none (e.g. a
+        // project with no memory file at all) there is nothing to re-inject, so
+        // no pending marker and no misleading log.
+        if (!this.disposed && deferred > 0) {
+          this.pendingIndexInjectionRoot = workspaceRoot;
+        }
+        const moduleCount = result.files.filter(
+          (rel) => rel.startsWith(".iflow/index/modules/"),
+        ).length;
+        // A skipped wait does NOT skip the index: it still ran to completion
+        // in the background, so tell the user plainly when it lands. Only the
+        // current generation owns the completion line — a stale run must not
+        // read the skip flag that the newer run has already reset.
+        if (runId === this.initIndexRunId) {
+          this.pushInitIndexStatus(
+            this.initIndexSkipped
+              ? vscode.l10n.t("索引已在后台完成，共 {0} 个模块", moduleCount)
+              : vscode.l10n.t("项目索引完成，共 {0} 个模块", moduleCount),
+          );
+        }
+        this.log.info(
+          vscode.l10n.t("项目索引生成完成：写入 {0} 个文件，token {1}{2}", result.written.length, result.tokens, result.degraded ? vscode.l10n.t("（已降级）") : ""),
+        );
+        if (deferred > 0) {
+          this.log.info(`项目索引：${deferred} 个记忆文件因单写入方门控跳过，待工作区安静后补注入`);
+        }
+      } finally {
+        // 只有当前代才做共享状态清理：旧轮收尾不得清掉新一轮刚起的定时器、
+        // 刚置位的串行窗口、刚重置的跳过标志或刚推送的 active 进度。
+        if (runId === this.initIndexRunId) {
+          this.serializingInitIndex = false;
+          this.clearInitIndexSkipTimer();
+          this.postInitIndexProgress({ active: false, canSkip: false, status: "success" });
+        }
+        if (this.initIndexTask === task) this.initIndexTask = null;
       }
-      this.log.info(
-        vscode.l10n.t("项目索引生成完成：写入 {0} 个文件，token {1}{2}", result.written.length, result.tokens, result.degraded ? vscode.l10n.t("（已降级）") : ""),
-      );
-      if (deferred > 0) {
-        this.log.info(`项目索引：${deferred} 个记忆文件因单写入方门控跳过，待工作区安静后补注入`);
-      }
-    })();
+    };
+    const task = runIndexTask();
 
     this.initIndexTask = task;
-    void task.catch((error: unknown) => {
+    // Errors are caught here (not rethrown): a failed index degrades but never
+    // blocks /init. The failure is surfaced both as a toast and as a muted
+    // status line in the conversation flow.
+    const settled = task.catch((error: unknown) => {
       const detail = error instanceof Error ? error.message : String(error);
-      // 不阻塞/回滚 /init 委派，但必须把真实错误暴露给用户——静默吞掉是缺陷。
       this.log.warn(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", detail));
       this.store.sendToast("error", vscode.l10n.t("项目索引生成失败：{0}", detail));
-    }).finally(() => {
-      if (this.initIndexTask === task) this.initIndexTask = null;
+      this.pushInitIndexStatus(vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", detail));
+      // finally 已把本轮标成 success；失败时改推 failed 终态，让 webview 的
+      // 进度条显示失败态而非直接收起。旧轮失败不得覆盖新一代的进度快照。
+      if (runId === this.initIndexRunId) {
+        this.postInitIndexProgress({ active: true, canSkip: false, status: "failed" });
+      }
     });
+    // 无自动超时：默认一直等到索引真正完成（成功或失败）才放行，不存在
+    // “到时后降级放行”的路径。唯一的提前出口是用户显式点「暂时跳过」。
+    // Promise.race 只兑现一次 —— 跳过与索引完成同时发生也不会双重放行；
+    // 索引 promise 本身不取消，继续在后台跑完并走既有补注入路径。
+    let releaseWait!: () => void;
+    const skipped = new Promise<void>((resolve) => { releaseWait = resolve; });
+    this.initIndexSkipResolver = releaseWait;
+    try {
+      await Promise.race([settled, skipped]);
+    } finally {
+      // 无论是完成还是跳过赢下竞速，这个等待都只放行一次。定时器最多活到
+      // 索引任务结束（跳过时任务还在跑，由它自己的 finally 再清一次）。
+      // 只有当前代才清理：旧轮的收尾不得清掉新一轮刚装好的 resolver / 定时器。
+      if (runId === this.initIndexRunId) {
+        this.clearInitIndexSkipTimer();
+        this.initIndexSkipResolver = null;
+      }
+    }
+  }
+
+  /**
+   * `/init` 索引进度/跳过按钮的宿主出口。以 patch 合并当前快照后整条推送，
+   * 保证五个推送点（开始 / 每批完成 / 阈值 / 跳过 / 结束）不会互相抹掉字段；
+   * `completed` 只在 onBatch 里 +1 并硬钳制到 total，单调不倒退也不越界。
+   */
+  private postInitIndexProgress(patch: Partial<InitIndexProgressState>): void {
+    if (this.disposed) return;
+    this.initIndexProgressState = { ...this.initIndexProgressState, ...patch };
+    this.postToWebview({ type: "initIndexProgress", ...this.initIndexProgressState });
+  }
+
+  /**
+   * 真实终态投影：CLI 进程退出 / 会话异常终止时，本轮索引不可能再给出可信的
+   * 完成回报。复用既有 wire 形状（`active:false` + `status:"failed"`）让 webview
+   * 的 `initIndexRunning` 立刻解锁 —— 不新增 wire 字段，也不引入任何基于时长的
+   * 兜底（用户明确否定超时解锁）。
+   *
+   * 代际自增让在途的 onBatch / finally / catch 全部变成 no-op，避免旧轮晚到的
+   * success 把失败态又改回去，也避免 `serializingInitIndex` 卡在 true；跳过
+   * resolver 同步兑现，避免 `sendPrompt` 继续悬在已经死亡的 CLI 上。
+   * 已跳过（webview 早已解锁）或已收尾的轮次无需再投影。
+   */
+  private releaseInitIndexOnCliExit(): void {
+    if (this.disposed) return;
+    const state = this.initIndexProgressState;
+    if (!state.active || state.status !== "running" || state.skipped) return;
+    this.initIndexRunId++;
+    this.serializingInitIndex = false;
+    this.clearInitIndexSkipTimer();
+    const resolver = this.initIndexSkipResolver;
+    this.initIndexSkipResolver = null;
+    this.postInitIndexProgress({ active: false, canSkip: false, status: "failed" });
+    this.pushInitIndexStatus(
+      vscode.l10n.t("项目索引生成失败（不影响 /init）：{0}", vscode.l10n.t("内核进程已退出")),
+    );
+    resolver?.();
+  }
+
+  /** 可清理的 30s 阈值定时器：完成 / 跳过 / 会话关闭都会清掉，杜绝悬挂计时器。 */
+  private clearInitIndexSkipTimer(): void {
+    if (this.initIndexSkipTimer === null) return;
+    clearTimeout(this.initIndexSkipTimer);
+    this.initIndexSkipTimer = null;
+  }
+
+  /**
+   * Webview 「暂时跳过」：立刻放行被 /init 索引挡住的主会话回合，但索引
+   * promise 本身不取消 —— 它继续跑完、完成状态行照常推送，受 super 锁门控
+   * 的托管块补注入走既有 `pendingIndexInjectionRoot` / `flushPendingIndexInjections`
+   * 路径（幂等、 quiet point 才写）。
+   *
+   * 只有 `initIndexSkipResolver` 非空（当前确实在等这一轮 /init 索引）才生效；
+   * 它随即被置空，重复点击 / 索引已完成后点击都是 no-op，不会双重放行。
+   */
+  private skipWaitingForInitIndex(): void {
+    const resolver = this.initIndexSkipResolver;
+    if (!resolver || this.disposed || this.initIndexSkipped) return;
+    this.initIndexSkipped = true;
+    this.initIndexSkipResolver = null;
+    // 放行后主会话可能开始写 AGENTS.md 并派子会话；不能再享受「串行窗口内
+    // 绕过 super 锁直接注入」的待遇，后续注入必须走 deferred → pending 路径。
+    this.serializingInitIndex = false;
+    this.clearInitIndexSkipTimer();
+    this.postInitIndexProgress({ canSkip: false, skipped: true });
+    this.pushInitIndexStatus(vscode.l10n.t("已跳过等待，索引将在后台继续完成"));
+    resolver();
+  }
+
+  /** Append a muted host status line to the conversation flow. Observability
+   * only: a failure here must never abort index generation. */
+  private pushInitIndexStatus(text: string): void {
+    if (this.disposed) return;
+    try {
+      this.store.systemStatus(text, "init-index");
+    } catch {
+      // swallow: status push is best-effort
+    }
   }
 
   /** Discover editable project memory files for a workspace root. Shared by
@@ -4762,38 +4974,44 @@ export class ChatPanel implements vscode.Disposable {
     if (this.superHost.hasSuperWork() || this.superMergeRunning) return;
     this.pendingIndexInjectionBusy = true;
     try {
-      let dirty = new Set<string>();
-      try {
-        const tree = await inspectWorkingTree(root);
-        if (tree.available) dirty = new Set(tree.trackedPaths);
-      } catch {
-        return; // cannot prove the workspace is clean — keep pending for later
-      }
       const memoryFiles = await this.discoverIndexMemoryFiles(root);
-      const injectable = memoryFiles.filter(
-        (file) => !dirty.has(path.relative(root, file).replace(/\\/g, "/")),
-      );
-      if (injectable.length === 0) {
-        // No memory file exists yet (or all are still dirty). When none exists
-        // there is nothing a child could have left for us, so drop the pending
-        // marker to avoid a git scan on every future turn; otherwise keep it
-        // for the next quiet point.
-        if (memoryFiles.length === 0) this.pendingIndexInjectionRoot = null;
+      if (memoryFiles.length === 0) {
+        // No memory file exists yet: there is nothing a child could have left
+        // for us, so drop the pending marker to avoid a discovery scan on
+        // every future turn. Dirty files are deliberately NOT excluded — the
+        // managed block is idempotent and the super lock above is the only
+        // real single-writer guard.
+        this.pendingIndexInjectionRoot = null;
         return;
+      }
+      const fs = createVscodeIndexFs(root);
+      // A 0-byte memory file is deliberately left byte-for-byte untouched by
+      // applyIndexPointers. Keep the pending marker while any file is still
+      // empty: a child may write real content into it AFTER this quiet point,
+      // and that later write must still receive the managed pointer.
+      const emptyFiles: string[] = [];
+      const injectTargets: string[] = [];
+      for (const file of memoryFiles) {
+        if ((await fs.readFile(file)) === "") emptyFiles.push(file);
+        else injectTargets.push(file);
       }
       const injected = await applyIndexPointers(
         root,
-        injectable,
-        createVscodeIndexFs(root),
+        injectTargets,
+        fs,
         true,
         "AGENTS.md",
       );
       if (injected.length > 0) {
         this.log.info(`项目索引：工作区安静后补注入托管块 → ${injected.join(", ")}`);
       }
-      // Idempotent: applyIndexPointers is a no-op when the block is already
-      // correct, so clearing here is safe even if nothing changed.
-      this.pendingIndexInjectionRoot = null;
+      if (emptyFiles.length === 0) {
+        // Idempotent: applyIndexPointers is a no-op when the block is already
+        // correct, so clearing here is safe even if nothing changed.
+        this.pendingIndexInjectionRoot = null;
+      } else {
+        this.log.info(`项目索引：${emptyFiles.length} 个记忆文件仍为 0 字节，保留补注入等待真实内容`);
+      }
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       this.log.warn(`项目索引托管块补注入失败：${detail}`);
@@ -8841,6 +9059,9 @@ export class ChatPanel implements vscode.Disposable {
             if (this.stderrTail.length > 0) {
               this.log.warn(`CLI stderr tail (${this.stderrTail.length} lines):\n${this.stderrTail.join("\n")}`);
             }
+            // 真实终态：CLI 已死，本轮 /init 索引不可能再给出可信的完成回报。
+            // 先投影失败终态解除 webview 的防呆锁，再落盘（失败状态行一并进转录）。
+            this.releaseInitIndexOnCliExit();
             // Crash tail rescue: persist whatever streamed before the CLI died
             // — the next persist point (prompt completion) will never run.
             this.persistTranscriptSafely();
@@ -10681,9 +10902,10 @@ export class ChatPanel implements vscode.Disposable {
 
   /**
    * Phase: busy gate. `/init` follows the same route as every other slash command —
-   * it reaches the main session, which plans and delegates the concrete work; the
-   * host only triggers its internal index refresh in parallel. A streaming/lane-busy
-   * turn is delegated, refused, or dropped per policy. Returns false when sendPrompt
+   * it reaches the main session, which plans and delegates the concrete work. The
+   * host refreshes its internal index FIRST and awaits it, so the managed pointer
+   * is in place before any child writes AGENTS.md. A streaming/lane-busy turn is
+   * delegated, refused, or dropped per policy. Returns false when sendPrompt
    * must return false without running a turn.
    */
   private async handleBusyGate(input: {
@@ -10700,9 +10922,10 @@ export class ChatPanel implements vscode.Disposable {
     // 具体操作委派给子会话。宿主不得把 `/init` 劫持成预置任务的子会话：
     // prompts/system-prompt.md 已写明 `/init` 的委派指引与推荐任务书，主会话
     // 据此自行规划、派发「分析仓库 + 产出/更新项目记忆文件」的子会话。
-    // 这里只做宿主内部服务的触发：识别到可提交的 `/init` 时 fire-and-forget
-    // 刷新 .iflow/index/ —— 不阻塞、不代替主会话的规划；命令本身继续走下面
-    // 的通用规则回到主会话（idle 直接进 prompt，忙时按既有策略拒绝）。
+    // 这里只做宿主内部服务的触发：识别到可提交的 `/init` 时先 await 索引生成，
+    // 落盘 + 注入完成后命令才继续走下面的通用规则回到主会话（idle 直接进 prompt，
+    // 忙时按既有策略拒绝）。不代替主会话的规划；await 期间事件循环让出，其它
+    // 会话/回合照常跑，UI 由索引进度状态行给出可感知反馈。
     // 回放 / 历史同步 / streaming 时该轮命令不会提交，故也不刷新索引。
     const initInvocation = !internal && !hidden ? parseInitCommand(trimmed) : null;
     if (
@@ -10712,7 +10935,11 @@ export class ChatPanel implements vscode.Disposable {
       gateState.status !== "streaming" &&
       !laneBusy
     ) {
-      this.generateInitIndex();
+      // 串行化：索引先落盘 + 指针先注入，再把 /init 放行给主会话。否则主会话
+      // 派子会话写 AGENTS.md 时索引还没生成完，0 字节/空文件被跳过后没人再注入。
+      // generateInitIndex 内部捕获错误（失败仍放行），但不设超时：/init 必须等到索引真正完成才继续；
+      // 其它会话/回合不受影响（此处尚未 claimLane，await 让出事件循环）。
+      await this.generateInitIndex();
     }
     if (gateState.status === "streaming" || laneBusy) {
       if (gateState.replaying || this.historySyncBusy) {

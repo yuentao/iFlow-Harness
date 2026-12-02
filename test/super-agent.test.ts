@@ -1072,6 +1072,32 @@ describe("super agent · 汇报", () => {
     expect(text).not.toContain("give the user one complete report");
   });
 
+  it("还有超流体在跑时：真实未完成则自主继续派发，仅禁因一批结束而空转 review", () => {
+    const text = buildSuperReportPrompt(
+      [{ session: session({ status: "completed" }), report: { state: "ready", summary: "改完了", at: 1 } }],
+      { pendingCount: 2 },
+    );
+    // 不再无条件 "as usual"，也不再把真实 follow-up 卡成需用户点头。
+    expect(text).not.toContain("as usual");
+    expect(text).not.toContain(
+      "only dispatch further review / follow-up work to child sessions when the user explicitly asked for it",
+    );
+    expect(text).not.toContain("do not dispatch anything new");
+    // 真实未完成 → 自主继续派发，不问用户、不等用户催。
+    expect(text).toContain(
+      "if the user's original request still has genuine unfinished work, keep dispatching the necessary follow-up child sessions yourself",
+    );
+    expect(text).toContain("do not ask the user and do not wait for the user to nudge you");
+    // 但禁止仅因一批结束就再派纯 review/总结的空转。
+    expect(text).toContain(
+      "do not spin up another round of review / summary child sessions just because this batch ended",
+    );
+    // 原请求已完成、无新工作 → 汇报本批并停下。
+    expect(text).toContain(
+      "if the original request is complete and there is no new work, report this batch's results to the user and stop",
+    );
+  });
+
   it("缺省 pendingCount 等同于 0（没有超流体在跑）", () => {
     const text = buildSuperReportPrompt([
       { session: session({ status: "completed" }), report: { state: "ready", summary: "改完了", at: 1 } },

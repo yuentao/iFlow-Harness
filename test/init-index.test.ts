@@ -20,6 +20,11 @@ import {
   extractPointers,
   checkPointerReachability,
   checkManagedPointers,
+  relativeIndexPointer,
+  resolveIndexPointer,
+  renderIndexReference,
+  extractIndexReferences,
+  checkIndexReferences,
   heuristicIndexTokens,
   estimateIndexTokens,
   estimateEntryTokens,
@@ -237,6 +242,111 @@ describe("init-index pointer reachability", () => {
     expect(check.missing).toEqual([]);
     expect(check.reachable).toEqual(["modules/a.md", "root.md"]);
   });
+
+  it("resolves pointers relative to the containing file's directory", () => {
+    // root.md lives in .iflow/index/, groups/*.md in .iflow/index/groups/.
+    expect(relativeIndexPointer(".iflow/index/root.md", ".iflow/index/modules/src/a.ts.md")).toBe(
+      "modules/src/a.ts.md",
+    );
+    expect(relativeIndexPointer(".iflow/index/root.md", ".iflow/index/groups/src.md")).toBe(
+      "groups/src.md",
+    );
+    expect(relativeIndexPointer(".iflow/index/groups/src.md", ".iflow/index/modules/a.ts.md")).toBe(
+      "../modules/a.ts.md",
+    );
+    expect(relativeIndexPointer(".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md")).toBe(
+      "../../symbols.md",
+    );
+    expect(relativeIndexPointer("AGENTS.md", ".iflow/index/root.md")).toBe(".iflow/index/root.md");
+    // Round-trip: resolveIndexPointer inverts relativeIndexPointer.
+    const roundTrips: Array<[string, string]> = [
+      [".iflow/index/root.md", ".iflow/index/modules/src/a.ts.md"],
+      [".iflow/index/groups/src.md", ".iflow/index/modules/a.ts.md"],
+      [".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md"],
+      ["AGENTS.md", ".iflow/index/root.md"],
+    ];
+    for (const [from, to] of roundTrips) {
+      expect(resolveIndexPointer(from, relativeIndexPointer(from, to))).toBe(to);
+    }
+  });
+
+  it("rejects a legacy workspace-relative @ pointer written inside a nested card", () => {
+    const files = [".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md"];
+    // Correct: relative to root.md's directory.
+    expect(checkPointerReachability(["modules/src/a.ts.md"], files, ".iflow/index/root.md").ok).toBe(
+      true,
+    );
+    // Bug shape: workspace-relative pointer inside root.md resolves to a
+    // doubled .iflow/index/.iflow/index/... path and MUST be reported missing.
+    const doubled = checkPointerReachability(
+      [".iflow/index/modules/src/a.ts.md"],
+      files,
+      ".iflow/index/root.md",
+    );
+    expect(doubled.ok).toBe(false);
+    expect(doubled.missing).toEqual([".iflow/index/modules/src/a.ts.md"]);
+    // The same legacy pointer inside a group file is also doubled.
+    expect(
+      checkPointerReachability([".iflow/index/modules/a.ts.md"], files, ".iflow/index/groups/src.md")
+        .ok,
+    ).toBe(false);
+    // Correct group-relative pointer is reachable.
+    expect(
+      checkPointerReachability(["../modules/a.ts.md"], [".iflow/index/modules/a.ts.md"], ".iflow/index/groups/src.md")
+        .ok,
+    ).toBe(true);
+  });
+});
+
+describe("init-index backtick index references (v4)", () => {
+  it("renders a backticked plain-text path with no @ prefix", () => {
+    expect(renderIndexReference(".iflow/index/root.md", ".iflow/index/modules/src/a.ts.md")).toBe(
+      "`modules/src/a.ts.md`",
+    );
+    expect(renderIndexReference(".iflow/index/groups/src.md", ".iflow/index/modules/a.ts.md")).toBe(
+      "`../modules/a.ts.md`",
+    );
+    expect(renderIndexReference(".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md")).toBe(
+      "`../../symbols.md`",
+    );
+    // The rendered reference must never carry an `@` (that would inline).
+    expect(renderIndexReference("AGENTS.md", ".iflow/index/root.md")).not.toContain("@");
+  });
+
+  it("extracts only backticked index paths, never repo source paths or @ tokens", () => {
+    const content = [
+      "- shared/messages.ts — 3 symbols",
+      "`modules/shared/messages.ts.md`",
+      "- asset helper cites `prompts/asset-gen.md` (a repo source path, NOT an index ref)",
+      "@modules/should-not-count.md",
+      "`symbols.md` `deps.md`",
+    ].join("\n");
+    expect(extractIndexReferences(content)).toEqual([
+      "deps.md",
+      "modules/shared/messages.ts.md",
+      "symbols.md",
+    ]);
+    // The `@` line is a pointer token, not a backtick reference — it is never
+    // read as an index reference.
+    expect(extractIndexReferences(content)).not.toContain("modules/should-not-count.md");
+    // A pure v4 body (only backticked refs) yields no `@` pointers at all.
+    expect(extractPointers("`modules/shared/messages.ts.md`\n`symbols.md`")).toEqual([]);
+  });
+
+  it("resolves backtick references relative to the containing file and reports missing", () => {
+    const files = [".iflow/index/modules/src/a.ts.md", ".iflow/index/symbols.md"];
+    const root = ["`modules/src/a.ts.md`", "`symbols.md`"].join("\n");
+    expect(checkIndexReferences(root, files, ".iflow/index/root.md").ok).toBe(true);
+    // A group file resolves `../modules/...` relative to its own directory.
+    expect(
+      checkIndexReferences("`../modules/a.ts.md`", [".iflow/index/modules/a.ts.md"], ".iflow/index/groups/src.md")
+        .ok,
+    ).toBe(true);
+    // A workspace-relative path written inside root.md doubles and is missing.
+    const doubled = checkIndexReferences("`.iflow/index/modules/a.ts.md`", files, ".iflow/index/root.md");
+    expect(doubled.ok).toBe(false);
+    expect(doubled.missing).toEqual([".iflow/index/modules/a.ts.md"]);
+  });
 });
 
 describe("init-index token budget", () => {
@@ -260,8 +370,8 @@ describe("init-index token budget", () => {
     expect(checkTokenBudget("scanRead", "hello").limit).toBe(20_000);
     // Design §7: four semantic budgets, no "sum of all cards" budget.
     expect(INDEX_TOKEN_BUDGETS.llmWrite).toBe(8_000);
-    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeGreaterThanOrEqual(800);
-    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeLessThanOrEqual(1_200);
+    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeGreaterThanOrEqual(2_000);
+    expect(INDEX_TOKEN_BUDGETS.cardOutput).toBeLessThanOrEqual(4_000);
     expect(limit).toBeGreaterThanOrEqual(8_000);
     expect(limit).toBeLessThanOrEqual(12_000);
     expect(INDEX_TOKEN_BUDGETS.enrichmentTotal).toBe(12_000);
@@ -273,6 +383,10 @@ describe("init-index token budget", () => {
     expect(evaluateRootIndexBudget(sampleManifest()).kind).toBe("rootIndex");
     expect(evaluateRootIndexBudget(sampleManifest()).withinBudget).toBe(true);
     expect(evaluateCardOutputBudget("# 卡片\n正文", () => 5).estimate).toBe(5);
+    // A ~1200-token card used to fall back at the old 1K cap; it now fits.
+    const larger = evaluateCardOutputBudget("a".repeat(4_800));
+    expect(larger.estimate).toBe(1_200);
+    expect(larger.withinBudget).toBe(true);
   });
 });
 

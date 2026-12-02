@@ -26,8 +26,24 @@
 /** Current manifest schema version. Readers branch/migrate on this value.
  * Bumped to 2 for the FRAS four-field card shape: static fallback cards and
  * model cards now share the same four `##` headings, so an older index must
- * be rebuilt cleanly instead of being incrementally mixed. */
-export const INIT_INDEX_SCHEMA_VERSION = 2 as const;
+ * be rebuilt cleanly instead of being incrementally mixed.
+ * Bumped to 3 for the `@` pointer format: pointers are now relative to the
+ * DIRECTORY of the file that contains them (CLI `sfr()` semantics) instead of
+ * workspace-relative. In incremental mode `root.md` and unchanged cards are
+ * not re-emitted on a no-op run, so a version bump is what guarantees a legacy
+ * index with old `@.iflow/index/...` pointers is fully rebuilt and corrected
+ * rather than silently kept broken.
+ * Bumped to 4 because intra-index `@` imports are fatal: the vendored CLI's
+ * `sfr()` recursively inlines every `@<path>` token (maxDepth 5) relative to
+ * the containing file, so a v3 index (`root.md` → `@groups/*.md` →
+ * `@../modules/*.md`) pulls the entire module-card tree — hundreds of cards,
+ * ~1M chars — straight into the prompt and blows the context window. v4 makes
+ * every intra-index cross-reference a backtick-wrapped plain-text path (the
+ * CLI's `Wmi()` skips codespans and `Hmi()` only collects `@` tokens, so the
+ * reference is readable by the model but never expanded). Only the single
+ * `AGENTS.md` entry `@.iflow/index/root.md` stays an `@` import. The bump is
+ * what forces an existing v3 index to be fully rebuilt instead of kept. */
+export const INIT_INDEX_SCHEMA_VERSION = 4 as const;
 
 /**
  * The one canonical set of second-level headings every module card carries
@@ -61,7 +77,9 @@ export const CARD_SECTION_TITLES = [
  *    ONLY that file is counted as incomplete;
  *  - one batch's output over `llmWrite` → that batch is rejected/re-cut and
  *    its files stay static, without polluting other batches;
- *  - accumulated accepted cards over `enrichmentTotal` → stop dispatching.
+ *  - an OPTIONAL caller-supplied cap on accumulated accepted cards → stop
+ *    dispatching. There is no default cap: repository size is unbounded, so
+ *    a fixed ceiling would arbitrarily leave most files without a summary.
  */
 export const INDEX_TOKEN_BUDGETS = {
   /** Single-generation source read/scan budget (input side, unchanged). */
@@ -70,9 +88,15 @@ export const INDEX_TOKEN_BUDGETS = {
   llmWrite: 8_000,
   /** Root index injected into model context (design §7: suggested 8K–12K). */
   rootIndex: 10_000,
-  /** A single module card (design §7: suggested 800–1200 token). */
-  cardOutput: 1_000,
-  /** Accumulated accepted card output across ALL batches (design §7: 12K). */
+  /** A single module card. Raised from 1K to 3K after observing hub-file FRAS
+   * cards at 1034–2302 tokens being discarded to static skeletons (losing all
+   * semantic summaries). PER-CARD ceiling, not a global budget: the batch
+   * partitioner independently caps each batch at `llmWrite` (8K). Kept well
+   * below 8K so a single card cannot dominate injected context. */
+  cardOutput: 3_000,
+  /** Legacy diagnostic value for the OPTIONAL global cap. Applied ONLY when
+   * a caller passes a finite `enrichmentTokenBudget`; never used as a default
+   * because no fixed ceiling can fit an arbitrarily large repository. */
   enrichmentTotal: 12_000,
   /** Fixed system-prompt/tool-schema overhead when using direct completion. */
   fixedOverhead: 0,
@@ -197,7 +221,17 @@ export interface InitIndexEntry {
   scope?: IndexScope;
 }
 
-/** `stats` block: token count, call count, cache hit rate, degradation flag. */
+/** A batch whose model reply was accepted but incomplete. `reason` is the
+ * batch-level status message (timeout/partial), not a global degradation. */
+export interface InitIndexPartialBatch {
+  /** 1-based index in the deterministic batch plan. */
+  index: number;
+  reason: string;
+}
+
+/** `stats` block: token count, call count, cache hit rate, degradation flag
+ * plus optional enrichment diagnostics. All diagnostic fields are OPTIONAL so
+ * manifests written by older versions stay parseable and byte-compatible. */
 export interface InitIndexStats {
   /**
    * Estimated tokens of the ROOT index injected into model context (the
@@ -209,6 +243,16 @@ export interface InitIndexStats {
   calls: number;
   cacheHitRate: number;
   incomplete: boolean;
+  /** Why enrichment stopped before covering every file (`null` = clean run). */
+  stopReason?: string | null;
+  /** Number of batches in the deterministic plan (0 when nothing was enriched). */
+  batches?: number;
+  /** Batches accepted with a complete or partial envelope. */
+  completedBatches?: number;
+  /** Accepted-but-partial batches, in deterministic batch order. */
+  partialBatches?: InitIndexPartialBatch[];
+  /** Every degradation reason observed this run, in first-seen order and deduplicated. */
+  degradedReasons?: string[];
 }
 
 /** Normalized path (or old id) → stable module id. Plain JSON-serializable. */
@@ -702,6 +746,67 @@ export function sortAndDedupEntries(entries: readonly InitIndexEntry[]): InitInd
   return out;
 }
 
+// ---------- Relative index paths (CLI-compatible) ----------
+//
+// `relativeIndexPointer` / `resolveIndexPointer` compute and resolve a path
+// relative to the DIRECTORY of the containing file, mirroring the vendored
+// CLI's `path.resolve(path.dirname(currentFile), rawPointer)`. They back both
+// the backtick plain-text references used inside the index tree (v4 contract,
+// see `renderIndexReference`) and the one remaining `@` import injected into
+// AGENTS.md (`@.iflow/index/root.md`, resolved from the workspace root).
+
+/** Split a workspace-relative posix path into normalized segments, resolving
+ * `.` and `..` lexically. Pure JS with no filesystem access so this module
+ * keeps its zero-Node-built-in-import contract. */
+function posixSegments(value: string): string[] {
+  const out: string[] = [];
+  for (const seg of normalizeRepoPath(value).split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      if (out.length > 0 && out[out.length - 1] !== "..") out.pop();
+      else out.push("..");
+      continue;
+    }
+    out.push(seg);
+  }
+  return out;
+}
+
+/** Directory portion of a workspace-relative posix path (no trailing slash). */
+function posixDirname(relPath: string): string {
+  const normalized = normalizeRepoPath(relPath);
+  const slash = normalized.lastIndexOf("/");
+  return slash === -1 ? "" : normalized.slice(0, slash);
+}
+
+/**
+ * The directory-relative path from `fromRelPath` to `toRelPath`, mirroring the
+ * vendored CLI's `path.resolve(path.dirname(currentFile), rawPointer)` — i.e.
+ * relative to the DIRECTORY of the containing file, never the workspace root.
+ * This is the pure-JS equivalent of
+ * `path.posix.relative(path.posix.dirname(fromRelPath), toRelPath)`. Callers
+ * wrap the result in backticks for an index reference (`renderIndexReference`)
+ * or prefix it with `@` for the single AGENTS.md entry. Both arguments are
+ * normalized workspace-relative posix paths.
+ */
+export function relativeIndexPointer(fromRelPath: string, toRelPath: string): string {
+  const from = posixSegments(posixDirname(fromRelPath));
+  const to = posixSegments(toRelPath);
+  let common = 0;
+  while (common < from.length && common < to.length && from[common] === to[common]) common++;
+  return [...from.slice(common).map(() => ".."), ...to.slice(common)].join("/");
+}
+
+/** Resolve a pointer declared in `fromRelPath` to a normalized
+ * workspace-relative path, mirroring the CLI's
+ * `path.resolve(path.dirname(currentFile), rawPointer)`. This is the inverse
+ * of `relativeIndexPointer`; the reachability check uses it so an old-style
+ * `@.iflow/index/...` pointer written inside `root.md` is reported missing
+ * instead of passing a workspace-root lookup. */
+export function resolveIndexPointer(fromRelPath: string, pointer: string): string {
+  return posixSegments(`${posixDirname(fromRelPath)}/${normalizeRepoPath(pointer)}`).join("/");
+}
+
 // ---------- Managed-block pointer reachability ----------
 
 /** Extract `@`-prefixed pointers (one per line) from a managed-block body.
@@ -724,18 +829,35 @@ export interface PointerCheck {
   missing: string[];
 }
 
-/** Every pointer in the managed block must exist in the given file set.
- * Paths are normalized on both sides; duplicates collapse; output is sorted. */
+/**
+ * Every pointer in the managed block must exist in the given file set.
+ * Paths are normalized on both sides; duplicates collapse; output is sorted.
+ * Comparison is case-insensitive: module ids are lowercased by `makeModuleId`
+ * but a model may emit a pointer with the original CamelCase source path, and
+ * the Windows filesystem itself is case-insensitive. Only the comparison key
+ * is folded — output keeps the pointer's original spelling.
+ *
+ * `fromRelPath` is the workspace-relative path of the file that CONTAINS these
+ * pointers (e.g. `.iflow/index/root.md` or `.iflow/index/groups/src.md`).
+ * Pointers are resolved relative to that file's directory, exactly like the
+ * CLI's `path.resolve(path.dirname(currentFile), rawPointer)`. Pass `""` (the
+ * default) only when pointers are already relative to the workspace root —
+ * e.g. the `@.iflow/index/root.md` injected into AGENTS.md. Callers MUST pass
+ * the real containing file for index cards, otherwise a stale
+ * `@.iflow/index/...` pointer would pass a workspace-root lookup (false green).
+ */
 export function checkPointerReachability(
   pointers: readonly string[],
   files: readonly string[],
+  fromRelPath = "",
 ): PointerCheck {
-  const available = new Set(files.map(normalizeRepoPath));
+  const available = new Set(files.map((file) => normalizeRepoPath(file).toLowerCase()));
   const reachable: string[] = [];
   const missing: string[] = [];
   for (const raw of pointers) {
     const pointer = normalizeRepoPath(raw);
-    if (available.has(pointer)) reachable.push(pointer);
+    const resolved = resolveIndexPointer(fromRelPath, pointer);
+    if (available.has(resolved.toLowerCase())) reachable.push(pointer);
     else missing.push(pointer);
   }
   return {
@@ -745,9 +867,88 @@ export function checkPointerReachability(
   };
 }
 
-/** Convenience: extract pointers from a managed block, then validate them. */
-export function checkManagedPointers(content: string, files: readonly string[]): PointerCheck {
-  return checkPointerReachability(extractPointers(content), files);
+/** Convenience: extract pointers from a managed block, then validate them
+ * relative to `fromRelPath`'s directory (see `checkPointerReachability`). */
+export function checkManagedPointers(
+  content: string,
+  files: readonly string[],
+  fromRelPath = "",
+): PointerCheck {
+  return checkPointerReachability(extractPointers(content), files, fromRelPath);
+}
+
+// ---------- Backtick plain-text index references (v4 contract) ----------
+//
+// The vendored CLI's `sfr()` recursively inlines every `@<path>` token it finds
+// in a file (maxDepth 5, resolved against `path.dirname(currentFile)`). If the
+// index tree used `@` imports for its internal cross-references, starting from
+// the single `@.iflow/index/root.md` entry injected into AGENTS.md would pull
+// `root.md` → `groups/*.md` → every `modules/*.md` card into the prompt — an
+// entire repository's worth of cards (≈1M chars here) that blows the context
+// window. So the v4 contract is: intra-index cross-references are plain-text
+// paths wrapped in backticks (e.g. `modules/x.md`, `../modules/x.md`,
+// `../../symbols.md`). The CLI's `Hmi()` only collects `@` tokens and its
+// `Wmi()` skips codespan ranges, so a backticked path is readable by the model
+// (which can open it on demand) but is NEVER expanded. The one `@` import that
+// remains is the `@.iflow/index/root.md` entry injected into AGENTS.md, which
+// lives at the workspace root so it resolves correctly.
+
+/**
+ * The reference text to embed in the file at `fromRelPath` so a reader can find
+ * `toRelPath`: the directory-relative path wrapped in backticks, with NO `@`
+ * prefix. This is the v4 replacement for the old `@`-pointer rendering.
+ */
+export function renderIndexReference(fromRelPath: string, toRelPath: string): string {
+  return `\`${relativeIndexPointer(fromRelPath, toRelPath)}\``;
+}
+
+/**
+ * True when a codespan's path targets the index tree rather than an ordinary
+ * repo source file. Index references are always relative to the containing
+ * file's directory, so they start with `..`, `./`, `.iflow/`, `modules/` or
+ * `groups/`, or are one of the bare detail/root filenames. A repo source path
+ * such as `prompts/asset-gen.md` (backticked inside a card's `Coupled files`)
+ * starts with an ordinary top-level segment and is therefore NOT an index
+ * reference — this keeps reachability checks from misreading card prose.
+ */
+function looksLikeIndexReference(raw: string): boolean {
+  const norm = normalizeRepoPath(raw);
+  if (!norm) return false;
+  if (norm.startsWith("..")) return true;
+  if (norm.startsWith(".iflow/")) return true;
+  if (norm.startsWith("modules/") || norm.startsWith("groups/")) return true;
+  return norm === "symbols.md" || norm === "deps.md" || norm === "root.md";
+}
+
+/**
+ * Extract backtick-wrapped index references from a file body. Only single-line
+ * codespans that look like index paths are collected; duplicates collapse and
+ * output is sorted. This is the read side of `renderIndexReference`.
+ */
+export function extractIndexReferences(content: string): string[] {
+  const found = new Set<string>();
+  const re = /`([^`\r\n]+)`/g;
+  for (const match of content.matchAll(re)) {
+    const raw = (match[1] ?? "").trim();
+    if (!raw || /[\s<>|]/.test(raw)) continue;
+    if (!looksLikeIndexReference(raw)) continue;
+    const norm = normalizeRepoPath(raw);
+    if (norm) found.add(norm);
+  }
+  return [...found].sort(cmp);
+}
+
+/**
+ * Validate every backtick index reference in `content` relative to
+ * `fromRelPath`'s directory (see `checkPointerReachability`). Used by the root
+ * adoption guard and the reachability warnings in place of `@`-pointer checks.
+ */
+export function checkIndexReferences(
+  content: string,
+  files: readonly string[],
+  fromRelPath = "",
+): PointerCheck {
+  return checkPointerReachability(extractIndexReferences(content), files, fromRelPath);
 }
 
 // ---------- Token estimation & budget ----------
@@ -882,17 +1083,55 @@ export function migrateManifest(value: unknown): ManifestParseResult {
   };
 }
 
+function readOptionalNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function readOptionalStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: string[] = [];
+  for (const item of value) if (typeof item === "string") out.push(item);
+  return out;
+}
+
+function readPartialBatches(value: unknown): InitIndexPartialBatch[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: InitIndexPartialBatch[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const index = readOptionalNumber(row.index);
+    if (index === undefined || typeof row.reason !== "string") continue;
+    out.push({ index, reason: row.reason });
+  }
+  return out;
+}
+
 function readStats(value: unknown): InitIndexStats {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { tokens: 0, calls: 0, cacheHitRate: 0, incomplete: false };
   }
   const obj = value as Record<string, unknown>;
-  return {
+  const stats: InitIndexStats = {
     tokens: typeof obj.tokens === "number" ? obj.tokens : 0,
     calls: typeof obj.calls === "number" ? obj.calls : 0,
     cacheHitRate: typeof obj.cacheHitRate === "number" ? obj.cacheHitRate : 0,
     incomplete: obj.incomplete === true,
   };
+  // Optional diagnostics: only materialise when the stored value is valid, so
+  // an old manifest round-trips byte-for-byte through `serializeManifest`.
+  if (typeof obj.stopReason === "string" || obj.stopReason === null) {
+    stats.stopReason = obj.stopReason;
+  }
+  const batches = readOptionalNumber(obj.batches);
+  if (batches !== undefined) stats.batches = batches;
+  const completedBatches = readOptionalNumber(obj.completedBatches);
+  if (completedBatches !== undefined) stats.completedBatches = completedBatches;
+  const partialBatches = readPartialBatches(obj.partialBatches);
+  if (partialBatches !== undefined) stats.partialBatches = partialBatches;
+  const degradedReasons = readOptionalStringArray(obj.degradedReasons);
+  if (degradedReasons !== undefined) stats.degradedReasons = degradedReasons;
+  return stats;
 }
 
 /** Serialize a manifest deterministically: sorted modules and alias keys,

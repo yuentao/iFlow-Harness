@@ -124,6 +124,29 @@ export function hasActiveSuperSession(sessions: readonly SuperSessionUi[] | unde
   return sessions.some((session) => !isTerminalSuperStatus(session.status));
 }
 
+/**
+ * 看板可见性口径（宿主 `SuperAgentManager.list()` 与 webview 看板共用）：
+ * 终态子会话（完成 / 失败 / 已中断）只在其归属主会话下出现；非终态子会话
+ * （准备中 / 运行中 / 等你回答）对所有会话可见 —— 它们是仍在跑的进程，
+ * 用户必须能在任何会话里随时中断，藏起来等于放任进程失控。
+ *
+ * `mainSessionId === undefined` 表示「无主会话上下文的汇总」调用（忙碌态判定、
+ * 汇报缓冲等），保持旧语义返回全部 live 记录；显式传 null 表示当前还没有
+ * 主会话，此时带归属的终态一律不显示。
+ *
+ * 两边共用同一口径，避免一边按会话过滤、另一边按全量，导致徽标 / 列表 /
+ * 工作目录三处计数漂移。
+ */
+export function superSessionVisibleInMain(
+  session: SuperSessionUi,
+  mainSessionId: string | null | undefined,
+): boolean {
+  if (mainSessionId === undefined) return true;
+  if (!isTerminalSuperStatus(session.status)) return true;
+  const owner = session.mainSessionId;
+  return !owner || owner === mainSessionId;
+}
+
 // ---------------------------------------------------------------------------
 // 汇报（抄 dsh 的 Report 五态）
 // ---------------------------------------------------------------------------
@@ -4807,7 +4830,7 @@ export function buildSuperReportPrompt(
   // 后续完成的孩子会由宿主继续汇报。
   const pendingNote =
     promptPendingCount > 0
-      ? `${promptPendingCount} other child session(s) are still running; the host will keep reporting as they finish — process this batch first (dispatch review / follow-up work to child sessions as usual), do not wait for them, and do not give the user a final complete report yet.`
+      ? `${promptPendingCount} other child session(s) are still running; the host will keep reporting as they finish — process this batch first (if the user's original request still has genuine unfinished work, keep dispatching the necessary follow-up child sessions yourself — do not ask the user and do not wait for the user to nudge you; do not spin up another round of review / summary child sessions just because this batch ended; if the original request is complete and there is no new work, report this batch's results to the user and stop), do not wait for them, and do not give the user a final complete report yet.`
       : null;
   // 全部是「被中断」时不能照常催它继续：那是用户主动停的（看板中断 / 面板
   // 关闭），自动把任务重跑一遍会像是没听话。

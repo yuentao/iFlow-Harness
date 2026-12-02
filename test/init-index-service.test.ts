@@ -11,11 +11,14 @@ import {
   INDEX_ROOT_CARD,
   applyIndexPointers,
   buildEnrichmentOutline,
+  cardIndexPath,
   createVscodeIndexFs,
   ENRICH_BATCH_MAX_CHARS,
   ENRICH_BATCH_MAX_FILES,
   ENRICH_BATCH_MAX_OUTPUT_TOKENS,
   ENRICH_FILE_OUTLINE_CHARS,
+  ENRICH_DEFAULT_CONCURRENCY,
+  ENRICH_MAX_CONCURRENCY,
   INDEX_RETRY_MAX_DEPTH,
   ENRICHMENT_TIME_BUDGET_MS,
   filterIndexFiles,
@@ -40,12 +43,14 @@ import {
 import {
   INIT_INDEX_SCHEMA_VERSION,
   INDEX_TOKEN_BUDGETS,
-  checkPointerReachability,
+  checkIndexReferences,
   estimateIndexTokens,
+  extractIndexReferences,
   extractPointers,
   hashContent,
   makeModuleId,
   parseManifest,
+  resolveIndexPointer,
   type Tokenizer,
 } from "../shared/init-index.js";
 import {
@@ -188,7 +193,7 @@ function frasCard(id: string, marker = `LLM summary for ${id}`): string {
 }
 
 /** A deterministic envelope in the incremental contract used by every batch.
- * Its root points at every generated card. */
+ * Its root references every generated card with v4 backtick plain-text paths. */
 function fullEnvelope(moduleIds: readonly string[], fence = false): string {
   const body = JSON.stringify({
     root: [
@@ -196,9 +201,11 @@ function fullEnvelope(moduleIds: readonly string[], fence = false): string {
       "",
       `- 模块数: ${moduleIds.length}`,
       "",
+      "## 模块",
+      "",
       ...moduleIds.flatMap((id) => [
         `- ${id} — 摘要`,
-        `@${INDEX_DIR}/modules/${id}.md`,
+        `\`modules/${id}.md\``,
         "",
       ]),
     ].join("\n"),
@@ -257,7 +264,7 @@ describe("init-index service: full generation", () => {
     // Directory-level cards must no longer be generated.
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toBeNull();
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/(root).md`))).toBeNull();
-    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@.iflow/index/modules/src/a.ts.md");
+    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("`modules/src/a.ts.md`");
 
     const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
     expect(manifest.ok).toBe(true);
@@ -412,7 +419,13 @@ describe("init-index service: incremental generation", () => {
     expect(result.written).toContain(`${INDEX_DIR}/modules/tests/x.ts.md`);
     expect(result.written).not.toContain(`${INDEX_DIR}/modules/docs/readme.md.md`);
     expect(result.written).not.toContain(INDEX_ROOT_CARD);
-    expect(result.written).not.toContain(`${INDEX_DIR}/symbols.md`);
+    // P0: symbols.md is a repo-wide static fact. Added modules change the
+    // full-repo symbol set, so it is refreshed from static extraction (never
+    // from a single batch's model override).
+    expect(result.written).toContain(`${INDEX_DIR}/symbols.md`);
+    const symbolsAfter = second.fs.get(abs(`${INDEX_DIR}/symbols.md`)) ?? "";
+    expect(symbolsAfter).toContain("added");
+    expect(symbolsAfter).toContain("check");
     expect(result.removed).toContain(`${INDEX_DIR}/modules/docs/readme.md.md`);
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("UPDATED");
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/c.ts.md`))).toContain("NEW");
@@ -675,7 +688,7 @@ describe("init-index service: degradation and envelope parsing", () => {
     expect(result.files).toContain(`${INDEX_DIR}/incomplete.md`);
     expect(s.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("run");
     expect(s.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("Engine");
-    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("@.iflow/index/modules/src/a.ts.md");
+    expect(s.fs.get(abs(INDEX_ROOT_CARD))).toContain("`modules/src/a.ts.md`");
     const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)));
     if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
   });
@@ -728,6 +741,33 @@ describe("init-index service: degradation and envelope parsing", () => {
         "incremental",
       ),
     ).toMatchObject({ ok: true });
+  });
+
+  it("accepts a full envelope without symbols/deps and never treats them as overrides", () => {
+    const parsed = parseIndexEnvelope(
+      JSON.stringify({ root: "# 项目索引\n\n## 模块\n", moduleCards: [] }),
+      "full",
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.envelope.symbols).toBeNull();
+      expect(parsed.envelope.deps).toBeNull();
+      expect(parsed.envelope.overrides.has("symbols")).toBe(false);
+      expect(parsed.envelope.overrides.has("deps")).toBe(false);
+      expect(parsed.envelope.overrides.has("root")).toBe(true);
+    }
+
+    const legacy = parseIndexEnvelope(
+      JSON.stringify({ root: "r", moduleCards: [], symbols: "s", deps: "d" }),
+      "full",
+    );
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) {
+      expect(legacy.envelope.symbols).toBeNull();
+      expect(legacy.envelope.deps).toBeNull();
+      expect(legacy.envelope.overrides.has("symbols")).toBe(false);
+      expect(legacy.envelope.overrides.has("deps")).toBe(false);
+    }
   });
 
   it("falls back a blank model card to the static skeleton and marks incomplete", async () => {
@@ -1112,12 +1152,24 @@ describe("init-index service: never creates placeholder memory files", () => {
     expect(second.injectedMemoryFiles).toEqual([]);
     expect(s.fs.get(abs("AGENTS.md"))).toBe("");
   });
+
+  it("reports a pre-existing 0-byte AGENTS.md as deferred so the host can re-inject later", async () => {
+    const s = scene({ files: SOURCE_FILES, complete: null, memory: { "AGENTS.md": "" } });
+    const first = await runFull(s);
+    // The skip was previously silent → pendingIndexInjectionRoot was never
+    // registered → a child's later write never got the managed pointer.
+    expect(first.skippedInjectionFiles).toEqual(["AGENTS.md"]);
+    expect(first.injectedMemoryFiles).toEqual([]);
+    expect(s.fs.get(abs("AGENTS.md"))).toBe("");
+  });
 });
 
 // ---------------------------------------------------------------------------
 // Single-writer gate: /init must not inject the managed pointer into a memory
-// file that is dirty or owned by a running super task (the child writes the
-// same path in its worktree; the merge would be skipped on overlap).
+// file owned by a running super task (the child writes the same path in its
+// worktree; the merge would be skipped on overlap). Dirty files are no longer
+// gated — setManagedIndexBlock is idempotent — so this suite exercises the
+// gate seam itself (the super lock) rather than a dirty-file condition.
 // ---------------------------------------------------------------------------
 
 describe("init-index service: single-writer injection gate", () => {
@@ -1158,7 +1210,7 @@ describe("init-index service: single-writer injection gate", () => {
     expect(s.fs.get(abs("AGENTS.md"))).toBe(injected);
   });
 
-  it("skips a dirty memory file but still injects a clean one, preserving all original sections", async () => {
+  it("skips a gated memory file (super lock) but still injects an open one, preserving all original sections", async () => {
     const original = "# 项目记忆\n\n## Key A\n\n- a: 1\n\n## Key B\n\n- b: 2\n";
     const s = scene({
       files: SRC,
@@ -1171,7 +1223,7 @@ describe("init-index service: single-writer injection gate", () => {
     });
     expect(result.injectedMemoryFiles).toEqual(["CLAUDE.md"]);
     expect(result.skippedInjectionFiles).toEqual(["AGENTS.md"]);
-    // The dirty file is byte-for-byte untouched — no key/section lost.
+    // The gated file is byte-for-byte untouched — no key/section lost.
     expect(s.fs.get(abs("AGENTS.md"))).toBe(original);
     expect(s.fs.get(abs("AGENTS.md"))).toContain("## Key A");
     expect(s.fs.get(abs("AGENTS.md"))).toContain("## Key B");
@@ -1360,6 +1412,247 @@ describe("init-index service: static extraction", () => {
     const edges = extractDependencies(doc);
     expect(edges.map((edge) => edge.target)).toEqual(["./b.js"]);
   });
+
+  it("ignores markdown prose that mentions `from \"...\"` (no bogus deps)", () => {
+    const doc = {
+      rel: "prompts/model-metadata.md",
+      text: [
+        "# Model metadata",
+        '- name must be copied verbatim from "Model ids in the current API profile" (case and hyphens included).',
+        'still output the id from the request list.',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([]);
+  });
+
+  it("keeps imports inside markdown fenced code blocks but not prose outside them", () => {
+    const doc = {
+      rel: "docs/example.md",
+      text: [
+        "# Example",
+        'prose: copied verbatim from "Model ids in the current API profile"',
+        "```ts",
+        'import { a } from "./a.js";',
+        'const b = require("react");',
+        "```",
+        'more prose: import "等待选择…"',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual(["./a.js", "react"]);
+  });
+
+  it("accepts specifier-shaped targets: relative / node: / scoped / bare / repo path", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import a from "./b.js";',
+        'import c from "../../shared/url.js";',
+        'import d from "node:fs/promises";',
+        'import e from "@scope/pkg/sub";',
+        'import f from "react";',
+        'import g from "src/memory/x.js";',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target).sort()).toEqual(
+      ["./b.js", "../../shared/url.js", "node:fs/promises", "@scope/pkg/sub", "react", "src/memory/x.js"].sort(),
+    );
+  });
+
+  it("rejects specifier strings containing spaces or CJK characters", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import x from "Model ids in the current API profile";',
+        'const y = require("等待选择…");',
+        'import z from "Ask iFlow";',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([]);
+  });
+
+  it("extracts await import(\"./foo.js\") as a dependency edge", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: ["const mod = await import(\"./foo.js\");"].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([
+      { source: "src/a.ts", target: "./foo.js", evidence: "src/a.ts:1" },
+    ]);
+  });
+
+  it("extracts import(\"../shared/x.js\") including type positions and .then() chains", () => {
+    const doc = {
+      rel: "src/panel/host.ts",
+      text: [
+        "const lazy: Promise<typeof import(\"../shared/x.js\")> = import(\"../shared/x.js\").then((m) => m);",
+        "type Cfg = import(\"node:fs\").Stats;",
+        "const tpl = import(`react`);",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target).sort()).toEqual(
+      ["../shared/x.js", "node:fs", "react"].sort(),
+    );
+  });
+
+  it("rejects dynamic import targets that are not valid module specifiers", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        "const a = import(\"Model ids in the current API profile\");",
+        "const b = import('等待选择…');",
+        "const c = import(\"Ask iFlow\");",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([]);
+  });
+
+  it("keeps both static and dynamic import edges in the same file", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import { helper } from "./helper.js";',
+        'const lazy = await import("./lazy.js");',
+        "export const value = helper;",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual(["./helper.js", "./lazy.js"]);
+  });
+
+  it("dedups a static and a dynamic import of the same target", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import { helper } from "./helper.js";',
+        'const lazy = await import("./helper.js");',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual(["./helper.js"]);
+  });
+
+  it("captures multi-line dynamic import specifiers with the starting line as evidence", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        "// line 1",
+        "const mod = await import(",
+        '  "./multi.js"',
+        ");",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([
+      { source: "src/a.ts", target: "./multi.js", evidence: "src/a.ts:2" },
+    ]);
+  });
+
+  it("only trusts dynamic imports inside markdown fenced code blocks", () => {
+    const doc = {
+      rel: "docs/example.md",
+      text: [
+        'prose: load it with import("./prose.js") lazily',
+        "```ts",
+        'const m = await import("./fenced.js");',
+        "```",
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual(["./fenced.js"]);
+  });
+
+  it("includes dynamic import lines in the enrichment outline", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import { a } from "./a.js";',
+        'const lazy = await import("./lazy.js");',
+        "export function run(): void {}",
+      ].join("\n"),
+    };
+    const outline = buildEnrichmentOutline(doc);
+    expect(outline).toContain('await import("./lazy.js")');
+    expect(outline).toContain("- import ./lazy.js (src/a.ts:2)");
+  });
+
+  it("ignores import-like text inside comments, strings, templates and regexes", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        '// import "./fake.js"',
+        '// const x = await import("./fake2.js");',
+        '/* export { y } from "./fake3.js"; */',
+        'const s = "import(\\"./fake4.js\\")";',
+        "const t = `import(\"./fake5.js\")`;",
+        'const r = /import\\("fake6"\\)/g;',
+        'const real = await import("./real.js");',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([
+      { source: "src/a.ts", target: "./real.js", evidence: "src/a.ts:7" },
+    ]);
+  });
+
+  it("keeps real static and dynamic imports with precise line evidence", () => {
+    const doc = {
+      rel: "src/real.ts",
+      text: [
+        "export const head = 1;",
+        'import { a } from "./a.js";',
+        'const lazy = await import("./b.js");',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([
+      { source: "src/real.ts", target: "./a.js", evidence: "src/real.ts:2" },
+      { source: "src/real.ts", target: "./b.js", evidence: "src/real.ts:3" },
+    ]);
+  });
+
+  it("handles multi-line static imports, type-only imports and re-exports", () => {
+    const doc = {
+      rel: "src/shapes.ts",
+      text: [
+        "import {",
+        "  first,",
+        "  second,",
+        '} from "./multi.js";',
+        'import type { Thing } from "./types.js";',
+        'export { Thing } from "./types.js";',
+        'export * from "./star.js";',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc).map((edge) => edge.target)).toEqual([
+      "./multi.js",
+      "./star.js",
+      "./types.js",
+    ]);
+    expect(extractDependencies(doc).find((e) => e.target === "./multi.js")?.evidence).toBe(
+      "src/shapes.ts:1",
+    );
+  });
+
+  it("still rejects non-specifier targets after lexing", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        'import x from "Model ids in the current API profile";',
+        'const y = require("等待选择…");',
+        'const z = import("Ask iFlow");',
+      ].join("\n"),
+    };
+    expect(extractDependencies(doc)).toEqual([]);
+  });
+
+  it("does not promote commented-out or stringified imports to outline import lines", () => {
+    const doc = {
+      rel: "src/a.ts",
+      text: [
+        '// import { fake } from "./fake.js";',
+        'const s = "import(\\"./fake2.js\\")";',
+        'import { real } from "./real.js";',
+      ].join("\n"),
+    };
+    const outline = buildEnrichmentOutline(doc);
+    expect(outline).not.toContain("- import ./fake.js");
+    expect(outline).not.toContain("- import ./fake2.js");
+    expect(outline).toContain("- import ./real.js (src/a.ts:3)");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1403,6 +1696,32 @@ function compactFrasCard(id: string): string {
     `- ${id}`,
     "",
   ].join("\n");
+}
+
+/** FRAS card padded with ~400 ASCII chars (~100 heuristic tokens) so a
+ * 100+ file run accumulates far beyond the retired 12K global cap. Each card
+ * still stays under the 1K per-card limit and each 8-file batch under 8K. */
+function paddedFrasCard(id: string): string {
+  return [
+    "## Responsibility",
+    `- ${id} owns a deliberately long responsibility description used to push cumulative model output past the retired fixed budget. ${"lorem ipsum dolor sit amet ".repeat(12)}`,
+    "## Coupled files",
+    `- ${id}`,
+    "## Contract",
+    "- x",
+    "## Invariants",
+    `- ${id}`,
+    "",
+  ].join("\n");
+}
+
+/** Batch-aware completion that emits padded cards from `paddedFrasCard`. */
+function paddedBatchEnvelope(prompt: string): string {
+  const ids = batchIdsFromPrompt(prompt);
+  return JSON.stringify({
+    upsertCards: ids.map((id) => ({ path: `modules/${id}.md`, content: paddedFrasCard(id) })),
+    removePaths: [],
+  });
 }
 
 /** Compact fake cards so a 500-file scene stays under the separate 12K
@@ -1489,6 +1808,66 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(manifestWrites).toHaveLength(1);
   });
 
+  it("completes every batch for a 100+ file repo without a global token-budget stop", async () => {
+    const files = manyFiles(120); // 15 batches of 8
+    const progress: EnrichmentBatchProgress[] = [];
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: paddedBatchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(s, { enrichConcurrency: 2 }, (p) => progress.push(p));
+
+    expect(result.batches).toBe(Math.ceil(120 / ENRICH_BATCH_MAX_FILES));
+    expect(result.calls).toBe(result.batches);
+    // Cumulative accepted output genuinely exceeds the retired 12K global
+    // cap, yet no batch is skipped — this is the regression the fixed cap
+    // caused (most files left with a static skeleton only).
+    expect(result.batchOutputTokens).toBeGreaterThan(INDEX_TOKEN_BUDGETS.enrichmentTotal);
+    expect(result.successfulBatches).toBe(result.batches);
+    expect(result.failedBatches).toBe(0);
+    expect(result.enrichmentStopReason).toBeNull();
+    expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(false);
+    expect(result.staticRetainedFiles).toEqual([]);
+    expect(result.degraded).toBe(false);
+    expect(progress).toHaveLength(result.batches);
+    expect(progress.filter((p) => p.status === "budget")).toHaveLength(0);
+
+    const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+    expect(manifest.ok).toBe(true);
+    if (manifest.ok) {
+      expect(manifest.manifest.stats.batches).toBe(result.batches);
+      expect(manifest.manifest.stats.completedBatches).toBe(result.batches);
+      expect(manifest.manifest.stats.stopReason).toBeNull();
+      expect(manifest.manifest.stats.incomplete).toBe(false);
+    }
+    for (const rel of Object.keys(files)) {
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toBeTruthy();
+    }
+  });
+
+  it("honors an explicit finite token budget when the caller opts in", async () => {
+    const files = manyFiles(64); // 8 batches of 8
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: paddedBatchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(s, {
+      enrichConcurrency: 1,
+      enrichBatchFiles: 8,
+      enrichmentTokenBudget: 2_000,
+    });
+
+    expect(result.batches).toBe(8);
+    // A finite cap still stops dispatch early and records the reason.
+    expect(result.calls).toBeLessThan(result.batches);
+    expect(result.enrichmentStopReason).toBe("enrichmentTokenBudgetExceeded");
+    expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(true);
+    expect(result.failedBatches).toBeGreaterThan(0);
+    expect(result.degraded).toBe(true);
+  });
+
   it("isolates a failed batch: other batches succeed, failed files stay static and no throw", async () => {
     const files = manyFiles(32);
     const s = scene({
@@ -1500,7 +1879,7 @@ describe("init-index service: arbitrary-size batching", () => {
         return { text: batchEnvelope(prompt), reason: "complete" };
       },
     });
-    const result = await runBatched(s, { enrichConcurrency: 1 });
+    const result = await runBatched(s, { enrichConcurrency: 1, enrichBatchFiles: 8 });
 
     expect(result.batches).toBe(4);
     expect(result.failedBatches).toBe(1);
@@ -1538,7 +1917,7 @@ describe("init-index service: arbitrary-size batching", () => {
         return { text: batchEnvelope(prompt), reason: "complete" };
       },
     });
-    const result = await runBatched(s, { enrichConcurrency: 1 });
+    const result = await runBatched(s, { enrichConcurrency: 1, enrichBatchFiles: 8 });
 
     // Previously a single out-of-batch path failed the whole batch. With
     // per-card tolerance only that card is dropped: the batch succeeds and
@@ -1611,6 +1990,7 @@ describe("init-index service: arbitrary-size batching", () => {
     });
     const result = await runBatched(s, {
       enrichConcurrency: 1,
+      enrichBatchFiles: 8,
       enrichmentTokenBudget: 1,
     });
 
@@ -1684,25 +2064,28 @@ describe("init-index service: arbitrary-size batching", () => {
       return files;
     }
     
-    /** Follow every @-pointer from the root; group pointers are expanded, module
-     * cards are collected. Every visited target must exist in the final file set. */
-    function walkRootPointers(
+    /** Follow every backtick index reference from the root the way a model
+     * navigates the v4 index: resolve relative to the containing file's
+     * directory, expand group references, collect module cards, and require
+     * every target to exist. */
+    function walkRootReferences(
       rootText: string,
       read: (rel: string) => string,
       available: ReadonlySet<string>,
     ): Set<string> {
       const seen = new Set<string>();
       const cards = new Set<string>();
-      const visit = (text: string): void => {
-        for (const pointer of extractPointers(text)) {
+      const visit = (text: string, fromRelPath: string): void => {
+        for (const raw of extractIndexReferences(text)) {
+          const pointer = resolveIndexPointer(fromRelPath, raw);
           if (seen.has(pointer)) continue;
           seen.add(pointer);
           expect(available.has(pointer)).toBe(true);
-          if (pointer.startsWith(`${INDEX_DIR}/groups/`)) visit(read(pointer));
+          if (pointer.startsWith(`${INDEX_DIR}/groups/`)) visit(read(pointer), pointer);
           else if (pointer.startsWith(`${INDEX_DIR}/modules/`)) cards.add(pointer);
         }
       };
-      visit(rootText);
+      visit(rootText, INDEX_ROOT_CARD);
       return cards;
     }
     
@@ -1715,20 +2098,29 @@ describe("init-index service: arbitrary-size batching", () => {
                 complete: async (prompt) => ({ text: compactBatchEnvelope(prompt), reason: "complete" }),
               });
               // Explicitly use the DEFAULT root budget (runBatched otherwise overrides it).
-        // FRAS cards are larger than the old one-liners; this case targets the
-        // removed "sum of all cards" rule, not the separate cumulative-output
-        // cap, so raise that cap explicitly to keep the intent unchanged.
+        // No enrichmentTokenBudget override: with the retired fixed 12K cap a
+        // 500-file run would stop early. The default is now unlimited.
         const result = await runBatched(s, {
           indexOutputBudget: INDEX_TOKEN_BUDGETS.rootIndex,
-          enrichmentTokenBudget: 1_000_000,
         });
-    
+
             // No longer marked incomplete merely because the on-disk cards are huge.
-    
+
             expect(result.degradationReason).toBeNull();
-    
+
             expect(result.degraded).toBe(false);
-    
+
+        // Every batch ran; no budget skip was recorded with the default caps.
+        expect(result.enrichmentStopReason).toBeNull();
+        expect(result.failedBatches).toBe(0);
+        expect(result.successfulBatches).toBe(result.batches);
+        expect(result.budgetExceeded.filter((r) => r.kind === "enrichmentTotal")).toHaveLength(0);
+        const manifest = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+        expect(manifest.ok).toBe(true);
+        if (manifest.ok) {
+          expect(manifest.manifest.stats.completedBatches).toBe(result.batches);
+          expect(manifest.manifest.stats.stopReason).toBeNull();
+        }
         
         expect(result.budgetExceeded.filter((r) => r.kind === "rootIndex")).toHaveLength(0);
         expect(result.cardTokensTotal).toBeGreaterThan(result.rootTokens);
@@ -1744,8 +2136,8 @@ describe("init-index service: arbitrary-size batching", () => {
         expect(result.batches).toBeLessThan(80);
         expect(result.batchOutputTokens).toBeGreaterThan(0);
     
-        // Every pointer from the root reaches an existing card.
-        const cards = walkRootPointers(rootText, (rel) => s.fs.get(abs(rel)) ?? "", new Set(result.files));
+        // Every reference from the root reaches an existing card.
+        const cards = walkRootReferences(rootText, (rel) => s.fs.get(abs(rel)) ?? "", new Set(result.files));
         for (const rel of Object.keys(files)) {
           cards.has(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`) ||
             expect.unreachable(`unreachable card for ${rel}`);
@@ -1771,7 +2163,8 @@ describe("init-index service: arbitrary-size batching", () => {
               upsertCards: Array<{ path: string; content: string }>;
             };
             const target = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
-            if (target) target.content = `# 模块 src/a.ts\n\n${"x".repeat(6_000)}\n`;
+            // 20K 'x' ≈ 5000 heuristic tokens — still over the raised 3K cap.
+            if (target) target.content = `# 模块 src/a.ts\n\n${"x".repeat(20_000)}\n`;
             return { text: JSON.stringify(body), reason: "complete" };
           },
         });
@@ -1790,6 +2183,27 @@ describe("init-index service: arbitrary-size batching", () => {
         // Other cards keep their LLM content — the failure did not spread.
         expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
         expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
+      });
+    
+      it("card above the old 1K cap but within the raised cap keeps its LLM summary", async () => {
+        const s = scene({
+          files: SOURCE_FILES,
+          memory: { "AGENTS.md": "# 记忆\n" },
+          complete: async () => {
+            const body = JSON.parse(fullEnvelope(FILE_IDS)) as {
+              upsertCards: Array<{ path: string; content: string }>;
+            };
+            const target = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
+            // 4.8K 'x' ≈ 1200 heuristic tokens: over the old 1000 cap, under the new 3000 cap.
+            if (target) target.content = frasCard("src/a.ts", "x".repeat(4_800));
+            return { text: JSON.stringify(body), reason: "complete" };
+          },
+        });
+        const result = await runFull(s);
+    
+        expect(result.degraded).toBe(false);
+        expect(result.budgetExceeded.filter((r) => r.kind === "cardOutput")).toHaveLength(0);
+        expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("xxxxx");
       });
     
       it("root over budget degrades to reachable groups with byte-stable output", async () => {
@@ -1819,7 +2233,7 @@ describe("init-index service: arbitrary-size batching", () => {
         expect(first.result.budgetExceeded.some((r) => r.kind === "rootIndex")).toBe(true);
         expect(first.groups.size).toBeGreaterThan(0);
     
-        const cards = walkRootPointers(
+        const cards = walkRootReferences(
           first.root,
           (rel) => first.fs.get(abs(rel)) ?? "",
           new Set(first.result.files),
@@ -1842,11 +2256,10 @@ describe("init-index service: arbitrary-size batching", () => {
           memory: { "AGENTS.md": "# 记忆\n" },
           complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
         });
-        const result = await runBatched(s, { enrichConcurrency: 1, enrichmentTokenBudget: 1 });
-    
-        expect(result.failedBatches).toBe(6);
-        expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(true);
-        expect(result.batchOutputTokens).toBe(0);
+            const result = await runBatched(s, { enrichConcurrency: 1, enrichBatchFiles: 8, enrichmentTokenBudget: 1 });
+        
+            expect(result.failedBatches).toBe(6);
+            expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(true);        expect(result.batchOutputTokens).toBe(0);
         expect(result.enrichmentStopReason).toBe("enrichmentTokenBudgetExceeded");
       });
     });
@@ -2032,7 +2445,36 @@ describe("init-index service: bounded split-retry", () => {
     expect(result.splitBatches).toBe(0);
   });
 
-  it("does NOT retry a parse error and reports the batch as failed", async () => {
+  it("degrades a whole-batch JSON failure per-card and keeps every card that parses", async () => {
+    const files = manyFiles(4); // all four fit in one batch
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        // Whole batch returns broken JSON; each 1-file retry returns a valid card.
+        if (attempt === 1) return { text: "not-json", reason: "complete" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(5); // 1 whole batch + 4 per-card retries
+    expect(result.batchRetries).toBe(0); // per-card degradation is NOT split-retry
+    expect(result.splitBatches).toBe(0);
+    expect(result.successfulBatches).toBe(1);
+    expect(result.failedBatches).toBe(0);
+    expect(result.degraded).toBe(false);
+    expect(result.staticRetainedFiles).toEqual([]);
+    for (const rel of Object.keys(files)) {
+      const id = makeModuleId(rel);
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${id}.md`))).toContain(`LLM summary for ${id}`);
+    }
+  });
+
+  it("keeps every file static when even per-card JSON retries fail", async () => {
     const s = scene({
       files: manyFiles(4),
       memory: { "AGENTS.md": "# 记忆\n" },
@@ -2040,13 +2482,42 @@ describe("init-index service: bounded split-retry", () => {
     });
     const result = await runBatched(s, { enrichConcurrency: 1 });
 
-    expect(result.calls).toBe(1);
+    expect(result.calls).toBe(5); // 1 whole batch + 4 failed per-card retries
     expect(result.batchRetries).toBe(0);
     expect(result.splitBatches).toBe(0);
     expect(result.failedBatches).toBe(1);
     expect(result.degraded).toBe(true);
     expect(result.errors.join("\n")).toContain("不符合索引契约");
     expect(result.staticRetainedFiles.length).toBe(4);
+  });
+
+  it("salvages a fenced, mid-stream truncated envelope instead of losing the batch", async () => {
+    const files = manyFiles(4);
+    const ids = Object.keys(files).map(makeModuleId).sort();
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        // A fence + prose preamble + a reply cut off mid-string: this used to
+        // be a single `invalid-json` that voided all four cards.
+        const full = JSON.stringify({
+          upsertCards: ids.map((id) => ({ path: `modules/${id}.md`, content: frasCard(id) })),
+          removePaths: [],
+        });
+        const cut = full.slice(0, Math.floor(full.length * 0.55));
+        return { text: "```json\nHere you go:\n" + cut, reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+
+    expect(result.batches).toBe(1);
+    expect(result.failedBatches).toBe(0); // no whole-batch invalid-json loss
+    // The last partially-streamed card falls back to static (degraded), but
+    // the batch succeeds and every surviving card is kept — never discarded.
+    expect(result.jsonRepairedBatches).toBeGreaterThan(0);
+    const first = s.fs.get(abs(`${INDEX_DIR}/modules/${ids[0]}.md`)) ?? "";
+    expect(first).toContain("LLM summary");
+    expect(result.staticRetainedFiles).not.toContain(ids[0]!);
   });
 
   it("never retries an empty-content batch: static cards, incomplete, plain-language reason", async () => {
@@ -2145,17 +2616,157 @@ describe("init-index service: bounded split-retry", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Contract: retries / per-card degradation / budget backfill never emit extra
+// onBatch progress. One ORIGINAL batch == exactly one callback, total fixed.
+// ---------------------------------------------------------------------------
+
+describe("init-index service: onBatch 每批恰好一次（重试/降级/补报不额外回调）", () => {
+  it("拆半重试不额外回调：进度数等于原始批次数，total 固定为 1", async () => {
+    const files = manyFiles(4);
+    const progress: EnrichmentBatchProgress[] = [];
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        if (attempt === 1) return { text: "", reason: "timeout" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 }, (p) => progress.push(p));
+
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(3); // 1 次超时 + 2 个半批重试
+    expect(progress).toHaveLength(1);
+    expect(progress.length).toBe(result.batches);
+    expect(progress[0]!.index).toBe(1);
+    expect(progress[0]!.total).toBe(1);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(1);
+  });
+
+  it("深度全超时拆分：回调数等于 result.batches（1），不是 calls 或拆分数", async () => {
+    const files = manyFiles(4);
+    const progress: EnrichmentBatchProgress[] = [];
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: "", reason: "timeout" }),
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 }, (p) => progress.push(p));
+
+    expect(result.degraded).toBe(true);
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(7); // 1 次整批 + 2 半批 + 4 四分之一批
+    expect(result.splitBatches).toBe(6);
+    expect(progress).toHaveLength(1);
+    expect(progress.length).toBe(result.batches);
+    expect(progress.length).not.toBe(result.calls);
+    expect(progress.length).not.toBe(result.splitBatches);
+    expect(progress[0]!.total).toBe(1);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(1);
+  });
+
+  it("逐卡降级不额外回调：整批契约失败后逐卡重试，回调仍为 1", async () => {
+    const files = manyFiles(4);
+    const progress: EnrichmentBatchProgress[] = [];
+    let attempt = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        attempt += 1;
+        // 整批返回坏 JSON，随后每个 1 文件重试返回合法卡片。
+        if (attempt === 1) return { text: "not-json", reason: "complete" };
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 }, (p) => progress.push(p));
+
+    expect(result.batches).toBe(1);
+    expect(result.calls).toBe(5); // 1 整批 + 4 逐卡重试
+    expect(result.batchRetries).toBe(0);
+    expect(result.splitBatches).toBe(0);
+    expect(progress).toHaveLength(1);
+    expect(progress.length).toBe(result.batches);
+    expect(progress[0]!.total).toBe(1);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(1);
+  });
+
+  it("混合场景：多批并发 + 部分拆半 + 部分逐卡降级，仍每批恰好回调一次", async () => {
+    const files = manyFiles(32); // 4 批 × 8 文件
+    const progress: EnrichmentBatchProgress[] = [];
+    const timedOut = new Set<string>();
+    const contractFailed = new Set<string>();
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        const first = batchIdsFromPrompt(prompt)[0] ?? "";
+        if (first === makeModuleId("src/f000.ts") && !timedOut.has(first)) {
+          timedOut.add(first);
+          return { text: "", reason: "timeout" };
+        }
+        if (first === makeModuleId("src/f008.ts") && !contractFailed.has(first)) {
+          contractFailed.add(first);
+          return { text: "not-json", reason: "complete" };
+        }
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(
+      s,
+      { enrichConcurrency: 2, enrichBatchFiles: 8 },
+      (p) => progress.push(p),
+    );
+
+    expect(result.batches).toBe(4);
+    expect(result.calls).toBeGreaterThan(result.batches); // 确有拆半 + 逐卡重试
+    expect(progress).toHaveLength(result.batches);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(result.batches);
+    expect(progress.every((p) => p.total === result.batches)).toBe(true);
+  });
+
+  it("预算耗尽补报不重复：worker 已报批次与收尾补报共享 reported Set", async () => {
+    const files = manyFiles(48); // 6 批 × 8 文件，预算只允许发出 1 批
+    const progress: EnrichmentBatchProgress[] = [];
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+    });
+    const result = await runBatched(
+      s,
+      { enrichConcurrency: 1, enrichBatchFiles: 8, enrichmentTokenBudget: 1 },
+      (p) => progress.push(p),
+    );
+
+    expect(result.batches).toBe(6);
+    expect(result.calls).toBe(1);
+    expect(progress).toHaveLength(result.batches);
+    expect(new Set(progress.map((p) => p.index)).size).toBe(result.batches);
+    expect(progress.every((p) => p.total === result.batches)).toBe(true);
+    // 6 个批次各报一次：1 个由 worker 上报，5 个由收尾补报，无重复。
+    expect(progress.map((p) => p.index).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Regression: slow-gateway batch sizing and global enrichment time budget
 // ---------------------------------------------------------------------------
 
 describe("init-index service: enrichment defaults and time budget", () => {
-  it("uses 8-file batches and a 3-level retry depth by default", async () => {
+  it("uses 8-file batches, 6 in-flight requests and a 3-level retry depth by default", async () => {
     expect(ENRICH_BATCH_MAX_FILES).toBe(8);
+    expect(ENRICH_BATCH_MAX_CHARS).toBe(48_000);
+    expect(ENRICH_DEFAULT_CONCURRENCY).toBe(6);
+    expect(ENRICH_MAX_CONCURRENCY).toBe(8);
     expect(INDEX_RETRY_MAX_DEPTH).toBe(3);
-    expect(ENRICHMENT_TIME_BUDGET_MS).toBe(600_000);
+    expect(ENRICHMENT_TIME_BUDGET_MS).toBe(Infinity);
 
     const files = manyFiles(20);
     const docs = Object.entries(files).map(([rel, text]) => ({ rel, text }));
+    // 20 files partition into 8 + 8 + 4 (16-file batches raised timeout risk).
     expect(partitionEnrichmentBatches(docs).map((batch) => batch.files.length)).toEqual([8, 8, 4]);
 
     const s = scene({
@@ -2167,13 +2778,47 @@ describe("init-index service: enrichment defaults and time budget", () => {
 
     expect(result.batches).toBe(3);
     expect(result.calls).toBe(3);
+    // Total card count is unchanged despite the larger batch size.
+    for (const rel of Object.keys(files)) {
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("LLM summary");
+    }
     expect(result.batchRetries).toBe(0);
     expect(result.splitBatches).toBe(0);
     expect(result.enrichBatchFiles).toBe(8);
     expect(result.enrichRetryMaxDepth).toBe(3);
-    expect(result.enrichmentTimeBudgetMs).toBe(600_000);
+    expect(result.enrichmentTimeBudgetMs).toBe(Infinity);
     expect(result.enrichmentStopReason).toBeNull();
     expect(result.degraded).toBe(false);
+  });
+
+  it("does not stop on elapsed wall-clock time by default", async () => {
+    const files = manyFiles(24); // 3 batches of 8
+    let fakeMs = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      now: () => new Date(fakeMs),
+      complete: async (prompt) => {
+        fakeMs += 120_000; // each slow call burns two fake minutes
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1, enrichBatchFiles: 8 });
+
+    expect(result.batches).toBe(3);
+    expect(result.calls).toBe(3); // no time-based early stop
+    expect(result.successfulBatches).toBe(3);
+    expect(result.failedBatches).toBe(0);
+    expect(result.enrichmentStopReason).toBeNull();
+    expect(result.enrichmentTimeBudgetMs).toBe(Infinity);
+    expect(result.budgetExceeded.some((r) => r.kind === "enrichmentTotal")).toBe(false);
+    expect(result.degraded).toBe(false);
+    // With no whole-phase ceiling, every request keeps the full 180s window.
+    expect(s.completionOpts.map((o) => o.timeoutMs)).toEqual([
+      INTERNAL_PROMPT_TIMEOUT_MS,
+      INTERNAL_PROMPT_TIMEOUT_MS,
+      INTERNAL_PROMPT_TIMEOUT_MS,
+    ]);
   });
 
   it("splits a timed-out 8-file batch into 4+4 and keeps every model card", async () => {
@@ -2217,6 +2862,7 @@ describe("init-index service: enrichment defaults and time budget", () => {
     });
     const result = await runBatched(s, {
       enrichConcurrency: 1,
+      enrichBatchFiles: 8,
       enrichmentTimeBudgetMs: 100_000,
     });
 
@@ -2286,41 +2932,59 @@ describe("init-index service: centrality hub selection", () => {
     "src/z.ts": "export function z(): void {}\n",
   };
 
-  function hubScene() {
+  function hubScene(tokenizer?: Tokenizer) {
     return scene({
       files: hubFiles,
       memory: { "AGENTS.md": "# 记忆\n" },
       complete: null,
+      tokenizer,
     });
   }
 
-  it("keeps the high-centrality hub in the root and makes every pointer reachable", async () => {
-    const s = hubScene();
+  it("keeps the high-centrality hub in the root and makes every reference reachable", async () => {
+    // Line-count tokenizer makes the threshold independent of reference text
+    // length: the flat root needs one label + reference line per module (~36),
+    // while the grouped root with a single hub reference needs ~17.
+    const lineTokenizer: Tokenizer = (text) => text.split(/\r?\n/).length;
+    const s = hubScene(lineTokenizer);
     const result = await runIndexGeneration({
       workspaceRoot: root,
       mode: "full",
-      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 150 },
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 25 },
       deps: s.deps,
     });
 
     const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
-    expect(rootText).toContain("@.iflow/index/modules/src/hub.ts.md");
-    expect(rootText).toContain("@.iflow/index/groups/src.md");
+    expect(rootText).toContain("`modules/src/hub.ts.md`");
+    expect(rootText).toContain("`groups/src.md`");
     expect(rootText).toContain("中心性枢纽");
+    // The v4 root carries no `@` imports at all.
+    expect(extractPointers(rootText)).toEqual([]);
 
-    const pointers = extractPointers(rootText);
-    // Expand group pointers to the card pointers they carry.
+    const references = extractIndexReferences(rootText);
+    // Expand group references to the card references they carry, resolving
+    // each relative to the file that contains it.
     const files = new Set(result.files);
-    const reachable = new Set(pointers);
-    for (const pointer of pointers) {
-      if (!pointer.startsWith(".iflow/index/groups/")) continue;
-      for (const inner of extractPointers(s.fs.get(abs(pointer)) ?? "")) reachable.add(inner);
+    const reachable = new Set<string>();
+    for (const reference of references) {
+      const resolved = resolveIndexPointer(INDEX_ROOT_CARD, reference);
+      reachable.add(resolved);
+      if (!resolved.startsWith(`${INDEX_DIR}/groups/`)) continue;
+      for (const inner of extractIndexReferences(s.fs.get(abs(resolved)) ?? "")) {
+        reachable.add(resolveIndexPointer(resolved, inner));
+      }
     }
-    const check = checkPointerReachability([...reachable], [...files]);
+    const check = checkIndexReferences(
+      rootText,
+      [...files],
+      INDEX_ROOT_CARD,
+    );
     expect(check.ok).toBe(true);
     expect(check.missing).toEqual([]);
+    // Every card reached through root → group is a real file this run wrote.
+    for (const resolved of reachable) expect(files.has(resolved)).toBe(true);
     for (const rel of Object.keys(hubFiles)) {
-      expect(reachable.has(`.iflow/index/modules/${makeModuleId(rel)}.md`)).toBe(true);
+      expect(reachable.has(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)).toBe(true);
     }
   });
 
@@ -2357,7 +3021,7 @@ describe("init-index service: centrality hub selection", () => {
     const result = await runIndexGeneration({
       workspaceRoot: root,
       mode: "full",
-      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 150 },
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 60 },
       deps: s.deps,
     });
     expect(result.files).toContain(".iflow/index/groups/src.md");
@@ -2528,5 +3192,665 @@ describe("init-index service: FRAS card validation", () => {
     expect(second.fs.writes.length).toBe(writesAfter);
     expect(second.fs.get(abs(INDEX_MANIFEST))).toBe(manifestAfter);
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toBe(cardAfter);
+  });
+});
+
+describe("init-index service: repo-wide fact invariants (P0)", () => {
+  const p0Files: Record<string, string> = {
+    "src/a.ts": "export function alpha(): void {}\n",
+    "src/b.ts": "import { alpha } from './a.js';\nexport function beta(): void { alpha(); }\n",
+    "src/c.ts": "export class Gamma {}\n",
+  };
+
+  it("keeps symbols.md/deps.md repo-wide when every batch emits them", async () => {
+    let batchNo = 0;
+    const s = scene({
+      files: p0Files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        batchNo += 1;
+        const body = JSON.parse(batchEnvelope(prompt)) as Record<string, unknown>;
+        body.symbols = `# 符号索引\n- MODEL_SYMBOLS_${batchNo} | function | fake\n`;
+        body.deps = `# 依赖边\n- MODEL_DEPS_${batchNo} | x | import | fake\n`;
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+
+    const result = await runBatched(s, { enrichBatchFiles: 1 });
+    expect(result.batches).toBe(3);
+    expect(result.degraded).toBe(false);
+
+    const symbols = s.fs.get(abs(`${INDEX_DIR}/symbols.md`)) ?? "";
+    for (const name of ["alpha", "beta", "Gamma"]) expect(symbols).toContain(name);
+    expect(symbols).not.toContain("MODEL_SYMBOLS");
+
+    const deps = s.fs.get(abs(`${INDEX_DIR}/deps.md`)) ?? "";
+    expect(deps).toContain("src/b.ts");
+    expect(deps).toContain("./a.js");
+    expect(deps).not.toContain("MODEL_DEPS");
+  });
+
+  it("drops root/symbols/deps/incomplete overrides from a partial batch", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(FILE_IDS)) as Record<string, unknown>;
+        body.root = [
+          "# 项目索引",
+          "",
+          "## 模块",
+          "",
+          "- MODEL_ROOT_PARTIAL — partial batch summary",
+          "`modules/src/a.ts.md`",
+          "",
+        ].join("\n");
+        body.symbols = "# 符号索引\n- MODEL_SYMBOLS_PARTIAL | function | fake\n";
+        body.deps = "# 依赖边\n- MODEL_DEPS_PARTIAL | x | import | fake\n";
+        body.incomplete = "MODEL_INCOMPLETE_PARTIAL";
+        return { text: JSON.stringify(body), reason: "timeout" };
+      },
+    });
+
+    const result = await runFull(s);
+    expect(result.degraded).toBe(true);
+
+    const root = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(root).not.toContain("MODEL_ROOT_PARTIAL");
+    expect(root).toContain("## 模块");
+    expect(root).toContain("`modules/src/a.ts.md`");
+    const symbols = s.fs.get(abs(`${INDEX_DIR}/symbols.md`)) ?? "";
+    expect(symbols).not.toContain("MODEL_SYMBOLS_PARTIAL");
+    expect(symbols).toContain("run");
+    expect(symbols).toContain("Engine");
+    const deps = s.fs.get(abs(`${INDEX_DIR}/deps.md`)) ?? "";
+    expect(deps).not.toContain("MODEL_DEPS_PARTIAL");
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toContain("MODEL_INCOMPLETE_PARTIAL");
+  });
+
+  it("falls back to the static root when the model root lacks reachable pointers", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(FILE_IDS)) as Record<string, unknown>;
+        body.root = [
+          "# 项目索引",
+          "",
+          "## 模块",
+          "",
+          "- MODEL_ROOT_NO_POINTER — summary without pointers",
+          "",
+        ].join("\n");
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+
+    const result = await runFull(s);
+    expect(result.degraded).toBe(false);
+    const root = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(root).not.toContain("MODEL_ROOT_NO_POINTER");
+    expect(root).toContain("## 模块");
+    const references = extractIndexReferences(root);
+    expect(references.length).toBeGreaterThan(0);
+    expect(checkIndexReferences(root, result.files, INDEX_ROOT_CARD).ok).toBe(true);
+    // The static root never carries an `@` import (that would inline).
+    expect(extractPointers(root)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Root references emitted with the source file's original casing must still
+// resolve to the lowercase module-card ids that are actually written to disk.
+// ---------------------------------------------------------------------------
+
+describe("init-index service: root reference case normalization", () => {
+  const card = `${INDEX_DIR}/modules/webview/src/components/initindexskipbar.tsx.md`;
+  // References inside root.md are relative to `.iflow/index/`.
+  const camelPointer = `modules/webview/src/components/InitIndexSkipBar.tsx.md`;
+
+  it("treats a differently-cased reference to an existing card as reachable", () => {
+    const check = checkIndexReferences(`\`${camelPointer}\``, [card], INDEX_ROOT_CARD);
+    expect(check.ok).toBe(true);
+    expect(check.missing).toEqual([]);
+    expect(check.reachable).toEqual([camelPointer]);
+  });
+
+  it("still reports a genuinely missing reference as unreachable", () => {
+    const missingPointer = `modules/webview/src/components/InitIndexSkipBarr.tsx.md`;
+    const check = checkIndexReferences(
+      `\`${camelPointer}\`\n\`${missingPointer}\``,
+      [card],
+      INDEX_ROOT_CARD,
+    );
+    expect(check.ok).toBe(false);
+    expect(check.reachable).toEqual([camelPointer]);
+    expect(check.missing).toEqual([missingPointer]);
+  });
+
+  it("adopts a model root whose references preserve CamelCase source paths", async () => {
+    const camelFiles: Record<string, string> = {
+      "webview/src/components/InitIndexSkipBar.tsx": "export function A(): void {}\n",
+      "webview/src/components/OtherThing.tsx": "export function B(): void {}\n",
+    };
+    const ids = [
+      "webview/src/components/initindexskipbar.tsx",
+      "webview/src/components/otherthing.tsx",
+    ];
+    const s = scene({
+      files: camelFiles,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => {
+        const body = JSON.parse(fullEnvelope(ids)) as Record<string, unknown>;
+        body.root = [
+          "# 项目索引",
+          "",
+          "- MODEL_ROOT_CAMEL — summary with original source casing",
+          "",
+          "## 模块",
+          "",
+          `\`modules/webview/src/components/InitIndexSkipBar.tsx.md\``,
+          `\`modules/webview/src/components/OtherThing.tsx.md\``,
+          "",
+        ].join("\n");
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+
+    const result = await runFull(s);
+    expect(result.degraded).toBe(false);
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toContain("MODEL_ROOT_CAMEL");
+    // Matching folds case; the model's bytes are adopted verbatim.
+    expect(rootText).toContain(camelPointer);
+    expect(extractPointers(rootText)).toEqual([]);
+    expect(checkIndexReferences(rootText, result.files, INDEX_ROOT_CARD).ok).toBe(true);
+    expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P1 diagnostics: manifest stats, deep-outline exports, card content↔symbols
+// ---------------------------------------------------------------------------
+
+describe("init-index service: P1 diagnostics and card consistency", () => {
+  it("persists stopReason/batches/completedBatches/partialBatches/degradedReasons into the manifest", async () => {
+    const files = manyFiles(24); // 3 deterministic batches of 8
+    let call = 0;
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        call += 1;
+        if (call === 1) {
+          // Accepted-but-partial first batch: usable text, reason=timeout,
+          // zero cards so the tiny cumulative budget does not stop it early.
+          return { text: JSON.stringify({ upsertCards: [], removePaths: [] }), reason: "timeout" };
+        }
+        return { text: batchEnvelope(prompt), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1, enrichmentTokenBudget: 1 });
+
+    expect(result.batches).toBe(3);
+    expect(result.enrichmentStopReason).toBe("enrichmentTokenBudgetExceeded");
+    const parsed = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const stats = parsed.manifest.stats;
+    expect(stats.stopReason).toBe("enrichmentTokenBudgetExceeded");
+    expect(stats.batches).toBe(3);
+    expect(stats.completedBatches).toBe(1);
+    expect(stats.partialBatches?.map((p) => p.index)).toEqual([1]);
+    expect(stats.partialBatches?.[0]?.reason).toBeTruthy();
+    expect(stats.incomplete).toBe(true);
+    // Partial timeout AND the later budget stop are both recorded.
+    expect(stats.degradedReasons?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps deep exported symbols ahead of the leading body window in outlines", () => {
+    const body = Array.from({ length: 600 }, (_, i) => `const local${i} = ${i};`).join("\n");
+    const text = `${body}\nexport async function queryModelIds(repo: string): Promise<string[]> { return [repo]; }\n`;
+    const outline = buildEnrichmentOutline({ rel: "src/acp/models-query.ts", text });
+    expect(outline.length).toBeLessThanOrEqual(ENRICH_FILE_OUTLINE_CHARS);
+    expect(outline).toContain("queryModelIds");
+    // The export (line 601) reaches the prompt before the first body line.
+    expect(outline.indexOf("queryModelIds")).toBeLessThan(outline.indexOf("local0"));
+  });
+
+  it("rejects a well-formed card whose Contract names a different symbol and falls back to static", async () => {
+    const files: Record<string, string> = {
+      "src/models-query.ts": "export async function queryModelIds(): string[] { return []; }\n",
+      "src/engine.ts": "export class Engine { start(): void {} }\n",
+    };
+    const mismatchedCard = [
+      "# 模块 src/models-query.ts",
+      "",
+      "## Responsibility",
+      "- 查询模块",
+      "",
+      "## Coupled files",
+      "- src/models-query.ts",
+      "",
+      "## Contract",
+      "- totallyWrongSymbol 提供对外接口。",
+      "",
+      "## Invariants",
+      "- 保持稳定。",
+      "",
+    ].join("\n");
+    // Chinese prose that mentions only the file basename — tolerated.
+    const tolerantCard = [
+      "# 模块 src/engine.ts",
+      "",
+      "## Responsibility",
+      "- 引擎模块",
+      "",
+      "## Coupled files",
+      "- src/engine.ts",
+      "",
+      "## Contract",
+      "- 该模块以 engine 为基名，负责稳定接口。",
+      "",
+      "## Invariants",
+      "- 保持稳定。",
+      "",
+    ].join("\n");
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => {
+        const body = JSON.parse(batchEnvelope(prompt)) as {
+          upsertCards: Array<{ path: string; content: string }>;
+        };
+        for (const card of body.upsertCards) {
+          if (card.path === "modules/src/models-query.ts.md") card.content = mismatchedCard;
+          if (card.path === "modules/src/engine.ts.md") card.content = tolerantCard;
+        }
+        return { text: JSON.stringify(body), reason: "complete" };
+      },
+    });
+    const result = await runBatched(s, { enrichConcurrency: 1 });
+    expect(result.degraded).toBe(true);
+    expect(result.calls).toBeGreaterThan(result.batches); // targeted per-card retry
+    expect(result.staticRetainedFiles).toContain("src/models-query.ts");
+    const queryCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/models-query.ts.md`)) ?? "";
+    expect(queryCard).toContain("路径: src/models-query.ts");
+    expect(queryCard).not.toContain("totallyWrongSymbol");
+    // The basename-only Chinese card is NOT a false positive.
+    const engineCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/engine.ts.md`)) ?? "";
+    expect(engineCard).toContain("该模块以 engine 为基名");
+    expect(engineCard).not.toContain("静态提取生成");
+    const parsed = parseManifest(s.fs.get(abs(INDEX_MANIFEST)) ?? "");
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.manifest.stats.degradedReasons?.join("\n")).toContain("不一致");
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Regression: a structurally valid but partial model root must not replace the
+// repo-wide static root (the 3-card root seen in the wild left every group
+// unreachable). Both full and incremental paths share the guard.
+// ---------------------------------------------------------------------------
+describe("init-index service: root coverage guard", () => {
+  /** 40 long-named files across 4 top-level dirs: the flat root blows the
+   * 1K budget, the grouped static root fits, every batch stays small. */
+  function guardFiles(count: number): Record<string, string> {
+    const dirs = ["src/core", "src/ui", "docs/guides", "tests/unit", "scripts/tools"];
+    const files: Record<string, string> = {};
+    for (let i = 0; i < count; i++) {
+      const dir = dirs[i % dirs.length]!;
+      files[`${dir}/module_${String(i).padStart(3, "0")}_with_a_long_descriptive_name.ts`] =
+        `export function f${i}(): number { return ${i}; }\n`;
+    }
+    return files;
+  }
+
+  const files = guardFiles(40);
+  const groupDirs = ["docs", "scripts", "src", "tests"] as const;
+  const groupReferences = groupDirs.map((dir) => `\`groups/${makeModuleId(dir)}.md\``);
+  const rootBudget = 1_000;
+
+  /** The real defect shape: `## 模块` + 3 reachable top-level-style cards,
+   * but zero group references and only 3/40 cards covered. */
+  const partialRoot = [
+    "# 项目索引",
+    "",
+    "- 模块数: 3",
+    "- 来源: model-partial",
+    "",
+    "## 模块",
+    "",
+    ...Object.keys(files)
+      .slice(0, 3)
+      .flatMap((rel) => [
+        `- ${rel} — 摘要`,
+        `\`modules/${makeModuleId(rel)}.md\``,
+        "",
+      ]),
+    "`symbols.md`",
+    "`deps.md`",
+    "",
+  ].join("\n");
+
+  /** A complete repo-wide root expressed through every group file. */
+  const fullGroupRoot = [
+    "# 项目索引",
+    "",
+    "- 模块数: 40",
+    "- 来源: model-full-groups",
+    "",
+    "## 分组",
+    "",
+    ...groupReferences,
+    "",
+    "`symbols.md`",
+    "`deps.md`",
+    "",
+  ].join("\n");
+
+  function withRoot(prompt: string, root: string): string {
+    const body = JSON.parse(batchEnvelope(prompt)) as Record<string, unknown>;
+    body.root = root;
+    return JSON.stringify(body);
+  }
+
+  /** Follow every reference from the final root, expanding group files, and
+   * require every generated module card to be reachable. */
+  function expectAllCardsReachable(
+    result: Awaited<ReturnType<typeof runIndexGeneration>>,
+    fs: FakeIndexFs,
+  ): void {
+    const rootText = fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    // Incremental runs do not re-emit unchanged cards/groups, so reachability
+    // must be judged against final on-disk state, not this run's write list.
+    expect(result.files.length).toBeGreaterThan(0);
+    const seen = new Set<string>();
+    const cards = new Set<string>();
+    const visit = (text: string, fromRelPath: string): void => {
+      for (const raw of extractIndexReferences(text)) {
+        const reference = resolveIndexPointer(fromRelPath, raw);
+        if (seen.has(reference)) continue;
+        seen.add(reference);
+        expect(fs.get(abs(reference))).not.toBeNull();
+        if (reference.startsWith(`${INDEX_DIR}/groups/`)) visit(fs.get(abs(reference)) ?? "", reference);
+        else if (reference.startsWith(`${INDEX_DIR}/modules/`)) cards.add(reference);
+      }
+    };
+    visit(rootText, INDEX_ROOT_CARD);
+    for (const rel of Object.keys(files)) {
+      expect(cards.has(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)).toBe(true);
+    }
+    expect(cards.size).toBe(Object.keys(files).length);
+  }
+
+  it("rejects a partial model root in full mode and falls back to the static grouped root", async () => {
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: withRoot(prompt, partialRoot), reason: "complete" }),
+    });
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: rootBudget },
+      deps: s.deps,
+    });
+
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    // Deterministic grouped root adopted: model marker gone, all groups present.
+    expect(rootText).not.toContain("model-partial");
+    expect(rootText).toContain("## 分组");
+    expect(rootText).toContain(`- 模块数: ${Object.keys(files).length}`);
+    for (const reference of groupReferences) expect(rootText).toContain(reference);
+    expectAllCardsReachable(result, s.fs);
+  });
+
+  it("adopts a model root that references every group", async () => {
+    const s = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: withRoot(prompt, fullGroupRoot), reason: "complete" }),
+    });
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: rootBudget },
+      deps: s.deps,
+    });
+
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toContain("model-full-groups");
+    // Not replaced by the budget fallback — the model root is genuinely adopted.
+    expect(result.rootTokens).toBeLessThanOrEqual(rootBudget);
+    expectAllCardsReachable(result, s.fs);
+  });
+
+  it("enforces the same guard in incremental mode", async () => {
+    const first = scene({
+      files,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async (prompt) => ({ text: batchEnvelope(prompt), reason: "complete" }),
+    });
+    await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: first.memoryFiles, indexOutputBudget: rootBudget },
+      deps: first.deps,
+    });
+    const staticRootText = first.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(staticRootText).toContain("## 分组");
+
+    const changedRel = Object.keys(files)[0]!;
+    const changed: Record<string, string> = { ...files, [changedRel]: "export function f0(): number { return 99; }\n" };
+    const second = scene({
+      files: changed,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({
+        text: JSON.stringify({
+          upsertCards: [
+            {
+              path: `modules/${makeModuleId(changedRel)}.md`,
+              content: frasCard(makeModuleId(changedRel), "UPDATED"),
+            },
+          ],
+          removePaths: [],
+          root: partialRoot,
+        }),
+        reason: "complete",
+      }),
+    });
+    for (const [key, content] of first.fs.files) second.fs.set(key, content);
+    for (const [rel, content] of Object.entries(changed)) second.fs.set(abs(rel), content);
+    second.fs.list = Object.entries(changed).map(([rel, content]) => ({
+      path: abs(rel),
+      rel,
+      size: content.length,
+      mtimeMs: 2,
+    }));
+
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: second.memoryFiles, indexOutputBudget: rootBudget },
+      deps: second.deps,
+    });
+
+    // The partial model root never landed: root bytes are the grouped static
+    // root from the first run, with every group still reachable.
+    const rootText = second.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toBe(staticRootText);
+    expect(rootText).toContain("## 分组");
+    expect(rootText).not.toContain("model-partial");
+    expect(second.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(changedRel)}.md`))).toContain(
+      "UPDATED",
+    );
+    expectAllCardsReachable(result, second.fs);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Regression: the v3 index used `@` imports for every intra-index link
+// (root.md → @groups/*.md → @../modules/*.md). The vendored CLI's `sfr()`
+// recursively inlines `@<path>` tokens (maxDepth 5, resolved against the
+// containing file's directory), so starting from the single AGENTS.md entry it
+// pulled the ENTIRE module-card tree into the prompt and blew the context
+// window (~1M chars here). The v4 contract makes every intra-index reference a
+// backticked plain-text path; the CLI's `Hmi()` only collects `@` tokens and
+// `Wmi()` skips codespans, so only root.md is inlined. These tests simulate
+// `sfr()` and prove the inline volume is bounded.
+// ---------------------------------------------------------------------------
+describe("init-index service: CLI inline budget (v4)", () => {
+  /** Mirror the CLI's `sfr()` tree mode closely enough for a budget proof:
+   * collect `@`-prefixed imports only (via `extractPointers`; backticked paths
+   * are codespans and are never collected), resolve each relative to the
+   * containing file's directory, read + recurse up to depth 5. Returns the set
+   * of visited workspace-relative paths and the total characters inlined. */
+  function inlineFromCli(
+    read: (rel: string) => string | null,
+    startRel: string,
+    maxDepth = 5,
+  ): { visited: string[]; chars: number } {
+    const visited: string[] = [];
+    const seen = new Set<string>();
+    let chars = 0;
+    const visit = (rel: string, depth: number): void => {
+      const canon = resolveIndexPointer("", rel);
+      if (seen.has(canon) || depth > maxDepth) return;
+      seen.add(canon);
+      const content = read(canon);
+      if (content == null) return;
+      visited.push(canon);
+      chars += content.length;
+      for (const raw of extractPointers(content)) visit(resolveIndexPointer(canon, raw), depth + 1);
+    };
+    visit(startRel, 0);
+    return { visited, chars };
+  }
+
+  it("inlines only AGENTS.md's root.md entry, never the module cards", async () => {
+    const s = scene({
+      files: SOURCE_FILES,
+      memory: { "AGENTS.md": "# 项目记忆\n\n- keep me\n" },
+      complete: null,
+    });
+    await runFull(s);
+
+    const memory = s.fs.get(abs("AGENTS.md")) ?? "";
+    const injected = readManagedIndexPointers(memory);
+    // Exactly one `@` import in the whole index: the AGENTS.md entry.
+    expect(injected).toEqual([INDEX_POINTER]); // .iflow/index/root.md
+
+    // Start from the AGENTS.md body (its only `@` token is the root entry).
+    const { visited, chars } = inlineFromCli(
+      (rel) => s.fs.get(abs(rel)),
+      "AGENTS.md",
+    );
+    expect(visited).toContain(INDEX_ROOT_CARD);
+    // No module card, no detail file — the backticked references are inert.
+    for (const id of FILE_IDS) expect(visited).not.toContain(cardIndexPath(id));
+    expect(visited).not.toContain(`${INDEX_DIR}/symbols.md`);
+    expect(visited).not.toContain(`${INDEX_DIR}/deps.md`);
+    // Only AGENTS.md + root.md are inlined; total stays far under any blow-up.
+    expect(visited.sort()).toEqual(["AGENTS.md", INDEX_ROOT_CARD].sort());
+    expect(chars).toBeLessThan(30_000);
+
+    // Contrast: the sum of every module card (what v3 would have inlined) is
+    // an order of magnitude larger than what is actually inlined now.
+    let cardChars = 0;
+    for (const id of FILE_IDS) cardChars += (s.fs.get(abs(cardIndexPath(id))) ?? "").length;
+    expect(cardChars).toBeGreaterThan(chars);
+  });
+
+  it("a grouped root still inlines only root.md, never group or card files", async () => {
+    const hubFiles: Record<string, string> = {
+      "src/hub.ts": "export function hub(): void {}\n",
+      "src/a.ts": "import { hub } from './hub.js';\nexport function a(): void { hub(); }\n",
+      "src/b.ts": "import { hub } from './hub.js';\nexport function b(): void { hub(); }\n",
+    };
+    const lineTokenizer: Tokenizer = (text) => text.split(/\r?\n/).length;
+    const s = scene({
+      files: hubFiles,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: null,
+      tokenizer: lineTokenizer,
+    });
+    await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "full",
+      options: { memoryFiles: s.memoryFiles, indexOutputBudget: 8 },
+      deps: s.deps,
+    });
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    expect(rootText).toContain("## 分组");
+    // The grouped root carries backticked references, not `@` imports.
+    expect(extractPointers(rootText)).toEqual([]);
+
+    // Inlining the grouped root yields only itself — no group file, no card.
+    const { visited } = inlineFromCli((rel) => s.fs.get(abs(rel)), INDEX_ROOT_CARD);
+    expect(visited).toEqual([INDEX_ROOT_CARD]);
+    expect(visited.some((rel) => rel.startsWith(`${INDEX_DIR}/groups/`))).toBe(false);
+    for (const rel of Object.keys(hubFiles)) {
+      expect(visited).not.toContain(cardIndexPath(makeModuleId(rel)));
+    }
+  });
+
+  it("fully rebuilds a legacy v3 index so its recursive @ imports are gone", async () => {
+    const legacyFiles: Record<string, string> = {
+      "src/a.ts": "export function a(): void {}\n",
+      "src/b.ts": "export function b(): void {}\n",
+    };
+    const s = scene({
+      files: legacyFiles,
+      memory: { "AGENTS.md": "# 记忆\n" },
+      complete: async () => ({ text: fullEnvelope(["src/a.ts", "src/b.ts"]), reason: "complete" }),
+    });
+    // Seed a previous-schema manifest plus a root.md carrying the OLD
+    // workspace-relative `@` import and a legacy card with an `@` footer — the
+    // exact shape that recursively inlined. Incremental mode must detect the
+    // schema mismatch, force a full rebuild, and emit backtick references.
+    s.fs.set(
+      abs(INDEX_MANIFEST),
+      JSON.stringify({
+        version: INIT_INDEX_SCHEMA_VERSION - 1,
+        generatedAt: "2020-01-01T00:00:00.000Z",
+        model: null,
+        inputFingerprint: "legacy",
+        modules: [{ id: "legacy", path: "legacy", hash: "h" }],
+        aliases: {},
+        stats: { tokens: 0, calls: 0, cacheHitRate: 1, incomplete: false },
+      }),
+    );
+    s.fs.set(
+      abs(INDEX_ROOT_CARD),
+      "# 项目索引\n\n## 模块\n@.iflow/index/modules/legacy.md\n",
+    );
+    s.fs.set(
+      abs(`${INDEX_DIR}/modules/legacy.md`),
+      "## Responsibility\n- legacy\n\n## Coupled files\n- legacy\n\n## Contract\n- legacy\n\n## Invariants\n- legacy\n\n@../../symbols.md\n",
+    );
+
+    const result = await runIndexGeneration({
+      workspaceRoot: root,
+      mode: "incremental",
+      options: { memoryFiles: s.memoryFiles },
+      deps: s.deps,
+    });
+    expect(result.mode).toBe("full");
+    expect(result.errors.some((e) => e.includes("schema"))).toBe(true);
+
+    const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
+    // The old `@` import is gone; the card is referenced with backticks.
+    expect(extractPointers(rootText)).toEqual([]);
+    expect(rootText).toContain("`modules/src/a.ts.md`");
+    // Inlining from AGENTS.md reaches root.md only — the rebuilt cards are
+    // backticked and inert.
+    const { visited } = inlineFromCli((rel) => s.fs.get(abs(rel)), "AGENTS.md");
+    expect(visited).toContain(INDEX_ROOT_CARD);
+    expect(visited).not.toContain(cardIndexPath("src/a.ts"));
+    expect(visited).not.toContain(`${INDEX_DIR}/modules/legacy.md`);
   });
 });
