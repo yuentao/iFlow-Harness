@@ -371,9 +371,23 @@ describe("多模态图片说明（方案 C）", () => {
     Array.from({ length: count }, (_, i) => new File([new Uint8Array([1, 2, 3])], `shot${i + 1}.png`, { type: "image/png" }));
 
   async function settleReaders(): Promise<void> {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
+    // FileReader 的 load 事件是异步派发的；固定 sleep 在慢速/高负载的 CI
+    // runner 上会在图片落地前就返回（macOS 上观察到的 flake）。改为轮询
+    // DOM，直到每个图片槽都拿到 data URL（槽数 = 说明输入数），确定性等待。
+    // 每轮单独 act + 短 sleep 给 React 一个 flush 边界，避免把 vi.waitFor
+    // 包在 act 里导致 DOM 永远不刷新。
+    const deadline = Date.now() + 2000;
+    for (;;) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      const previews = container.querySelectorAll('img[src^="data:image/png;base64,"]');
+      const captions = container.querySelectorAll('input[aria-label$="图片的说明"]');
+      if (previews.length > 0 && previews.length === captions.length) return;
+      if (Date.now() > deadline) {
+        throw new Error(`等待图片预览超时：previews=${previews.length} captions=${captions.length}`);
+      }
+    }
   }
 
   it("粘贴图片后立即显示预览、逐图说明输入与「已附加 N 张」提示", async () => {
