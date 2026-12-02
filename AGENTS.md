@@ -113,9 +113,12 @@ webview/（用户操作）   ──→ WebviewToHost 消息 ──→ src/panel/
 6. **UI kit 收敛**：webview 的表单控件、按钮、下拉、开关、浮层统一收敛到 `webview/src/components/ui.tsx`；原生 form 控件的唯一例外是 `components/Composer.tsx` 的提示输入 textarea。组件里禁止 `text-[Npx]` / `rounded-[Npx]` 任意值，任意尺寸工具类只减不增——由 `test/ui-kit-guard.test.ts` 强制（`test/ui-kit-guard.test.ts`、`test/ui-kit-business-buttons.test.ts`）。
 7. **打包边界**：`.vscodeignore` 排除 `src/**`、`shared/**`、`scripts/**`、`prompts/**`、`test/**`、`docs/**`、`webview/src/**`、`.iflow/**`、`.github/**`、`.vscode/**`、`UI/**`、`research/**`、`vendor/iflow-fork/**`、`webview/index.html`、`webview/vite.config.ts`、`webview/tsconfig.json`、根配置（`tsconfig.json`、`tsconfig.test.json`、`vitest.config.ts`、`knip.json`、`esbuild.mjs`、`.gitignore`、`.iflowignore`）、`dist/src/**`、`dist/shared/**`、`dist/acp/**`、`dist/prompts/**`、`dist/**/*.map`、`node_modules/**`、`coverage/**`、`*.log`、`*.vsix`、`m4-*.jpg`、`*.original`、`session-*.md`、`verify-*.png`、`.tmp-dump.mjs`、`.tmp-locate.mjs`、`.tmp-probe-window.mjs`、`.tmp-verify-window.mjs`、`verify-mcp.mjs`、`webview/preview*.log` / `webview/*.log`，并用 `[一-龥]*.md` 通配排除根目录中文命名 Markdown（刻意不用 `*.md`，以免误伤 README.md / CHANGELOG.md）；保留 `dist/extension.cjs`、`webview/dist/**`、`media/`、`l10n/`、README / LICENSE / package.json、`vendor/os-notify/`，以及 `vendor/iflow-cli/**`（其中 `node_modules/**` 由 `!vendor/iflow-cli/node_modules/**` 反向包含）；`AGENTS.md` 被明确列为排除项（注释 `Internal agent/contributor notes`），不进入 VSIX（`.vscodeignore`）。
 8. **安全边界**：内核执行类工具运行在本机真实 shell，**审批卡不是沙箱**；扩展侧 `fs/read_text_file` / `fs/write_text_file` 回调的目录边界校验只封住协议层通道，不替代 OS 级隔离（`README.md`「使用」段末「安全与信任边界」引用块）。API Key 只存 SecretStorage，不打日志（`README.md`「凭据与审批安全」）。
-9. **提示词单一真源**：模型提示词文案只在 `prompts/*.md`，由 `prompts/index.ts` 的 `templates` 统一注册；新增模板必须在此登记（`loadPrompt` 对未注册名直接抛错），面向用户的模板还要加入 `USER_VISIBLE_PROMPT_TEMPLATES` 并带等价的 `USER_VISIBLE_LANGUAGE_RULE` 语言约束，机器 / 输入型模板刻意不入白名单。语言规则的权威表述只保留在 `prompts/index.ts` 一处，其余模板保持各自措辞，由 `test/prompt-language-contract.test.ts` 校验（`prompts/index.ts`、`test/prompt-language-contract.test.ts`）。
 
 <!-- iflow-harness:init-index:start -->
 ## 项目索引
 @.iflow/index/root.md
 <!-- iflow-harness:init-index:end -->
+
+## iFlow Added Memories
+- 本仓库以 `prompts/` 作为提示词唯一真源；新增提示词模板需在 `prompts/index.ts` 注册，机器注入模板应标记为不进入用户可见白名单。
+- 提示词文档中重复约束应只保留一处权威定义，其余改为交叉引用，避免多处漂移。
