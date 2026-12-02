@@ -46,7 +46,7 @@ Prefer the in-process `task` subagent for read-only probing (reading large files
 
 ## Available MCP tools (web search)
 
-Child sessions can use several MCP search tools through the host-side MCP proxy (McpBroker). They are registered with the child session's CLI process as remote HTTP MCP servers; tool names match the MCP server names configured on the host (for example `bing-search`, `ddg-search` — use the actual names shown in the `mcpStatus` panel as the source of truth).
+Child sessions can use several MCP search tools through the host-side MCP proxy (McpBroker). They are registered with the child session's CLI process as remote HTTP MCP servers; tool names match the MCP server names configured on the host (for example `<search-server>` — use the actual names shown in the `mcpStatus` panel as the source of truth).
 
 **Rule: prefer MCP search tools over `curl`.**
 

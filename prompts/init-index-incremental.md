@@ -14,7 +14,7 @@ The host writes `manifest.json` from runtime data (fixed schema fields ONLY: `ve
 - Files that are unchanged must be left byte-for-byte as they are. NEVER re-emit an unchanged card.
 - For `root` and `incomplete`: include a key ONLY when its content actually changes; OMIT the key otherwise so the host keeps the previous bytes verbatim. Re-emitting an unchanged file with even one different word breaks the zero-diff guarantee. `symbols` and `deps` are never model-owned — the host regenerates them deterministically from the whole repository on every run, so those keys must be omitted from every reply.
 - A stable module id is the repo-relative path of the ONE source file the card covers, lower-cased with uniform separators and ambiguous suffixes removed; the path IS the id. A symbol id is module id + symbol name + kind. Line numbers never take part in ids. Copy ids/paths verbatim from the previous manifest; never rename an id for an unchanged module.
-- Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `src/mod16.ts` → `modules/src/mod16.ts.md`, never `modules/src/mod16.md`).
+- Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `path/to/module.ts` → `modules/path/to/module.ts.md`, never `modules/path/to/module.md`).
 
 ## Root index structure (mandatory when `root` is emitted)
 When the module set changes and you emit `root`, its value is the complete body of `root.md`; it is machine-parsed. It MUST begin with the exact line `# 项目索引` and MUST contain a second-level heading: `## 模块` for a flat root or `## 分组` for a grouped root (`## 中心性枢纽` allowed only as an extra heading when hubs are present). No other level-two headings; never emit a bare flat list with no `##` section.
@@ -28,7 +28,7 @@ Each reference resolves as `path.dirname(currentFile) + reference`. A workspace-
 
 Do NOT use `@` anywhere inside `root.md` (or any card/group file): the CLI recursively inlines every `@` import (up to depth 5), so an `@` inside the index would pull `root.md` → `groups/*.md` → every `modules/*.md` card into the prompt at once and blow the context window. The `@.iflow/index/root.md` import injected into AGENTS.md is the ONLY `@` import in the whole index, and it lives in AGENTS.md (workspace root), never here.
 
-A bare source path (`src/a.ts`, `shared/util.ts`, `webview/src/x.ts`) is a label, not a reference — put it in the bullet text and the index file path on its own line inside backticks. Never use a bare source path, an absolute path or a `..` traversal as the reference.
+A bare source path (`path/to/module.ts`, `lib/util.ts`, `app/widget.ts`) is a label, not a reference — put it in the bullet text and the index file path on its own line inside backticks. Never use a bare source path, an absolute path or a `..` traversal as the reference. Paths in examples are placeholders only.
 
 Correct example:
 
@@ -39,11 +39,11 @@ Correct example:
 
 ## 分组
 
-- src — 2 个模块
-`groups/src.md`
+- app — 2 个模块
+`groups/app.md`
 
-- shared — 1 个模块
-`groups/shared.md`
+- lib — 1 个模块
+`groups/lib.md`
 
 `symbols.md`
 `deps.md`
@@ -53,12 +53,12 @@ Counter-example (FORBIDDEN — `@` imports inside root.md, or no `##` section wi
 
 ```markdown
 # 项目索引
-@groups/src.md
-- src/a.ts
+@groups/app.md
+- path/to/module.ts
 ```
 
 ## `symbols.md` and `deps.md` are host-generated — never emit `symbols`/`deps` keys
-The host statically extracts these two files from EVERY source file in the repository on every run (all top-level directories, including cross-directory edges such as `src/...` → `shared/...`), de-duplicates and stable-sorts them, then writes them itself. They are never a batch's responsibility: do NOT emit a `symbols` or `deps` key, even when `{{changes}}` adds or removes files. Any such key is ignored by the host and only wastes output tokens, which can push the reply past its budget and cause a timeout. Emit only the keys listed under "What you emit".
+The host statically extracts these two files from EVERY source file in the repository on every run (all top-level directories, including cross-directory edges such as `path/to/a` → `path/to/b`), de-duplicates and stable-sorts them, then writes them itself. They are never a batch's responsibility: do NOT emit a `symbols` or `deps` key, even when `{{changes}}` adds or removes files. Any such key is ignored by the host and only wastes output tokens, which can push the reply past its budget and cause a timeout. Emit only the keys listed under "What you emit".
 
 ## What you emit
 Exactly one JSON object and NOTHING else. Output the raw JSON object directly — do **not** wrap it in a Markdown code fence (no ```), do not prefix it with commentary, reasoning, a greeting or a summary, and do not append any explanation, note or text after the closing `}`. The very first character of your reply MUST be `{` and the very last MUST be `}`.
