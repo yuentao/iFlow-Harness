@@ -1,6 +1,6 @@
 {
   "iflow.displayName": "iFlow Harness",
-  "iflow.description": "Graphical agent frontend for the iFlow core: built-in runtime, streaming chat, tool approval with per-hunk diffs, turn-level rollback, memory & knowledge base, MCP management",
+  "iflow.description": "Graphical agent frontend for the iFlow core: built-in runtime, streaming chat with queuing, Superfluid child sessions, conversation rollback, memory & knowledge base, MCP management",
   "command.openPanel.title": "iFlow: Open Chat Panel",
   "command.newSession.title": "iFlow: New Session",
   "command.askSelection.title": "Ask iFlow",

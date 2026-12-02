@@ -1233,7 +1233,6 @@
   "面板不在前台时，用系统通知提醒你。": "Send a system notification when the panel is not in the foreground.",
   "仅等待你处理时": "Only when you're needed",
   "每轮完成时": "When each turn finishes",
-  "停止生成（在审批卡上为拒绝）": "Stop generating (rejects on an approval card)",
   "背景光晕的浓淡：0 为关闭，100 最亮。": "How strong the background glow is: 0 turns it off, 100 is brightest.",
   "窗口打开时提前启动内核，首次打开面板不用等。": "Start the Core ahead of time when a window opens, so the first panel open is instant.",
   "每个窗口约 100MB 内存；下次窗口启动生效。": "About 100MB per window; takes effect on the next window start.",
