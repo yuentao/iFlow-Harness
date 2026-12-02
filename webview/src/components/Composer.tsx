@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { AlertTriangle, ChevronDown, FileCode, Folder as FolderIcon, GitBranch, Globe, Loader2, SquareTerminal, X } from "lucide-react";
-import { collectUserPromptTexts, MEMORY_CURATE_COMPOSER_ID_BASE, type Block, type ContextRefUi, type FileHitUi, type ModelInfoUi, type SkillInfo, type SlashCommand } from "../../../shared/messages";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, FileCode, Folder as FolderIcon, GitBranch, Globe, ListOrdered, Loader2, Pencil, Play, SquareTerminal, Trash2, X } from "lucide-react";
+import { collectUserPromptTexts, MEMORY_CURATE_COMPOSER_ID_BASE, type Block, type ContextRefUi, type FileHitUi, type ModelInfoUi, type QueuedPromptUi, type SkillInfo, type SlashCommand } from "../../../shared/messages";
 import { SKILL_COMMAND } from "../../../shared/skills";
 import { isTerminalSuperStatus } from "../../../shared/super-agent";
 import { useChat } from "../store";
 import { useHostMessage } from "../use-host-message";
 import { t } from "../i18n";
-import { Button, ICON_INLINE, IconButton } from "./ui";
+import { Button, ConfirmDialog, ICON_INLINE, IconButton } from "./ui";
 import { ComposerAttachments, ComposerImagePreviews, type ImageAttachment } from "./ComposerAttachments";
 import { useComposerEnhance } from "./ComposerEnhance";
 import { useComposerHistory } from "./ComposerHistory";
@@ -121,8 +121,151 @@ function memoryCurateArgs(text: string): string {
     .trim();
 }
 
-/** Round-trip id for the host's `queueEdited` reply (the queue strip that
- * used to consume it is gone; the listener stays for protocol parity). */
+const EMPTY_QUEUE: QueuedPromptUi[] = [];
+
+/**
+ * M2 P0-3 queued-message strip. Subscribes to the queue ARRAY itself — the
+ * same isolation pattern as SessionUsageChip: blockPatch re-clones the tail,
+ * so only this small strip re-renders when the queue changes, never the
+ * whole Composer. Renders nothing while the queue is empty and unpaused.
+ */
+function QueueStrip() {
+  const queue = useChat((s) => s.state?.queue ?? EMPTY_QUEUE);
+  const paused = useChat((s) => s.state?.queuePaused ?? false);
+  const send = useChat((s) => s.send);
+  // Destructive actions share the one modal confirm language (P1-8).
+  const [confirmClear, setConfirmClear] = useState(false);
+  // The strip collapses to a one-line summary by default: the transcript echo
+  // bubble already shows the queued content above the streaming pill, so an
+  // always-expanded list stacked a second copy of the same text. Click the
+  // header to manage entries (interrupt / take back / reorder / delete).
+  const [expanded, setExpanded] = useState(false);
+  if (queue.length === 0 && !paused) return null;
+  const act = (action: "edit" | "delete" | "move" | "sendNow" | "resume" | "clear", id?: string, delta?: number): void => {
+    send({ type: "queueAction", action, id, delta });
+  };
+  return (
+    <div className="mb-2 overflow-hidden rounded-lg border border-border bg-surface/70 shadow-card">
+      <div className={`flex items-center gap-1.5 px-2.5 py-1 ${expanded && queue.length > 0 ? "border-b border-border/60" : ""}`}>
+        <button
+          type="button"
+          className="flex min-w-0 items-center gap-1.5 rounded disabled:cursor-default"
+          title={expanded ? t("收起") : t("展开")}
+          disabled={queue.length === 0}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          <ListOrdered className="size-3.5 shrink-0 text-primary" />
+          <span className="text-ui-caption font-medium text-foreground">
+            {t("队列 · {0} 条待发送", queue.length)}
+          </span>
+          {queue.length > 0 && (
+            <ChevronDown className={`size-3 shrink-0 text-muted-foreground transition-transform duration-150 ${expanded ? "rotate-180" : ""}`} />
+          )}
+        </button>
+        {paused && (
+          <span className="inline-flex items-center gap-1 rounded border border-warning/50 bg-warning/10 px-1.5 py-0.5 text-ui-caption text-warning">
+            <AlertTriangle className="size-2.5" /> {t("已暂停")}
+          </span>
+        )}
+        <div className="ml-auto flex items-center gap-1">
+          {paused && queue.length > 0 && (
+            <Button
+              variant="primary-soft"
+              size="sm"
+              icon={<Play className={ICON_INLINE} />}
+              title={t("继续依序发送队列")}
+              onClick={() => act("resume")}
+            >
+              {t("继续")}
+            </Button>
+          )}
+          {queue.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Trash2 className={ICON_INLINE} />}
+              className="hover:text-destructive"
+              title={t("清空队列")}
+              onClick={() => setConfirmClear(true)}
+            >
+              {t("清空")}
+            </Button>
+          )}
+        </div>
+      </div>
+      {expanded && queue.length > 0 && (
+        <ul className="max-h-32 overflow-y-auto">
+          {queue.map((q, i) => (
+            <li
+              key={q.id}
+              className="group flex items-center gap-1.5 border-b border-border/40 px-2.5 py-1 last:border-b-0 hover:bg-accent/30"
+            >
+              <span className="w-4 shrink-0 text-right font-mono text-ui-caption text-muted-foreground/80">{i + 1}</span>
+              <span className="min-w-0 flex-1 truncate text-ui-caption text-foreground" title={q.text}>
+                {q.text || t("（附件消息）")}
+              </span>
+              {q.attachments.length > 0 && (
+                <span className="shrink-0 rounded border border-border bg-surface px-1 font-mono text-ui-micro text-muted-foreground">
+                  {t("附件 {0}", q.attachments.length)}
+                </span>
+              )}
+              <span className="flex shrink-0 items-center gap-0.5 opacity-40 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                <IconButton
+                  icon={<Play className={ICON_INLINE} />}
+                  label={t("打断并立即发送")}
+                  size="sm"
+                  onClick={() => act("sendNow", q.id)}
+                />
+                <IconButton
+                  icon={<Pencil className={ICON_INLINE} />}
+                  label={t("取回编辑")}
+                  size="sm"
+                  onClick={() => send({ type: "queueAction", action: "edit", id: q.id, requestId: ++queueEditSeqGlobal.current })}
+                />
+                <IconButton
+                  icon={<ArrowUp className={ICON_INLINE} />}
+                  label={t("上移")}
+                  size="sm"
+                  disabled={i === 0}
+                  onClick={() => act("move", q.id, -1)}
+                />
+                <IconButton
+                  icon={<ArrowDown className={ICON_INLINE} />}
+                  label={t("下移")}
+                  size="sm"
+                  disabled={i === queue.length - 1}
+                  onClick={() => act("move", q.id, 1)}
+                />
+                <IconButton
+                  icon={<X className={ICON_INLINE} />}
+                  label={t("删除")}
+                  size="sm"
+                  tone="danger"
+                  onClick={() => act("delete", q.id)}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {confirmClear && (
+        <ConfirmDialog
+          title={t("清空队列")}
+          message={t("确定清空队列中全部 {0} 条待发送消息吗？", queue.length)}
+          confirmLabel={t("清空")}
+          onConfirm={() => {
+            setConfirmClear(false);
+            act("clear");
+          }}
+          onCancel={() => setConfirmClear(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** QueueStrip's edit round-trip ids share one counter with the Composer's
+ * queueEdited listener matching (module-level: the strip is a sibling). */
 const queueEditSeqGlobal = { current: 0 };
 
 export function Composer() {
@@ -692,13 +835,12 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
     ]);
   });
 
-  // The main session only DELEGATES: streaming does not lock the composer, and
-  // Enter while generating is not queued locally — the host dispatches that
-  // message as a child session (own process, own worktree). The switches that
-  // would desync the agent (model/profile dropdowns, attachments, enhance)
-  // keep the original mid-turn lock; only replay/init/an in-flight switch
-  // block sending entirely. `streaming` / `canStop` are computed up top so the
-  // ESC handler and the Stop button share one rule.
+  // M2 P0-3: streaming no longer locks the composer — Enter while generating
+  // ENQUEUES the message (host-owned queue, dispatched when the turn settles).
+  // The switches that would desync the agent (model/profile dropdowns,
+  // attachments, enhance) keep the original mid-turn lock; only replay/init/
+  // an in-flight switch block sending entirely (the host enqueue gate rejects
+  // replay too, so the webview must not offer it).
   const hasPendingInteraction = Boolean(pendingApproval || pendingQuestions);
   // 远程接续是独立于 streaming 的全局冻结态（陷阱 #12：审批/提问卡刻意不受
   // streaming 门控，所以冻结必须另走一条）——覆盖模型/资料下拉、附件、enhance、
@@ -707,8 +849,8 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
   // 模型下拉额外跟随活跃子会话；发送 / enhance / 附件仍只看 controlsLocked。
   const modelLocked = controlsLocked || superActive;
   const sendBlocked = replaying || initializing || initIndexRunning || pending !== null || needsSetup || remoteTakeover;
-  /** Enter/发送 while a real turn streams → the host spawns a child session. */
-  const delegateMode = streaming && !replaying && !initializing && !remoteTakeover;
+  /** Enter/发送 while a real turn streams → the host queues this message. */
+  const enqueueMode = streaming && !replaying && !initializing && !remoteTakeover;
   /** Optimistic switch in flight (`store.pending`, cleared by the confirming
    * snapshot or its 10s failsafe): the trigger shows a spinner instead of its
    * idle icon — the lock alone looked like a dead control. */
@@ -1270,6 +1412,8 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
         title={t("拖拽调整高度")}
         onMouseDown={startResize}
       />
+      {/* M2 P0-3: queued-message strip (own subscription to state.queue). */}
+      <QueueStrip />
       {dragOver && (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-lg bg-primary/5 text-ui-label font-medium text-primary">
           {t("拖放文件以添加附件")}
@@ -1442,7 +1586,7 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
           ref={taRef}
           value={text}
           readOnly={remoteTakeover}
-          placeholder={delegateMode ? t("派发为超流体（Enter）") : t("向 iFlow 提问…")}
+          placeholder={enqueueMode ? t("排队发送（Enter）") : t("向 iFlow 提问…")}
           rows={Math.min(6, Math.max(2, text.split("\n").length))}
           className={`min-h-0 w-full flex-1 resize-none bg-transparent px-3 text-ui-body leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/80 transition-all duration-200 ${
             remoteTakeover ? "max-h-0 overflow-hidden py-0 opacity-0 pointer-events-none" : "max-h-[420px] py-3 opacity-100"
@@ -1573,7 +1717,7 @@ const thinkUnsupported = models.find((m) => m.id === currentModelId)?.thinking =
         stopPending={stopPending}
         compressPending={compressPending}
         compressBlocked={compressBlocked}
-        delegateMode={delegateMode}
+        enqueueMode={enqueueMode}
         hasPayload={text.trim() !== "" || images.length > 0 || attachments.length > 0 || contexts.length > 0}
         onEnhance={enhance}
         onPickAttachments={() => send({ type: "pickAttachments" })}

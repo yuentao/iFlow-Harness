@@ -83,9 +83,11 @@ import { commandRoots, findCommandPreexec } from "../../shared/command-preexec.j
 import { canReviewTurn, collectTurnChanges } from "../../shared/turn-changes.js";
 import {
   clearQueue as clearQueueUi,
+  enqueuePrompt as enqueuePromptUi,
   moveQueued as moveQueuedUi,
   removeQueued as removeQueuedUi,
   shiftQueued as shiftQueuedUi,
+  QUEUE_MAX,
 } from "../../shared/queue.js";
 import { checkpointLabelFromText } from "../../shared/checkpoints.js";
 import { ToolDiffService } from "./tool-diff-service.js";
@@ -107,8 +109,6 @@ import {
   DEFAULT_MAX_SUPER_WORKTREES,
   DEFAULT_SUPER_MAX_ATTEMPTS,
   hasActiveSuperSession,
-  MAX_SUPER_ATTACHMENTS,
-  normalizeSuperTitle,
   type SuperIntegrationMode,
 } from "../../shared/super-agent.js";
 import { isAbsoluteWorkspacePath } from "../../shared/super-workspace.js";
@@ -1824,8 +1824,15 @@ export class ChatPanel implements vscode.Disposable {
    */
   private readonly queuePayloads = new Map<
     string,
-    { images?: { data: string; mimeType: string }[]; files?: { name: string; path: string }[]; contexts?: ContextRefUi[] }
+    {
+      images?: { data: string; mimeType: string }[];
+      files?: { name: string; path: string }[];
+      contexts?: ContextRefUi[];
+      /** 多模态方案 C：与 images 同下标的逐图说明，出队时随消息一并投出。 */
+      imageCaptions?: string[];
+    }
   >();
+  private queueSeqSeed = 0;
   /**
    * M2 P0-3: when the user clicks 立即发送 on a queued entry, we cancel the
    * in-flight turn and set this to that entry's id; the turn's completion
@@ -10844,15 +10851,14 @@ export class ChatPanel implements vscode.Disposable {
     const claimLane = (): void => {
       this.superHost.mainLane = laneToken;
     };
-    // The main session only DELEGATES: while a turn is streaming, a new user
-    // prompt is not queued behind it — it is dispatched as a child session
-    // (own CLI process, own worktree), so the main turn is never interleaved
-    // and the user never waits on a FIFO. replaying/historySyncBusy stay
-    // rejected: beginReplay also reports "streaming", and spawning during a
-    // restore would race the transcript the restore is rebuilding.
-    // Host-driven reports (`internal`) never delegate — a report arriving
-    // while the main session is busy is dropped, not turned into a child.
-    // ── 忙闸门：/init 回主会话（宿主仅并行刷新索引）、streaming 时按策略委派或拒绝 ──
+    // M2 P0-3: while a turn streams, a new user prompt is queued in the
+    // host-owned FIFO (not dispatched as a child session), so the main turn
+    // is never interleaved. replaying/historySyncBusy stay rejected:
+    // beginReplay also reports "streaming", and queueing during a restore
+    // would race the transcript the restore is rebuilding.
+    // Host-driven reports (`internal`) are never queued — a report arriving
+    // while the main session is busy stays pending for the idle re-delivery.
+    // ── 忙闸门：/init 回主会话（宿主仅并行刷新索引）、streaming 时入队或拒绝 ──
     if (!(await this.handleBusyGate({
       trimmed, hasContexts, contexts, images, files, imageCaptions,
       internal, hidden, options, laneBusy, claimLane,
@@ -10920,9 +10926,9 @@ export class ChatPanel implements vscode.Disposable {
    * Phase: busy gate. `/init` follows the same route as every other slash command —
    * it reaches the main session, which plans and delegates the concrete work. The
    * host refreshes its internal index FIRST and awaits it, so the managed pointer
-   * is in place before any child writes AGENTS.md. A streaming/lane-busy turn is
-   * delegated, refused, or dropped per policy. Returns false when sendPrompt
-   * must return false without running a turn.
+   * is in place before any child writes AGENTS.md. A streaming/lane-busy turn
+   * is enqueued (real user messages) or refused per policy. Returns false when
+   * sendPrompt must return false without running a turn.
    */
   private async handleBusyGate(input: {
     trimmed: string; hasContexts: boolean; contexts?: ContextRefUi[];
@@ -11000,55 +11006,14 @@ export class ChatPanel implements vscode.Disposable {
         }
         return false;
       }
-      const contextBlock = hasContexts
-        ? assembleContextSections(contexts!, (c) => this.contextSectionTitleEn(c))
-        : "";
-      // Attachments ride along in the child's OWN staging dir: images become
-      // inline image blocks (they never have a path), files are copied there.
-      // Quoting a main-workspace path in the task text would be useless — the
-      // child works inside its own worktree and cannot read the parent tree.
-      let droppedAttachments = 0;
-      const attachments = this.superHost.collectSuperAttachments(images, files, (count) => {
-        droppedAttachments += count;
-      }, imageCaptions);
-      const task = [contextBlock, trimmed].filter(Boolean).join("\n\n");
-      const title = normalizeSuperTitle(trimmed.split("\n")[0] ?? "");
-      // 唯一的判空点：宿主在没有打开工作区时会回退设置里的默认工作区，
-      // 校验失败时自己按真实原因（未配置 / 非绝对路径 / 不存在 / 不是目录）
-      // 弹 toast，这里不要再补一句一刀切文案。
-      const manager = await this.ensureSuperAgentForDispatch();
-      if (!manager) return false;
-      manager.spawn({ title, task, ...(attachments.length > 0 ? { attachments } : {}) });
-      // 主会话此刻收不到这条消息（本分支马上 return false）：先把原文与附件
-      // 缓存下来，等本回合结束后由 drainDelegatedUserTurns 以 hidden 回合补投。
-      // 绝不在这里碰 client.prompt（会与正在跑的回合并发）或 store.userPrompt
-      // （会造一条主会话从未处理过的用户气泡）。
-      this.pendingDelegatedUserTurns.push({
-        mainSessionId: this.currentMainSessionId(),
-        text: trimmed,
-        images: (images ?? []).map((img) => ({ data: img.data, mimeType: img.mimeType })),
-        imageCaptions,
-        files: (files ?? []).map((file) => ({ name: file.name, path: file.path })),
-        ...(contexts?.length ? { contexts } : {}),
-        droppedByChild: droppedAttachments,
-      });
-      // 心跳是「主会话一直没空闲 / 补投失败」时的重试通道：这里就把它点着，
-      // 免得子会话瞬间结束时没有任何事件再唤醒补投。
-      this.ensureSuperHeartbeat();
-      this.store.sendToast(
-        "info",
-        vscode.l10n.t("主会话正在生成，已把这条消息派发为超流体「{0}」", title),
-      );
-      if (droppedAttachments > 0) {
-        this.store.sendToast(
-          "warning",
-          vscode.l10n.t(
-            "每个超流体最多携带 {0} 个附件，超出上限的 {1} 个已忽略",
-            MAX_SUPER_ATTACHMENTS,
-            droppedAttachments,
-          ),
-        );
-      }
+      // M2 P0-3: a real user message typed mid-turn goes into the host-owned
+      // FIFO queue; the turn's settle dispatches it as the next normal user
+      // turn (see dispatchQueue). Never touch client.prompt / store.userPrompt
+      // here — that would interleave with the running turn — and never spawn
+      // a child session: the user addressed the MAIN session, not a child.
+      // Model-initiated `super-agent` dispatch is a separate path and stays
+      // untouched (see super-agent-host.ts).
+      this.enqueuePrompt(trimmed, images, files, contexts, imageCaptions);
       return false;
     }
     claimLane();
@@ -11766,6 +11731,36 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
+   * M2 P0-3: queue a prompt typed while a turn streams. The UI projection
+   * (`QueuedPromptUi`) rides the snapshot tail; the heavy payload (base64
+   * images, files, contexts, captions) stays in `queuePayloads` so it never
+   * serializes onto every blockPatch. The next settle dispatches the head as
+   * a normal user turn.
+   */
+  private enqueuePrompt(
+    text: string,
+    images?: { data: string; mimeType: string }[],
+    files?: { name: string; path: string }[],
+    contexts?: ContextRefUi[],
+    imageCaptions?: string[],
+  ): void {
+    const state = this.store.getState();
+    const id = `q-${Date.now().toString(36)}-${++this.queueSeqSeed}`;
+    const attachments = [
+      ...(images ?? []).map((_, i) => vscode.l10n.t("图片{0}", i + 1)),
+      ...(files ?? []).map((f) => f.name),
+    ];
+    const entry: QueuedPromptUi = { id, text, attachments, enqueuedAt: Date.now() };
+    const { queue, ok } = enqueuePromptUi(state.queue ?? [], entry);
+    if (!ok) {
+      this.store.sendToast("warning", vscode.l10n.t("队列已满（最多 {0} 条），本条未加入", QUEUE_MAX));
+      return;
+    }
+    this.queuePayloads.set(id, { images, files, contexts, imageCaptions });
+    this.store.setQueue(queue, state.queuePaused ?? false);
+  }
+
+  /**
    * M2 P0-3: consume the queue when a slot is free. Dispatch order: the
    * `queueSendNowId` entry (Steer) if still present, else the FIFO head.
    * Gates: paused (error-pause), streaming/connecting (the next settle
@@ -11803,13 +11798,19 @@ export class ChatPanel implements vscode.Disposable {
     const payload = this.queuePayloads.get(head.id);
     this.queuePayloads.delete(head.id);
     this.store.setQueue(next, false);
-    await this.sendPrompt(head.text, payload?.images, payload?.files, payload?.contexts);
+    await this.sendPrompt(
+      head.text,
+      payload?.images,
+      payload?.files,
+      payload?.contexts,
+      payload?.imageCaptions ? { imageCaptions: payload.imageCaptions } : undefined,
+    );
   }
 
   /**
    * M2 P0-3: a real turn failure halts auto-dispatch (roadmap: every queued
    * message would hit the same broken endpoint — pause + warning asking the
-   * user to resend; the queue strip UI was removed). No-op when nothing is
+   * user to resume or clear from the queue strip). No-op when nothing is
    * queued.
    */
   private pauseQueueOnError(): void {
