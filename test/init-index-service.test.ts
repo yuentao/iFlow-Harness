@@ -175,7 +175,7 @@ function scene(options: SceneOptions): {
  * Responsibility so existing assertions can still recognise accepted cards. */
 function frasCard(id: string, marker = `LLM summary for ${id}`): string {
   return [
-    `# 模块 ${id}`,
+    `# Module ${id}`,
     "",
     "## Responsibility",
     `- ${marker}.`,
@@ -214,8 +214,8 @@ function fullEnvelope(moduleIds: readonly string[], fence = false): string {
       content: frasCard(id),
     })),
     removePaths: [],
-    symbols: "# 符号索引\n- run | function | llm-generated\n",
-    deps: "# 依赖边\n- src/a.ts | src/b.ts | import | src/a.ts:1\n",
+    symbols: "# Symbol Index\n- run | function | llm-generated\n",
+    deps: "# Dependency Edges\n- src/a.ts | src/b.ts | import | src/a.ts:1\n",
     incomplete: null,
   });
   return fence ? `\`\`\`json\n${body}\n\`\`\`` : body;
@@ -483,9 +483,9 @@ describe("init-index service: incremental generation", () => {
     expect(result.degraded).toBe(true);
     const card = second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`));
     expect(card).toContain("`src/a.ts`");
-    expect(card).toContain("符号数: 1");
-    expect(card).toContain("## 关键导出");
-    expect(card).toContain("## 显著依赖");
+    expect(card).toContain("Symbol count: 1");
+    expect(card).toContain("## Key Exports");
+    expect(card).toContain("## Notable Dependencies");
     expect(second.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("run");
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/docs/readme.md.md`))).toBeNull();
     expect(second.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
@@ -578,9 +578,9 @@ describe("init-index service: incremental generation", () => {
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toBeNull();
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/docs.md`))).toBeNull();
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/orphan.md`))).toBeNull();
-    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("路径: src/a.ts");
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("Path: src/a.ts");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/docs/readme.md.md`))).toContain(
-      "路径: docs/readme.md",
+      "Path: docs/readme.md",
     );
     // Nothing outside .iflow/index/ was touched.
     expect(s.fs.get(abs("src/a.ts"))).toBe("export function run(): void {}\n");
@@ -788,8 +788,8 @@ describe("init-index service: degradation and envelope parsing", () => {
     expect(result.degraded).toBe(true);
     expect(result.degradationReason).toContain("空卡片");
     const blanked = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
-    expect(blanked).toContain("路径: src/a.ts");
-    expect(blanked).toContain("## 关键导出");
+    expect(blanked).toContain("Path: src/a.ts");
+    expect(blanked).toContain("## Key Exports");
     expect(blanked).not.toContain("LLM summary");
     // Other cards keep their model-written content.
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
@@ -1007,7 +1007,7 @@ describe("init-index service: per-card path tolerance", () => {
     expect(result.staticRetainedFiles).toEqual(["a.js", "a.ts"]);
     for (const rel of ["a.ts", "a.js"]) {
       const card = s.fs.get(abs(`${INDEX_DIR}/modules/${rel}.md`)) ?? "";
-      expect(card).toContain(`路径: ${rel}`);
+      expect(card).toContain(`Path: ${rel}`);
       expect(card).not.toContain("LLM summary");
     }
     // No card is written at the ambiguous path itself.
@@ -1040,7 +1040,7 @@ describe("init-index service: per-card path tolerance", () => {
     expect(result.staticRetainedFiles).toEqual(["src/a.ts"]);
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for b");
     const staticA = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
-    expect(staticA).toContain("路径: src/a.ts");
+    expect(staticA).toContain("Path: src/a.ts");
     expect(staticA).not.toContain("LLM summary");
     expect(s.fs.get(abs("evil.md"))).toBeNull();
     expect(s.fs.get(abs("../evil.md"))).toBeNull();
@@ -1888,7 +1888,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.degradationReason).toContain("batch boom");
     expect(result.staticRetainedFiles).toContain("src/f000.ts");
     const failedCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`)) ?? "";
-    expect(failedCard).toContain("路径: src/f000.ts");
+    expect(failedCard).toContain("Path: src/f000.ts");
     expect(failedCard).not.toContain("LLM summary");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f031.ts.md`))).toContain(
       "LLM summary for src/f031.ts",
@@ -1928,7 +1928,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.degradationReason).toContain("丢弃");
     expect(result.staticRetainedFiles).toContain("src/f000.ts");
     const f000 = s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`)) ?? "";
-    expect(f000).toContain("路径: src/f000.ts");
+    expect(f000).toContain("Path: src/f000.ts");
     expect(f000).not.toContain("out of batch");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f031.ts.md`))).toContain("LLM summary");
   });
@@ -2001,7 +2001,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.errors.join("\n")).toContain("预算耗尽");
     expect(result.staticRetainedFiles.length).toBe(48);
     for (const rel of Object.keys(files)) {
-      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("路径: ");
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("Path: ");
     }
   });
 
@@ -2164,7 +2164,7 @@ describe("init-index service: arbitrary-size batching", () => {
             };
             const target = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
             // 20K 'x' ≈ 5000 heuristic tokens — still over the raised 3K cap.
-            if (target) target.content = `# 模块 src/a.ts\n\n${"x".repeat(20_000)}\n`;
+            if (target) target.content = `# Module src/a.ts\n\n${"x".repeat(20_000)}\n`;
             return { text: JSON.stringify(body), reason: "complete" };
           },
         });
@@ -2178,7 +2178,7 @@ describe("init-index service: arbitrary-size batching", () => {
         expect(result.staticRetainedFiles).toContain("src/a.ts");
     
         const staticCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
-        expect(staticCard).toContain("## 关键导出");
+        expect(staticCard).toContain("## Key Exports");
         expect(staticCard).not.toContain("xxxxx");
         // Other cards keep their LLM content — the failure did not spread.
         expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
@@ -2411,7 +2411,7 @@ describe("init-index service: bounded split-retry", () => {
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
     for (const rel of Object.keys(files)) {
       const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
-      expect(card).toContain("路径: ");
+      expect(card).toContain("Path: ");
       expect(card).not.toContain("LLM summary");
     }
   });
@@ -2548,7 +2548,7 @@ describe("init-index service: bounded split-retry", () => {
     if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
     for (const rel of Object.keys(files)) {
       const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
-      expect(card).toContain("路径: ");
+      expect(card).toContain("Path: ");
       expect(card).not.toContain("LLM summary");
     }
   });
@@ -2582,7 +2582,7 @@ describe("init-index service: bounded split-retry", () => {
       if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
       for (const rel of Object.keys(files)) {
         const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
-        expect(card).toContain("路径: ");
+        expect(card).toContain("Path: ");
         expect(card).not.toContain("LLM summary");
       }
     }
@@ -2876,7 +2876,7 @@ describe("init-index service: enrichment defaults and time budget", () => {
       Array.from({ length: 8 }, (_, i) => `src/f${String(16 + i).padStart(3, "0")}.ts`),
     );
     const f016 = s.fs.get(abs(`${INDEX_DIR}/modules/src/f016.ts.md`)) ?? "";
-    expect(f016).toContain("路径: src/f016.ts");
+    expect(f016).toContain("Path: src/f016.ts");
     expect(f016).not.toContain("LLM summary");
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`))).toContain("LLM summary");
@@ -3064,7 +3064,7 @@ describe("init-index service: FRAS card validation", () => {
     expect(result.staticRetainedFiles).toContain("src/a.ts");
 
     const bad = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
-    expect(bad).toContain("路径: src/a.ts");
+    expect(bad).toContain("Path: src/a.ts");
     expect(bad).not.toContain("LLM summary");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
@@ -3210,8 +3210,8 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
       complete: async (prompt) => {
         batchNo += 1;
         const body = JSON.parse(batchEnvelope(prompt)) as Record<string, unknown>;
-        body.symbols = `# 符号索引\n- MODEL_SYMBOLS_${batchNo} | function | fake\n`;
-        body.deps = `# 依赖边\n- MODEL_DEPS_${batchNo} | x | import | fake\n`;
+        body.symbols = `# Symbol Index\n- MODEL_SYMBOLS_${batchNo} | function | fake\n`;
+        body.deps = `# Dependency Edges\n- MODEL_DEPS_${batchNo} | x | import | fake\n`;
         return { text: JSON.stringify(body), reason: "complete" };
       },
     });
@@ -3245,8 +3245,8 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
           "`modules/src/a.ts.md`",
           "",
         ].join("\n");
-        body.symbols = "# 符号索引\n- MODEL_SYMBOLS_PARTIAL | function | fake\n";
-        body.deps = "# 依赖边\n- MODEL_DEPS_PARTIAL | x | import | fake\n";
+        body.symbols = "# Symbol Index\n- MODEL_SYMBOLS_PARTIAL | function | fake\n";
+        body.deps = "# Dependency Edges\n- MODEL_DEPS_PARTIAL | x | import | fake\n";
         body.incomplete = "MODEL_INCOMPLETE_PARTIAL";
         return { text: JSON.stringify(body), reason: "timeout" };
       },
@@ -3424,7 +3424,7 @@ describe("init-index service: P1 diagnostics and card consistency", () => {
       "src/engine.ts": "export class Engine { start(): void {} }\n",
     };
     const mismatchedCard = [
-      "# 模块 src/models-query.ts",
+      "# Module src/models-query.ts",
       "",
       "## Responsibility",
       "- 查询模块",
@@ -3441,7 +3441,7 @@ describe("init-index service: P1 diagnostics and card consistency", () => {
     ].join("\n");
     // Chinese prose that mentions only the file basename — tolerated.
     const tolerantCard = [
-      "# 模块 src/engine.ts",
+      "# Module src/engine.ts",
       "",
       "## Responsibility",
       "- 引擎模块",
@@ -3475,7 +3475,7 @@ describe("init-index service: P1 diagnostics and card consistency", () => {
     expect(result.calls).toBeGreaterThan(result.batches); // targeted per-card retry
     expect(result.staticRetainedFiles).toContain("src/models-query.ts");
     const queryCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/models-query.ts.md`)) ?? "";
-    expect(queryCard).toContain("路径: src/models-query.ts");
+    expect(queryCard).toContain("Path: src/models-query.ts");
     expect(queryCard).not.toContain("totallyWrongSymbol");
     // The basename-only Chinese card is NOT a false positive.
     const engineCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/engine.ts.md`)) ?? "";

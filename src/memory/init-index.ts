@@ -1083,14 +1083,14 @@ function renderStaticCard(module: ModuleView): string {
     : [`- ${module.path}`];
   const cardRel = cardIndexPath(module.id);
   const lines = [
-    `# 模块 ${module.id}`,
+    `# Module ${module.id}`,
     "",
-    `- 路径: ${module.path}`,
-    `- 符号数: ${module.symbols.length}`,
+    `- Path: ${module.path}`,
+    `- Symbol count: ${module.symbols.length}`,
     "",
     "## Responsibility",
     "",
-    `- 由源文件 \`${module.path}\` 静态提取生成；语义摘要待 LLM 补全。`,
+    `- Statically extracted from source file \`${module.path}\`; semantic summary pending LLM enrichment.`,
     "",
     "## Coupled files",
     "",
@@ -1098,18 +1098,18 @@ function renderStaticCard(module: ModuleView): string {
     "",
     "## Contract",
     "",
-    "### 关键导出",
+    "### Key Exports",
     "",
     ...exports,
     "",
-    "### 显著依赖",
+    "### Notable Dependencies",
     "",
     ...dependencies,
     "",
     "## Invariants",
     "",
-    "- 静态骨架仅含可验证事实；细节见符号与依赖索引。",
-    `- \`${module.path}\` 的模块 ID 由仓库相对路径确定，行号不参与。`,
+    "- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.",
+    `- Module ID for \`${module.path}\` is derived from the repo-relative path; line numbers are not considered.`,
     "",
     renderIndexReference(cardRel, `${INDEX_DIR}/symbols.md`),
     renderIndexReference(cardRel, `${INDEX_DIR}/deps.md`),
@@ -1218,8 +1218,8 @@ function renderDegradedRoot(
     ...(hubs.length > 0 ? [`- Hubs: ${hubs.length}`] : []),
     "",
     hubs.length > 0
-      ? "> 根索引超出 token 预算，已保留高中心性模块引用，其余按顶层目录分组；所有模块引用可达。"
-      : "> 根索引超出 token 预算，已按顶层目录分组；所有模块引用经分组文件可达。",
+      ? "> Root index exceeded the token budget: high-centrality module pointers are kept and the rest are grouped by top-level directory; all module pointers remain reachable."
+      : "> Root index exceeded the token budget: modules are grouped by top-level directory; all module pointers remain reachable via the group files.",
     "",
   ];
   if (hubs.length > 0) {
@@ -1303,18 +1303,18 @@ function renderStaticSymbols(symbols: readonly ExtractedSymbol[]): string {
     (symbol) =>
       `- ${symbol.name} | ${symbol.kind} | ${symbol.id} | ${symbol.signature} | ${symbol.rel}:${symbol.line}`,
   );
-  return ["# 符号索引", "", ...body].join("\n").trimEnd() + "\n";
+  return ["# Symbol Index", "", ...body].join("\n").trimEnd() + "\n";
 }
 
 function renderStaticDeps(edges: readonly DepEdge[]): string {
   const body = [...edges]
     .sort((a, b) => cmp(a.source, b.source) || cmp(a.target, b.target))
     .map((edge) => `- ${edge.source} | ${edge.target} | import | ${edge.evidence}`);
-  return ["# 依赖边", "", ...body].join("\n").trimEnd() + "\n";
+  return ["# Dependency Edges", "", ...body].join("\n").trimEnd() + "\n";
 }
 
 function renderIncomplete(reason: string): string {
-  return `# 降级标注\n\n- 原因: ${reason.trim().replace(/\s+/g, " ")}\n`;
+  return `# Degradation Notes\n\n- Reason: ${reason.trim().replace(/\s+/g, " ")}\n`;
 }
 
 // ---------------------------------------------------------------------------
@@ -2199,7 +2199,7 @@ function cardIdsFromIndexFiles(rels: readonly string[]): string[] {
 }
 
 /** Deterministic, locale-independent drift report body (same conventions as
- * the other generated markdown files: hardcoded Chinese, code-point order). */
+ * the other generated markdown files: hardcoded English, code-point order). */
 function renderDriftReport(drift: IndexDrift): string {
   const section = (title: string, paths: readonly string[]): string[] => [
     title,
@@ -2207,14 +2207,14 @@ function renderDriftReport(drift: IndexDrift): string {
     "",
   ];
   return [
-    "# 索引漂移报告",
+    "# Index Drift",
     "",
-    "> 本文件由上一次运行开始时检测到的漂移生成；漂移消失后自动删除。",
+    "> Generated from drift detected at the start of the previous run; removed automatically once the drift clears.",
     "",
-    ...section("## 缺失源文件 (missing)", drift.missing),
-    ...section("## 孤儿卡片 (orphan)", drift.orphan),
-    ...section("## 哈希不一致 (stale)", drift.stale),
-    ...section("## 未纳入基线 (unbaselined)", drift.unbaselined),
+    ...section("## Missing source files (missing)", drift.missing),
+    ...section("## Orphan cards (orphan)", drift.orphan),
+    ...section("## Hash mismatch (stale)", drift.stale),
+    ...section("## Unbaselined (unbaselined)", drift.unbaselined),
   ]
     .join("\n")
     .trimEnd() + "\n";
