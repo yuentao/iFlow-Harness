@@ -18,9 +18,9 @@ import { QuestionBody, type QuestionAnswerMap } from "./QuestionBody";
  * Agent board answers the same `ask_user_question` payload and must not
  * maintain a second, poorer copy of it.
  *
- * Note: like ApprovalCard, questions arrive mid-prompt (status is
- * "streaming"), so buttons must NOT be gated on streaming state — the agent
- * is blocked waiting for this answer.
+ * Note: questions arrive mid-prompt (status is "streaming"), so buttons
+ * must NOT be gated on streaming state — the agent is blocked waiting for
+ * this answer.
  */
 export function QuestionCard({
   pending,
@@ -58,10 +58,10 @@ export function QuestionCard({
     send({ type: "answerQuestions", id: pending.id, answers: {} });
   };
 
-  // Mirror ApprovalCard (W4): keyboard users should land on the question's
-  // actions, not stay trapped in the Composer. Focus the first option button
-  // on mount; the card body may contain other buttons (custom-text toggles)
-  // that precede it, so scope to the actions row.
+  // Keyboard users should land on the question's actions, not stay trapped
+  // in the Composer. Focus the first option button on mount; the card body
+  // may contain other buttons (custom-text toggles) that precede it, so
+  // scope to the actions row.
   const actionsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // A question can arrive while the user is mid-typing in the Composer.
@@ -84,16 +84,16 @@ export function QuestionCard({
   // ESC on a question card means "不回答并继续" (dismiss) — the card's own
   // safe-side exit, never "stop generation". It was previously absent here
   // entirely, so ESC while a question waited always fell through to
-  // Composer's window listener and killed the whole turn. Same gates as
-  // ApprovalCard: active card only, no modal above, not from an editable
-  // target, not already consumed; preventDefault + stopPropagation keep the
-  // global stop shortcut out.
+  // Composer's window listener and killed the whole turn. Only the active
+  // card owns ESC; no modal above, not from an editable target, not already
+  // consumed. preventDefault + stopPropagation keep the global stop shortcut
+  // out.
   useEffect(() => {
     if (!active) return;
     const handler = (e: KeyboardEvent) => {
-      // Same IME-safe condition as ApprovalCard / Composer: the composition
-      // start/commit keystrokes can carry keyCode 229 / key "Process" with
-      // isComposing false, so they must never dismiss the card.
+      // Same IME-safe condition as Composer: the composition start/commit
+      // keystrokes can carry keyCode 229 / key "Process" with isComposing
+      // false, so they must never dismiss the card.
       if (
         answered || remoteTakeover || e.defaultPrevented
         || e.isComposing || e.key === "Process" || e.keyCode === 229

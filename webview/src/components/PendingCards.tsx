@@ -1,48 +1,23 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Layers } from "lucide-react";
-import type { PendingApprovalUi, PendingQuestionsUi } from "../../../shared/messages";
+import type { PendingQuestionsUi } from "../../../shared/messages";
 import { t } from "../i18n";
 import { Button, ICON_INLINE } from "./ui";
-import { ApprovalCard } from "./ApprovalCard";
 import { QuestionCard } from "./QuestionCard";
 
 /**
- * Pending-action overlay (approval / ask_user_question).
+ * Pending-action overlay (`ask_user_question`).
  *
- * Single card: exactly the previous rendering — bottom-anchored, `pb-3`, the
- * card caps itself with `max-h-full` and scrolls its own body.
+ * Single card: bottom-anchored, `pb-3`, the card caps itself with `max-h-full`
+ * and scrolls its own body.
  *
- * Two or more cards: STACKED. Only the newest arrival is fully visible; the
- * others peek out as 8px edges above it (at most 3 edges — more would be
- * unreadable at this width), and a counter pill on top of the stack is the
- * single expand entry point. Expanding restores the flat list (vertical,
- * `gap-2`, bottom-anchored, overlay scrolls and sticks to the bottom).
- *
- * Why the wrapper elements: each card owns local state (question answers,
- * optimistic answered lock), so a card must never be
- * unmounted when it slides under a newer one. Every kind therefore keeps ONE
- * stable wrapper element and only its classes change:
- *  - list mode  → `display: contents`, so the card is a flex item of the
- *    overlay exactly as before (its `max-h-full` keeps resolving against the
- *    overlay's definite height, and `gap-2` applies between cards);
- *  - stacked    → a clipped 8px strip (`overflow-hidden`) that shows the
- *    card's own top edge; the newest one is a shrinkable flex item so its
- *    `max-h-full` resolves against the space left below the counter + edges.
- * Visual stacking order is done with the flex `order` property, never by
- * reordering DOM nodes (a move would drop focus and could remount cards).
- *
- * Newest-arrival detection: the three pending fields carry no timestamps, so
- * each pending INSTANCE gets a monotonic stamp the first time it appears
- * (`useRef<Map<instanceKey, number>>`), dropped when the instance disappears.
- * The key MUST include the id, not just the kind: the host can swap one
- * pending card for another of the same kind within a single snapshot
- * (approval A → approval B, same `kind`, new `id`), and a kind-only key would
- * keep the stale stamp so the replacement never reaches the top. A fixed
- * priority would be wrong too — e.g. a question that arrives after an
- * approval must be the one fully visible.
+ * The overlay keeps a stable wrapper element for the card so React never
+ * remounts it (the card owns its local answer state), and mirrors its visible
+ * band into `--pending-card-h` on the transcript wrapper. The counter/stack
+ * layout below is retained for forwards compatibility with additional pending
+ * kinds, but the main session currently only ever surfaces one question card.
  */
-
-type PendingKind = "approval" | "questions";
+type PendingKind = "questions";
 
 interface PendingEntry {
   kind: PendingKind;
@@ -61,10 +36,8 @@ const EDGE_PX = 8;
 const MAX_VISIBLE_EDGES = 3;
 
 export function PendingCards({
-  pendingApproval,
   pendingQuestions,
 }: {
-  pendingApproval: PendingApprovalUi | null;
   pendingQuestions: PendingQuestionsUi | null;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -74,17 +47,10 @@ export function PendingCards({
   const stampsRef = useRef<Map<string, number>>(new Map());
   const stampSeqRef = useRef(0);
 
-  // Stable DOM order (approval → questions) so React never moves a card; the
-  // visual stack is ordered with CSS `order` instead.
+  // The visual stack is ordered with CSS `order` instead of moving DOM nodes
+  // (a move would drop focus and could remount the card).
   const present = useMemo<PendingEntry[]>(() => {
     const list: PendingEntry[] = [];
-    if (pendingApproval) {
-      list.push({
-        kind: "approval",
-        key: `approval:${pendingApproval.id}`,
-        summary: t("iFlow 想执行一项操作"),
-      });
-    }
     if (pendingQuestions) {
       list.push({
         kind: "questions",
@@ -93,14 +59,14 @@ export function PendingCards({
       });
     }
     return list;
-  }, [pendingApproval, pendingQuestions]);
+  }, [pendingQuestions]);
 
   // Stamp on first appearance, drop every key that is no longer present, then
-  // rank by stamp. Keying on `${kind}:${id}` is what makes a same-kind
-  // replacement (approval A → approval B) count as a fresh arrival; the sweep
-  // deletes the old instance's key in the same pass, so the map cannot grow
-  // across replacements. Runs during render (idempotent) so the very first
-  // paint already knows which card is the newest — an effect would flash the
+  // rank by stamp. Keying on `${kind}:${id}` makes a same-kind replacement
+  // (question A → question B) count as a fresh arrival; the sweep deletes the
+  // old instance's key in the same pass, so the map cannot grow across
+  // replacements. Runs during render (idempotent) so the very first paint
+  // already knows which card is the newest — an effect would flash the
   // wrong top card.
   const { topKind, hiddenKinds } = useMemo(() => {
     const stamps = stampsRef.current;
@@ -141,7 +107,7 @@ export function PendingCards({
   // mechanism as before: a ResizeObserver mirrors the visible band into a CSS
   // custom property on the transcript wrapper (the overlay's parent). Stacked
   // → counter + edges + top card; expanded → whole list; single → the card.
-  const layoutKey = `${pendingApproval?.id ?? ""}|${pendingQuestions?.id ?? ""}|${count}|${stacked ? "stacked" : "list"}`;
+  const layoutKey = `${pendingQuestions?.id ?? ""}|${count}|${stacked ? "stacked" : "list"}`;
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) {
@@ -332,12 +298,6 @@ export function PendingCards({
             inert={covered || undefined}
             aria-hidden={covered ? true : undefined}
           >
-            {entry.kind === "approval" && pendingApproval && (
-              // `covered` is the stack's own notion of "buried under a newer
-              // card"; the shortcut listener keys off it explicitly because
-              // `inert` (set on the slot below) does not mute window handlers.
-              <ApprovalCard approval={pendingApproval} active={!covered} />
-            )}
             {entry.kind === "questions" && pendingQuestions && (
               <QuestionCard pending={pendingQuestions} active={!covered} />
             )}

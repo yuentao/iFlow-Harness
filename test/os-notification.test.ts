@@ -7,7 +7,6 @@ import * as vscode from "vscode";
 import { setConfigOverrides } from "./vscode-stub.js";
 import { ChatPanel } from "../src/panel/panel.js";
 import type { PanelServices } from "../src/panel/panel.js";
-import type { RequestPermissionRequest } from "../src/acp/protocol.js";
 import type * as vscodeTypes from "vscode";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -74,7 +73,6 @@ async function flushToastDelivery(): Promise<void> {
 type PanelInternals = {
   panelVisible: boolean;
   onSessionUpdate: (n: unknown) => void;
-  requestPermissionFromUser: (req: RequestPermissionRequest) => Promise<unknown>;
   regenerate: () => Promise<void>;
   postSound: (kind: "done" | "error" | "child") => void;
   promptWithRetry: (client: unknown, sessionId: string, prompt: unknown) => Promise<{ stopReason: string }>;
@@ -89,23 +87,6 @@ type PanelInternals = {
     promptCompleted: (stopReason: string) => void;
     replaceState: (state: unknown) => void;
   };
-};
-
-const APPROVAL_TIMEOUT_MS = 5 * 60_000;
-
-const permissionRequest: RequestPermissionRequest = {
-  sessionId: "notify-session",
-  toolCall: {
-    toolCallId: "tool-1",
-    toolName: "run_shell_command",
-    title: "npm test",
-    kind: "execute",
-    locations: [],
-  },
-  options: [
-    { optionId: "proceed_once", name: "Allow", kind: "allow_once" },
-    { optionId: "cancel", name: "Reject", kind: "reject_once" },
-  ],
 };
 
 function toolUpdate(status: string, title?: string, initial = false, toolName?: string): unknown {
@@ -128,11 +109,11 @@ function toolUpdate(status: string, title?: string, initial = false, toolName?: 
  * M1 P0-5 host wiring (roadmap: OS notifications gated on setting × panel
  * visibility × window focus × throttle). The pure gate itself is pinned in
  * notifications.test.ts; these cover what the gate alone cannot: the
- * approval-card trigger, the completion-cue policy on turn end (the chime is
- * universal — only `iflow.soundFeedback` gates it — while the turnDone toast
- * is additive per its own gate; the regenerate path shares the sendPrompt
- * policy), and the removal of the mid-turn long-tool trigger (a tool terminal
- * is never the turn's terminal — screenshot 2026-10-15).
+ * completion-cue policy on turn end (the chime is universal — only
+ * `iflow.soundFeedback` gates it — while the turnDone toast is additive per
+ * its own gate; the regenerate path shares the sendPrompt policy), and the
+ * removal of the mid-turn long-tool trigger (a tool terminal is never the
+ * turn's terminal — screenshot 2026-10-15).
  */
 describe("ChatPanel OS notifications (P0-5 wiring)", () => {
   let panel: ChatPanel;
@@ -163,163 +144,6 @@ describe("ChatPanel OS notifications (P0-5 wiring)", () => {
     vi.restoreAllMocks();
     await panel.dispose();
     await rm(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-  });
-
-  it("notifies when an approval card arrives while the panel is hidden; the button opens the panel", async () => {
-    infoMessage.mockResolvedValue("打开面板" as never);
-    const openSpy = vi.spyOn(p, "openEditorTab").mockImplementation(() => {});
-    const pending = p.requestPermissionFromUser(permissionRequest);
-    // Delivery is async (native-first → in-IDE fallback), so flush the
-    // microtasks by unwinding the card BEFORE asserting the toast landed.
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await pending;
-    await flushToastDelivery();
-    expect(infoMessage).toHaveBeenCalledTimes(1);
-    expect(String(infoMessage.mock.calls[0]![0])).toContain("npm test");
-    expect(openSpy).toHaveBeenCalled();
-  });
-
-  it("approval toast collapses a multi-line command title to one short line", async () => {
-    // User report 2026-10-13: run_shell_command's title IS the whole command —
-    // a 40-line python script flooded the native toast verbatim.
-    const script = `python3 -c "${"print(1)\n".repeat(30)}"`;
-    const pending = p.requestPermissionFromUser({
-      ...permissionRequest,
-      toolCall: { ...permissionRequest.toolCall, title: script },
-    });
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await pending;
-    await flushToastDelivery();
-    expect(infoMessage).toHaveBeenCalledTimes(1);
-    const msg = String(infoMessage.mock.calls[0]![0]);
-    expect(msg).not.toContain("\n");
-    expect(msg).toContain('python3 -c "print(1) print(1)');
-    // 80-char summary + template wrapper stays a scannable single line.
-    expect(msg.length).toBeLessThan(120);
-  });
-
-  it("keeps SubAgent approvals in the panel without sending an OS notification", async () => {
-    const pending = p.requestPermissionFromUser({
-      ...permissionRequest,
-      toolCall: { ...permissionRequest.toolCall, agentId: "subagent-1" },
-    });
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await pending;
-    await flushToastDelivery();
-    expect(infoMessage).not.toHaveBeenCalled();
-  });
-
-  it("keeps an approval silent when the SubAgent identity is only in the transcript", async () => {
-    p.store.replaceState({
-      ...p.store.getState(),
-      blocks: [{
-        kind: "subagent",
-        id: "subagent-block",
-        agentId: "subagent-1",
-        taskToolCallId: "task-1",
-        title: "SubAgent",
-        status: "in_progress",
-        agentType: null,
-        entries: [{
-          kind: "tool",
-          id: "nested-tool",
-          toolCallId: permissionRequest.toolCall.toolCallId,
-          toolName: permissionRequest.toolCall.toolName,
-          title: permissionRequest.toolCall.title,
-          toolKind: "execute",
-          status: "in_progress",
-          output: "",
-          locations: [],
-          diff: null,
-        }],
-      }],
-    });
-    const pending = p.requestPermissionFromUser({
-      ...permissionRequest,
-      toolCall: { ...permissionRequest.toolCall, agentId: undefined },
-    });
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await pending;
-    await flushToastDelivery();
-    expect(infoMessage).not.toHaveBeenCalled();
-  });
-
-  it("still notifies for a main-agent approval while its turn is streaming", async () => {
-    p.store.userPrompt("正在生成");
-    const pending = p.requestPermissionFromUser(permissionRequest);
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await pending;
-    await flushToastDelivery();
-    expect(infoMessage).toHaveBeenCalledTimes(1);
-  });
-
-  it("stays silent while the focused panel is visible (the card is already on screen)", async () => {
-    (vscode.window as unknown as { state: { focused: boolean } }).state.focused = true;
-    p.panelVisible = true;
-    const pending = p.requestPermissionFromUser(permissionRequest);
-    expect(infoMessage).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await pending;
-  });
-
-  it("notifies when the panel is visible but its window is unfocused", async () => {
-    p.panelVisible = true;
-    const pending = p.requestPermissionFromUser(permissionRequest);
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await pending;
-    await flushToastDelivery();
-    expect(infoMessage).toHaveBeenCalledTimes(1);
-  });
-
-  it("throttles repeated approvals within the 5s window", async () => {
-    const first = p.requestPermissionFromUser(permissionRequest);
-    const second = p.requestPermissionFromUser({
-      ...permissionRequest,
-      toolCall: { ...permissionRequest.toolCall, toolCallId: "tool-2" },
-    });
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await Promise.all([first, second]);
-    await flushToastDelivery();
-    expect(infoMessage).toHaveBeenCalledTimes(1);
-  });
-
-  it("drops the identical approval toast past the throttle but inside the content cooldown", async () => {
-    // User screenshot 2026-10-15: an agent retrying the same tool re-fired the
-    // byte-identical 「等待审批」 toast a dozen times, each >5s apart — the
-    // 5s throttle never caught them. The content cooldown (60s) must. The
-    // retry is issued while card1 is still pending: card1's deferred toast
-    // fires at +1.5s (it still owns the slot then), and card2 — replacing the
-    // slot with the identical line past the 5s throttle but inside the 60s
-    // cooldown — must be dropped.
-    const first = p.requestPermissionFromUser(permissionRequest);
-    vi.advanceTimersByTime(10_000); // toast1 fired at +1.5s; past the 5s throttle, inside the 60s cooldown
-    const second = p.requestPermissionFromUser({
-      ...permissionRequest,
-      toolCall: { ...permissionRequest.toolCall, toolCallId: "tool-9" },
-    });
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await Promise.all([first, second]);
-    await flushToastDelivery();
-    expect(infoMessage).toHaveBeenCalledTimes(1);
-  });
-
-  it("parallel approval requests toast only for the card actually displayed", async () => {
-    // The CLI runs a turn's function calls in parallel (bundle: `A.map((R,P)=>
-    // this.runTool(...))` awaited via Promise.allSettled) — concurrent
-    // permission requests collide in the single pendingApproval slot. The
-    // replaced card must never announce itself (screenshot 2026-10-16: three
-    // 「等待审批 Write a.ts」 toasts while the panel held no card); only the
-    // card still owning the slot at toast time earns the OS line.
-    const first = p.requestPermissionFromUser(permissionRequest);
-    const second = p.requestPermissionFromUser({
-      ...permissionRequest,
-      toolCall: { ...permissionRequest.toolCall, toolCallId: "tool-2", title: "Write b.ts" },
-    });
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await Promise.all([first, second]);
-    await flushToastDelivery();
-    expect(infoMessage).toHaveBeenCalledTimes(1);
-    expect(String(infoMessage.mock.calls[0]![0])).toContain("Write b.ts");
   });
 
   it("regenerate completion notifies AND chimes when the user is away (cues are additive)", async () => {
@@ -379,10 +203,12 @@ describe("ChatPanel OS notifications (P0-5 wiring)", () => {
   });
 
   it("a native toast suppresses the in-IDE duplicate (fallback is fallback-only)", async () => {
+    // The transport policy is shared by every cue: when the native path fires,
+    // the showInformationMessage fallback must not also pop a duplicate.
     nativeFired = true;
-    const pending = p.requestPermissionFromUser(permissionRequest);
-    vi.advanceTimersByTime(APPROVAL_TIMEOUT_MS);
-    await pending;
+    p.store.userPrompt("再试一次");
+    p.store.promptCompleted("end_turn");
+    await p.regenerate();
     await flushToastDelivery();
     expect(infoMessage).not.toHaveBeenCalled();
   });

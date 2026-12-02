@@ -1106,7 +1106,6 @@ export function App() {
               board's expanded popup panel via the same --super-bar-h offset.
               A single card renders exactly as before. */}
           <PendingCards
-            pendingApproval={pendingApproval}
             pendingQuestions={pendingQuestions}
           />
         </div>

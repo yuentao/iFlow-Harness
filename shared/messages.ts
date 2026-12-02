@@ -2795,8 +2795,6 @@ export type WebviewToHost =
    * path via the same multi-candidate lookup as revert/openDiff (pitfall #6). */
   | { type: "openLocation"; path: string; line?: number | null; toolCallId?: string }
   | { type: "openExternal"; uri: string }
-  /** Answer a pending approval; `optionId: null` cancels the request. */
-  | { type: "respondApproval"; id: string; optionId: string | null }
   /** Answer the pending ask_user_question card; `answers` is keyed by
    * question `header`. An empty answers object = dismissed (the agent
    * proceeds with "no answer"). */

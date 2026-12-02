@@ -1157,52 +1157,31 @@ describe("Super Agent 看板并入顶栏（App 级结构）", () => {
   });
 
   /**
-   * 待处理卡浮层的类契约（多卡滚动回归 + 堆叠态）：≥2 张卡默认是堆叠态，
-   * 贴底用 justify-end，**不是**滚动容器（顶卡可收缩，内容不会溢出）；
-   * 展开成列表后必须回到滚动容器 + 首卡 `mt-auto` 做底部对齐，且滚动
-   * 容器里**不能**用 justify-end —— flex-end 会把溢出到起始边之外的内容
-   * 变成不可达。这条断言防的是「有人把 mt-auto 改回 justify-end」，也钉住
-   * 堆叠态不得靠滚动伪装成贴底。
+   * 待处理卡浮层的类契约：现在只剩提问卡一种，单卡走列表态——滚动容器 +
+   * 首槽 `mt-auto` 做底部对齐，且不用 justify-end（flex-end 会把溢出到起始
+   * 边之外的内容变成不可达）。这条断言防的是「有人把 mt-auto 改回
+   * justify-end」。
    */
-  it("待处理卡浮层：堆叠态贴底不滚动，展开后才是带 mt-auto 的滚动容器", () => {
-    const approval = {
-      id: "approval-1",
-      toolName: "write_file",
-      title: "Write a.ts",
-      toolKind: "edit" as const,
-      locations: [],
-      options: [{ optionId: "reject-1", name: "拒绝", kind: "reject_once" as const }],
-      deadline: Date.now() + 60_000,
-      timeoutMs: 60_000,
-    };
+  it("待处理卡浮层：单张提问卡走列表态贴底，没有计数器", () => {
     const questions = {
       id: "q-1",
       questions: [{ header: "范围", question: "覆盖哪些范围？", options: [], multiSelect: false }],
       deadline: Date.now() + 60_000,
       timeoutMs: 60_000,
     };
-    renderApp([], { pendingApproval: approval, pendingQuestions: questions });
+    renderApp([], { pendingQuestions: questions });
 
     const overlay = () => container.querySelector<HTMLElement>("[data-pending-overlay]");
-    const stacked = overlay();
-    expect(stacked).toBeTruthy();
-    expect(stacked!.className).toContain("justify-end");
-    expect(stacked!.classList.contains("overflow-y-auto")).toBe(false);
-    expect(stacked!.className).not.toContain("[&>*]:mt-auto");
-
-    // 计数器是唯一展开入口；展开后三卡完整、列表滚动并贴底。
-    const counter = container.querySelector<HTMLButtonElement>("[data-pending-counter]");
-    expect(counter).toBeTruthy();
-    act(() => counter!.click());
-
-    const list = overlay()!;
+    const list = overlay();
+    expect(list).toBeTruthy();
     for (const cls of ["min-h-0", "overflow-y-auto"]) {
-      expect(list.classList.contains(cls)).toBe(true);
+      expect(list!.classList.contains(cls)).toBe(true);
     }
-    expect(list.className).not.toContain("justify-end");
-    const firstSlot = list.querySelector<HTMLElement>("[data-pending-slot]");
+    expect(list!.className).not.toContain("justify-end");
+    const firstSlot = list!.querySelector<HTMLElement>("[data-pending-slot]");
     expect(firstSlot).toBeTruthy();
     expect(firstSlot!.className).toContain("[&>*]:mt-auto");
+    expect(container.querySelector("[data-pending-counter]")).toBeNull();
   });
 });
 

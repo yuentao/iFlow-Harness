@@ -231,9 +231,6 @@ describe("ui kit guard", () => {
     // The de-pill'd pseudo code block keeps the same reference color, so the
     // two mono species never diverge.
     expect(kitCss).toMatch(/\.md \.code-lines code\s*\{[^}]*color:\s*var\(--color-info\)/);
-    const approval = files.find((f) => f.rel === "components/ApprovalCard.tsx")!.content;
-    expect(approval).toContain('className="approval-target');
-    expect(approval).not.toMatch(/<code[^>]*bg-editor/);
     // Any new `<code className="bg-*">` would read as a tint that VSCode's
     // injected defaults silently overwrite.
     const tintHits = violations(/<code[^>]*\bbg-/, () => false);

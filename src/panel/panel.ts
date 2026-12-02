@@ -46,7 +46,6 @@ import type { AuthUiState } from "../../shared/messages.js";
 import type {
   ContentBlock,
   NewSessionMeta,
-  PermissionOption,
   PromptResponse,
   RequestPermissionRequest,
   RequestPermissionResponse,
@@ -58,7 +57,7 @@ import type {
   McpServerStatusView,
   SessionSettings,
 } from "../acp/protocol.js";
-import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, MemoryExistingFact, QueuedPromptUi, SessionState, SessionSummaryUi, SuperProfileModelsUi, SuperResidueBranchUi, ToolBlock, ToolDiffUi, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
+import type { PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, MemoryExistingFact, QueuedPromptUi, SessionState, SessionSummaryUi, SuperProfileModelsUi, SuperResidueBranchUi, ToolBlock, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
 import { extractCorePrompt, normalizeUserPromptText, splitReportedContextSections, AGENT_ATTACHMENT_HEADER, QQ_LEASE_TAKEOVER_ACTION, QQ_LEASE_WAIT_ACTION } from "../../shared/messages.js";
 import {
   APPROVAL_TIMEOUT_MS,
@@ -139,7 +138,6 @@ import {
   findCliHistoryCut,
   findToolBlockById,
   isAgentOutputUpdate,
-  isSubAgentToolCall,
   newSessionState,
   parseCompressionCommand,
   parseEditArgs,
@@ -244,13 +242,6 @@ const URL_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
  * Short enough to stay instantaneous for the notification center, long enough
  * to catch same-tick slot collisions. */
 const CARD_TOAST_CONFIRM_MS = 1_500;
-/**
- * Size cap for the approval card's diff preview (per side). The wire diff is
- * the tool's FULL old/new text — a whole-file rewrite of a large file would
- * otherwise ride every snapshot push. Same 256KB discipline as the MCP diff
- * synthesis cap; over the cap the card degrades to the title-only form.
- */
-const APPROVAL_DIFF_PREVIEW_MAX_CHARS = 256 * 1024;
 /**
  * Post-rejection liveness window (user-reported 2026-10-06: "审批超时自动拒绝
  * 之后就一直卡在正在生成"). After a timeout auto-reject the CLI continues the
@@ -604,15 +595,19 @@ export function stripFileMentions(text: string): string {
     "$1$2",
   );
 }
-/** OS toast text must stay ONE short line: `run_shell_command` titles carry
- * the WHOLE command — a 40-line python script flooded the native approval
- * toast verbatim (user report 2026-10-13). Collapse every whitespace run
- * (newlines included) to a single space and cap the length; the approval
- * CARD keeps the full text (that is where the command is reviewed), only
- * the toast gets the summary. */
-function notifySummary(raw: string, max = 80): string {
-  const flat = raw.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+/**
+ * 主会话没有工具审批卡（4 个主会话工具都不触发 `session/request_permission`，
+ * `super-agent` 已由 `autoApproveSuperAgentTool` 放行）。未被自动放行的权限
+ * 请求只能走安全默认拒绝：优先选 agent 真实提供的 `reject_once`，其次任意
+ * `reject_*` 选项；没有 reject 选项时回 `cancelled`。**绝不伪造 optionId** ——
+ * CLI 用 nativeEnum 解析，伪造会抛错并卡死回合。
+ */
+export function rejectPermissionRequest(req: RequestPermissionRequest): RequestPermissionResponse {
+  const reject =
+    req.options.find((option) => option.kind === "reject_once") ??
+    req.options.find((option) => option.kind.startsWith("reject"));
+  if (reject) return { outcome: { outcome: "selected", optionId: reject.optionId } };
+  return { outcome: { outcome: "cancelled" } };
 }
 /**
  * Last two labels of an endpoint host (`https://api.deepseek.com/v1` →
@@ -921,8 +916,6 @@ export interface MemoryMaintenanceIdleInput {
   pendingApproval: boolean;
   pendingQuestions: boolean;
   pendingProfileSwitch: boolean;
-  /** 宿主侧还在等回包的审批数（`pendingApprovals` 映射）。 */
-  pendingApprovals: number;
   /** 排队等发送的提示数。 */
   queuedPrompts: number;
   /** 是否有非终态子会话（preparing / running / awaiting_input）。 */
@@ -941,7 +934,6 @@ export function isMemoryMaintenanceIdle(input: MemoryMaintenanceIdleInput): bool
   if (input.status !== "idle") return false;
   if (input.initializing || input.replaying) return false;
   if (input.pendingApproval || input.pendingQuestions || input.pendingProfileSwitch) return false;
-  if (input.pendingApprovals > 0) return false;
   if (input.queuedPrompts > 0) return false;
   if (input.activeChildSessions) return false;
   if (!Number.isFinite(input.idleMinutes) || input.idleMinutes <= 0) return false;
@@ -1630,16 +1622,7 @@ export class ChatPanel implements vscode.Disposable {
    * report written after it is the current session's startChat output.
    */
   private contextReportBaseline = 0;
-  /** Awaiting user answers for `session/request_permission`, keyed by approval id. */
-  private readonly pendingApprovals = new Map<
-    string,
-    {
-      options: PermissionOption[];
-      toolName: string;
-      resolve: (response: RequestPermissionResponse) => void;
-      timer: NodeJS.Timeout;
-    }
-  >();
+  /** 提问卡 id 序号（审批卡已移除，仍供 `_iflow/user/questions` 使用）。 */
   private approvalSeq = 0;
   /** Awaiting user answers for `_iflow/user/questions`, keyed by card id. */
   private readonly pendingQuestions = new Map<
@@ -2369,7 +2352,6 @@ export class ChatPanel implements vscode.Disposable {
         // expected: the handshake bailed on the disposed flag
       }
     }
-    this.cancelAllApprovals(vscode.l10n.t("扩展已停用"));
     this.cancelAllPendingQuestions("");
     // Super Agent: kill the child sessions' CLI processes too — each one is
     // its own process tree, and leaving them behind would leak node
@@ -3501,9 +3483,6 @@ export class ChatPanel implements vscode.Disposable {
   /** 审批 / 提问 / Plan / diff 回退确认消息域：所有需要用户决策的卡片回包。 */
   private async handleApprovalMessage(msg: WebviewToHost): Promise<void> {
     switch (msg.type) {
-      case "respondApproval":
-        this.handleApprovalResponse(msg.id, msg.optionId);
-        break;
       case "answerQuestions":
         this.handleQuestionAnswers(msg.id, msg.answers);
         break;
@@ -3872,7 +3851,6 @@ export class ChatPanel implements vscode.Disposable {
       pendingApproval: Boolean(state.pendingApproval),
       pendingQuestions: Boolean(state.pendingQuestions),
       pendingProfileSwitch: Boolean(state.pendingProfileSwitch),
-      pendingApprovals: this.pendingApprovals.size,
       queuedPrompts: state.queue?.length ?? 0,
       activeChildSessions: hasActiveSuperSession(state.superSessions),
       lastActivityAt: this.lastUserActivityAt,
@@ -6134,120 +6112,6 @@ export class ChatPanel implements vscode.Disposable {
   autoApproveSuperAgentTool(...args: Parameters<SuperAgentHost["autoApproveSuperAgentTool"]>): ReturnType<SuperAgentHost["autoApproveSuperAgentTool"]> {
     return this.superHost.autoApproveSuperAgentTool(...args);
   }
-  private async requestPermissionFromUser(req: RequestPermissionRequest): Promise<RequestPermissionResponse> {
-    const id = `ap-${++this.approvalSeq}`;
-    const toolCall = req.toolCall;
-    const now = Date.now();
-    // Edit-type tools carry their pending change on the permission request
-    // itself (probed, CLI 0.5.19 fork bundle: `shouldConfirmExecute` pushes
-    // `{type:"diff", path, oldText, newText}` into toolCall.content BEFORE
-    // the tool runs). Forwarding it lets the card show WHAT will be written
-    // instead of asking the user to approve blind. Over-cap sides drop the
-    // preview entirely (never truncate — a partial diff is a lying diff).
-    let diff: ToolDiffUi | null = null;
-    for (const entry of toolCall.content ?? []) {
-      if (entry.type !== "diff") continue;
-      const oldText = entry.oldText ?? null;
-      const newText = entry.newText ?? null;
-      if (
-        (oldText !== null && oldText.length > APPROVAL_DIFF_PREVIEW_MAX_CHARS) ||
-        (newText !== null && newText.length > APPROVAL_DIFF_PREVIEW_MAX_CHARS)
-      ) {
-        break;
-      }
-      diff = { path: entry.path, oldText, newText };
-      break;
-    }
-    const approval: PendingApprovalUi = {
-      id,
-      toolName: toolCall.toolName ?? "",
-      title: toolCall.title ?? "",
-      toolKind: toolCall.kind ?? "other",
-      locations: toolCall.locations ?? [],
-      diff,
-      options: req.options,
-      deadline: now + APPROVAL_TIMEOUT_MS,
-      timeoutMs: APPROVAL_TIMEOUT_MS,
-    };
-
-    return await new Promise<RequestPermissionResponse>((resolve) => {
-      const timer = setTimeout(() => {
-        // Safety: an unanswered card must not block the agent forever.
-        this.pendingApprovals.delete(id);
-        // Resolve FIRST: the wire response is what unblocks the agent — a
-        // throwing UI-layer store call must never swallow it (the turn would
-        // strand with the card gone and the agent still waiting).
-        resolve({ outcome: { outcome: "cancelled" } });
-        this.store.clearApproval(id);
-        this.store.approvalResolutionNote(approval.toolName, vscode.l10n.t("审批超时，已自动拒绝"));
-        this.armPostRejectionWatchdog();
-      }, APPROVAL_TIMEOUT_MS);
-
-      this.pendingApprovals.set(id, {
-        options: req.options,
-        toolName: approval.toolName,
-        resolve,
-        timer,
-      });
-      this.store.showApproval(approval);
-      // SubAgent approvals remain actionable in the panel, but must not wake
-      // the user through an OS notification. The wire agentId is preferred;
-      // the transcript lookup covers permission requests whose toolCall omits
-      // that extension field but whose nested tool call is already recorded.
-      // (Wire evidence, CLI 0.5.19 fork bundle: the permission request's toolCall
-      // carries only {toolCallId,status,title,content,locations,kind} — agentId
-      // never arrives on this channel, so the transcript lookup is the live path.)
-      const isSubAgentApproval = Boolean(
-        toolCall.agentId || isSubAgentToolCall(this.store.getState().blocks, toolCall.toolCallId),
-      );
-      // Policy (user restated 2026-10-16): the OS reminder may fire only while
-      // an approval card is actually displayed. The pendingApproval slot holds
-      // ONE card, and the CLI executes a turn's function calls in parallel
-      // (bundle: `A.map((R,P)=>this.runTool(...))` awaited with Promise.allSettled)
-      // — concurrent permission requests replace each other's card in the slot.
-      // A replaced card is invisible yet still pending on the wire: it silently
-      // auto-rejected at 300s, the agent retried the same tool, and every retry
-      // re-toasted a line whose card was long gone (screenshot 2026-10-16: three
-      // 「等待审批 Write a.ts」 toasts, no card in the panel). Defer + re-check
-      // slot ownership at fire time instead of toasting blind.
-      if (!isSubAgentApproval) {
-        this.toastWhileDisplayed(
-          () => this.pendingApprovals.has(id) &&
-            this.store.getState().pendingApproval?.id === approval.id,
-          "approval",
-          () =>
-            vscode.l10n.t(
-              "iFlow 等待审批：{0}（{1} 秒后自动拒绝）",
-              notifySummary(approval.title || approval.toolName),
-              Math.round(APPROVAL_TIMEOUT_MS / 1000),
-            ),
-        );
-      }
-    });
-  }
-
-  private handleApprovalResponse(id: string, optionId: string | null): void {
-    const pending = this.pendingApprovals.get(id);
-    if (!pending) return;
-    this.pendingApprovals.delete(id);
-    clearTimeout(pending.timer);
-    this.store.clearApproval(id);
-
-    if (optionId === null) {
-      // User dismissed the card — treat as cancel (agent decides what that means).
-      this.store.approvalResolutionNote(pending.toolName, vscode.l10n.t("已取消"));
-      pending.resolve({ outcome: { outcome: "cancelled" } });
-      return;
-    }
-    const option = pending.options.find((o) => o.optionId === optionId);
-    const isReject = option?.kind.startsWith("reject") ?? false;
-    this.store.approvalResolutionNote(
-      pending.toolName,
-      isReject ? vscode.l10n.t("已拒绝") : vscode.l10n.t("已允许（{0}）", option?.name ?? optionId),
-    );
-    pending.resolve({ outcome: { outcome: "selected", optionId } });
-  }
-
   /**
    * Shared complete user-stop chain: unblock cards, suppress retries/watchdog.
    *
@@ -6262,7 +6126,6 @@ export class ChatPanel implements vscode.Disposable {
    */
   private cancelCurrentTurn(): void {
     const client = this.client;
-    this.cancelAllApprovals(vscode.l10n.t("用户取消"));
     this.cancelAllPendingQuestions(vscode.l10n.t("用户取消"));
     this.cancelSeen = true;
     this.clearPostRejectionWatchdog();
@@ -6423,16 +6286,6 @@ export class ChatPanel implements vscode.Disposable {
   clearDeferredAutoTurnsToast(...args: Parameters<SuperAgentHost["clearDeferredAutoTurnsToast"]>): ReturnType<SuperAgentHost["clearDeferredAutoTurnsToast"]> {
     return this.superHost.clearDeferredAutoTurnsToast(...args);
   }
-  private cancelAllApprovals(reason: string): void {
-    for (const [id, pending] of this.pendingApprovals) {
-      clearTimeout(pending.timer);
-      this.store.clearApproval(id);
-      this.store.approvalResolutionNote(pending.toolName, reason);
-      pending.resolve({ outcome: { outcome: "cancelled" } });
-    }
-    this.pendingApprovals.clear();
-  }
-
   /**
    * Arm the post-rejection liveness watchdog (see POST_REJECTION_IDLE_MS).
    * Only timeout auto-rejections arm it: a manual reject/allow means the user
@@ -7066,7 +6919,6 @@ export class ChatPanel implements vscode.Disposable {
       // iflow.restoreLastSession.
       this.restartRestoreId = outgoingId;
     }
-    this.cancelAllApprovals(vscode.l10n.t("内核已重启"));
     this.cancelAllPendingQuestions("");
     // Tail rescue BEFORE the state swap (same rationale as the profile
     // switch): the in-memory blocks are discarded by replaceState below.
@@ -7698,7 +7550,6 @@ export class ChatPanel implements vscode.Disposable {
     // A3: a window close during the settle above would otherwise drive the
     // hot re-auth / restart path against a destroyed store.
     if (this.disposed) return;
-    this.cancelAllApprovals(vscode.l10n.t("重新认证"));
     this.cancelAllPendingQuestions(vscode.l10n.t("重新认证，提问已跳过"));
     // 热重认证的 keepSession 路径原地重载同一个会话（不经过新会话 / 恢复），
     // 扫描缓冲与去重账本属于旧凭据下的那段对话，这里显式清空。
@@ -8048,7 +7899,7 @@ export class ChatPanel implements vscode.Disposable {
    * The in-flight 新会话 flow. Concurrent requests share ONE run: the click
    * that interrupts a restore and the restore's own fallback both funnel
    * here, so a second `session/new` is never issued (and the destructive
-   * side effects — cleanupEmptySession / cancelAllApprovals /
+   * side effects — cleanupEmptySession / cancelAllPendingQuestions /
    * persistActiveTranscript — run exactly once).
    */
   private newSessionRun: Promise<void> | null = null;
@@ -8367,8 +8218,7 @@ export class ChatPanel implements vscode.Disposable {
     // approval while the user deleted an unrelated session from the switcher.
     const activeId = lockState.activeSessionId ?? lockState.sessionId;
     if (sessionId === activeId) {
-      this.cancelAllApprovals(vscode.l10n.t("会话已删除"));
-      this.cancelAllPendingQuestions(vscode.l10n.t("会话已删除，提问已跳过"));
+        this.cancelAllPendingQuestions(vscode.l10n.t("会话已删除，提问已跳过"));
     }
     try {
       await this.forgetSession(sessionId);
@@ -9079,24 +8929,22 @@ export class ChatPanel implements vscode.Disposable {
             this.persistTranscriptSafely();
             this.client = null;
             this.endStopWindow();
-            this.cancelAllApprovals(vscode.l10n.t("内核进程已退出"));
             this.cancelAllPendingQuestions(vscode.l10n.t("内核进程已退出，提问已跳过"));
             this.store.markError(vscode.l10n.t("内核进程已退出，重新打开面板可重试"));
             // Async failure — the user is likely in the editor; cue it.
             this.postSound("error");
           },
           onRequestPermission: async (req: RequestPermissionRequest) => {
-            // Dying client's approval cards would hang on the fresh state —
-            // auto-cancel instead (the process is being torn down anyway).
+            // 已退出 / 被接替的 client 一律安全拒绝（进程正在拆除）。
             if (this.client !== client || this.disposed) {
               return { outcome: { outcome: "cancelled" } as const };
             }
             // Super Agent 内置工具（dispatch / actions）只回 ack，真正干活的是
             // 宿主；与正文围栏派发同一信任级别，直接放行、不弹卡（见
-            // autoApproveSuperAgentTool）。其它工具不受影响。
+            // autoApproveSuperAgentTool）。其它工具一律安全拒绝。
             const superTool = this.autoApproveSuperAgentTool(req);
             if (superTool) return superTool;
-            return this.requestPermissionFromUser(req);
+            return rejectPermissionRequest(req);
           },
           onUserQuestions: (req: UserQuestionsRequest) => {
             if (this.client !== client) return Promise.resolve({ answers: {} });
@@ -10380,7 +10228,7 @@ export class ChatPanel implements vscode.Disposable {
    * Concurrent requests share ONE run: a 新会话 clicked while the startup
    * restore was being abandoned and the restore's own fallback both funnel
    * through here, so the CLI sees a single `session/new` and the destructive
-   * side effects (cleanupEmptySession / cancelAllApprovals /
+   * side effects (cleanupEmptySession / cancelAllPendingQuestions /
    * persistActiveTranscript) run exactly once.
    */
   private async startNewSession(options?: { bypassSuperWait?: boolean }): Promise<void> {
@@ -10568,7 +10416,6 @@ export class ChatPanel implements vscode.Disposable {
     }
     // Settle pending approval/question cards BEFORE the clear: their
     // resolution notes belong to the old transcript and are cleared with it.
-    this.cancelAllApprovals(vscode.l10n.t("会话已重置"));
     this.cancelAllPendingQuestions("");
     // Defensive: a restore that STARTED after the abort request above (the
     // switcher can fire one while the panel is idle) must not interleave its
@@ -11889,8 +11736,7 @@ export class ChatPanel implements vscode.Disposable {
           // Steer: interrupt the current turn exactly like the Stop button
           // (settle the blocking cards first, then cancel the session); the
           // completion handler dispatches the marked entry first.
-          this.cancelAllApprovals(vscode.l10n.t("用户打断并立即发送"));
-          this.cancelAllPendingQuestions(vscode.l10n.t("用户打断并立即发送"));
+                this.cancelAllPendingQuestions(vscode.l10n.t("用户打断并立即发送"));
           this.cancelSeen = true;
           this.clearPostRejectionWatchdog();
           this.client?.cancel(state.sessionId ?? "");
