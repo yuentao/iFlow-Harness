@@ -274,6 +274,7 @@ function makeHostHarness() {
     forwardQqMainTaskChildQuestion: () => {},
     forwardQqTaskQuestion: () => {},
     materializeSystemPrompt: () => Promise.resolve(null),
+    materializePromptFile: () => Promise.resolve(null),
     mcpProjectCwd: () => "/tmp",
     notifyOs: () => true,
     postToWebview: (m: unknown) => webview.push(m),

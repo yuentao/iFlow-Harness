@@ -65,6 +65,7 @@ import {
 } from "../../shared/super-tool-policy.js";
 import { parseContextWindowOverrides, parseCostTable, resolveCost } from "../../shared/context-window.js";
 import { normalizePathKey } from "../../shared/path-key.js";
+import { loadPrompt } from "../../prompts/index.js";
 import {
   resolveSuperWorkspaceRoot,
   type SuperWorkspaceEnsureOutcome,
@@ -266,6 +267,8 @@ export interface SuperAgentHostCallbacks {
   forwardQqTaskQuestion(...args: Parameters<QqHost["forwardQqTaskQuestion"]>): ReturnType<QqHost["forwardQqTaskQuestion"]>;
   /** Materialise the system-prompt file for the CLI; child sessions pass "child". */
   materializeSystemPrompt(variant?: "main" | "child"): Promise<string | null>;
+  /** Materialise any inlined prompt template into a real file for the CLI. */
+  materializePromptFile(fileName: string, text: string): Promise<string | null>;
   mcpProjectCwd(): string | null;
   notifyOs(event: OsNotifyEvent, text: string): boolean;
   postToWebview(message: unknown): void;
@@ -570,6 +573,7 @@ export class SuperAgentHost {
   private forwardQqMainTaskChildQuestion(...args: Parameters<SuperAgentHostCallbacks["forwardQqMainTaskChildQuestion"]>) { return this.deps.forwardQqMainTaskChildQuestion(...args); }
   private forwardQqTaskQuestion(...args: Parameters<SuperAgentHostCallbacks["forwardQqTaskQuestion"]>) { return this.deps.forwardQqTaskQuestion(...args); }
   private materializeSystemPrompt(variant: "main" | "child" = "main") { return this.deps.materializeSystemPrompt(variant); }
+  private materializePromptFile(fileName: string, text: string) { return this.deps.materializePromptFile(fileName, text); }
   private mcpProjectCwd() { return this.deps.mcpProjectCwd(); }
   private notifyOs(...args: Parameters<SuperAgentHostCallbacks["notifyOs"]>) { return this.deps.notifyOs(...args); }
   private postToWebview(message: unknown): void { this.deps.postToWebview(message); }
@@ -2359,14 +2363,23 @@ export class SuperAgentHost {
       return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
     })();
     const systemPromptFile = await this.materializeSystemPrompt("child");
+    // The discipline sheet is an inlined prompts/*.md template too (no readable
+    // prompt files ship in the VSIX), so materialise it for the vendored CLI's
+    // memory Mod. A failed write yields null and the env key is omitted, leaving
+    // the loader's silent fallback path unchanged.
+    const memoryRulesFile = await this.materializePromptFile(
+      "super-child-memory-rules.md",
+      loadPrompt("super-child-memory-rules"),
+    );
     const spawnEnv: NodeJS.ProcessEnv = {
       IFLOW_HARNESS: "1",
       IFLOW_HARNESS_CONTEXT_FILE: this.contextReportFile(),
       // 子会话专属标记：CLI 侧 super-child-memory MOD 仅在 --experimental-acp
-      // + 本键=1 时把层级记忆里的项目 AGENTS.md/IFLOW.md 全文换成随包下发的
-      // 精简纪律切片（~/.iflow 全局记忆与其它段保留）。主会话 spawnEnv 不带
-      // 此键，行为与上游逐字节一致。IFLOW_SUPER_MEMORY=0|false 可在 CLI 侧
-      // 显式退回上游；loader 缺失/抛错亦静默回退。
+      // + 本键=1 时把层级记忆里的项目 AGENTS.md/IFLOW.md 全文换成
+      // IFLOW_SUPER_MEMORY_RULES 指向的精简纪律切片（prompts/ 模板物化，见下；
+      // ~/.iflow 全局记忆与其它段保留）。主会话 spawnEnv 不带此键，行为与
+      // 上游逐字节一致。IFLOW_SUPER_MEMORY=0|false 可在 CLI 侧显式退回上游；
+      // loader 缺失/抛错亦静默回退。
       IFLOW_SUPER_CHILD: "1",
       // 子会话绝不能拿到主会话的内置 `super-agent` 工具开关：那个工具负责
       // 派发子会话，给了子会话就等于允许无限套娃。AcpClient 把 process.env
@@ -2391,6 +2404,7 @@ export class SuperAgentHost {
       ...childTokensLimitEnv,
     };
     if (systemPromptFile) spawnEnv.IFLOW_SYSTEM_MD = systemPromptFile;
+    if (memoryRulesFile) spawnEnv.IFLOW_SUPER_MEMORY_RULES = memoryRulesFile;
     const client = new AcpClient(
       {
         command: runtime,

@@ -20,6 +20,7 @@ const MACHINE_ONLY_TEMPLATES = [
   "system-prompt",
   "system-prompt-child",
   "super-agent-task",
+  "super-child-memory-rules",
   "init-index",
   "init-index-incremental",
   "knowledge",
