@@ -1,32 +1,11 @@
-# 模块 test/qq-access.test.ts
-
-- 路径: test/qq-access.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-access.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests QQ access helpers for masking open IDs and normalizing allow-list entries.
 
 ## Coupled files
-
-- ../shared/qq-access.js (test/qq-access.test.ts:2)
-- vitest (test/qq-access.test.ts:1)
+Imports qq-access helpers for validation, masking, normalization, and serialization.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-access.js | test/qq-access.test.ts:2
-- vitest | test/qq-access.test.ts:1
+Asserts fixed eight-star masking, safe empty handling, and trimmed allow-entry normalization.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-access.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Invalid structures return null and masked values never expose short raw IDs.

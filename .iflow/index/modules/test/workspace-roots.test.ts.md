@@ -1,38 +1,11 @@
-# 模块 test/workspace-roots.test.ts
-
-- 路径: test/workspace-roots.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/workspace-roots.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pure-logic tests for root collection, alias assignment, session root subset, mention rewrite, and projection three-state.
 
 ## Coupled files
-
-- ../src/panel/workspace-roots.js (test/workspace-roots.test.ts:12)
-- node:fs (test/workspace-roots.test.ts:8)
-- node:os (test/workspace-roots.test.ts:9)
-- node:path (test/workspace-roots.test.ts:10)
-- vitest (test/workspace-roots.test.ts:11)
+Imports `../src/panel/workspace-roots.js`, node:fs, node:os, node:path, and vitest.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/workspace-roots.js | test/workspace-roots.test.ts:12
-- node:fs | test/workspace-roots.test.ts:8
-- node:os | test/workspace-roots.test.ts:9
-- node:path | test/workspace-roots.test.ts:10
-- vitest | test/workspace-roots.test.ts:11
+Covers `collectWorkspaceRoots`, `buildWorkspaceRootsUi`, `rewriteRootMentions`, and `workspaceRootsFrom`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/workspace-roots.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Realpath dedupe keeps first root; other roots sort case-insensitively; duplicate aliases suffix; failed realpath falls back lexical.

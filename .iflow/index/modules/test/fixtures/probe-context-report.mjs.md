@@ -1,40 +1,11 @@
-# 模块 test/fixtures/probe-context-report.mjs
-
-- 路径: test/fixtures/probe-context-report.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-context-report.mjs` 静态提取生成；语义摘要待 LLM 补全。
+E2E probe for the context-report refactor. Checks session/new writes IFLOW_HARNESS_CONTEXT_FILE with the full systemPrompt, and IFLOW_ACP_CONTEXT_REPORT=0 suppresses the file.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-context-report.mjs:10)
-- node:fs (test/fixtures/probe-context-report.mjs:14)
-- node:os (test/fixtures/probe-context-report.mjs:15)
-- node:path (test/fixtures/probe-context-report.mjs:13)
-- node:readline (test/fixtures/probe-context-report.mjs:11)
-- node:url (test/fixtures/probe-context-report.mjs:12)
+Spawns vendor/iflow-cli/bundle/entry.js with IFLOW_HARNESS=1. Uses node:child_process, node:readline, node:url, node:path, node:fs, node:os.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-context-report.mjs:10
-- node:fs | test/fixtures/probe-context-report.mjs:14
-- node:os | test/fixtures/probe-context-report.mjs:15
-- node:path | test/fixtures/probe-context-report.mjs:13
-- node:readline | test/fixtures/probe-context-report.mjs:11
-- node:url | test/fixtures/probe-context-report.mjs:12
+REPO resolves from import.meta.url. Sends initialize and session/new only, so no prompt and no token spend.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-context-report.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+The report carries the full final systemInstruction. Disabled runs write no file. Hard timeout is 120s.

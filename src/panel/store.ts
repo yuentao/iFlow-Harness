@@ -18,7 +18,6 @@ import type {
 import { initialSessionState } from "../../shared/messages.js";
 import { buildSnapshotMessage } from "./snapshot-builder.js";
 import {
-  appendApprovalResolution,
   appendInjectedContext,
   appendSystemStatus,
   applySessionUpdate,
@@ -30,7 +29,6 @@ import {
   clearPendingQuestions,
   closeOpenSubAgents,
   completePrompt,
-  clearPendingApproval,
   clearPendingProfileSwitch,
   deleteUserMessageById,
   endCompressTurn,
@@ -41,7 +39,6 @@ import {
   setMeta,
   setNextStepLoading,
   setNextStepSuggestions,
-  setPendingApproval,
   setPendingProfileSwitch,
   setPendingQuestions,
   setPlanEntryStatus,
@@ -49,7 +46,7 @@ import {
   setWorkspaceRoots,
 } from "../../shared/session-state.js";
 import { classifyErrorAdvice } from "../../shared/error-advice.js";
-import type { PendingApprovalUi, PendingProfileSwitchUi, PendingQuestionsUi, MemoryScope, ToolDiffUi } from "../../shared/messages.js";
+import type { PendingProfileSwitchUi, PendingQuestionsUi, MemoryScope, ToolDiffUi } from "../../shared/messages.js";
 import type { UsageContext } from "../../shared/session-state.js";
 
 export class SessionStore {
@@ -254,9 +251,9 @@ export class SessionStore {
   }
 
   /**
-   * M3 P0-1: write the checkpoint index projection. Like the queue it is
-   * non-blocks metadata riding the blockPatch tail channel; the shadow
-   * commits themselves stay on disk (panel's CheckpointManager).
+   * Write the conversation-checkpoint projection. Like the queue it is
+   * non-blocks metadata riding the blockPatch tail channel; the JSON index
+   * itself is persisted by CheckpointService under storageUri/checkpoints.
    */
   setCheckpoints(checkpoints: SessionState["checkpoints"]): void {
     this.state.checkpoints = checkpoints;
@@ -416,19 +413,6 @@ export class SessionStore {
     this.post({ type: "toast", level: "info", message: text });
   }
 
-  /** Surface an approval request to the WebView (immediate flush, no throttle). */
-  showApproval(approval: PendingApprovalUi): void {
-    setPendingApproval(this.state, approval);
-    this.flush();
-  }
-
-  /** Answer whether the named approval card was still pending. */
-  clearApproval(id: string): boolean {
-    const cleared = clearPendingApproval(this.state, id);
-    if (cleared) this.flush();
-    return cleared;
-  }
-
   /** Surface an ask_user_question card to the WebView (immediate flush). */
   showQuestions(pending: PendingQuestionsUi): void {
     setPendingQuestions(this.state, pending);
@@ -453,11 +437,6 @@ export class SessionStore {
     const cleared = clearPendingProfileSwitch(this.state, id);
     if (cleared) this.flush();
     return cleared;
-  }
-
-  approvalResolutionNote(toolName: string, resolution: string): void {
-    this.noteMutationIndex(appendApprovalResolution(this.state, toolName, resolution));
-    this.flush();
   }
 
   /** Muted host status line in the transcript (init-index progress). Flushes

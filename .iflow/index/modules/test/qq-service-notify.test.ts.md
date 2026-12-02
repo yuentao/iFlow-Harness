@@ -1,36 +1,8 @@
-# 模块 test/qq-service-notify.test.ts
-
-- 路径: test/qq-service-notify.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-notify.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests main-session text sync, progress dedupe, channel filtering, long-text chunking, titleization and notifyBoundUser.
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-notify.test.ts:4)
-- ../src/qq/service.js (test/qq-service-notify.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-notify.test.ts:2)
-- vitest (test/qq-service-notify.test.ts:1)
-
+Imports `./qq-service.fixtures.js`, `../src/qq/service.js`, `../shared/qq-task.js`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-notify.test.ts:4
-- ../src/qq/service.js | test/qq-service-notify.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-notify.test.ts:2
-- vitest | test/qq-service-notify.test.ts:1
-
+Uses makeService, inbound, seedTask, progress constant, shortTaskId, QqTask; deliverMainTurnText and notifyBoundUser.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-notify.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Only injected main tasks deliver; whole-turn fingerprint dedupes; terminal, child and short text skipped.

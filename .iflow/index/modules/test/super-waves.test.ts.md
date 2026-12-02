@@ -1,36 +1,11 @@
-# 模块 test/super-waves.test.ts
-
-- 路径: test/super-waves.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-waves.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins shared super-agent contracts for waves, diagnostics, and message protocols.
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-waves.test.ts:36)
-- ../shared/super-agent.js (test/super-waves.test.ts:15)
-- ../shared/super-tool-call.js (test/super-waves.test.ts:35)
-- vitest (test/super-waves.test.ts:14)
+Uses `shared/super-agent.js`, `shared/super-tool-call.js`, and `shared/messages.js`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-waves.test.ts:36
-- ../shared/super-agent.js | test/super-waves.test.ts:15
-- ../shared/super-tool-call.js | test/super-waves.test.ts:35
-- vitest | test/super-waves.test.ts:14
+Covers wave planning, diagnostic append and truncation, board projection, and persistence round-trip.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-waves.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Block-level errors reject the whole block; item-level errors drop only that item.

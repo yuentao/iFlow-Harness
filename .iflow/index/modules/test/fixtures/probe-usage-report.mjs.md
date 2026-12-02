@@ -1,32 +1,11 @@
-# 模块 test/fixtures/probe-usage-report.mjs
-
-- 路径: test/fixtures/probe-usage-report.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-usage-report.mjs` 静态提取生成；语义摘要待 LLM 补全。
+End-to-end probe for the ACP usage-report refactor against the vendored CLI bundle.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-usage-report.mjs:7)
-- node:readline (test/fixtures/probe-usage-report.mjs:8)
+`vendor/iflow-cli/bundle/entry.js`; uses Node `child_process` and `readline`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-usage-report.mjs:7
-- node:readline | test/fixtures/probe-usage-report.mjs:8
+Requires working credentials; runs a default prompt and a prompt with `IFLOW_USAGE_REPORT=0`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-usage-report.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Default prompt exposes positive `usage.lastRequestInputTokens`; disabled reporting suppresses the field.

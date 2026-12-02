@@ -1,11 +1,30 @@
+# Module .github/workflows/release.yml
+
+- Path: .github/workflows/release.yml
+- Symbol count: 0
+
 ## Responsibility
-定义 release 分支的打包与发布工作流。
+
+- Statically extracted from source file `.github/workflows/release.yml`; semantic summary pending LLM enrichment.
 
 ## Coupled files
-package.json, CHANGELOG.md, .github/workflows/ci.yml
+
+- .github/workflows/release.yml
 
 ## Contract
-在 ubuntu-latest 运行 l10n:check、typecheck、lint:deps、test 并读取 CHANGELOG.md。
+
+### Key Exports
+
+- (none)
+
+### Notable Dependencies
+
+- (none)
 
 ## Invariants
-concurrency 禁用 cancel-in-progress；具备 contents: write 与 id-token: write 权限。
+
+- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.
+- Module ID for `.github/workflows/release.yml` is derived from the repo-relative path; line numbers are not considered.
+
+`../../../symbols.md`
+`../../../deps.md`

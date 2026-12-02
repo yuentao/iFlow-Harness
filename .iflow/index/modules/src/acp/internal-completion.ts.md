@@ -1,11 +1,11 @@
 ## Responsibility
-Factory for internal text completions that probes and latches disable-thinking request shapes.
+Builds internal pure-text completions with a fallback chain for disabling model thinking.
 
 ## Coupled files
-src/acp/complete.ts, src/acp/models-query.ts
+Imports `./complete.js`, `./models-query.js`, `../../shared/url.js`.
 
 ## Contract
-Exports createInternalCompletion, InternalCompletion types, and thinking extra-body constants.
+Exports `createInternalCompletion`, `InternalCompletion`, `THINKING_DISABLED_EXTRA_BODY`, `DISABLE_THINKING_EXTRA_BODY`.
 
 ## Invariants
-Latches winning shape per baseUrl and model; salvageFromReasoning defaults to false.
+Winning disable-thinking shape is latched by `baseUrl\0model`; 4xx or empty-content advances shape.

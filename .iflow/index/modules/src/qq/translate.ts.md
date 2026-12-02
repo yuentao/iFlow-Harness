@@ -1,31 +1,11 @@
-# 模块 src/qq/translate.ts
-
-- 路径: src/qq/translate.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `src/qq/translate.ts` 静态提取生成；语义摘要待 LLM 补全。
+Zero-vscode translation port: the identity default keeps Chinese source text and substitutes `{0}`/`{1}` arguments.
 
 ## Coupled files
-
-- src/qq/translate.ts
+Doc comment states the host injects a `vscode.l10n.t` wrapper; no sibling import paths appear in the outline.
 
 ## Contract
-
-### 关键导出
-
-- QqTranslate | type | export type QqTranslate = (message: string, ...args: unknown[]) => string;
-- identityTranslate | const | export const identityTranslate: QqTranslate = (message, ...args) => {
-
-### 显著依赖
-
-- (none)
+Exports type `QqTranslate` and constant `identityTranslate`; remote QQ receipts deliberately bypass this port.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/qq/translate.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+`identityTranslate` changes only `{n}` placeholders; the module performs no I/O and has no vscode dependency.

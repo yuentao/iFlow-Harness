@@ -1,11 +1,46 @@
+# Module shared/context-source.ts
+
+- Path: shared/context-source.ts
+- Symbol count: 17
+
 ## Responsibility
-上下文源的纯文本截断、目录列表、诊断/终端/Git 报告格式化及 HTML 文本提取模块。
+
+- Statically extracted from source file `shared/context-source.ts`; semantic summary pending LLM enrichment.
 
 ## Coupled files
-无已验证同仓路径（仅导入 ./messages.js 的 ContextRefUi）。
+
+- ./messages.js (shared/context-source.ts:17)
 
 ## Contract
-导出 CONTEXT_CHAR_LIMITS、formatContextSection、buildFolderListing、buildGitReport 等 17 项。
+
+### Key Exports
+
+- CONTEXT_CHAR_LIMITS | const | export const CONTEXT_CHAR_LIMITS = {
+- DiagnosticLineUi | interface | export interface DiagnosticLineUi {
+- FOLDER_LISTING_MAX | const | export const FOLDER_LISTING_MAX = 200;
+- TerminalCommandEntryUi | interface | export interface TerminalCommandEntryUi {
+- assembleContextSections | function | export function assembleContextSections(
+- buildFolderListing | function | export function buildFolderListing(rels: readonly string[], folderRel: string): string {
+- buildGitReport | function | export function buildGitReport(statusPorcelain: string, diff: string, truncated: boolean): string {
+- buildTerminalReport | function | export function buildTerminalReport(entries: readonly TerminalCommandEntryUi[]): string {
+- decodeResponseText | function | export function decodeResponseText(bytes: Uint8Array, contentType: string): string {
+- extractHtmlText | function | export function extractHtmlText(html: string): string {
+- extractMetaFallback | function | export function extractMetaFallback(html: string): string {
+- formatContextSection | function | export function formatContextSection(ctx: ContextRefUi, title: string): string {
+- formatDiagnosticsReport | function | export function formatDiagnosticsReport(entries: readonly DiagnosticLineUi[]): string {
+- formatGitStatus | function | export function formatGitStatus(porcelain: string): string {
+- isHttpUrl | function | export function isHttpUrl(raw: string): boolean {
+- normalizeFolderRel | function | export function normalizeFolderRel(query: string): string {
+- truncateChars | function | export function truncateChars(text: string, max: number): string {
+
+### Notable Dependencies
+
+- ./messages.js | shared/context-source.ts:17
 
 ## Invariants
-未知 kind 默认截断上限 32000 字符；buildFolderListing 目录优先且上限 200 项（FOLDER_LISTING_MAX）。
+
+- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.
+- Module ID for `shared/context-source.ts` is derived from the repo-relative path; line numbers are not considered.
+
+`../../symbols.md`
+`../../deps.md`

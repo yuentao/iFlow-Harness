@@ -1,11 +1,11 @@
 ## Responsibility
-将 MCP 服务器状态、错误类型与上下文占用诊断为严重度、单行提示与后续操作。
+MCP 服务器健康诊断：把状态里的 error / errorKind 映射为 severity、一行提示与后续动作。纯函数，零 vscode 依赖。
 
 ## Coupled files
-纯模块且无 vscode 依赖；消费 _iflow/mcp/status 状态视图。
+无内部 import 边。提示文案为中文源串，由 webview 字典翻译。
 
 ## Contract
-导出 McpDiagnosisSeverity、McpDiagnosis、McpDiagnosisInput、MCP_CONTEXT_TOKENS_WARN(8000) 与 diagnoseMcpServer。
+导出 MCP_CONTEXT_TOKENS_WARN = 8000、MCP_CONTEXT_HINT、MCP_SCHEMA_OMITTED_HINT 与 diagnoseMcpServer(input: McpDiagnosisInput): McpDiagnosis。
 
 ## Invariants
-errorKind 未知或缺失时回退匹配错误文本（如 ENOENT/npx）；提示文本为中文源字符串。
+errorKind 缺失或未知时回退到 error 文本匹配；`spawn ENOENT` / npx 未找到仍判为命令不可用。

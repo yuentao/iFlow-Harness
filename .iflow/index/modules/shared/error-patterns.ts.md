@@ -1,11 +1,11 @@
 ## Responsibility
-提供网关上下文溢出与限流错误匹配的统一正则表达式常量。
+Single source of regex patterns for gateway context-overflow and rate-limit errors.
 
 ## Coupled files
-被 src/acp/jsonrpc.ts 与 shared/error-advice.ts 共用。
+Consumed by `shared/error-advice.ts` and `src/acp/jsonrpc.ts`.
 
 ## Contract
-导出 CONTEXT_OVERFLOW_RE 与 RATE_LIMIT_RE 两个 RegExp。
+Exports `CONTEXT_OVERFLOW_RE` and `RATE_LIMIT_RE` as case-insensitive `RegExp`.
 
 ## Invariants
-纯正则构造且无任何导入，可安全打入 webview 包而不引入 Node util。
+Plain RegExp construction with no imports; safe in host and webview bundles.

@@ -1,33 +1,11 @@
-# 模块 webview/src/store/slices/ui.ts
-
-- 路径: webview/src/store/slices/ui.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/slices/ui.ts` 静态提取生成；语义摘要待 LLM 补全。
+Provides the Zustand UI slice for webview view state and one-shot draft requests.
 
 ## Coupled files
-
-- ../types (webview/src/store/slices/ui.ts:2)
-- zustand (webview/src/store/slices/ui.ts:1)
+`webview/src/store/types.ts`; `zustand`.
 
 ## Contract
-
-### 关键导出
-
-- UiSlice | interface | export interface UiSlice {
-- createUiSlice | const | export const createUiSlice: StateCreator<ChatStore, [], [], UiSlice> = (set) => ({
-
-### 显著依赖
-
-- ../types | webview/src/store/slices/ui.ts:2
-- zustand | webview/src/store/slices/ui.ts:1
+Exports `UiSlice` and `createUiSlice`. State includes index status, theme, header scroll, focus mode, composer and memory drafts.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/slices/ui.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+`initIndexRunning` defaults false for old hosts. Draft requests use increasing `seq`; clear only matching `seq`.

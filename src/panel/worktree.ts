@@ -24,9 +24,10 @@
  *     分支，并把「有 N 个分支待审」交回用户（Orca 的 “Review N Branches”）。
  *  3. 非 git 仓库降级为一个独立空目录 —— 隔离强度只有「目录隔离」，看板与
  *     汇报都会如实标注，不谎称有版本隔离。
- *  4. worktree 建好后立刻预置一份自己的 `node_modules`（硬链接树，见
- *     `presetWorktreeDependencies`）—— 子会话在其中跑 `npm ci` 只会重装
- *     自己这份，顺链接清空主工作区依赖的事故从结构上不可能再发生。
+ *  4. worktree 建好后立刻预置自己的依赖目录（按项目清单探测 node_modules /
+ *     .venv / vendor 等，硬链接树，见 `presetWorktreeDependencies`）—— 子会话
+ *     在其中用项目自己的工具链装依赖只会重装自己这份，顺链接清空主工作区
+ *     依赖的事故从结构上不可能再发生。
  *
  * 已知限制（诚实声明）：worktree 只包含**已提交**的内容。主仓库里未提交的
  * 改动与未跟踪文件对子会话不可见。
@@ -64,6 +65,7 @@ import {
   readManagedIndexPointers,
   setManagedIndexBlock,
 } from "../memory/init-index.js";
+import { IFLOW_GIT_IDENTITY_ENV } from "../../shared/super-git-identity.js";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -498,7 +500,7 @@ export async function probeGitRepo(repoRoot: string): Promise<GitRepoProbe> {
 }
 
 // ---------------------------------------------------------------------------
-// 依赖预置：让 worktree 自带一份 node_modules
+// 依赖预置：让 worktree 自带一份项目依赖目录
 // ---------------------------------------------------------------------------
 //
 // 事故背景：worktree 里没有依赖时，子会话会自己建一个指向主仓 node_modules
@@ -508,8 +510,10 @@ export async function probeGitRepo(repoRoot: string): Promise<GitRepoProbe> {
 //
 // 用**硬链接**（同卷零额外占用，删除只是 unlink，不影响主仓文件），不是
 // 联接、不是符号链接、更不是整目录拷贝（几 GB × 并发子会话不可接受）。
+// 目录名按项目清单保守探测（见 detectDependencyDirs）；Node 项目固定命中
+// node_modules，行为与引入多语言支持前完全一致。
 
-/** 依赖目录名（固定，不随项目变化）。 */
+/** 默认（Node）依赖目录名；保留为公开常量，多语言目录由探测函数决定。 */
 export const DEPENDENCIES_DIR = "node_modules";
 
 /** 并行建硬链接的并发度：目录遍历串行，只有 link 这一步值得并行。 */
@@ -551,6 +555,61 @@ const defaultDependencyFs: DependencyPresetFs = {
   },
 };
 
+/**
+ * 依赖目录探测白名单：项目根的 manifest → 候选依赖目录名。
+ *
+ * 保守、不递归：只认这几个已知清单文件、只认根下这几个已知目录名。没有
+ * manifest 就不预置对应目录（宁可让子会话自己装，也不猜测工具链）。
+ */
+const MANIFEST_DEPENDENCY_DIRS: ReadonlyArray<{
+  manifest: string;
+  dirs: readonly string[];
+}> = [
+  { manifest: "package.json", dirs: [DEPENDENCIES_DIR] },
+  { manifest: "pyproject.toml", dirs: [".venv", "venv"] },
+  { manifest: "requirements.txt", dirs: [".venv", "venv"] },
+  { manifest: "Pipfile", dirs: [".venv", "venv"] },
+  { manifest: "composer.json", dirs: ["vendor"] },
+  { manifest: "go.mod", dirs: ["vendor"] },
+];
+
+/**
+ * 探测项目实际存在的依赖目录名（按白名单顺序，去重）。
+ *
+ * 只有 manifest 是真实文件、且对应目录真实存在并且是目录（不是链接、不是
+ * 普通文件）时才返回；多个 manifest 指向同一目录（如 composer.json 与
+ * go.mod 的 vendor）只返回一次。探测只看项目根，不递归、不读目录内部。
+ */
+export async function detectDependencyDirs(
+  repoRoot: string,
+  fs: Pick<DependencyPresetFs, "lstat"> = defaultDependencyFs,
+): Promise<string[]> {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  for (const { manifest, dirs } of MANIFEST_DEPENDENCY_DIRS) {
+    let manifestInfo: Stats;
+    try {
+      manifestInfo = await fs.lstat(path.join(repoRoot, manifest));
+    } catch {
+      continue;
+    }
+    if (!manifestInfo.isFile()) continue;
+    for (const dir of dirs) {
+      if (seen.has(dir)) continue;
+      let dirInfo: Stats;
+      try {
+        dirInfo = await fs.lstat(path.join(repoRoot, dir));
+      } catch {
+        continue;
+      }
+      if (!dirInfo.isDirectory()) continue;
+      seen.add(dir);
+      found.push(dir);
+    }
+  }
+  return found;
+}
+
 /** 预置被跳过的原因（都是「结构上不该做」，不是错误）。 */
 export type DependencyPresetSkip = "no-source" | "already-present" | "not-ignored";
 
@@ -559,7 +618,7 @@ export interface DependencyPresetResult {
   ok: boolean;
   /** 建出的硬链接文件数。 */
   files: number;
-  /** 建出的目录数（含 node_modules 本身）。 */
+  /** 建出的目录数（含各依赖目录本身）。 */
   dirs: number;
   /** 按链接复制（未跟随）的符号链接 / junction 数。 */
   symlinks: number;
@@ -636,7 +695,7 @@ interface TreePlan {
   dirs: string[];
   files: { src: string; dest: string }[];
   /**
-   * 要按链接复刻的项。`external` = 解析后的目标在 source（node_modules）之外 ——
+   * 要按链接复刻的项。`external` = 解析后的目标在 source（依赖目录）之外 ——
    * 这类目录链接若照建 junction，子代理经它的写操作会穿透回主仓，必须在
    * worktree 内改成真实空目录（见 `linkDependencyTree`）。
    */
@@ -745,14 +804,18 @@ async function replicateLink(
 }
 
 /**
- * 给 worktree 预置一份自己的 `node_modules`（硬链接树）。
+ * 给 worktree 预置一份自己的依赖目录（硬链接树）。
  *
- * 三道安全闸，任一不满足就**静默跳过**（不报错、不阻塞 spawn）：
- *  1. 主仓根的 `node_modules` 不存在 / 不是真实目录；
- *  2. `node_modules` 没有被 git 忽略（否则子会话 `git add -A` 会把它提交进
- *     分支）—— 用 `git check-ignore` 在 worktree 里判定；
- *  3. 中途任何链接失败（跨卷 `EXDEV`、权限、路径过长）：删除已建的整棵树，
- *     如实记原因，**绝不退化成拷贝**。
+ * 目录名单来自 {@link detectDependencyDirs}：Node 项目仍只预置 node_modules，
+ * Python 项目预置实际存在的 .venv / venv，PHP / Go 项目预置 vendor。
+ *
+ * 每道目录各过三道安全闸，任一不满足就**静默跳过该目录**（不报错、不阻塞
+ * spawn）：
+ *  1. 主仓根的该目录不存在 / 不是真实目录（链接也不算）；
+ *  2. 该目录没有被 git 忽略（否则子会话 `git add -A` 会把它提交进分支）
+ *     —— 用 `git check-ignore` 在 worktree 里判定；
+ *  3. 中途任何链接失败（跨卷 `EXDEV`、权限、路径过长）：删除本次建出的所有
+ *     目标树，如实记原因，**绝不退化成拷贝**。
  */
 export async function presetWorktreeDependencies(options: {
   repoRoot: string;
@@ -767,36 +830,65 @@ export async function presetWorktreeDependencies(options: {
     extra: Omit<DependencyPresetResult, "durationMs">,
   ): DependencyPresetResult => ({ ...extra, durationMs: Date.now() - startedAt });
 
-  const source = path.join(options.repoRoot, DEPENDENCIES_DIR);
-  const target = path.join(options.worktreePath, DEPENDENCIES_DIR);
+  const dependencyDirs = await detectDependencyDirs(options.repoRoot, fs);
+  if (dependencyDirs.length === 0) return finish({ ...skipped, skip: "no-source" });
 
-  // 闸 1：主仓有真实（非链接）的 node_modules 才有东西可预置。
-  let sourceInfo: Stats;
+  const stats: LinkTreeStats = { files: 0, dirs: 0, symlinks: 0 };
+  /** 已开始预置的目标树（含失败那一刻的半成品）——失败时统一回退。 */
+  const createdTargets: string[] = [];
+  let sawAlreadyPresent = false;
+  let sawNotIgnored = false;
+
   try {
-    sourceInfo = await fs.lstat(source);
-  } catch {
-    return finish({ ...skipped, skip: "no-source" });
-  }
-  if (!sourceInfo.isDirectory()) return finish({ ...skipped, skip: "no-source" });
-  if (await pathExists(fs, target)) return finish({ ...skipped, skip: "already-present" });
+    for (const dir of dependencyDirs) {
+      const source = path.join(options.repoRoot, dir);
+      const target = path.join(options.worktreePath, dir);
 
-  // 闸 2：必须被 git 忽略。尾斜杠不能省 —— git 把 `node_modules`（无斜杠）
-  // 当文件判定，匹配不上 `.gitignore` 里的 `node_modules/`（实测如此）。
-  const ignore = await gitRaw(options.worktreePath, [
-    "check-ignore",
-    "-q",
-    `${DEPENDENCIES_DIR}/`,
-  ]);
-  if (ignore.code !== 0) return finish({ ...skipped, skip: "not-ignored" });
+      // 闸 1：探测之后目录可能已被改动，这里再确认它是真实（非链接）目录。
+      let sourceInfo: Stats;
+      try {
+        sourceInfo = await fs.lstat(source);
+      } catch {
+        continue;
+      }
+      if (!sourceInfo.isDirectory()) continue;
 
-  // 闸 3：失败整体回退。目标树里只有本次建的链接与目录，`rm` 不跟随链接
-  // （unlink 语义），删掉的只是链接名，主仓文件仍被源目录那一侧引用。
-  try {
-    return finish({ ok: true, ...(await linkDependencyTree(source, target, fs)) });
+      // 幂等：目标已存在的目录整个跳过（不覆盖子会话自己的改动）。
+      if (await pathExists(fs, target)) {
+        sawAlreadyPresent = true;
+        continue;
+      }
+
+      // 闸 2：必须被 git 忽略。尾斜杠不能省 —— git 把 `node_modules`（无斜杠）
+      // 当文件判定，匹配不上 `.gitignore` 里的 `node_modules/`（实测如此）。
+      const ignore = await gitRaw(options.worktreePath, ["check-ignore", "-q", `${dir}/`]);
+      if (ignore.code !== 0) {
+        sawNotIgnored = true;
+        continue;
+      }
+
+      // 闸 3：失败整体回退。先登记目标再动手，链接中途失败时连半成品一起删。
+      // `rm` 不跟随链接（unlink 语义），删掉的只是链接名，主仓文件仍被源目录
+      // 那一侧引用。
+      createdTargets.push(target);
+      const linked = await linkDependencyTree(source, target, fs);
+      stats.files += linked.files;
+      stats.dirs += linked.dirs;
+      stats.symlinks += linked.symlinks;
+    }
   } catch (error) {
-    await fs.rm(target).catch(() => undefined);
+    for (const target of createdTargets) await fs.rm(target).catch(() => undefined);
     return finish({ ...skipped, error: errorMessage(error) });
   }
+
+  if (createdTargets.length === 0) {
+    // 没有任何目录被预置：单目录时的跳过原因与原先完全一致；多目录时优先
+    // 报「未被忽略」（需要用户处理），其次「已存在」。
+    if (sawNotIgnored) return finish({ ...skipped, skip: "not-ignored" });
+    if (sawAlreadyPresent) return finish({ ...skipped, skip: "already-present" });
+    return finish({ ...skipped, skip: "no-source" });
+  }
+  return finish({ ok: true, ...stats });
 }
 
 async function pathExists(fs: DependencyPresetFs, p: string): Promise<boolean> {
@@ -855,10 +947,12 @@ export type WorktreeGitRunner = (
   cwd: string,
   args: string[],
   timeoutMs: number,
+  /** 为扩展自己发起的提交/合并注入 bot 身份 env（不写任何 git config）。 */
+  options?: { identity?: boolean },
 ) => Promise<{ stdout: string; stderr: string }>;
 
-const defaultGitRunner: WorktreeGitRunner = (cwd, args, timeoutMs) =>
-  git(cwd, args, { timeoutMs });
+const defaultGitRunner: WorktreeGitRunner = (cwd, args, timeoutMs, options) =>
+  git(cwd, args, { timeoutMs, identity: options?.identity });
 
 /**
  * 合并 / 预演的可注入 git 接缝（仅供单测；生产代码一律不传）。
@@ -1095,9 +1189,10 @@ export async function discardFailedWorktree(options: {
  *     目录、worktree 元数据、空分支）再重来；
  *  3. **专用超时**：`worktree add` 用 120s，其余 git 命令仍是 30s。
  *
- * 建完立刻预置独立的 `node_modules`（硬链接树），并在**返回前** await 完成
- * —— 调用方拿到 worktree 就会 spawn 子会话，晚于这一步就来不及了。预置是
- * 最好努力：跳过或失败都照常返回可用的 worktree（结果记在 `dependencies`）。
+ * 建完立刻预置独立的依赖目录（硬链接树，目录名按项目清单探测），并在
+ * **返回前** await 完成 —— 调用方拿到 worktree 就会 spawn 子会话，晚于这
+ * 一步就来不及了。预置是最好努力：跳过或失败都照常返回可用的 worktree
+ * （结果记在 `dependencies`）。
  */
 export async function createWorktree(options: {
   repoRoot: string;
@@ -1222,16 +1317,11 @@ export async function commitWorktree(options: {
   if (files === 0) return { committed: false, files: 0 };
   try {
     await git(options.worktreePath, ["add", "-A"]);
-    // 显式身份：子会话的提交不能依赖用户全局 git 配置是否存在。
-    await git(options.worktreePath, [
-      "-c",
-      "user.name=iFlow Harness",
-      "-c",
-      "user.email=iflow-harness@local",
-      "commit",
-      "-m",
-      options.message,
-    ]);
+    // 显式身份：只在子进程 env 上覆盖，不写用户全局/仓库 config（详见
+    // shared/super-git-identity.ts 的说明）。
+    await git(options.worktreePath, ["commit", "-m", options.message], {
+      identity: true,
+    });
     return { committed: true, files };
   } catch (error) {
     return { committed: false, files, error: errorMessage(error) };
@@ -1675,10 +1765,12 @@ export async function mergeBranch(options: {
     .then((r) => r.stdout.trim())
     .catch(() => "");
   try {
+    // 合并会产生提交：作者与提交者都必须是产品 bot，而不是用户个人身份。
     await d.run(
       options.repoRoot,
       ["merge", "--no-ff", "--no-edit", options.branch],
       GIT_TIMEOUT_MS,
+      { identity: true },
     );
     return { ok: true };
   } catch (error) {
@@ -2673,7 +2765,7 @@ export async function listWorktrees(repoRoot: string): Promise<{ path: string; b
 async function git(
   cwd: string,
   args: string[],
-  options?: { timeoutMs?: number },
+  options?: { timeoutMs?: number; identity?: boolean },
 ): Promise<{ stdout: string; stderr: string }> {
   const result = await execFileAsync("git", args, {
     cwd,
@@ -2681,6 +2773,11 @@ async function git(
     windowsHide: true,
     maxBuffer: GIT_MAX_BUFFER,
     encoding: "utf8",
+    // 只影响本次子进程：spawn 的 env 覆盖用户级 GIT_* 变量，但不碰 git config，
+    // 也不影响用户手动执行的 git 命令。
+    ...(options?.identity
+      ? { env: { ...process.env, ...IFLOW_GIT_IDENTITY_ENV } }
+      : {}),
   });
   return { stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }

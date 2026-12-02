@@ -1,42 +1,11 @@
-# 模块 test/super-status.test.ts
-
-- 路径: test/super-status.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-status.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+契约测试：钉住 `shared/super-status.ts` 单一真源，并校验 `src/qq/wiring.ts` 复用终态与别名表。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-status.test.ts:13)
-- ../shared/super-status.js (test/super-status.test.ts:5)
-- ../src/qq/wiring.js (test/super-status.test.ts:14)
-- node:fs (test/super-status.test.ts:1)
-- node:path (test/super-status.test.ts:2)
-- node:url (test/super-status.test.ts:3)
-- vitest (test/super-status.test.ts:4)
+`shared/super-status.ts`、`shared/super-agent.ts`、`src/qq/wiring.ts`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-status.test.ts:13
-- ../shared/super-status.js | test/super-status.test.ts:5
-- ../src/qq/wiring.js | test/super-status.test.ts:14
-- node:fs | test/super-status.test.ts:1
-- node:path | test/super-status.test.ts:2
-- node:url | test/super-status.test.ts:3
-- vitest | test/super-status.test.ts:4
+覆盖规范终态/别名表、`superStatusKey`、`normalizeSuperStatus` 与 `isTerminalSuperStatus`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-status.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+规范终态为 `completed`/`failed`/`cancelled`；`canceled` 不算终态；比较做 trim+小写；旧词表逐字一致。

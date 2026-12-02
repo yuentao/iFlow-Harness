@@ -1,11 +1,11 @@
 ## Responsibility
-M0 测试桩脚本：通过 ACP 协议驱动真实 iFlow CLI 完成握手、会话与提示词探测。
+M0 harness drives real iFlow CLI over ACP for handshake, session, prompt and mode/model/think probes.
 
 ## Coupled files
-导入 AcpClient、buildAcpCommand、resolveVendoredEntry、redactWireValue（摘要有截断）。
+`dist/src/acp/client.js`; `dist/src/acp/cli-locator.js`; `dist/src/panel/wire-log.js`; `test/fixtures`.
 
 ## Contract
-CLI 支持 --record、--probe、--prompt、--credentials 及 IFLOW_HARNESS_* 环境变量。
+CLI supports `--record`, `--probe`, `--prompt`, `--credentials`; resolves credentials from file or env.
 
 ## Invariants
-拒绝权限请求不修改工作区；错误信息经 redactSecrets 脱敏；--record 写入 test/ 下线日志。
+No tool calls allowed; permission requests denied; wire logs redact secrets; runs do not modify workspace.

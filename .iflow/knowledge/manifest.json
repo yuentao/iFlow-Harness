@@ -1,60 +1,50 @@
 {
   "version": 2,
-  "generatedAt": "2026-10-20T19:48:35.040Z",
-  "model": "MiniMax-M3.1-Flash",
+  "generatedAt": "2026-12-02T14:08:58.055Z",
+  "model": "auto/deepseek-v4.1-flash",
   "mode": "incremental",
   "docs": [
     {
       "path": "index.md",
-      "hash": "5a8883985ba58229b5e9d1a9955f211d564870bfcce0aaa0ae871cb0ac2937af",
-      "tokens": 3102
+      "hash": "b7d62e95f2cdb9625f71470ff374e1c728fa4ce8cd30733fb4a32a896cb01dbf",
+      "tokens": 4061
     }
   ],
   "sources": [
     {
+      "rel": ".gitattributes",
+      "size": 422,
+      "mtimeMs": 1795614997615
+    },
+    {
       "rel": ".github/workflows/ci.yml",
-      "size": 834,
-      "mtimeMs": 1789938912644
+      "size": 1527,
+      "mtimeMs": 1796049275749
     },
     {
       "rel": ".github/workflows/release.yml",
-      "size": 4741,
-      "mtimeMs": 1789938912654
+      "size": 6616,
+      "mtimeMs": 1795862390196
     },
     {
       "rel": ".gitignore",
-      "size": 703,
-      "mtimeMs": 1792312408448
+      "size": 1120,
+      "mtimeMs": 1794751595991
     },
     {
-      "rel": ".tmp-iflow-bundle.js",
-      "size": 12723036,
-      "mtimeMs": 1792515792271
-    },
-    {
-      "rel": ".tmp-patch-live-output.mjs",
-      "size": 3093,
-      "mtimeMs": 1792515946045
-    },
-    {
-      "rel": ".tmp-probe-live.mjs",
-      "size": 3751,
-      "mtimeMs": 1792516140113
-    },
-    {
-      "rel": ".tmp-serve.err",
-      "size": 0,
-      "mtimeMs": 1792523848483
-    },
-    {
-      "rel": ".tmp-serve.log",
-      "size": 70,
-      "mtimeMs": 1792516215745
+      "rel": ".iflowignore",
+      "size": 462,
+      "mtimeMs": 1794680702216
     },
     {
       "rel": ".vscode/launch.json",
       "size": 321,
       "mtimeMs": 1788635272188
+    },
+    {
+      "rel": ".vscode/settings.json",
+      "size": 324,
+      "mtimeMs": 1794940226080
     },
     {
       "rel": ".vscode/tasks.json",
@@ -63,83 +53,123 @@
     },
     {
       "rel": ".vscodeignore",
-      "size": 781,
-      "mtimeMs": 1792346430134
+      "size": 2962,
+      "mtimeMs": 1795934256906
     },
     {
       "rel": "AGENTS.md",
-      "size": 79585,
-      "mtimeMs": 1792515452512
+      "size": 32092,
+      "mtimeMs": 1796220538051.3694
     },
     {
       "rel": "CHANGELOG.md",
-      "size": 28615,
-      "mtimeMs": 1792358630734
+      "size": 85862,
+      "mtimeMs": 1796170753897
     },
     {
       "rel": "docs/images/approval-dark.png",
-      "size": 531682,
-      "mtimeMs": 1791916075344
+      "size": 538288,
+      "mtimeMs": 1794680702221
     },
     {
       "rel": "docs/images/approval-policy.png",
-      "size": 457107,
-      "mtimeMs": 1791916540248
+      "size": 558622,
+      "mtimeMs": 1794680702224
     },
     {
       "rel": "docs/images/diff-hunk.png",
-      "size": 428919,
-      "mtimeMs": 1791914627228
+      "size": 420453,
+      "mtimeMs": 1794680702227
+    },
+    {
+      "rel": "docs/images/mcp-catalog.png",
+      "size": 554329,
+      "mtimeMs": 1794680702229
+    },
+    {
+      "rel": "docs/images/memory-knowledge.png",
+      "size": 572279,
+      "mtimeMs": 1794680702233
+    },
+    {
+      "rel": "docs/images/model-metadata.png",
+      "size": 579341,
+      "mtimeMs": 1794680702236
     },
     {
       "rel": "docs/images/panel-dark.png",
-      "size": 540310,
-      "mtimeMs": 1791916014092
+      "size": 421966,
+      "mtimeMs": 1794680702237
     },
     {
       "rel": "docs/images/panel-light.png",
-      "size": 694101,
-      "mtimeMs": 1791914526915
+      "size": 724146,
+      "mtimeMs": 1794680702241
+    },
+    {
+      "rel": "docs/images/pending-cards-stack.png",
+      "size": 443583,
+      "mtimeMs": 1794680702243
     },
     {
       "rel": "docs/images/plan-card.png",
-      "size": 505718,
-      "mtimeMs": 1791914740875
+      "size": 544518,
+      "mtimeMs": 1794680702246
     },
     {
       "rel": "docs/images/question-card.png",
-      "size": 468574,
-      "mtimeMs": 1791914422478
+      "size": 429551,
+      "mtimeMs": 1794680702249
     },
     {
       "rel": "docs/images/settings-modal.png",
-      "size": 375511,
-      "mtimeMs": 1791916128554
+      "size": 547229,
+      "mtimeMs": 1794680702252
     },
     {
       "rel": "docs/images/subagent-card.png",
-      "size": 460748,
-      "mtimeMs": 1791914577643
+      "size": 429112,
+      "mtimeMs": 1794680702254
+    },
+    {
+      "rel": "docs/images/super-agent-board.png",
+      "size": 370586,
+      "mtimeMs": 1794680702256
+    },
+    {
+      "rel": "docs/images/super-agent-delegation.png",
+      "size": 452093,
+      "mtimeMs": 1794680702259
+    },
+    {
+      "rel": "docs/init-ai-first-index-design.md",
+      "size": 25269,
+      "mtimeMs": 1796169526464
     },
     {
       "rel": "esbuild.mjs",
-      "size": 1641,
-      "mtimeMs": 1792223129016
+      "size": 2506,
+      "mtimeMs": 1794913361504
     },
     {
-      "rel": "iflow-harness-1.7.0.vsix",
-      "size": 25674243,
-      "mtimeMs": 1792525544704
+      "rel": "iflow-harness-3.14.1.vsix",
+      "size": 21162855,
+      "mtimeMs": 1796220416684
     },
     {
       "rel": "knip.json",
-      "size": 649,
-      "mtimeMs": 1789938912715
+      "size": 531,
+      "mtimeMs": 1795868970169
     },
     {
       "rel": "l10n/bundle.l10n.en.json",
-      "size": 26593,
-      "mtimeMs": 1792514435697
+      "size": 159006,
+      "mtimeMs": 1796215051494
+    },
+    {
+      "rel": "l10n/source.en.json",
+      "size": 159187,
+      "mtimeMs": 1796215051495
     },
     {
       "rel": "LICENSE",
@@ -149,7 +179,7 @@
     {
       "rel": "media/icon.png",
       "size": 6546,
-      "mtimeMs": 1792525513085
+      "mtimeMs": 1796220373026
     },
     {
       "rel": "media/iflow-title.svg",
@@ -163,43 +193,163 @@
     },
     {
       "rel": "package-lock.json",
-      "size": 337305,
-      "mtimeMs": 1792223279254
+      "size": 269758,
+      "mtimeMs": 1795989456274
     },
     {
       "rel": "package.json",
-      "size": 12135,
-      "mtimeMs": 1792504370399
+      "size": 23346,
+      "mtimeMs": 1796170753898
     },
     {
       "rel": "package.nls.json",
-      "size": 6525,
-      "mtimeMs": 1792347670250
+      "size": 19753,
+      "mtimeMs": 1795946809899
     },
     {
       "rel": "package.nls.zh-cn.json",
-      "size": 6138,
-      "mtimeMs": 1792347670250
+      "size": 18027,
+      "mtimeMs": 1795946809900
+    },
+    {
+      "rel": "prompts/ask-selection.md",
+      "size": 75,
+      "mtimeMs": 1794680702264
+    },
+    {
+      "rel": "prompts/asset-gen-contracts.md",
+      "size": 671,
+      "mtimeMs": 1794680702265
+    },
+    {
+      "rel": "prompts/asset-gen-nouns.md",
+      "size": 73,
+      "mtimeMs": 1794680702265
+    },
+    {
+      "rel": "prompts/asset-gen.md",
+      "size": 920,
+      "mtimeMs": 1795977809005
+    },
+    {
+      "rel": "prompts/efficiency-steady.md",
+      "size": 186,
+      "mtimeMs": 1795885490271
+    },
+    {
+      "rel": "prompts/efficiency-turbo.md",
+      "size": 1742,
+      "mtimeMs": 1795885490271
+    },
+    {
+      "rel": "prompts/enhance.md",
+      "size": 667,
+      "mtimeMs": 1794680702265
+    },
+    {
+      "rel": "prompts/followup-keys.md",
+      "size": 499,
+      "mtimeMs": 1796215051496
+    },
+    {
+      "rel": "prompts/followup-memory.md",
+      "size": 1596,
+      "mtimeMs": 1796215051496
+    },
+    {
+      "rel": "prompts/followup-next-steps.md",
+      "size": 480,
+      "mtimeMs": 1794680702266
+    },
+    {
+      "rel": "prompts/followup-title.md",
+      "size": 831,
+      "mtimeMs": 1795981664804
+    },
+    {
+      "rel": "prompts/followup.md",
+      "size": 427,
+      "mtimeMs": 1794680702267
+    },
+    {
+      "rel": "prompts/index.ts",
+      "size": 8721,
+      "mtimeMs": 1796206739773
+    },
+    {
+      "rel": "prompts/init-index-incremental.md",
+      "size": 9184,
+      "mtimeMs": 1796210009200
+    },
+    {
+      "rel": "prompts/init-index.md",
+      "size": 11028,
+      "mtimeMs": 1796210009200
+    },
+    {
+      "rel": "prompts/knowledge-incremental.md",
+      "size": 1015,
+      "mtimeMs": 1795886871092
+    },
+    {
+      "rel": "prompts/knowledge.md",
+      "size": 903,
+      "mtimeMs": 1795886871092
+    },
+    {
+      "rel": "prompts/md.d.ts",
+      "size": 377,
+      "mtimeMs": 1794680702267
+    },
+    {
+      "rel": "prompts/memory-curate.md",
+      "size": 1770,
+      "mtimeMs": 1795458138854
+    },
+    {
+      "rel": "prompts/model-metadata.md",
+      "size": 1769,
+      "mtimeMs": 1796207589509
+    },
+    {
+      "rel": "prompts/super-agent-task.md",
+      "size": 8008,
+      "mtimeMs": 1796209761170
+    },
+    {
+      "rel": "prompts/super-child-memory-rules.md",
+      "size": 2813,
+      "mtimeMs": 1796206739773
+    },
+    {
+      "rel": "prompts/system-prompt-child.md",
+      "size": 17393,
+      "mtimeMs": 1796219550020
     },
     {
       "rel": "prompts/system-prompt.md",
-      "size": 31258,
-      "mtimeMs": 1792247686844
+      "size": 49814,
+      "mtimeMs": 1796219550020
     },
     {
       "rel": "README.md",
-      "size": 10447,
-      "mtimeMs": 1792358822638
+      "size": 28024,
+      "mtimeMs": 1796170753897
+    },
+    {
+      "rel": "scripts/gen-l10n.mjs",
+      "size": 5284,
+      "mtimeMs": 1795614997623
     },
     {
       "rel": "scripts/generate-icon.mjs",
-      "size": 1397,
-      "mtimeMs": 1789137015070
+      "size": 1851,
+      "mtimeMs": 1795868970170
     },
     {
       "rel": "scripts/harness.mjs",
-      "size": 7939,
-      "mtimeMs": 1791384937658
+      "size": 18040,
+      "mtimeMs": 1795458633933
     },
     {
       "rel": "scripts/iflow-defaults/kimi-request-overrides.json",
@@ -229,7 +379,7 @@
     {
       "rel": "scripts/iflow-defaults/web-search.json",
       "size": 131,
-      "mtimeMs": 1792223129019
+      "mtimeMs": 1794680702270
     },
     {
       "rel": "scripts/read-changelog.mjs",
@@ -238,48 +388,63 @@
     },
     {
       "rel": "scripts/serve-webview.mjs",
-      "size": 2780,
-      "mtimeMs": 1792504196337
+      "size": 2861,
+      "mtimeMs": 1794680702270
     },
     {
       "rel": "scripts/vendor-cli.mjs",
-      "size": 17629,
-      "mtimeMs": 1792263246760
-    },
-    {
-      "rel": "shared/approval-policy.ts",
-      "size": 14550,
-      "mtimeMs": 1791653170627
+      "size": 23103,
+      "mtimeMs": 1795806074439
     },
     {
       "rel": "shared/asset-gen.ts",
-      "size": 6023,
-      "mtimeMs": 1792421869350
+      "size": 5417,
+      "mtimeMs": 1794680702271
+    },
+    {
+      "rel": "shared/asset-toml.ts",
+      "size": 3300,
+      "mtimeMs": 1795335800131
     },
     {
       "rel": "shared/checkpoints.ts",
-      "size": 5065,
-      "mtimeMs": 1791803675548
+      "size": 5195,
+      "mtimeMs": 1794680702271
+    },
+    {
+      "rel": "shared/command-preexec.ts",
+      "size": 5707,
+      "mtimeMs": 1795978299631
     },
     {
       "rel": "shared/context-source.ts",
-      "size": 12078,
-      "mtimeMs": 1792353391986
+      "size": 12737,
+      "mtimeMs": 1795294379910
+    },
+    {
+      "rel": "shared/context-window-overrides.ts",
+      "size": 4175,
+      "mtimeMs": 1795376484729
     },
     {
       "rel": "shared/context-window.ts",
-      "size": 10150,
-      "mtimeMs": 1791709597619
+      "size": 19552,
+      "mtimeMs": 1795390038767
     },
     {
       "rel": "shared/error-advice.ts",
-      "size": 5796,
-      "mtimeMs": 1792394570887
+      "size": 5123,
+      "mtimeMs": 1795864683606
+    },
+    {
+      "rel": "shared/error-patterns.ts",
+      "size": 1839,
+      "mtimeMs": 1795864683607
     },
     {
       "rel": "shared/export.ts",
-      "size": 7169,
-      "mtimeMs": 1792223129020
+      "size": 6831,
+      "mtimeMs": 1795864683608
     },
     {
       "rel": "shared/gpt-tokenizer.d.ts",
@@ -288,308 +453,773 @@
     },
     {
       "rel": "shared/hunks.ts",
-      "size": 8295,
-      "mtimeMs": 1791648955670
+      "size": 8501,
+      "mtimeMs": 1794680702273
+    },
+    {
+      "rel": "shared/init-index.ts",
+      "size": 48642,
+      "mtimeMs": 1796169526467
+    },
+    {
+      "rel": "shared/json-extract.ts",
+      "size": 10092,
+      "mtimeMs": 1796066863410
     },
     {
       "rel": "shared/mcp-catalog.ts",
-      "size": 5221,
-      "mtimeMs": 1792401792590
+      "size": 6285,
+      "mtimeMs": 1795293095734
+    },
+    {
+      "rel": "shared/mcp-diagnosis.ts",
+      "size": 5209,
+      "mtimeMs": 1795293095734
+    },
+    {
+      "rel": "shared/memory-curate.ts",
+      "size": 17693,
+      "mtimeMs": 1795864683611
+    },
+    {
+      "rel": "shared/memory-format.ts",
+      "size": 3549,
+      "mtimeMs": 1795864683611
     },
     {
       "rel": "shared/messages.ts",
-      "size": 86552,
-      "mtimeMs": 1792426903506
+      "size": 161142,
+      "mtimeMs": 1796215051498
+    },
+    {
+      "rel": "shared/model-metadata.ts",
+      "size": 18078,
+      "mtimeMs": 1795864683612
     },
     {
       "rel": "shared/notifications.ts",
-      "size": 7826,
-      "mtimeMs": 1792223129021
+      "size": 11813,
+      "mtimeMs": 1794945848697
     },
     {
-      "rel": "shared/plan-spec.ts",
-      "size": 3766,
-      "mtimeMs": 1792394692482
+      "rel": "shared/panel-constants.ts",
+      "size": 3215,
+      "mtimeMs": 1796060670666
+    },
+    {
+      "rel": "shared/path-key.ts",
+      "size": 729,
+      "mtimeMs": 1795868970170
     },
     {
       "rel": "shared/provider-presets.ts",
-      "size": 3606,
-      "mtimeMs": 1792343026057
+      "size": 3834,
+      "mtimeMs": 1795864683614
+    },
+    {
+      "rel": "shared/qq-access.ts",
+      "size": 6875,
+      "mtimeMs": 1795184930063
+    },
+    {
+      "rel": "shared/qq-command.ts",
+      "size": 15166,
+      "mtimeMs": 1795013376192
+    },
+    {
+      "rel": "shared/qq-lease.ts",
+      "size": 8727,
+      "mtimeMs": 1795780523498
+    },
+    {
+      "rel": "shared/qq-task.ts",
+      "size": 46205,
+      "mtimeMs": 1795093901925
     },
     {
       "rel": "shared/queue.ts",
-      "size": 2609,
-      "mtimeMs": 1791604060227
+      "size": 2672,
+      "mtimeMs": 1794680702276
+    },
+    {
+      "rel": "shared/reasoning-salvage.ts",
+      "size": 4896,
+      "mtimeMs": 1795965743213
+    },
+    {
+      "rel": "shared/redact.ts",
+      "size": 601,
+      "mtimeMs": 1795864683614
+    },
+    {
+      "rel": "shared/restore-machine.ts",
+      "size": 6139,
+      "mtimeMs": 1795877518459
     },
     {
       "rel": "shared/session-nav.ts",
-      "size": 873,
-      "mtimeMs": 1792345926362
+      "size": 896,
+      "mtimeMs": 1794680702276
     },
     {
       "rel": "shared/session-state.ts",
-      "size": 113995,
-      "mtimeMs": 1792515994988
+      "size": 163404,
+      "mtimeMs": 1796123388181
+    },
+    {
+      "rel": "shared/skill-scan.ts",
+      "size": 10718,
+      "mtimeMs": 1795864517838
+    },
+    {
+      "rel": "shared/skills.ts",
+      "size": 2974,
+      "mtimeMs": 1795977898439
+    },
+    {
+      "rel": "shared/super-agent-guard.ts",
+      "size": 62628,
+      "mtimeMs": 1796210163253
+    },
+    {
+      "rel": "shared/super-agent.ts",
+      "size": 253384,
+      "mtimeMs": 1796051775698
+    },
+    {
+      "rel": "shared/super-board.ts",
+      "size": 16177,
+      "mtimeMs": 1795253678903
+    },
+    {
+      "rel": "shared/super-git-identity.ts",
+      "size": 1578,
+      "mtimeMs": 1796215477533
+    },
+    {
+      "rel": "shared/super-profile.ts",
+      "size": 23935,
+      "mtimeMs": 1795797015491
+    },
+    {
+      "rel": "shared/super-status.ts",
+      "size": 4334,
+      "mtimeMs": 1795864241588
+    },
+    {
+      "rel": "shared/super-timeline.ts",
+      "size": 26174,
+      "mtimeMs": 1795537757242
+    },
+    {
+      "rel": "shared/super-tool-call.ts",
+      "size": 17232,
+      "mtimeMs": 1795457075689
+    },
+    {
+      "rel": "shared/super-tool-policy.ts",
+      "size": 4877,
+      "mtimeMs": 1795367078844
+    },
+    {
+      "rel": "shared/super-workspace.ts",
+      "size": 8906,
+      "mtimeMs": 1795618453119
+    },
+    {
+      "rel": "shared/swallow.ts",
+      "size": 1145,
+      "mtimeMs": 1795865082695
     },
     {
       "rel": "shared/turn-changes.ts",
-      "size": 6715,
-      "mtimeMs": 1792340460372
+      "size": 6850,
+      "mtimeMs": 1794945848698
+    },
+    {
+      "rel": "shared/turn-followup.ts",
+      "size": 14786,
+      "mtimeMs": 1796215051498
+    },
+    {
+      "rel": "shared/url.ts",
+      "size": 1268,
+      "mtimeMs": 1795864683615
+    },
+    {
+      "rel": "src/acp/api-profiles.ts",
+      "size": 5774,
+      "mtimeMs": 1795390038771
     },
     {
       "rel": "src/acp/auth.ts",
-      "size": 4341,
-      "mtimeMs": 1791181678151
+      "size": 4817,
+      "mtimeMs": 1795864683616
     },
     {
       "rel": "src/acp/cli-locator.ts",
-      "size": 15997,
-      "mtimeMs": 1791384937661
+      "size": 19628,
+      "mtimeMs": 1794998877755
+    },
+    {
+      "rel": "src/acp/cli-tokens-limit.ts",
+      "size": 16872,
+      "mtimeMs": 1795798452501
     },
     {
       "rel": "src/acp/client.ts",
-      "size": 17294,
-      "mtimeMs": 1792223129023
+      "size": 20964,
+      "mtimeMs": 1795770176055
     },
     {
       "rel": "src/acp/complete.ts",
-      "size": 7568,
-      "mtimeMs": 1791564983571
+      "size": 17210,
+      "mtimeMs": 1795969478095
+    },
+    {
+      "rel": "src/acp/internal-completion.ts",
+      "size": 6958,
+      "mtimeMs": 1795987532172
     },
     {
       "rel": "src/acp/jsonrpc.ts",
-      "size": 22981,
-      "mtimeMs": 1792223129032
+      "size": 26913,
+      "mtimeMs": 1795864683617
+    },
+    {
+      "rel": "src/acp/mcp-broker.ts",
+      "size": 61997,
+      "mtimeMs": 1795614997628
     },
     {
       "rel": "src/acp/models-query.ts",
-      "size": 25024,
-      "mtimeMs": 1792422068901
+      "size": 32928,
+      "mtimeMs": 1795864683619
     },
     {
       "rel": "src/acp/os-notify.ts",
-      "size": 8577,
-      "mtimeMs": 1792223129033
+      "size": 8881,
+      "mtimeMs": 1795614997629
     },
     {
       "rel": "src/acp/protocol.ts",
-      "size": 15316,
-      "mtimeMs": 1792223129041
+      "size": 16866,
+      "mtimeMs": 1795362497103
+    },
+    {
+      "rel": "src/acp/web-search.ts",
+      "size": 12386,
+      "mtimeMs": 1795614997629
     },
     {
       "rel": "src/assets/service.ts",
-      "size": 21302,
-      "mtimeMs": 1792406631881
+      "size": 21110,
+      "mtimeMs": 1795864517840
     },
     {
       "rel": "src/extension.ts",
-      "size": 6202,
-      "mtimeMs": 1792353593781
+      "size": 9254,
+      "mtimeMs": 1795868970171
+    },
+    {
+      "rel": "src/memory/backup.ts",
+      "size": 5398,
+      "mtimeMs": 1795864683620
+    },
+    {
+      "rel": "src/memory/curate-llm.ts",
+      "size": 9191,
+      "mtimeMs": 1795864683624
     },
     {
       "rel": "src/memory/discovery.ts",
-      "size": 7183,
-      "mtimeMs": 1792312315969
+      "size": 9678,
+      "mtimeMs": 1796219550021
     },
     {
       "rel": "src/memory/extract.ts",
-      "size": 4884,
-      "mtimeMs": 1792313323333
+      "size": 6401,
+      "mtimeMs": 1796215051498
     },
     {
       "rel": "src/memory/files.ts",
-      "size": 7234,
-      "mtimeMs": 1792312111940
+      "size": 13404,
+      "mtimeMs": 1796219550022
+    },
+    {
+      "rel": "src/memory/init-index.ts",
+      "size": 158748,
+      "mtimeMs": 1796219550023
     },
     {
       "rel": "src/memory/knowledge.ts",
-      "size": 13794,
-      "mtimeMs": 1792322309484
+      "size": 13025,
+      "mtimeMs": 1794680702285
+    },
+    {
+      "rel": "src/memory/maintenance-meta.ts",
+      "size": 5533,
+      "mtimeMs": 1795453480576
+    },
+    {
+      "rel": "src/memory/maintenance-scheduler.ts",
+      "size": 14591,
+      "mtimeMs": 1795458985166
+    },
+    {
+      "rel": "src/memory/maintenance.ts",
+      "size": 23068,
+      "mtimeMs": 1795460399084
     },
     {
       "rel": "src/memory/service.ts",
-      "size": 46874,
-      "mtimeMs": 1792355833893
+      "size": 64589,
+      "mtimeMs": 1796219550024
     },
     {
       "rel": "src/panel/attachments.ts",
-      "size": 3283,
-      "mtimeMs": 1791181678167
+      "size": 4128,
+      "mtimeMs": 1795614997630
+    },
+    {
+      "rel": "src/panel/checkpoint-service.ts",
+      "size": 23106,
+      "mtimeMs": 1795614997630
     },
     {
       "rel": "src/panel/checkpoints.ts",
-      "size": 19548,
-      "mtimeMs": 1791880127839
+      "size": 21187,
+      "mtimeMs": 1795614997631
+    },
+    {
+      "rel": "src/panel/context-window-overrides.ts",
+      "size": 4956,
+      "mtimeMs": 1795551351587
+    },
+    {
+      "rel": "src/panel/panel-routes.ts",
+      "size": 6074,
+      "mtimeMs": 1796060670667
     },
     {
       "rel": "src/panel/panel.ts",
-      "size": 402431,
-      "mtimeMs": 1792514432874
+      "size": 671087,
+      "mtimeMs": 1796215051504
+    },
+    {
+      "rel": "src/panel/qq-host.ts",
+      "size": 147150,
+      "mtimeMs": 1795890974462
+    },
+    {
+      "rel": "src/panel/qqbot-host.ts",
+      "size": 16260,
+      "mtimeMs": 1795890974463
+    },
+    {
+      "rel": "src/panel/session-persistence.ts",
+      "size": 18174,
+      "mtimeMs": 1795863463551
+    },
+    {
+      "rel": "src/panel/session-restore.ts",
+      "size": 39720,
+      "mtimeMs": 1795888510984
+    },
+    {
+      "rel": "src/panel/settings-write-service.ts",
+      "size": 9856,
+      "mtimeMs": 1795614997635
+    },
+    {
+      "rel": "src/panel/snapshot-builder.ts",
+      "size": 4303,
+      "mtimeMs": 1795875839936
+    },
+    {
+      "rel": "src/panel/status-presenter.ts",
+      "size": 8582,
+      "mtimeMs": 1795539594143
     },
     {
       "rel": "src/panel/store.ts",
-      "size": 23973,
-      "mtimeMs": 1792497857848
+      "size": 28004,
+      "mtimeMs": 1796118597417
+    },
+    {
+      "rel": "src/panel/super-agent-host.ts",
+      "size": 248908,
+      "mtimeMs": 1796206739779
+    },
+    {
+      "rel": "src/panel/super-agent.ts",
+      "size": 266527,
+      "mtimeMs": 1796210163255
+    },
+    {
+      "rel": "src/panel/super-store.ts",
+      "size": 36395,
+      "mtimeMs": 1795614997639
     },
     {
       "rel": "src/panel/terminal.ts",
-      "size": 9826,
-      "mtimeMs": 1792353993820
+      "size": 10726,
+      "mtimeMs": 1795868970175
+    },
+    {
+      "rel": "src/panel/tool-diff-service.ts",
+      "size": 32964,
+      "mtimeMs": 1795614997640
+    },
+    {
+      "rel": "src/panel/usage-provenance-service.ts",
+      "size": 11114,
+      "mtimeMs": 1795614997641
     },
     {
       "rel": "src/panel/wire-log.ts",
-      "size": 4618,
-      "mtimeMs": 1791909891606
+      "size": 5919,
+      "mtimeMs": 1795864683631
+    },
+    {
+      "rel": "src/panel/workspace-roots-service.ts",
+      "size": 8389,
+      "mtimeMs": 1795614997641
+    },
+    {
+      "rel": "src/panel/workspace-roots.ts",
+      "size": 12168,
+      "mtimeMs": 1795298313014
+    },
+    {
+      "rel": "src/panel/worktree.ts",
+      "size": 115105,
+      "mtimeMs": 1796215477534
+    },
+    {
+      "rel": "src/qq/adapter/types.ts",
+      "size": 3638,
+      "mtimeMs": 1794928381116
+    },
+    {
+      "rel": "src/qq/config.ts",
+      "size": 16069,
+      "mtimeMs": 1795886443675
+    },
+    {
+      "rel": "src/qq/lease-host.ts",
+      "size": 1737,
+      "mtimeMs": 1795780523500
+    },
+    {
+      "rel": "src/qq/panel-host.ts",
+      "size": 17050,
+      "mtimeMs": 1795890974464
+    },
+    {
+      "rel": "src/qq/pending-users.ts",
+      "size": 19029,
+      "mtimeMs": 1794938181595
+    },
+    {
+      "rel": "src/qq/qqbot/adapter.ts",
+      "size": 64685,
+      "mtimeMs": 1795890974465
+    },
+    {
+      "rel": "src/qq/qqbot/bind.ts",
+      "size": 12384,
+      "mtimeMs": 1795015035049
+    },
+    {
+      "rel": "src/qq/qqbot/protocol-client.ts",
+      "size": 22979,
+      "mtimeMs": 1795015035049
+    },
+    {
+      "rel": "src/qq/qqbot/protocol.ts",
+      "size": 21639,
+      "mtimeMs": 1795182120380
+    },
+    {
+      "rel": "src/qq/qqbot/qr-png.ts",
+      "size": 13557,
+      "mtimeMs": 1795877430200
+    },
+    {
+      "rel": "src/qq/qqbot/ws-transport.ts",
+      "size": 24975,
+      "mtimeMs": 1795182120380
+    },
+    {
+      "rel": "src/qq/service.ts",
+      "size": 210491,
+      "mtimeMs": 1795890974467
+    },
+    {
+      "rel": "src/qq/settings-host.ts",
+      "size": 23340,
+      "mtimeMs": 1795774156873
+    },
+    {
+      "rel": "src/qq/store.ts",
+      "size": 21924,
+      "mtimeMs": 1795014898574
+    },
+    {
+      "rel": "src/qq/translate.ts",
+      "size": 1000,
+      "mtimeMs": 1795890974468
+    },
+    {
+      "rel": "src/qq/wiring.ts",
+      "size": 8235,
+      "mtimeMs": 1795864986312
+    },
+    {
+      "rel": "src/skills/service.ts",
+      "size": 3468,
+      "mtimeMs": 1795864517841
     },
     {
       "rel": "test/acp-client.test.ts",
-      "size": 13333,
-      "mtimeMs": 1792223129048
+      "size": 20900,
+      "mtimeMs": 1795614997643
+    },
+    {
+      "rel": "test/api-config-isolation-loader.test.ts",
+      "size": 11906,
+      "mtimeMs": 1795373539250
     },
     {
       "rel": "test/approval-diff-preview.test.ts",
-      "size": 4399,
-      "mtimeMs": 1791813321601
-    },
-    {
-      "rel": "test/approval-policy.test.ts",
-      "size": 10308,
-      "mtimeMs": 1791653194649
+      "size": 4943,
+      "mtimeMs": 1794839812267
     },
     {
       "rel": "test/approval-timeout.test.ts",
-      "size": 6041,
-      "mtimeMs": 1791384937663
+      "size": 9724,
+      "mtimeMs": 1795614997643
     },
     {
       "rel": "test/asset-gen.test.ts",
-      "size": 3481,
-      "mtimeMs": 1792423585426
+      "size": 3951,
+      "mtimeMs": 1795977809006
     },
     {
       "rel": "test/assets-card.test.tsx",
-      "size": 11537,
-      "mtimeMs": 1792523646962
+      "size": 20088,
+      "mtimeMs": 1795614997643
     },
     {
       "rel": "test/assets.test.ts",
-      "size": 9217,
-      "mtimeMs": 1792406468308
+      "size": 12750,
+      "mtimeMs": 1795614997645
+    },
+    {
+      "rel": "test/atomic-replace.test.ts",
+      "size": 9999,
+      "mtimeMs": 1795393632037
     },
     {
       "rel": "test/attachments.test.ts",
-      "size": 4641,
-      "mtimeMs": 1791181678179
+      "size": 5294,
+      "mtimeMs": 1795393632037
     },
     {
       "rel": "test/auth.test.ts",
-      "size": 4529,
-      "mtimeMs": 1791181678180
+      "size": 4532,
+      "mtimeMs": 1795614997645
     },
     {
       "rel": "test/cards-shortcuts.test.tsx",
-      "size": 10284,
-      "mtimeMs": 1792496170167
+      "size": 23607,
+      "mtimeMs": 1795804330710
+    },
+    {
+      "rel": "test/checkpoint-consistency.test.ts",
+      "size": 9250,
+      "mtimeMs": 1795863463553
     },
     {
       "rel": "test/checkpoints.test.ts",
-      "size": 21598,
-      "mtimeMs": 1792223129067
+      "size": 23470,
+      "mtimeMs": 1794839812269
+    },
+    {
+      "rel": "test/cli-tokens-limit-env.test.ts",
+      "size": 18996,
+      "mtimeMs": 1795799286110
+    },
+    {
+      "rel": "test/complete-disable-thinking.test.ts",
+      "size": 15342,
+      "mtimeMs": 1796210009202
+    },
+    {
+      "rel": "test/complete-empty-content.test.ts",
+      "size": 9836,
+      "mtimeMs": 1796210009202
+    },
+    {
+      "rel": "test/complete-panel-gateway.test.ts",
+      "size": 4647,
+      "mtimeMs": 1795969478102
+    },
+    {
+      "rel": "test/composer-action-row.test.tsx",
+      "size": 8320,
+      "mtimeMs": 1795804330710
+    },
+    {
+      "rel": "test/composer-compress-button.test.tsx",
+      "size": 7120,
+      "mtimeMs": 1795804330711
+    },
+    {
+      "rel": "test/composer-efficiency-mode.test.tsx",
+      "size": 6012,
+      "mtimeMs": 1795804330712
+    },
+    {
+      "rel": "test/composer-enhance.test.tsx",
+      "size": 6000,
+      "mtimeMs": 1795804330713
+    },
+    {
+      "rel": "test/composer-feedback.test.tsx",
+      "size": 16123,
+      "mtimeMs": 1795804330713
     },
     {
       "rel": "test/composer-history.test.tsx",
-      "size": 5394,
-      "mtimeMs": 1792511819642
+      "size": 5828,
+      "mtimeMs": 1795804330714
+    },
+    {
+      "rel": "test/composer-image-read-error.test.tsx",
+      "size": 6066,
+      "mtimeMs": 1795804330715
+    },
+    {
+      "rel": "test/composer-workspace-roots.test.tsx",
+      "size": 5554,
+      "mtimeMs": 1795804330716
+    },
+    {
+      "rel": "test/confirm-dialog.test.tsx",
+      "size": 2934,
+      "mtimeMs": 1795614997648
     },
     {
       "rel": "test/context-autocompress.test.ts",
-      "size": 19008,
-      "mtimeMs": 1792399401489
+      "size": 21207,
+      "mtimeMs": 1795888673160
     },
     {
       "rel": "test/context-source.test.ts",
-      "size": 8045,
-      "mtimeMs": 1791622275325
+      "size": 9261,
+      "mtimeMs": 1795294379919
     },
     {
       "rel": "test/context-warning.test.ts",
-      "size": 6022,
-      "mtimeMs": 1791705285476
+      "size": 6184,
+      "mtimeMs": 1795614997649
+    },
+    {
+      "rel": "test/context-window-overrides.test.ts",
+      "size": 2509,
+      "mtimeMs": 1795376484734
+    },
+    {
+      "rel": "test/context-window-unified.test.ts",
+      "size": 12401,
+      "mtimeMs": 1795614997649
     },
     {
       "rel": "test/context-window.test.ts",
-      "size": 8296,
-      "mtimeMs": 1791711544641
+      "size": 12846,
+      "mtimeMs": 1795199927560
+    },
+    {
+      "rel": "test/diff-view-windowing.test.tsx",
+      "size": 4931,
+      "mtimeMs": 1795179900865
     },
     {
       "rel": "test/error-advice.test.ts",
-      "size": 2841,
-      "mtimeMs": 1792394248816
+      "size": 2893,
+      "mtimeMs": 1794680702298
     },
     {
       "rel": "test/error-boundary.test.tsx",
-      "size": 5412,
-      "mtimeMs": 1789768831611
+      "size": 6496,
+      "mtimeMs": 1795614997650
     },
     {
       "rel": "test/export.test.ts",
-      "size": 5604,
-      "mtimeMs": 1791435501840
+      "size": 5757,
+      "mtimeMs": 1794680702299
     },
     {
-      "rel": "test/fixtures/acp-wire-2026-09-05T18-18-48-393Z.ndjson",
-      "size": 9889,
-      "mtimeMs": 1788632328395
-    },
-    {
-      "rel": "test/fixtures/acp-wire-2026-09-05T18-22-10-979Z.ndjson",
-      "size": 9889,
-      "mtimeMs": 1788632530981
-    },
-    {
-      "rel": "test/fixtures/m0-summary-2026-09-05T18-18-48-393Z.json",
-      "size": 1515,
-      "mtimeMs": 1788632328395
-    },
-    {
-      "rel": "test/fixtures/m0-summary-2026-09-05T18-22-10-979Z.json",
-      "size": 1559,
-      "mtimeMs": 1788632530982
+      "rel": "test/fixtures/fake-mcp-server.mjs",
+      "size": 6188,
+      "mtimeMs": 1795182840684
     },
     {
       "rel": "test/fixtures/probe-agent-cancel.mjs",
-      "size": 5146,
-      "mtimeMs": 1791751293609
+      "size": 5234,
+      "mtimeMs": 1794680702299
     },
     {
       "rel": "test/fixtures/probe-context-report.mjs",
       "size": 4867,
-      "mtimeMs": 1792223129068
+      "mtimeMs": 1794680702300
     },
     {
       "rel": "test/fixtures/probe-gateway-sse.mjs",
-      "size": 3710,
-      "mtimeMs": 1791525012083
+      "size": 3794,
+      "mtimeMs": 1794680702300
+    },
+    {
+      "rel": "test/fixtures/probe-main-session-task.mjs",
+      "size": 17783,
+      "mtimeMs": 1794735204026
+    },
+    {
+      "rel": "test/fixtures/probe-main-session-tools.mjs",
+      "size": 11689,
+      "mtimeMs": 1794841489131
     },
     {
       "rel": "test/fixtures/probe-mcp-status.mjs",
       "size": 3831,
-      "mtimeMs": 1792223129068
+      "mtimeMs": 1794680702301
     },
     {
       "rel": "test/fixtures/probe-memory.mjs",
-      "size": 8901,
-      "mtimeMs": 1792311212693
+      "size": 9131,
+      "mtimeMs": 1794680702301
+    },
+    {
+      "rel": "test/fixtures/probe-restore-concurrency.mjs",
+      "size": 11621,
+      "mtimeMs": 1794680702302
+    },
+    {
+      "rel": "test/fixtures/probe-super-agent.mjs",
+      "size": 20634,
+      "mtimeMs": 1794680702302
     },
     {
       "rel": "test/fixtures/probe-usage-report.mjs",
-      "size": 3592,
-      "mtimeMs": 1791788669063
+      "size": 3665,
+      "mtimeMs": 1794680702302
     },
     {
       "rel": "test/fixtures/probe-web-search.mjs",
       "size": 4860,
-      "mtimeMs": 1792223129068
+      "mtimeMs": 1794680702303
     },
     {
       "rel": "test/fixtures/repro-approval-timeout.mjs",
@@ -598,223 +1228,1368 @@
     },
     {
       "rel": "test/fixtures/repro-internal-prompt.mjs",
-      "size": 3672,
-      "mtimeMs": 1791552653645
+      "size": 3735,
+      "mtimeMs": 1794680702303
     },
     {
-      "rel": "test/fixtures/repro-run1.log",
-      "size": 2242,
-      "mtimeMs": 1791266283042
+      "rel": "test/fixtures/vscode-stub-loader.mjs",
+      "size": 1511,
+      "mtimeMs": 1794680702303
     },
     {
-      "rel": "test/fixtures/repro-run2.log",
-      "size": 1819,
-      "mtimeMs": 1791267642456
+      "rel": "test/followup-title-language.test.ts",
+      "size": 9775,
+      "mtimeMs": 1795986804998
     },
     {
-      "rel": "test/fixtures/repro-run3-vendor.log",
-      "size": 2219,
-      "mtimeMs": 1791269848475
+      "rel": "test/helpers/store-mock.ts",
+      "size": 11556,
+      "mtimeMs": 1796123388182
+    },
+    {
+      "rel": "test/helpers/temp-dir.ts",
+      "size": 4538,
+      "mtimeMs": 1795978851445
+    },
+    {
+      "rel": "test/host-hardening-rpc.test.ts",
+      "size": 6222,
+      "mtimeMs": 1795863463553
+    },
+    {
+      "rel": "test/host-message-bus.test.ts",
+      "size": 2650,
+      "mtimeMs": 1795883965311
     },
     {
       "rel": "test/hunks.test.ts",
-      "size": 6696,
-      "mtimeMs": 1791649082591
+      "size": 6858,
+      "mtimeMs": 1794680702304
+    },
+    {
+      "rel": "test/image-attachment-limit.test.ts",
+      "size": 9733,
+      "mtimeMs": 1795621705932
+    },
+    {
+      "rel": "test/image-lightbox.test.tsx",
+      "size": 11341,
+      "mtimeMs": 1796117890734
+    },
+    {
+      "rel": "test/init-index-card-in-flow.test.tsx",
+      "size": 8411,
+      "mtimeMs": 1796126674919
+    },
+    {
+      "rel": "test/init-index-card-lifecycle.test.tsx",
+      "size": 6054,
+      "mtimeMs": 1796125516626
+    },
+    {
+      "rel": "test/init-index-guards.test.tsx",
+      "size": 8332,
+      "mtimeMs": 1796125516626
+    },
+    {
+      "rel": "test/init-index-prompt-contract.test.ts",
+      "size": 4217,
+      "mtimeMs": 1796210009203
+    },
+    {
+      "rel": "test/init-index-scope-drift.test.ts",
+      "size": 15133,
+      "mtimeMs": 1796213462319
+    },
+    {
+      "rel": "test/init-index-service.test.ts",
+      "size": 160236,
+      "mtimeMs": 1796213462320
+    },
+    {
+      "rel": "test/init-index-skip-bar.test.tsx",
+      "size": 7228,
+      "mtimeMs": 1796125516627
+    },
+    {
+      "rel": "test/init-index.test.ts",
+      "size": 25040,
+      "mtimeMs": 1796213462321
+    },
+    {
+      "rel": "test/initializing-chip-label.test.tsx",
+      "size": 5462,
+      "mtimeMs": 1795804330716
+    },
+    {
+      "rel": "test/internal-host-strip-loader.test.ts",
+      "size": 9811,
+      "mtimeMs": 1795806074440
     },
     {
       "rel": "test/internal-prompt.test.ts",
-      "size": 15353,
-      "mtimeMs": 1791565374906
+      "size": 68997,
+      "mtimeMs": 1796219550025
+    },
+    {
+      "rel": "test/json-extract-repair.test.ts",
+      "size": 3913,
+      "mtimeMs": 1796066863412
+    },
+    {
+      "rel": "test/jsonrpc-rpc-fixes.test.ts",
+      "size": 6384,
+      "mtimeMs": 1795614997651
     },
     {
       "rel": "test/jsonrpc.test.ts",
-      "size": 18551,
-      "mtimeMs": 1792223129069
+      "size": 19878,
+      "mtimeMs": 1795614997652
+    },
+    {
+      "rel": "test/l10n-drift.test.ts",
+      "size": 3739,
+      "mtimeMs": 1795614997652
+    },
+    {
+      "rel": "test/l10n-key-coverage.test.ts",
+      "size": 12979,
+      "mtimeMs": 1795614997652
+    },
+    {
+      "rel": "test/markdown-copy-i18n.test.ts",
+      "size": 1447,
+      "mtimeMs": 1795862314055
     },
     {
       "rel": "test/markdown-highlight.test.ts",
-      "size": 3029,
-      "mtimeMs": 1789938912782
+      "size": 5617,
+      "mtimeMs": 1794680702305
+    },
+    {
+      "rel": "test/markdown-throttle.test.tsx",
+      "size": 3949,
+      "mtimeMs": 1795614997653
+    },
+    {
+      "rel": "test/mcp-broker-stability.test.ts",
+      "size": 11624,
+      "mtimeMs": 1795614997653
+    },
+    {
+      "rel": "test/mcp-broker.test.ts",
+      "size": 29609,
+      "mtimeMs": 1795614997656
     },
     {
       "rel": "test/mcp-card.test.tsx",
-      "size": 13929,
-      "mtimeMs": 1792423422064
+      "size": 29331,
+      "mtimeMs": 1795614997657
     },
     {
       "rel": "test/mcp-catalog.test.ts",
-      "size": 2179,
-      "mtimeMs": 1792406121704
+      "size": 2869,
+      "mtimeMs": 1794837215637
+    },
+    {
+      "rel": "test/mcp-diagnosis.test.ts",
+      "size": 4407,
+      "mtimeMs": 1795293095735
+    },
+    {
+      "rel": "test/memory-backup.test.ts",
+      "size": 4334,
+      "mtimeMs": 1795453480591
+    },
+    {
+      "rel": "test/memory-curate-entry.test.tsx",
+      "size": 15505,
+      "mtimeMs": 1795539255622
+    },
+    {
+      "rel": "test/memory-curate-llm.test.ts",
+      "size": 13730,
+      "mtimeMs": 1796066863413
+    },
+    {
+      "rel": "test/memory-curate.test.ts",
+      "size": 12315,
+      "mtimeMs": 1795453971667
     },
     {
       "rel": "test/memory-discovery.test.ts",
-      "size": 3887,
-      "mtimeMs": 1792311528231
+      "size": 7452,
+      "mtimeMs": 1796219550025
     },
     {
       "rel": "test/memory-extract.test.ts",
-      "size": 3223,
-      "mtimeMs": 1792312975376
+      "size": 6421,
+      "mtimeMs": 1796215051506
     },
     {
       "rel": "test/memory-files.test.ts",
-      "size": 4305,
-      "mtimeMs": 1792311508347
+      "size": 7862,
+      "mtimeMs": 1796219550026
     },
     {
       "rel": "test/memory-knowledge.test.ts",
-      "size": 5266,
-      "mtimeMs": 1792321584210
+      "size": 5396,
+      "mtimeMs": 1795885490279
+    },
+    {
+      "rel": "test/memory-maintenance-meta.test.ts",
+      "size": 5337,
+      "mtimeMs": 1795453480592
+    },
+    {
+      "rel": "test/memory-maintenance-scheduler.test.ts",
+      "size": 12890,
+      "mtimeMs": 1795458985172
+    },
+    {
+      "rel": "test/memory-maintenance.test.ts",
+      "size": 21694,
+      "mtimeMs": 1795461646108
+    },
+    {
+      "rel": "test/memory-scope-loader.test.ts",
+      "size": 16341,
+      "mtimeMs": 1796218959955
     },
     {
       "rel": "test/memory-service.test.ts",
-      "size": 23297,
-      "mtimeMs": 1792356075068
+      "size": 36055,
+      "mtimeMs": 1796219550027
+    },
+    {
+      "rel": "test/message-list-feedback.test.tsx",
+      "size": 8420,
+      "mtimeMs": 1795105826408
     },
     {
       "rel": "test/mock-acp-agent.mjs",
-      "size": 9116,
-      "mtimeMs": 1792223129083
+      "size": 12740,
+      "mtimeMs": 1795798452506
+    },
+    {
+      "rel": "test/mock-host-messages.test.ts",
+      "size": 8986,
+      "mtimeMs": 1795865305125
+    },
+    {
+      "rel": "test/modal-width.test.tsx",
+      "size": 6304,
+      "mtimeMs": 1795614997658
+    },
+    {
+      "rel": "test/model-metadata.test.ts",
+      "size": 15461,
+      "mtimeMs": 1795199667688
     },
     {
       "rel": "test/models-query.test.ts",
-      "size": 19315,
-      "mtimeMs": 1792423656833
+      "size": 42445,
+      "mtimeMs": 1795614997658
+    },
+    {
+      "rel": "test/notification-merge.test.tsx",
+      "size": 18535,
+      "mtimeMs": 1795079106863
     },
     {
       "rel": "test/notifications.test.ts",
-      "size": 9256,
-      "mtimeMs": 1792223129084
+      "size": 14430,
+      "mtimeMs": 1795079106863
     },
     {
       "rel": "test/onboarding-wizard.test.tsx",
-      "size": 9312,
-      "mtimeMs": 1792344915659
+      "size": 9990,
+      "mtimeMs": 1795334158983
     },
     {
       "rel": "test/os-notification.test.ts",
-      "size": 17065,
-      "mtimeMs": 1792223129093
+      "size": 18961,
+      "mtimeMs": 1795614997659
+    },
+    {
+      "rel": "test/os-notify-exit.test.ts",
+      "size": 1668,
+      "mtimeMs": 1795614997659
     },
     {
       "rel": "test/os-notify.test.ts",
-      "size": 3087,
-      "mtimeMs": 1792223129093
+      "size": 3064,
+      "mtimeMs": 1795614997660
+    },
+    {
+      "rel": "test/panel-attachment-e2e.test.ts",
+      "size": 10227,
+      "mtimeMs": 1795888097233
+    },
+    {
+      "rel": "test/panel-attachment-header.test.ts",
+      "size": 4384,
+      "mtimeMs": 1795535403020
+    },
+    {
+      "rel": "test/panel-busy-receipts.test.ts",
+      "size": 8872,
+      "mtimeMs": 1795549311429
+    },
+    {
+      "rel": "test/panel-command-preexec.test.ts",
+      "size": 11803,
+      "mtimeMs": 1795978299637
+    },
+    {
+      "rel": "test/panel-compress-command.test.ts",
+      "size": 10781,
+      "mtimeMs": 1795888673160
     },
     {
       "rel": "test/panel-compress-warning.test.ts",
-      "size": 7555,
-      "mtimeMs": 1792223129093
+      "size": 8413,
+      "mtimeMs": 1795774238404
+    },
+    {
+      "rel": "test/panel-constants.test.ts",
+      "size": 3692,
+      "mtimeMs": 1795888510985
     },
     {
       "rel": "test/panel-dispose.test.ts",
-      "size": 11588,
-      "mtimeMs": 1791822880390
+      "size": 15309,
+      "mtimeMs": 1795991601613
     },
     {
       "rel": "test/panel-edit-resend.test.ts",
-      "size": 9958,
-      "mtimeMs": 1792356243093
+      "size": 12160,
+      "mtimeMs": 1795888097235
     },
     {
-      "rel": "test/panel-plan-mode-sync.test.ts",
-      "size": 5734,
-      "mtimeMs": 1792499024710
+      "rel": "test/panel-efficiency-mode.test.ts",
+      "size": 12872,
+      "mtimeMs": 1795888097235
+    },
+    {
+      "rel": "test/panel-init-delegate.test.ts",
+      "size": 56105,
+      "mtimeMs": 1796219550027
+    },
+    {
+      "rel": "test/panel-mcp-status.test.ts",
+      "size": 7807,
+      "mtimeMs": 1795891348768
+    },
+    {
+      "rel": "test/panel-memory-maintenance.test.ts",
+      "size": 18444,
+      "mtimeMs": 1795539227946
+    },
+    {
+      "rel": "test/panel-message-routing.test.ts",
+      "size": 9626,
+      "mtimeMs": 1796060670674
+    },
+    {
+      "rel": "test/panel-mode-sync.test.ts",
+      "size": 8061,
+      "mtimeMs": 1795614997662
+    },
+    {
+      "rel": "test/panel-qq-main.test.ts",
+      "size": 57979,
+      "mtimeMs": 1795891348768
+    },
+    {
+      "rel": "test/panel-qq-managed.test.ts",
+      "size": 14364,
+      "mtimeMs": 1795389958382
+    },
+    {
+      "rel": "test/panel-qq-rescue-final.test.ts",
+      "size": 19644,
+      "mtimeMs": 1795891348769
+    },
+    {
+      "rel": "test/panel-qq-wiring.test.ts",
+      "size": 33321,
+      "mtimeMs": 1795551944276
+    },
+    {
+      "rel": "test/panel-qq-workspace-switch.test.ts",
+      "size": 8863,
+      "mtimeMs": 1795770086267
+    },
+    {
+      "rel": "test/panel-qqbot.test.ts",
+      "size": 18049,
+      "mtimeMs": 1795865876894
     },
     {
       "rel": "test/panel-queue.test.ts",
-      "size": 16485,
-      "mtimeMs": 1792326605495
+      "size": 41879,
+      "mtimeMs": 1795891348770
     },
     {
-      "rel": "test/plan-spec.test.ts",
-      "size": 3443,
-      "mtimeMs": 1792393942751
+      "rel": "test/panel-restore-abort.test.ts",
+      "size": 23564,
+      "mtimeMs": 1795888510986
+    },
+    {
+      "rel": "test/panel-session-tools.test.ts",
+      "size": 25171,
+      "mtimeMs": 1795614997665
+    },
+    {
+      "rel": "test/panel-set-tokens-limit.test.ts",
+      "size": 7990,
+      "mtimeMs": 1795614997665
+    },
+    {
+      "rel": "test/panel-settings-write.test.ts",
+      "size": 26294,
+      "mtimeMs": 1795552246406
+    },
+    {
+      "rel": "test/panel-spawn-env.test.ts",
+      "size": 25882,
+      "mtimeMs": 1796206739780
+    },
+    {
+      "rel": "test/panel-stage-compress-routing.test.ts",
+      "size": 13682,
+      "mtimeMs": 1795614997666
+    },
+    {
+      "rel": "test/panel-super-actions.test.ts",
+      "size": 20291,
+      "mtimeMs": 1795891348771
+    },
+    {
+      "rel": "test/panel-super-cleanup-batch.test.ts",
+      "size": 7103,
+      "mtimeMs": 1795891348772
+    },
+    {
+      "rel": "test/panel-super-lane.test.ts",
+      "size": 23647,
+      "mtimeMs": 1795891348773
+    },
+    {
+      "rel": "test/panel-super-merge.test.ts",
+      "size": 25805,
+      "mtimeMs": 1795614997668
+    },
+    {
+      "rel": "test/panel-super-notifications.test.ts",
+      "size": 19002,
+      "mtimeMs": 1795891348773
+    },
+    {
+      "rel": "test/panel-super-race.test.ts",
+      "size": 9978,
+      "mtimeMs": 1795891348774
+    },
+    {
+      "rel": "test/panel-super-report.test.ts",
+      "size": 22447,
+      "mtimeMs": 1795891348775
+    },
+    {
+      "rel": "test/panel-super-residue-cleanup.test.ts",
+      "size": 18947,
+      "mtimeMs": 1795891348776
+    },
+    {
+      "rel": "test/panel-super-restore.test.ts",
+      "size": 22611,
+      "mtimeMs": 1795891348776
+    },
+    {
+      "rel": "test/panel-super-route.test.ts",
+      "size": 7105,
+      "mtimeMs": 1795290293913
+    },
+    {
+      "rel": "test/panel-super-tool-call.test.ts",
+      "size": 32627,
+      "mtimeMs": 1795891348777
+    },
+    {
+      "rel": "test/panel-super-trust.test.ts",
+      "size": 15253,
+      "mtimeMs": 1795451141030
+    },
+    {
+      "rel": "test/panel-super-waiting.test.ts",
+      "size": 26974,
+      "mtimeMs": 1795891348778
+    },
+    {
+      "rel": "test/panel-super-watchdog.test.ts",
+      "size": 11026,
+      "mtimeMs": 1795284667936
+    },
+    {
+      "rel": "test/panel-super-wave-dispatch.test.ts",
+      "size": 12587,
+      "mtimeMs": 1795389958402
+    },
+    {
+      "rel": "test/panel-super-wiring-e2e.test.ts",
+      "size": 32110,
+      "mtimeMs": 1796206739781
+    },
+    {
+      "rel": "test/panel-super-worktree-memory.test.ts",
+      "size": 6068,
+      "mtimeMs": 1795334954686
+    },
+    {
+      "rel": "test/panel-usage-provenance.test.ts",
+      "size": 15142,
+      "mtimeMs": 1795614997675
+    },
+    {
+      "rel": "test/pending-cards-stack.test.tsx",
+      "size": 12704,
+      "mtimeMs": 1795804330717
     },
     {
       "rel": "test/profile-switch-card.test.tsx",
-      "size": 2070,
-      "mtimeMs": 1792341454190
+      "size": 2238,
+      "mtimeMs": 1795804330964
     },
     {
       "rel": "test/profile-switch-choice.test.ts",
-      "size": 20372,
-      "mtimeMs": 1792341123114
+      "size": 51148,
+      "mtimeMs": 1796136975382
+    },
+    {
+      "rel": "test/prompt-language-contract.test.ts",
+      "size": 1747,
+      "mtimeMs": 1796206739783
     },
     {
       "rel": "test/provider-presets.test.ts",
-      "size": 1582,
-      "mtimeMs": 1792343136399
+      "size": 2192,
+      "mtimeMs": 1795805331016
+    },
+    {
+      "rel": "test/qq-access.test.ts",
+      "size": 7713,
+      "mtimeMs": 1795014239936
+    },
+    {
+      "rel": "test/qq-active-lease.test.ts",
+      "size": 14539,
+      "mtimeMs": 1795783604024
+    },
+    {
+      "rel": "test/qq-answer-forward.test.ts",
+      "size": 26603,
+      "mtimeMs": 1795614997676
+    },
+    {
+      "rel": "test/qq-command.test.ts",
+      "size": 12265,
+      "mtimeMs": 1795013376200
+    },
+    {
+      "rel": "test/qq-config.test.ts",
+      "size": 12803,
+      "mtimeMs": 1795025984756
+    },
+    {
+      "rel": "test/qq-delivery-fallback.test.ts",
+      "size": 15415,
+      "mtimeMs": 1795614997677
+    },
+    {
+      "rel": "test/qq-final-report-e2e.test.ts",
+      "size": 6185,
+      "mtimeMs": 1795339498571
+    },
+    {
+      "rel": "test/qq-lease.test.ts",
+      "size": 7661,
+      "mtimeMs": 1795780523501
+    },
+    {
+      "rel": "test/qq-login-messages.test.ts",
+      "size": 5965,
+      "mtimeMs": 1794919936957
+    },
+    {
+      "rel": "test/qq-main-route.test.ts",
+      "size": 24711,
+      "mtimeMs": 1795092749689
+    },
+    {
+      "rel": "test/qq-managed-ui.test.tsx",
+      "size": 14421,
+      "mtimeMs": 1795467819249
+    },
+    {
+      "rel": "test/qq-mount.test.tsx",
+      "size": 6218,
+      "mtimeMs": 1795467819267
+    },
+    {
+      "rel": "test/qq-notification-dedup.test.ts",
+      "size": 20682,
+      "mtimeMs": 1795891348778
+    },
+    {
+      "rel": "test/qq-outbound-recovery.test.ts",
+      "size": 17498,
+      "mtimeMs": 1795102457277
+    },
+    {
+      "rel": "test/qq-panel-host.test.ts",
+      "size": 17569,
+      "mtimeMs": 1795079106874
+    },
+    {
+      "rel": "test/qq-pending-users.test.ts",
+      "size": 15761,
+      "mtimeMs": 1795389958403
+    },
+    {
+      "rel": "test/qq-service-access.test.ts",
+      "size": 8511,
+      "mtimeMs": 1795892270837
+    },
+    {
+      "rel": "test/qq-service-approval.test.ts",
+      "size": 7070,
+      "mtimeMs": 1795892270838
+    },
+    {
+      "rel": "test/qq-service-capacity.test.ts",
+      "size": 15975,
+      "mtimeMs": 1795614997677
+    },
+    {
+      "rel": "test/qq-service-command.test.ts",
+      "size": 10541,
+      "mtimeMs": 1795892270838
+    },
+    {
+      "rel": "test/qq-service-delivery-regression.test.ts",
+      "size": 25228,
+      "mtimeMs": 1795892270839
+    },
+    {
+      "rel": "test/qq-service-delivery.test.ts",
+      "size": 14778,
+      "mtimeMs": 1795892270839
+    },
+    {
+      "rel": "test/qq-service-dispatch.test.ts",
+      "size": 5417,
+      "mtimeMs": 1795892270840
+    },
+    {
+      "rel": "test/qq-service-guard.test.ts",
+      "size": 12156,
+      "mtimeMs": 1795892270840
+    },
+    {
+      "rel": "test/qq-service-lifecycle.test.ts",
+      "size": 6965,
+      "mtimeMs": 1795892270840
+    },
+    {
+      "rel": "test/qq-service-notify.test.ts",
+      "size": 6042,
+      "mtimeMs": 1795892270841
+    },
+    {
+      "rel": "test/qq-service-security.test.ts",
+      "size": 12795,
+      "mtimeMs": 1795892270841
+    },
+    {
+      "rel": "test/qq-service.fixtures.ts",
+      "size": 10371,
+      "mtimeMs": 1795892270842
+    },
+    {
+      "rel": "test/qq-session-state.test.ts",
+      "size": 3667,
+      "mtimeMs": 1794933172693
+    },
+    {
+      "rel": "test/qq-settings-declared.test.ts",
+      "size": 8935,
+      "mtimeMs": 1795614997679
+    },
+    {
+      "rel": "test/qq-settings-host.test.ts",
+      "size": 29514,
+      "mtimeMs": 1795774156874
+    },
+    {
+      "rel": "test/qq-settings-messages.test.ts",
+      "size": 8361,
+      "mtimeMs": 1795025984758
+    },
+    {
+      "rel": "test/qq-settings-ui.test.tsx",
+      "size": 55725,
+      "mtimeMs": 1795614997680
+    },
+    {
+      "rel": "test/qq-store.test.ts",
+      "size": 13628,
+      "mtimeMs": 1795389958404
+    },
+    {
+      "rel": "test/qq-takeover-collapse.test.tsx",
+      "size": 11219,
+      "mtimeMs": 1795614997680
+    },
+    {
+      "rel": "test/qq-takeover-host.test.ts",
+      "size": 31911,
+      "mtimeMs": 1795891348779
+    },
+    {
+      "rel": "test/qq-takeover-report-e2e.test.ts",
+      "size": 8676,
+      "mtimeMs": 1795891348780
+    },
+    {
+      "rel": "test/qq-takeover-store.test.ts",
+      "size": 850,
+      "mtimeMs": 1795076509584
+    },
+    {
+      "rel": "test/qq-takeover-topbar.test.tsx",
+      "size": 8729,
+      "mtimeMs": 1795614997681
+    },
+    {
+      "rel": "test/qq-takeover-webview.test.tsx",
+      "size": 12376,
+      "mtimeMs": 1795614997682
+    },
+    {
+      "rel": "test/qq-task.test.ts",
+      "size": 31437,
+      "mtimeMs": 1795093901929
+    },
+    {
+      "rel": "test/qq-wiring.test.ts",
+      "size": 5670,
+      "mtimeMs": 1795811107621
+    },
+    {
+      "rel": "test/qqbot-adapter.test.ts",
+      "size": 69629,
+      "mtimeMs": 1795182120381
+    },
+    {
+      "rel": "test/qqbot-bind.test.ts",
+      "size": 10471,
+      "mtimeMs": 1795015035051
+    },
+    {
+      "rel": "test/qqbot-host.test.ts",
+      "size": 9366,
+      "mtimeMs": 1795865876895
+    },
+    {
+      "rel": "test/qqbot-protocol-client.test.ts",
+      "size": 24337,
+      "mtimeMs": 1795182120381
+    },
+    {
+      "rel": "test/qqbot-ws-bundled.test.ts",
+      "size": 3740,
+      "mtimeMs": 1794908713762
+    },
+    {
+      "rel": "test/qqbot-ws-transport.test.ts",
+      "size": 18856,
+      "mtimeMs": 1795182120382
+    },
+    {
+      "rel": "test/qr-png.test.ts",
+      "size": 4623,
+      "mtimeMs": 1795877430200
+    },
+    {
+      "rel": "test/question-card-tool-status.test.ts",
+      "size": 5811,
+      "mtimeMs": 1795197502300
     },
     {
       "rel": "test/queue.test.ts",
-      "size": 2743,
-      "mtimeMs": 1791612417171
+      "size": 2820,
+      "mtimeMs": 1794680702318
+    },
+    {
+      "rel": "test/reasoning-salvage.test.ts",
+      "size": 6512,
+      "mtimeMs": 1795965743213
+    },
+    {
+      "rel": "test/release-version-guard.test.ts",
+      "size": 1398,
+      "mtimeMs": 1795550845844
+    },
+    {
+      "rel": "test/repro-attachment-header.test.ts",
+      "size": 1634,
+      "mtimeMs": 1794680702318
+    },
+    {
+      "rel": "test/restore-interrupt-button.test.tsx",
+      "size": 7196,
+      "mtimeMs": 1795804330965
+    },
+    {
+      "rel": "test/restore-machine.test.ts",
+      "size": 7983,
+      "mtimeMs": 1795877518460
+    },
+    {
+      "rel": "test/resync-throttle.test.ts",
+      "size": 3142,
+      "mtimeMs": 1795614997683
+    },
+    {
+      "rel": "test/rm-temp-dir.ts",
+      "size": 1029,
+      "mtimeMs": 1795991601614
+    },
+    {
+      "rel": "test/save-settings-atomic.test.ts",
+      "size": 7875,
+      "mtimeMs": 1795614997683
     },
     {
       "rel": "test/session-nav.test.ts",
-      "size": 1323,
-      "mtimeMs": 1792346088418
+      "size": 1363,
+      "mtimeMs": 1794680702319
     },
     {
-      "rel": "test/session-state.test.ts",
-      "size": 152815,
-      "mtimeMs": 1792515999622
+      "rel": "test/session-persistence.test.ts",
+      "size": 6304,
+      "mtimeMs": 1795863463554
+    },
+    {
+      "rel": "test/session-state-classification.test.ts",
+      "size": 29147,
+      "mtimeMs": 1796123388184
+    },
+    {
+      "rel": "test/session-state-compression.test.ts",
+      "size": 24819,
+      "mtimeMs": 1795890763773
+    },
+    {
+      "rel": "test/session-state-stability.test.ts",
+      "size": 7455,
+      "mtimeMs": 1795614997683
+    },
+    {
+      "rel": "test/session-state-subagent.test.ts",
+      "size": 32171,
+      "mtimeMs": 1795890763774
+    },
+    {
+      "rel": "test/session-state-tokens.test.ts",
+      "size": 39520,
+      "mtimeMs": 1795890763775
+    },
+    {
+      "rel": "test/session-state-tools.test.ts",
+      "size": 24532,
+      "mtimeMs": 1795890763775
+    },
+    {
+      "rel": "test/session-state-transcript.test.ts",
+      "size": 27738,
+      "mtimeMs": 1795890763776
+    },
+    {
+      "rel": "test/session-state-updates.test.ts",
+      "size": 27011,
+      "mtimeMs": 1795890763777
+    },
+    {
+      "rel": "test/settings-declared.test.ts",
+      "size": 17741,
+      "mtimeMs": 1795937291427
+    },
+    {
+      "rel": "test/settings-modal-tabs-smoke.test.tsx",
+      "size": 7349,
+      "mtimeMs": 1795802975166
+    },
+    {
+      "rel": "test/settings-write-service-direct.test.ts",
+      "size": 11431,
+      "mtimeMs": 1795614997685
+    },
+    {
+      "rel": "test/shared-text-rules.test.ts",
+      "size": 12546,
+      "mtimeMs": 1795864683640
+    },
+    {
+      "rel": "test/skill-scan.test.ts",
+      "size": 7651,
+      "mtimeMs": 1795864517842
+    },
+    {
+      "rel": "test/skills.test.tsx",
+      "size": 10726,
+      "mtimeMs": 1795977898439
+    },
+    {
+      "rel": "test/snapshot-builder.test.ts",
+      "size": 8017,
+      "mtimeMs": 1795875839937
+    },
+    {
+      "rel": "test/splash-restart.test.tsx",
+      "size": 5065,
+      "mtimeMs": 1795614997686
     },
     {
       "rel": "test/store-snapshot.test.ts",
-      "size": 27480,
-      "mtimeMs": 1792339073140
+      "size": 30713,
+      "mtimeMs": 1795614997686
+    },
+    {
+      "rel": "test/super-action-scan.test.ts",
+      "size": 14046,
+      "mtimeMs": 1795079106876
+    },
+    {
+      "rel": "test/super-agent-contract.test.ts",
+      "size": 9804,
+      "mtimeMs": 1795885490280
+    },
+    {
+      "rel": "test/super-agent-endpoint-settings.test.tsx",
+      "size": 16762,
+      "mtimeMs": 1795798021603
+    },
+    {
+      "rel": "test/super-agent-guard.test.ts",
+      "size": 41615,
+      "mtimeMs": 1796209761175
+    },
+    {
+      "rel": "test/super-agent-manager-attachments.test.ts",
+      "size": 22766,
+      "mtimeMs": 1795978851446
+    },
+    {
+      "rel": "test/super-agent-manager-concurrency.test.ts",
+      "size": 20550,
+      "mtimeMs": 1795978851446
+    },
+    {
+      "rel": "test/super-agent-manager-integration.test.ts",
+      "size": 41978,
+      "mtimeMs": 1795988007699
+    },
+    {
+      "rel": "test/super-agent-manager-orchestration.test.ts",
+      "size": 57905,
+      "mtimeMs": 1795978851448
+    },
+    {
+      "rel": "test/super-agent-manager-ownership.test.ts",
+      "size": 32965,
+      "mtimeMs": 1796051775704
+    },
+    {
+      "rel": "test/super-agent-manager-projection.test.ts",
+      "size": 21706,
+      "mtimeMs": 1795978851448
+    },
+    {
+      "rel": "test/super-agent-manager-prompt.test.ts",
+      "size": 20849,
+      "mtimeMs": 1795978851450
+    },
+    {
+      "rel": "test/super-agent-manager-retry.test.ts",
+      "size": 30839,
+      "mtimeMs": 1795978851450
+    },
+    {
+      "rel": "test/super-agent-policy.test.ts",
+      "size": 15614,
+      "mtimeMs": 1795079106878
+    },
+    {
+      "rel": "test/super-agent-settings.test.ts",
+      "size": 13015,
+      "mtimeMs": 1795802975167
+    },
+    {
+      "rel": "test/super-agent-slash-origin.test.ts",
+      "size": 1597,
+      "mtimeMs": 1795988007700
+    },
+    {
+      "rel": "test/super-agent-transcript.test.tsx",
+      "size": 47213,
+      "mtimeMs": 1795468706516
+    },
+    {
+      "rel": "test/super-agent.test.ts",
+      "size": 113355,
+      "mtimeMs": 1796051425678
+    },
+    {
+      "rel": "test/super-auto-turn-map.test.ts",
+      "size": 6280,
+      "mtimeMs": 1795614997691
+    },
+    {
+      "rel": "test/super-board-activity-residue.test.tsx",
+      "size": 16535,
+      "mtimeMs": 1795290293915
+    },
+    {
+      "rel": "test/super-board-aggregate.test.ts",
+      "size": 12508,
+      "mtimeMs": 1795614997692
+    },
+    {
+      "rel": "test/super-board-pending.test.tsx",
+      "size": 12879,
+      "mtimeMs": 1795614997692
+    },
+    {
+      "rel": "test/super-board-surface.test.tsx",
+      "size": 101109,
+      "mtimeMs": 1795539863250
+    },
+    {
+      "rel": "test/super-board-ux.test.tsx",
+      "size": 17125,
+      "mtimeMs": 1795432876283
+    },
+    {
+      "rel": "test/super-board-waves.test.tsx",
+      "size": 14486,
+      "mtimeMs": 1795614997693
+    },
+    {
+      "rel": "test/super-card-short-description.test.tsx",
+      "size": 9701,
+      "mtimeMs": 1795079106881
+    },
+    {
+      "rel": "test/super-delegation-fly.test.tsx",
+      "size": 11503,
+      "mtimeMs": 1795079106882
+    },
+    {
+      "rel": "test/super-directive-card.test.tsx",
+      "size": 50722,
+      "mtimeMs": 1795469697188
+    },
+    {
+      "rel": "test/super-directive-scan.test.ts",
+      "size": 14673,
+      "mtimeMs": 1795864896872
+    },
+    {
+      "rel": "test/super-prepare-cancel.test.ts",
+      "size": 3727,
+      "mtimeMs": 1795018058504
+    },
+    {
+      "rel": "test/super-profile-models-store.test.ts",
+      "size": 10431,
+      "mtimeMs": 1795798021603
+    },
+    {
+      "rel": "test/super-profile-models.test.ts",
+      "size": 42268,
+      "mtimeMs": 1795798021604
+    },
+    {
+      "rel": "test/super-profile.test.ts",
+      "size": 26293,
+      "mtimeMs": 1795797015497
+    },
+    {
+      "rel": "test/super-prompt-schema.test.ts",
+      "size": 12212,
+      "mtimeMs": 1795885490282
+    },
+    {
+      "rel": "test/super-qq-tags.test.tsx",
+      "size": 6277,
+      "mtimeMs": 1795079106883
+    },
+    {
+      "rel": "test/super-report-aggregate.test.ts",
+      "size": 6943,
+      "mtimeMs": 1795427991134
+    },
+    {
+      "rel": "test/super-report-ownership.test.ts",
+      "size": 21189,
+      "mtimeMs": 1795891348780
+    },
+    {
+      "rel": "test/super-residue-confirm.test.tsx",
+      "size": 5091,
+      "mtimeMs": 1795079106884
+    },
+    {
+      "rel": "test/super-residue-list-store.test.ts",
+      "size": 7135,
+      "mtimeMs": 1795290293915
+    },
+    {
+      "rel": "test/super-retry-policy.test.ts",
+      "size": 2095,
+      "mtimeMs": 1795277481295
+    },
+    {
+      "rel": "test/super-spawn-credentials.test.ts",
+      "size": 46288,
+      "mtimeMs": 1795804435546
+    },
+    {
+      "rel": "test/super-status.test.ts",
+      "size": 5847,
+      "mtimeMs": 1795864986313
+    },
+    {
+      "rel": "test/super-store-write-tracking.test.ts",
+      "size": 8562,
+      "mtimeMs": 1795614997693
+    },
+    {
+      "rel": "test/super-store.test.ts",
+      "size": 27035,
+      "mtimeMs": 1795282399138
+    },
+    {
+      "rel": "test/super-task-text.test.ts",
+      "size": 14611,
+      "mtimeMs": 1795614997695
+    },
+    {
+      "rel": "test/super-timeline.test.ts",
+      "size": 26342,
+      "mtimeMs": 1795537833637
+    },
+    {
+      "rel": "test/super-tool-call.test.ts",
+      "size": 21706,
+      "mtimeMs": 1795457075690
+    },
+    {
+      "rel": "test/super-tool-channel-protocol.test.ts",
+      "size": 9005,
+      "mtimeMs": 1795614997695
+    },
+    {
+      "rel": "test/super-tool-policy.test.ts",
+      "size": 3478,
+      "mtimeMs": 1795339945181
+    },
+    {
+      "rel": "test/super-transcript-sanitize.test.tsx",
+      "size": 7775,
+      "mtimeMs": 1795614997696
+    },
+    {
+      "rel": "test/super-waiting-busy.test.tsx",
+      "size": 10041,
+      "mtimeMs": 1795614997696
+    },
+    {
+      "rel": "test/super-waves-e2e.test.ts",
+      "size": 2927,
+      "mtimeMs": 1795263594815
+    },
+    {
+      "rel": "test/super-waves.test.ts",
+      "size": 30817,
+      "mtimeMs": 1795282399138
+    },
+    {
+      "rel": "test/super-workspace.test.ts",
+      "size": 27025,
+      "mtimeMs": 1795620299713
+    },
+    {
+      "rel": "test/super-worktree-cleanup.test.ts",
+      "size": 23844,
+      "mtimeMs": 1795389958405
+    },
+    {
+      "rel": "test/super-worktree-merge-safety.test.ts",
+      "size": 10666,
+      "mtimeMs": 1796211252301
+    },
+    {
+      "rel": "test/super-worktree-recycle.test.ts",
+      "size": 14348,
+      "mtimeMs": 1795389958406
+    },
+    {
+      "rel": "test/super-worktree-root.test.ts",
+      "size": 3622,
+      "mtimeMs": 1795334954686
     },
     {
       "rel": "test/terminal-recorder.test.ts",
-      "size": 10630,
-      "mtimeMs": 1792354016882
+      "size": 11885,
+      "mtimeMs": 1795868970176
+    },
+    {
+      "rel": "test/tool-diff-revert.test.ts",
+      "size": 9716,
+      "mtimeMs": 1795614997697
+    },
+    {
+      "rel": "test/tool-status-preserve.test.ts",
+      "size": 8353,
+      "mtimeMs": 1795198864607
+    },
+    {
+      "rel": "test/transcript-write-failure.test.ts",
+      "size": 12237,
+      "mtimeMs": 1795863463555
+    },
+    {
+      "rel": "test/truncate-title-recovery.test.tsx",
+      "size": 13608,
+      "mtimeMs": 1795334780690
     },
     {
       "rel": "test/turn-changes-ui.test.tsx",
-      "size": 5512,
-      "mtimeMs": 1792488298837
+      "size": 5799,
+      "mtimeMs": 1795614997697
     },
     {
       "rel": "test/turn-changes.test.ts",
-      "size": 6584,
-      "mtimeMs": 1792340476223
+      "size": 6700,
+      "mtimeMs": 1795614997698
+    },
+    {
+      "rel": "test/ui-kit-business-buttons.test.ts",
+      "size": 4236,
+      "mtimeMs": 1795614997698
+    },
+    {
+      "rel": "test/ui-kit-guard.test.ts",
+      "size": 37600,
+      "mtimeMs": 1795868794750
     },
     {
       "rel": "test/ui-settings-store.test.ts",
-      "size": 4004,
-      "mtimeMs": 1792430869279
+      "size": 4506,
+      "mtimeMs": 1795620828358
     },
     {
       "rel": "test/ui-settings.test.tsx",
-      "size": 11619,
-      "mtimeMs": 1792524450672
+      "size": 56004,
+      "mtimeMs": 1795801898016
+    },
+    {
+      "rel": "test/usage-provenance-service.test.ts",
+      "size": 8047,
+      "mtimeMs": 1795614997700
+    },
+    {
+      "rel": "test/usage-source-provenance.test.ts",
+      "size": 3381,
+      "mtimeMs": 1795199286946
+    },
+    {
+      "rel": "test/usage-source-ui.test.tsx",
+      "size": 7562,
+      "mtimeMs": 1795539863251
+    },
+    {
+      "rel": "test/vendor-oauth-strip-loader.test.ts",
+      "size": 8463,
+      "mtimeMs": 1795798844867
+    },
+    {
+      "rel": "test/vendor-telemetry-strip-loader.test.ts",
+      "size": 6400,
+      "mtimeMs": 1795798844868
     },
     {
       "rel": "test/vscode-stub.ts",
-      "size": 7679,
-      "mtimeMs": 1792353968663
+      "size": 15139,
+      "mtimeMs": 1795774156874
+    },
+    {
+      "rel": "test/web-search-timeout.test.ts",
+      "size": 5837,
+      "mtimeMs": 1795614997700
+    },
+    {
+      "rel": "test/web-search.test.ts",
+      "size": 2700,
+      "mtimeMs": 1794680702334
+    },
+    {
+      "rel": "test/webview-audio-boundary.test.tsx",
+      "size": 10402,
+      "mtimeMs": 1795614997700
     },
     {
       "rel": "test/wire-log.test.ts",
-      "size": 4194,
-      "mtimeMs": 1791909905165
+      "size": 5950,
+      "mtimeMs": 1795614997701
+    },
+    {
+      "rel": "test/workspace-roots-service.test.ts",
+      "size": 10911,
+      "mtimeMs": 1795614997701
+    },
+    {
+      "rel": "test/workspace-roots.test.ts",
+      "size": 11348,
+      "mtimeMs": 1795298313014
+    },
+    {
+      "rel": "test/worktree-dependencies.test.ts",
+      "size": 15973,
+      "mtimeMs": 1796210163255
+    },
+    {
+      "rel": "test/worktree.test.ts",
+      "size": 71898,
+      "mtimeMs": 1796215477535
     },
     {
       "rel": "tsconfig.json",
-      "size": 440,
-      "mtimeMs": 1789768831650
+      "size": 451,
+      "mtimeMs": 1794680702336
     },
     {
       "rel": "tsconfig.test.json",
-      "size": 185,
-      "mtimeMs": 1788630593905
+      "size": 353,
+      "mtimeMs": 1795614997702
     },
     {
       "rel": "vitest.config.ts",
-      "size": 354,
-      "mtimeMs": 1789768831651
+      "size": 2173,
+      "mtimeMs": 1795867938382
     },
     {
       "rel": "webview/dist-serve.err.log",
@@ -833,8 +2608,8 @@
     },
     {
       "rel": "webview/src/App.tsx",
-      "size": 44693,
-      "mtimeMs": 1792436737854
+      "size": 60161,
+      "mtimeMs": 1796123388185
     },
     {
       "rel": "webview/src/assets/iflow.svg",
@@ -843,138 +2618,343 @@
     },
     {
       "rel": "webview/src/components/ApprovalCard.tsx",
-      "size": 11977,
-      "mtimeMs": 1792496143115
-    },
-    {
-      "rel": "webview/src/components/ApprovalPolicyCard.tsx",
-      "size": 17096,
-      "mtimeMs": 1792432714723
+      "size": 15326,
+      "mtimeMs": 1795467175755
     },
     {
       "rel": "webview/src/components/AssetCard.tsx",
-      "size": 30356,
-      "mtimeMs": 1792524849829
+      "size": 33030,
+      "mtimeMs": 1795883558522
     },
     {
       "rel": "webview/src/components/Composer.tsx",
-      "size": 93683,
-      "mtimeMs": 1792515353702
+      "size": 73778,
+      "mtimeMs": 1796123388186
+    },
+    {
+      "rel": "webview/src/components/ComposerAttachments.tsx",
+      "size": 4911,
+      "mtimeMs": 1795876928360
+    },
+    {
+      "rel": "webview/src/components/ComposerEnhance.tsx",
+      "size": 4739,
+      "mtimeMs": 1795883558523
+    },
+    {
+      "rel": "webview/src/components/ComposerHistory.tsx",
+      "size": 5536,
+      "mtimeMs": 1795876928361
+    },
+    {
+      "rel": "webview/src/components/ComposerMentionMenu.tsx",
+      "size": 4371,
+      "mtimeMs": 1795876928361
+    },
+    {
+      "rel": "webview/src/components/ComposerSlashMenu.tsx",
+      "size": 2473,
+      "mtimeMs": 1795876928362
+    },
+    {
+      "rel": "webview/src/components/ComposerSuggestions.tsx",
+      "size": 3585,
+      "mtimeMs": 1795876928362
+    },
+    {
+      "rel": "webview/src/components/ComposerToolbar.tsx",
+      "size": 25528,
+      "mtimeMs": 1795876928363
+    },
+    {
+      "rel": "webview/src/components/ComposerUsageChip.tsx",
+      "size": 11654,
+      "mtimeMs": 1795876928363
+    },
+    {
+      "rel": "webview/src/components/ComposerWorkspaceRoots.tsx",
+      "size": 2223,
+      "mtimeMs": 1795876928364
     },
     {
       "rel": "webview/src/components/DiffView.tsx",
-      "size": 16651,
-      "mtimeMs": 1792430863103
+      "size": 27327,
+      "mtimeMs": 1795614997761
     },
     {
       "rel": "webview/src/components/ErrorBoundary.tsx",
-      "size": 3835,
-      "mtimeMs": 1792431783491
+      "size": 5296,
+      "mtimeMs": 1795614997762
+    },
+    {
+      "rel": "webview/src/components/InitIndexCard.tsx",
+      "size": 7692,
+      "mtimeMs": 1796126674920
     },
     {
       "rel": "webview/src/components/Markdown.tsx",
-      "size": 15633,
-      "mtimeMs": 1792488932280
+      "size": 20956,
+      "mtimeMs": 1795862314055
     },
     {
       "rel": "webview/src/components/mcp-servers.ts",
-      "size": 1537,
-      "mtimeMs": 1792422506385
+      "size": 1572,
+      "mtimeMs": 1794680702353
     },
     {
       "rel": "webview/src/components/McpCard.tsx",
-      "size": 59660,
-      "mtimeMs": 1792523306544
+      "size": 64741,
+      "mtimeMs": 1795883558524
     },
     {
       "rel": "webview/src/components/MemoryCard.tsx",
-      "size": 31610,
-      "mtimeMs": 1792524778938
+      "size": 40336,
+      "mtimeMs": 1795883558525
     },
     {
       "rel": "webview/src/components/MemoryQuickAdd.tsx",
-      "size": 5403,
-      "mtimeMs": 1792432714727
+      "size": 5545,
+      "mtimeMs": 1795883558525
     },
     {
       "rel": "webview/src/components/MemoryReviewDialog.tsx",
-      "size": 5139,
-      "mtimeMs": 1792432714727
+      "size": 6191,
+      "mtimeMs": 1796215051508
     },
     {
       "rel": "webview/src/components/MessageList.tsx",
-      "size": 94763,
-      "mtimeMs": 1792517572599
+      "size": 119441,
+      "mtimeMs": 1796126674921
     },
     {
       "rel": "webview/src/components/OnboardingWizard.tsx",
-      "size": 33538,
-      "mtimeMs": 1792432716748
+      "size": 20108,
+      "mtimeMs": 1795334158986
     },
     {
-      "rel": "webview/src/components/PlanExitCard.tsx",
-      "size": 9901,
-      "mtimeMs": 1792494164298
+      "rel": "webview/src/components/PendingCards.tsx",
+      "size": 16490,
+      "mtimeMs": 1795164264583
     },
     {
       "rel": "webview/src/components/ProfileSwitchCard.tsx",
-      "size": 4605,
-      "mtimeMs": 1792430863111
+      "size": 4294,
+      "mtimeMs": 1795075047459
+    },
+    {
+      "rel": "webview/src/components/QqSettings.tsx",
+      "size": 45426,
+      "mtimeMs": 1795868794758
+    },
+    {
+      "rel": "webview/src/components/QuestionBody.tsx",
+      "size": 8152,
+      "mtimeMs": 1794836445518
     },
     {
       "rel": "webview/src/components/QuestionCard.tsx",
-      "size": 11913,
-      "mtimeMs": 1792494600753
+      "size": 8193,
+      "mtimeMs": 1795432838022
+    },
+    {
+      "rel": "webview/src/components/settings-header-context.ts",
+      "size": 903,
+      "mtimeMs": 1795868468166
+    },
+    {
+      "rel": "webview/src/components/settings-types.ts",
+      "size": 635,
+      "mtimeMs": 1795868468166
     },
     {
       "rel": "webview/src/components/SettingsModal.tsx",
-      "size": 55919,
-      "mtimeMs": 1792524044335
+      "size": 86421,
+      "mtimeMs": 1795885265417
+    },
+    {
+      "rel": "webview/src/components/super-task-text.ts",
+      "size": 23541,
+      "mtimeMs": 1794680702353
+    },
+    {
+      "rel": "webview/src/components/SuperAgentBoard.tsx",
+      "size": 154565,
+      "mtimeMs": 1796051775705
+    },
+    {
+      "rel": "webview/src/components/SuperBatchGroups.tsx",
+      "size": 10069,
+      "mtimeMs": 1795868794761
+    },
+    {
+      "rel": "webview/src/components/SuperDelegationFly.tsx",
+      "size": 6975,
+      "mtimeMs": 1794822090144
+    },
+    {
+      "rel": "webview/src/components/SuperDiagnosticTimeline.tsx",
+      "size": 7078,
+      "mtimeMs": 1795868794762
+    },
+    {
+      "rel": "webview/src/components/SuperDirectiveCard.tsx",
+      "size": 49032,
+      "mtimeMs": 1795469685289
+    },
+    {
+      "rel": "webview/src/components/SuperResidueConfirmDialog.tsx",
+      "size": 1192,
+      "mtimeMs": 1795066818663
     },
     {
       "rel": "webview/src/components/TurnChanges.tsx",
-      "size": 9189,
-      "mtimeMs": 1792488291435
+      "size": 11612,
+      "mtimeMs": 1795883558526
     },
     {
       "rel": "webview/src/components/ui.tsx",
-      "size": 32836,
-      "mtimeMs": 1792524439896
+      "size": 118182,
+      "mtimeMs": 1795868794764
+    },
+    {
+      "rel": "webview/src/format.ts",
+      "size": 5556,
+      "mtimeMs": 1795868794764
     },
     {
       "rel": "webview/src/highlight.ts",
-      "size": 1743,
-      "mtimeMs": 1791611434778
+      "size": 1785,
+      "mtimeMs": 1794680702354
+    },
+    {
+      "rel": "webview/src/host-message-bus.ts",
+      "size": 3947,
+      "mtimeMs": 1795883965312
     },
     {
       "rel": "webview/src/i18n.ts",
-      "size": 60912,
-      "mtimeMs": 1792525261424
+      "size": 160035,
+      "mtimeMs": 1796215051510
+    },
+    {
+      "rel": "webview/src/initializing-label.ts",
+      "size": 984,
+      "mtimeMs": 1794829393309
     },
     {
       "rel": "webview/src/main.tsx",
-      "size": 1532,
-      "mtimeMs": 1792427046267
+      "size": 2781,
+      "mtimeMs": 1795883558527
     },
     {
       "rel": "webview/src/store.ts",
-      "size": 90321,
-      "mtimeMs": 1792516173272
+      "size": 112955,
+      "mtimeMs": 1796118597422
+    },
+    {
+      "rel": "webview/src/store/handlers/context.ts",
+      "size": 832,
+      "mtimeMs": 1795888582958
+    },
+    {
+      "rel": "webview/src/store/handlers/index.ts",
+      "size": 886,
+      "mtimeMs": 1795888582959
+    },
+    {
+      "rel": "webview/src/store/handlers/qq.ts",
+      "size": 1358,
+      "mtimeMs": 1795888582959
+    },
+    {
+      "rel": "webview/src/store/handlers/session.ts",
+      "size": 5034,
+      "mtimeMs": 1795888582959
+    },
+    {
+      "rel": "webview/src/store/handlers/settings.ts",
+      "size": 2502,
+      "mtimeMs": 1795888582960
+    },
+    {
+      "rel": "webview/src/store/handlers/super.ts",
+      "size": 3495,
+      "mtimeMs": 1795888582960
+    },
+    {
+      "rel": "webview/src/store/handlers/toast.ts",
+      "size": 1980,
+      "mtimeMs": 1795888583115
+    },
+    {
+      "rel": "webview/src/store/handlers/ui.ts",
+      "size": 1171,
+      "mtimeMs": 1796123388190
+    },
+    {
+      "rel": "webview/src/store/runtime.ts",
+      "size": 8378,
+      "mtimeMs": 1795888583117
+    },
+    {
+      "rel": "webview/src/store/slices/host.ts",
+      "size": 570,
+      "mtimeMs": 1795888583118
+    },
+    {
+      "rel": "webview/src/store/slices/qq.ts",
+      "size": 1481,
+      "mtimeMs": 1795888583118
+    },
+    {
+      "rel": "webview/src/store/slices/session.ts",
+      "size": 1448,
+      "mtimeMs": 1795888583119
+    },
+    {
+      "rel": "webview/src/store/slices/settings.ts",
+      "size": 1742,
+      "mtimeMs": 1795888583119
+    },
+    {
+      "rel": "webview/src/store/slices/super.ts",
+      "size": 4115,
+      "mtimeMs": 1795888583120
+    },
+    {
+      "rel": "webview/src/store/slices/toast.ts",
+      "size": 950,
+      "mtimeMs": 1795888583120
+    },
+    {
+      "rel": "webview/src/store/slices/ui.ts",
+      "size": 2231,
+      "mtimeMs": 1796123388190
+    },
+    {
+      "rel": "webview/src/store/types.ts",
+      "size": 2929,
+      "mtimeMs": 1795888583123
     },
     {
       "rel": "webview/src/styles.css",
-      "size": 52475,
-      "mtimeMs": 1792517541371
+      "size": 83474,
+      "mtimeMs": 1795868794765
+    },
+    {
+      "rel": "webview/src/use-host-message.ts",
+      "size": 998,
+      "mtimeMs": 1795883558528
     },
     {
       "rel": "webview/tsconfig.json",
-      "size": 357,
-      "mtimeMs": 1789768831712
+      "size": 707,
+      "mtimeMs": 1794680702359
     },
     {
       "rel": "webview/vite.config.ts",
-      "size": 630,
-      "mtimeMs": 1789137015084
+      "size": 4045,
+      "mtimeMs": 1794778693102
     }
   ]
 }

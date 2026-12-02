@@ -1,13 +1,11 @@
-# prompts/followup-keys.md
-
 ## Responsibility
-Schema prompt fragment defining output keys for session title, nextSteps, and memory facts.
+Declares JSON output shapes for follow-up generation: session title, next-step candidates and long-term memory facts.
 
 ## Coupled files
-None explicitly referenced in provided inputs.
+Key shapes used by `prompts/followup-title.md`, `prompts/followup-next-steps.md` and `prompts/followup-memory.md`.
 
 ## Contract
-Defines title string, nextSteps string array, and memory facts object schema.
+`title` is a string, `nextSteps` a string array, `facts` items carry `text`, `scope`, `category`, `confidence`, `action`, `targetId`.
 
 ## Invariants
-Memory facts require text, scope, category, and confidence fields.
+`action` omitted or `add` for new facts. `update` requires complete replacement `text` and the existing entry's `targetId`.

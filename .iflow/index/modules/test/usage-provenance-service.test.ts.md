@@ -1,36 +1,8 @@
-# 模块 test/usage-provenance-service.test.ts
-
-- 路径: test/usage-provenance-service.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/usage-provenance-service.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Unit-tests `UsageProvenanceService`: metadata stamps, settings cache invalidation, and read-only dependency surface.
 ## Coupled files
-
-- ../shared/model-metadata.js (test/usage-provenance-service.test.ts:13)
-- ../src/acp/cli-tokens-limit.js (test/usage-provenance-service.test.ts:12)
-- ../src/panel/usage-provenance-service.js (test/usage-provenance-service.test.ts:14)
-- vitest (test/usage-provenance-service.test.ts:11)
-
+Imports `src/panel/usage-provenance-service`, `shared/model-metadata`, `src/acp/cli-tokens-limit`, and `vitest`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/model-metadata.js | test/usage-provenance-service.test.ts:13
-- ../src/acp/cli-tokens-limit.js | test/usage-provenance-service.test.ts:12
-- ../src/panel/usage-provenance-service.js | test/usage-provenance-service.test.ts:14
-- vitest | test/usage-provenance-service.test.ts:11
-
+Builds fake deps and asserts `resolveUsageContext`, shared `aiMetadataStamp`, and explicit cache invalidation.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/usage-provenance-service.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Deps expose only read callbacks; service never writes settings; no ChatPanel, VSCode, or disk.

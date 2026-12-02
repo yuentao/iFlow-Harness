@@ -1,42 +1,11 @@
-# 模块 test/super-agent-transcript.test.tsx
-
-- 路径: test/super-agent-transcript.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-transcript.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证 Super Agent board 的“查看实时操作”对话框、工具卡、驱逐/恢复与合并 UI。
 
 ## Coupled files
-
-- ../shared/messages (test/super-agent-transcript.test.tsx:22)
-- ../shared/super-agent (test/super-agent-transcript.test.tsx:23)
-- ../webview/src/components/MessageList (test/super-agent-transcript.test.tsx:25)
-- ../webview/src/components/SuperAgentBoard (test/super-agent-transcript.test.tsx:24)
-- react (test/super-agent-transcript.test.tsx:19)
-- react-dom/client (test/super-agent-transcript.test.tsx:20)
-- vitest (test/super-agent-transcript.test.tsx:21)
+`shared/messages.js`、`shared/super-agent.js`、`webview/src/components/SuperAgentBoard`、`webview/src/components/MessageList`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/super-agent-transcript.test.tsx:22
-- ../shared/super-agent | test/super-agent-transcript.test.tsx:23
-- ../webview/src/components/MessageList | test/super-agent-transcript.test.tsx:25
-- ../webview/src/components/SuperAgentBoard | test/super-agent-transcript.test.tsx:24
-- react | test/super-agent-transcript.test.tsx:19
-- react-dom/client | test/super-agent-transcript.test.tsx:20
-- vitest | test/super-agent-transcript.test.tsx:21
+jsdom 渲染 SuperAgentBoard 与 BlockView，按文案点击按钮并检查角色、chip 与卡片结构。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-transcript.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+对话框含关闭按钮；工具卡支持展开/折叠；驱逐块与恢复块按状态展示。

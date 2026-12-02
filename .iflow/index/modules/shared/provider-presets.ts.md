@@ -1,11 +1,11 @@
 ## Responsibility
-提供 OpenAI 兼容服务商的引导预设列表及按 baseUrl 匹配预设的纯数据与函数。
+Defines OpenAI-compatible provider onboarding presets and endpoint matching for host and webview.
 
 ## Coupled files
-大纲导入同目录 URL 归一化模块（未完整展示路径）。
+Imports `normalizeBaseUrl` from `./url.js`.
 
 ## Contract
-导出 ProviderPreset 接口、PROVIDER_PRESETS 只读数组及 matchProviderPreset 函数。
+Exports `ProviderPreset`, `PROVIDER_PRESETS`, and `matchProviderPreset(baseUrl)`.
 
 ## Invariants
-零 VSCode 依赖；仅作表单快捷填充而非白名单限制；brand label 跨语言保持不变。
+Pure data with no `vscode` dependency; presets are shortcuts, not a whitelist.

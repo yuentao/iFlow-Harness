@@ -1,32 +1,11 @@
-# 模块 test/restore-machine.test.ts
-
-- 路径: test/restore-machine.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/restore-machine.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+恢复状态机纯逻辑回归：只验证 `(state, event) → (state, next)`。
 
 ## Coupled files
-
-- ../shared/restore-machine.js (test/restore-machine.test.ts:3)
-- vitest (test/restore-machine.test.ts:2)
+`shared/restore-machine.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/restore-machine.js | test/restore-machine.test.ts:3
-- vitest | test/restore-machine.test.ts:2
+驱动 `NORMAL_FLOW` 从 Preparing 到 Settled，并覆盖 abort、失败、DISPOSE 等事件。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/restore-machine.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+终态粘性；RESTORE_REQUEST 之前的过期 abort 不放弃后续恢复；已提交阶段忽略 abort。

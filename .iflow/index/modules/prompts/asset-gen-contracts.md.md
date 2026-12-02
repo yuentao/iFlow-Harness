@@ -1,11 +1,15 @@
 ## Responsibility
-Prompt contract specification for generating command, agent, and skill assets.
+
+Reference contract describing required frontmatter and body semantics for generated command, agent, and skill assets.
 
 ## Coupled files
-prompts/asset-gen-nouns.md
+
+Supports prompt assets generated under `prompts/`; exact generator caller is not confirmed in the excerpt.
 
 ## Contract
-Defines required frontmatter keys and body rules for command, agent, and skill.
+
+Command has description and body; agent has name, description, allowed-tools; skill has name and description.
 
 ## Invariants
-Asset keys (command, agent, skill) match prompts/asset-gen-nouns.md; agent/skill require exact name.
+
+Names for agent and skill must exactly match the given name; body carries executable instructions.

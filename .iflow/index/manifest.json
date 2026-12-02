@@ -1,8 +1,8 @@
 {
   "version": 4,
-  "generatedAt": "2026-12-01T23:04:11.031Z",
-  "model": "agy-cli/gemini-4-hydrogen",
-  "inputFingerprint": "455f1472",
+  "generatedAt": "2026-12-02T12:59:47.728Z",
+  "model": "auto/deepseek-v4.1-flash",
+  "inputFingerprint": "c3fe86bc",
   "modules": [
     {
       "id": ".gitattributes",
@@ -47,12 +47,12 @@
     {
       "id": "changelog.md",
       "path": "CHANGELOG.md",
-      "hash": "15b98ac1"
+      "hash": "c0b2b604"
     },
     {
       "id": "docs/init-ai-first-index-design.md",
       "path": "docs/init-ai-first-index-design.md",
-      "hash": "f262f373"
+      "hash": "28b0b71f"
     },
     {
       "id": "esbuild.mjs",
@@ -67,12 +67,12 @@
     {
       "id": "l10n/bundle.l10n.en.json",
       "path": "l10n/bundle.l10n.en.json",
-      "hash": "0c9a990e"
+      "hash": "0ff81d49"
     },
     {
       "id": "l10n/source.en.json",
       "path": "l10n/source.en.json",
-      "hash": "aaa74599"
+      "hash": "1070a520"
     },
     {
       "id": "license",
@@ -97,7 +97,7 @@
     {
       "id": "package.json",
       "path": "package.json",
-      "hash": "6dffa9a5"
+      "hash": "de4f85bc"
     },
     {
       "id": "package.nls.json",
@@ -147,12 +147,12 @@
     {
       "id": "prompts/followup-keys.md",
       "path": "prompts/followup-keys.md",
-      "hash": "6b2341b0"
+      "hash": "98ece079"
     },
     {
       "id": "prompts/followup-memory.md",
       "path": "prompts/followup-memory.md",
-      "hash": "c66f33e7"
+      "hash": "5b8e1670"
     },
     {
       "id": "prompts/followup-next-steps.md",
@@ -172,17 +172,17 @@
     {
       "id": "prompts/index.ts",
       "path": "prompts/index.ts",
-      "hash": "d0dced4f"
+      "hash": "87c0f623"
     },
     {
       "id": "prompts/init-index-incremental.md",
       "path": "prompts/init-index-incremental.md",
-      "hash": "7e192da2"
+      "hash": "18a2b413"
     },
     {
       "id": "prompts/init-index.md",
       "path": "prompts/init-index.md",
-      "hash": "7ed23d5f"
+      "hash": "5a81da81"
     },
     {
       "id": "prompts/knowledge-incremental.md",
@@ -207,27 +207,32 @@
     {
       "id": "prompts/model-metadata.md",
       "path": "prompts/model-metadata.md",
-      "hash": "69550bf4"
+      "hash": "ae0e3617"
     },
     {
       "id": "prompts/super-agent-task.md",
       "path": "prompts/super-agent-task.md",
-      "hash": "a601e7ea"
+      "hash": "47d65cde"
+    },
+    {
+      "id": "prompts/super-child-memory-rules.md",
+      "path": "prompts/super-child-memory-rules.md",
+      "hash": "8fabd6f7"
     },
     {
       "id": "prompts/system-prompt-child.md",
       "path": "prompts/system-prompt-child.md",
-      "hash": "17af914a"
+      "hash": "7c69fc1b"
     },
     {
       "id": "prompts/system-prompt.md",
       "path": "prompts/system-prompt.md",
-      "hash": "4886221d"
+      "hash": "66b7517e"
     },
     {
       "id": "readme.md",
       "path": "README.md",
-      "hash": "b894b5ee"
+      "hash": "c3c65ebc"
     },
     {
       "id": "scripts/gen-l10n.mjs",
@@ -352,7 +357,7 @@
     {
       "id": "shared/init-index.ts",
       "path": "shared/init-index.ts",
-      "hash": "2f2ca204"
+      "hash": "4cc15413"
     },
     {
       "id": "shared/json-extract.ts",
@@ -382,7 +387,7 @@
     {
       "id": "shared/messages.ts",
       "path": "shared/messages.ts",
-      "hash": "268de972"
+      "hash": "c2cf0c22"
     },
     {
       "id": "shared/model-metadata.ts",
@@ -472,7 +477,7 @@
     {
       "id": "shared/super-agent-guard.ts",
       "path": "shared/super-agent-guard.ts",
-      "hash": "96c316b5"
+      "hash": "8499884a"
     },
     {
       "id": "shared/super-agent.ts",
@@ -483,6 +488,11 @@
       "id": "shared/super-board.ts",
       "path": "shared/super-board.ts",
       "hash": "dbf0d11a"
+    },
+    {
+      "id": "shared/super-git-identity.ts",
+      "path": "shared/super-git-identity.ts",
+      "hash": "9ad78c93"
     },
     {
       "id": "shared/super-profile.ts",
@@ -527,7 +537,7 @@
     {
       "id": "shared/turn-followup.ts",
       "path": "shared/turn-followup.ts",
-      "hash": "a6d163eb"
+      "hash": "a2fcc221"
     },
     {
       "id": "shared/url.ts",
@@ -627,7 +637,7 @@
     {
       "id": "src/memory/extract.ts",
       "path": "src/memory/extract.ts",
-      "hash": "84142972"
+      "hash": "9dc3b46c"
     },
     {
       "id": "src/memory/files.ts",
@@ -637,7 +647,7 @@
     {
       "id": "src/memory/init-index.ts",
       "path": "src/memory/init-index.ts",
-      "hash": "7e78c62c"
+      "hash": "4b5bdb92"
     },
     {
       "id": "src/memory/knowledge.ts",
@@ -662,7 +672,7 @@
     {
       "id": "src/memory/service.ts",
       "path": "src/memory/service.ts",
-      "hash": "b4eacc55"
+      "hash": "f4c19f35"
     },
     {
       "id": "src/panel/attachments.ts",
@@ -692,7 +702,7 @@
     {
       "id": "src/panel/panel.ts",
       "path": "src/panel/panel.ts",
-      "hash": "02e4626a"
+      "hash": "e3dcd589"
     },
     {
       "id": "src/panel/qq-host.ts",
@@ -737,12 +747,12 @@
     {
       "id": "src/panel/super-agent-host.ts",
       "path": "src/panel/super-agent-host.ts",
-      "hash": "95fdffb0"
+      "hash": "3a69ff96"
     },
     {
       "id": "src/panel/super-agent.ts",
       "path": "src/panel/super-agent.ts",
-      "hash": "4487f629"
+      "hash": "4f910da7"
     },
     {
       "id": "src/panel/super-store.ts",
@@ -782,7 +792,7 @@
     {
       "id": "src/panel/worktree.ts",
       "path": "src/panel/worktree.ts",
-      "hash": "34a56b82"
+      "hash": "6a3ed432"
     },
     {
       "id": "src/qq/adapter/types.ts",
@@ -942,12 +952,12 @@
     {
       "id": "test/complete-disable-thinking.test.ts",
       "path": "test/complete-disable-thinking.test.ts",
-      "hash": "a32664ad"
+      "hash": "bbf76d98"
     },
     {
       "id": "test/complete-empty-content.test.ts",
       "path": "test/complete-empty-content.test.ts",
-      "hash": "bf9eddf8"
+      "hash": "c2ee1cb7"
     },
     {
       "id": "test/complete-panel-gateway.test.ts",
@@ -1182,17 +1192,17 @@
     {
       "id": "test/init-index-prompt-contract.test.ts",
       "path": "test/init-index-prompt-contract.test.ts",
-      "hash": "3339f59d"
+      "hash": "f2387a09"
     },
     {
       "id": "test/init-index-scope-drift.test.ts",
       "path": "test/init-index-scope-drift.test.ts",
-      "hash": "90bbbada"
+      "hash": "d1a48223"
     },
     {
       "id": "test/init-index-service.test.ts",
       "path": "test/init-index-service.test.ts",
-      "hash": "95644575"
+      "hash": "a5eafc35"
     },
     {
       "id": "test/init-index-skip-bar.test.tsx",
@@ -1202,7 +1212,7 @@
     {
       "id": "test/init-index.test.ts",
       "path": "test/init-index.test.ts",
-      "hash": "aa570c3a"
+      "hash": "8ae9b944"
     },
     {
       "id": "test/initializing-chip-label.test.tsx",
@@ -1217,7 +1227,7 @@
     {
       "id": "test/internal-prompt.test.ts",
       "path": "test/internal-prompt.test.ts",
-      "hash": "57c1de08"
+      "hash": "fbe39700"
     },
     {
       "id": "test/json-extract-repair.test.ts",
@@ -1312,7 +1322,7 @@
     {
       "id": "test/memory-extract.test.ts",
       "path": "test/memory-extract.test.ts",
-      "hash": "fcd44a29"
+      "hash": "97087292"
     },
     {
       "id": "test/memory-files.test.ts",
@@ -1347,7 +1357,7 @@
     {
       "id": "test/memory-service.test.ts",
       "path": "test/memory-service.test.ts",
-      "hash": "cb2b0e76"
+      "hash": "ea8f2610"
     },
     {
       "id": "test/message-list-feedback.test.tsx",
@@ -1542,7 +1552,7 @@
     {
       "id": "test/panel-spawn-env.test.ts",
       "path": "test/panel-spawn-env.test.ts",
-      "hash": "60ab5fe4"
+      "hash": "ec864bcd"
     },
     {
       "id": "test/panel-stage-compress-routing.test.ts",
@@ -1627,7 +1637,7 @@
     {
       "id": "test/panel-super-wiring-e2e.test.ts",
       "path": "test/panel-super-wiring-e2e.test.ts",
-      "hash": "7d1e483e"
+      "hash": "98d82559"
     },
     {
       "id": "test/panel-super-worktree-memory.test.ts",
@@ -1657,7 +1667,7 @@
     {
       "id": "test/prompt-language-contract.test.ts",
       "path": "test/prompt-language-contract.test.ts",
-      "hash": "bbfdb069"
+      "hash": "40acb1c4"
     },
     {
       "id": "test/provider-presets.test.ts",
@@ -2072,7 +2082,7 @@
     {
       "id": "test/super-agent-guard.test.ts",
       "path": "test/super-agent-guard.test.ts",
-      "hash": "4d134856"
+      "hash": "0f37195c"
     },
     {
       "id": "test/super-agent-manager-attachments.test.ts",
@@ -2327,7 +2337,7 @@
     {
       "id": "test/super-worktree-merge-safety.test.ts",
       "path": "test/super-worktree-merge-safety.test.ts",
-      "hash": "96a01fa8"
+      "hash": "029c7735"
     },
     {
       "id": "test/super-worktree-recycle.test.ts",
@@ -2457,12 +2467,12 @@
     {
       "id": "test/worktree-dependencies.test.ts",
       "path": "test/worktree-dependencies.test.ts",
-      "hash": "2fc6c9f4"
+      "hash": "bbafc0de"
     },
     {
       "id": "test/worktree.test.ts",
       "path": "test/worktree.test.ts",
-      "hash": "3bfc9d64"
+      "hash": "aa609d6e"
     },
     {
       "id": "tsconfig.json",
@@ -2597,7 +2607,7 @@
     {
       "id": "webview/src/components/memoryreviewdialog.tsx",
       "path": "webview/src/components/MemoryReviewDialog.tsx",
-      "hash": "20e7b685"
+      "hash": "f5082b6e"
     },
     {
       "id": "webview/src/components/messagelist.tsx",
@@ -2712,7 +2722,7 @@
     {
       "id": "webview/src/i18n.ts",
       "path": "webview/src/i18n.ts",
-      "hash": "0a7c4908"
+      "hash": "02541841"
     },
     {
       "id": "webview/src/initializing-label.ts",
@@ -2879,6 +2889,7 @@
     "prompts/memory-curate.md": "prompts/memory-curate.md",
     "prompts/model-metadata.md": "prompts/model-metadata.md",
     "prompts/super-agent-task.md": "prompts/super-agent-task.md",
+    "prompts/super-child-memory-rules.md": "prompts/super-child-memory-rules.md",
     "prompts/system-prompt-child.md": "prompts/system-prompt-child.md",
     "prompts/system-prompt.md": "prompts/system-prompt.md",
     "scripts/gen-l10n.mjs": "scripts/gen-l10n.mjs",
@@ -2932,6 +2943,7 @@
     "shared/super-agent-guard.ts": "shared/super-agent-guard.ts",
     "shared/super-agent.ts": "shared/super-agent.ts",
     "shared/super-board.ts": "shared/super-board.ts",
+    "shared/super-git-identity.ts": "shared/super-git-identity.ts",
     "shared/super-profile.ts": "shared/super-profile.ts",
     "shared/super-status.ts": "shared/super-status.ts",
     "shared/super-timeline.ts": "shared/super-timeline.ts",
@@ -3405,16 +3417,32 @@
     "webview/vite.config.ts": "webview/vite.config.ts"
   },
   "stats": {
-    "tokens": 538,
-    "calls": 81,
+    "tokens": 467,
+    "calls": 88,
     "cacheHitRate": 0,
     "incomplete": true,
     "stopReason": null,
     "batches": 75,
-    "completedBatches": 24,
-    "partialBatches": [],
+    "completedBatches": 73,
+    "partialBatches": [
+      {
+        "index": 16,
+        "reason": "索引补全第 16/75 批完成：8 个文件"
+      }
+    ],
     "degradedReasons": [
-      "模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式"
+      "索引指针不可达：.iflow/index",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/context-source.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，逐卡重试后仍保留静态卡片",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/init-index.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/shared/qq-task.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/acp/cli-tokens-limit.ts.md, .iflow/index/modules/src/acp/models-query.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/panel/qqbot-host.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/panel/super-store.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/memory/init-index.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/src/acp/models-query.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/test/qq-login-messages.test.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/components/pendingcards.tsx.md, .iflow/index/modules/webview/src/components/profileswitchcard.tsx.md, .iflow/index/modules/webview/src/components/questionbody.tsx.md, .iflow/index/modules/webview/src/components/questioncard.tsx.md"
     ]
   }
 }

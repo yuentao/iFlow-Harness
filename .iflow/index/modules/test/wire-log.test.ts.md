@@ -1,32 +1,13 @@
-# 模块 test/wire-log.test.ts
-
-- 路径: test/wire-log.test.ts
-- 符号数: 0
+# test/wire-log.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/wire-log.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests for wire-log redaction, NDJSON frame formatting and the bounded ring buffer.
 
 ## Coupled files
-
-- ../src/panel/wire-log.js (test/wire-log.test.ts:2)
-- vitest (test/wire-log.test.ts:1)
+Imports `WireRingBuffer`, `redactWireValue` and `wireFrameLine` from `src/panel/wire-log.js`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/wire-log.js | test/wire-log.test.ts:2
-- vitest | test/wire-log.test.ts:1
+Covers nested credential keys, value-shaped secrets, wireFrameLine JSON and string fallback, and ring-buffer size caps.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/wire-log.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Redaction does not mutate the source object; the placeholder is `«redacted»`; dumps are oldest-first redacted NDJSON.

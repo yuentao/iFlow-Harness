@@ -1,11 +1,11 @@
 ## Responsibility
-解析并缓存内核配置中的 tokens limit，生成 `IFLOW_TOKENS_LIMIT` 环境变量。
+Resolve CLI and super CLI token limits from settings, profiles, overrides and kernel cache.
 
 ## Coupled files
-`src/acp/api-profiles.ts` (调用 `invalidateKernelTokensLimitsCache`)。
+Imports `./models-query.js`; reads kernel settings with `node:fs`.
 
 ## Contract
-导出 resolveCliTokensLimit、resolveSuperCliTokensLimit、readKernelTokensLimits 与 invalidateKernelTokensLimitsCache。
+Exports `resolveCliTokensLimit`, `resolveSuperCliTokensLimit`, env builders, cache invalidation, lookup keys and types.
 
 ## Invariants
-`readKernelTokensLimits` 按文件 `mtimeMs` 与 `size` 缓存快照；`src/acp/api-profiles.ts` 写入后调用缓存失效函数。
+Only positive token limits are accepted; kernel cache is keyed by file mtime and size.

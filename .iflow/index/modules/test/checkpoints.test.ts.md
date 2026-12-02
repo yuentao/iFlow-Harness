@@ -1,48 +1,11 @@
-# 模块 test/checkpoints.test.ts
-
-- 路径: test/checkpoints.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/checkpoints.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests checkpoint UI/index helpers and `CheckpointManager` capture, prune, size, root, and persistence behavior.
 
 ## Coupled files
-
-- ../shared/checkpoints.js (test/checkpoints.test.ts:21)
-- ../shared/messages.js (test/checkpoints.test.ts:30)
-- ../src/panel/checkpoints.js (test/checkpoints.test.ts:31)
-- ../src/panel/store.js (test/checkpoints.test.ts:32)
-- node:child_process (test/checkpoints.test.ts:15)
-- node:crypto (test/checkpoints.test.ts:16)
-- node:fs (test/checkpoints.test.ts:17)
-- node:os (test/checkpoints.test.ts:18)
-- node:path (test/checkpoints.test.ts:20)
-- vitest (test/checkpoints.test.ts:14)
+`src/panel/checkpoints.ts`, `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/checkpoints.js | test/checkpoints.test.ts:21
-- ../shared/messages.js | test/checkpoints.test.ts:30
-- ../src/panel/checkpoints.js | test/checkpoints.test.ts:31
-- ../src/panel/store.js | test/checkpoints.test.ts:32
-- node:child_process | test/checkpoints.test.ts:15
-- node:crypto | test/checkpoints.test.ts:16
-- node:fs | test/checkpoints.test.ts:17
-- node:os | test/checkpoints.test.ts:18
-- node:path | test/checkpoints.test.ts:20
-- vitest | test/checkpoints.test.ts:14
+Exercises `upsertCheckpoint`, `pruneCheckpointsForBlocks`, `parseCheckpointIndex`, `captureTurn`, `pruneToKeptShas`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/checkpoints.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Real-git tests are gated by `gitAvailable` with a 30s timeout; temp dirs hold work and store data.

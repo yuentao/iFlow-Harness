@@ -1,11 +1,11 @@
 ## Responsibility
-定位主版本 >= 20 的 Node、组装 ACP 命令、初始化默认配置并设置 vendor 可执行权限。
+定位并构造 iFlow CLI 的 ACP 命令、vendor 入口、默认配置、Node 运行时探测与隐藏。
 
 ## Coupled files
-无已索引耦合文件。
+摘录未给出 import 边。
 
 ## Contract
-导出 `buildAcpCommand`、`locateNodeExecutable`、`concealNodeExecutable`、`resolveVendoredEntry` 等函数与接口。
+导出 `resolveVendoredEntry`、`buildAcpCommand`、`ensureIflowDefaultConfigs`、`ensureVendorBinariesExecutable`、`locateNodeExecutable`、`concealNodeExecutable`、`configureLocatorPersistence` 与 MCP allowlist 常量。
 
 ## Invariants
-`MIN_NODE_MAJOR` 为 20；`buildAcpCommand` 固定传入 `--experimental-acp` 与 `--stream`；`concealNodeExecutable` 复用文件副本。
+ACP 参数含 `--experimental-acp --stream`。Node 候选需 major ≥ 20。探测与隐藏结果有缓存与并发去重。默认配置写入 `IFLOW_HOME`，缺省 `~/.iflow`。

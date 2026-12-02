@@ -1,40 +1,11 @@
-# 模块 test/qq-outbound-recovery.test.ts
-
-- 路径: test/qq-outbound-recovery.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-outbound-recovery.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vitest regression suite for QQ outbound recovery when placeholder final answer or throttled progress swallows later content.
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-outbound-recovery.test.ts:35)
-- ../src/qq/adapter/types.js (test/qq-outbound-recovery.test.ts:19)
-- ../src/qq/config.js (test/qq-outbound-recovery.test.ts:20)
-- ../src/qq/service.js (test/qq-outbound-recovery.test.ts:21)
-- ../src/qq/store.js (test/qq-outbound-recovery.test.ts:29)
-- vitest (test/qq-outbound-recovery.test.ts:18)
+src/qq/service.js, src/qq/store.js, shared/qq-task.js, src/qq/adapter/types.js
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-outbound-recovery.test.ts:35
-- ../src/qq/adapter/types.js | test/qq-outbound-recovery.test.ts:19
-- ../src/qq/config.js | test/qq-outbound-recovery.test.ts:20
-- ../src/qq/service.js | test/qq-outbound-recovery.test.ts:21
-- ../src/qq/store.js | test/qq-outbound-recovery.test.ts:29
-- vitest | test/qq-outbound-recovery.test.ts:18
+No exports; drives QqService with MemoryStore and injected time to assert placeholder upgrade and progress backfill.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-outbound-recovery.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Real final answer replaces placeholder; throttled progress is backfilled after the min interval.

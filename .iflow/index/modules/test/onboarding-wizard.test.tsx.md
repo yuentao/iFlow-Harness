@@ -1,38 +1,11 @@
-# 模块 test/onboarding-wizard.test.tsx
-
-- 路径: test/onboarding-wizard.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/onboarding-wizard.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom tests of the OnboardingWizard auth, preset connection and model search flow.
 
 ## Coupled files
-
-- ../shared/messages (test/onboarding-wizard.test.tsx:6)
-- ../webview/src/components/OnboardingWizard (test/onboarding-wizard.test.tsx:5)
-- react (test/onboarding-wizard.test.tsx:2)
-- react-dom/client (test/onboarding-wizard.test.tsx:3)
-- vitest (test/onboarding-wizard.test.tsx:4)
+`../webview/src/components/OnboardingWizard`, `../shared/messages`, `../webview/src/store`, `../webview/src/i18n`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/onboarding-wizard.test.tsx:6
-- ../webview/src/components/OnboardingWizard | test/onboarding-wizard.test.tsx:5
-- react | test/onboarding-wizard.test.tsx:2
-- react-dom/client | test/onboarding-wizard.test.tsx:3
-- vitest | test/onboarding-wizard.test.tsx:4
+Hoisted mocks for `send`, `updateHostSetting`, `beginPending`; helpers `renderWizard(auth)`, `click`, `clickContaining`, `inputAt`, `setInput`, `connectWithPreset`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/onboarding-wizard.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Connection with a preset dispatches `saveAuth`; the model search input is found by placeholder `搜索模型…`.

@@ -1,11 +1,15 @@
 ## Responsibility
-Simplified Chinese localization strings for iflow-harness manifest and settings.
+
+Simplified Chinese localization strings for iFlow Harness commands and configuration descriptions.
 
 ## Coupled files
-package.json, package.nls.json
+
+Used by `package.json` through the `%...%` localization placeholders.
 
 ## Contract
-Maps extension displayName, command titles, and configuration descriptions to zh-CN text.
+
+Provides Chinese values for keys including iflow.displayName, command.openPanel.title, and iflow.configuration.*.
 
 ## Invariants
-Keys mirror package.nls.json placeholders used by package.json.
+
+Values are Chinese UI text; key names mirror the English localization file.

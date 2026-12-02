@@ -175,7 +175,7 @@ function scene(options: SceneOptions): {
  * Responsibility so existing assertions can still recognise accepted cards. */
 function frasCard(id: string, marker = `LLM summary for ${id}`): string {
   return [
-    `# 模块 ${id}`,
+    `# Module ${id}`,
     "",
     "## Responsibility",
     `- ${marker}.`,
@@ -197,11 +197,11 @@ function frasCard(id: string, marker = `LLM summary for ${id}`): string {
 function fullEnvelope(moduleIds: readonly string[], fence = false): string {
   const body = JSON.stringify({
     root: [
-      "# 项目索引",
+      "# Project Index",
       "",
-      `- 模块数: ${moduleIds.length}`,
+      `- Module count: ${moduleIds.length}`,
       "",
-      "## 模块",
+      "## Modules",
       "",
       ...moduleIds.flatMap((id) => [
         `- ${id} — 摘要`,
@@ -214,8 +214,8 @@ function fullEnvelope(moduleIds: readonly string[], fence = false): string {
       content: frasCard(id),
     })),
     removePaths: [],
-    symbols: "# 符号索引\n- run | function | llm-generated\n",
-    deps: "# 依赖边\n- src/a.ts | src/b.ts | import | src/a.ts:1\n",
+    symbols: "# Symbol Index\n- run | function | llm-generated\n",
+    deps: "# Dependency Edges\n- src/a.ts | src/b.ts | import | src/a.ts:1\n",
     incomplete: null,
   });
   return fence ? `\`\`\`json\n${body}\n\`\`\`` : body;
@@ -483,9 +483,9 @@ describe("init-index service: incremental generation", () => {
     expect(result.degraded).toBe(true);
     const card = second.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`));
     expect(card).toContain("`src/a.ts`");
-    expect(card).toContain("符号数: 1");
-    expect(card).toContain("## 关键导出");
-    expect(card).toContain("## 显著依赖");
+    expect(card).toContain("Symbol count: 1");
+    expect(card).toContain("## Key Exports");
+    expect(card).toContain("## Notable Dependencies");
     expect(second.fs.get(abs(`${INDEX_DIR}/symbols.md`))).toContain("run");
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/docs/readme.md.md`))).toBeNull();
     expect(second.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
@@ -578,9 +578,9 @@ describe("init-index service: incremental generation", () => {
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src.md`))).toBeNull();
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/docs.md`))).toBeNull();
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/orphan.md`))).toBeNull();
-    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("路径: src/a.ts");
+    expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`))).toContain("Path: src/a.ts");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/docs/readme.md.md`))).toContain(
-      "路径: docs/readme.md",
+      "Path: docs/readme.md",
     );
     // Nothing outside .iflow/index/ was touched.
     expect(s.fs.get(abs("src/a.ts"))).toBe("export function run(): void {}\n");
@@ -745,7 +745,7 @@ describe("init-index service: degradation and envelope parsing", () => {
 
   it("accepts a full envelope without symbols/deps and never treats them as overrides", () => {
     const parsed = parseIndexEnvelope(
-      JSON.stringify({ root: "# 项目索引\n\n## 模块\n", moduleCards: [] }),
+      JSON.stringify({ root: "# Project Index\n\n## Modules\n", moduleCards: [] }),
       "full",
     );
     expect(parsed.ok).toBe(true);
@@ -788,8 +788,8 @@ describe("init-index service: degradation and envelope parsing", () => {
     expect(result.degraded).toBe(true);
     expect(result.degradationReason).toContain("空卡片");
     const blanked = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
-    expect(blanked).toContain("路径: src/a.ts");
-    expect(blanked).toContain("## 关键导出");
+    expect(blanked).toContain("Path: src/a.ts");
+    expect(blanked).toContain("## Key Exports");
     expect(blanked).not.toContain("LLM summary");
     // Other cards keep their model-written content.
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
@@ -1007,7 +1007,7 @@ describe("init-index service: per-card path tolerance", () => {
     expect(result.staticRetainedFiles).toEqual(["a.js", "a.ts"]);
     for (const rel of ["a.ts", "a.js"]) {
       const card = s.fs.get(abs(`${INDEX_DIR}/modules/${rel}.md`)) ?? "";
-      expect(card).toContain(`路径: ${rel}`);
+      expect(card).toContain(`Path: ${rel}`);
       expect(card).not.toContain("LLM summary");
     }
     // No card is written at the ambiguous path itself.
@@ -1040,7 +1040,7 @@ describe("init-index service: per-card path tolerance", () => {
     expect(result.staticRetainedFiles).toEqual(["src/a.ts"]);
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for b");
     const staticA = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
-    expect(staticA).toContain("路径: src/a.ts");
+    expect(staticA).toContain("Path: src/a.ts");
     expect(staticA).not.toContain("LLM summary");
     expect(s.fs.get(abs("evil.md"))).toBeNull();
     expect(s.fs.get(abs("../evil.md"))).toBeNull();
@@ -1070,7 +1070,7 @@ describe("init-index service: managed pointer block", () => {
   it("deduplicates the pointer across multiple memory files and can remove it", async () => {
     const fs = new FakeIndexFs();
     const withPointer = (prefix: string): string =>
-      `${prefix}\n\n${INDEX_MANAGED_START}\n## 项目索引\n@${INDEX_POINTER}\n${INDEX_MANAGED_END}\n`;
+      `${prefix}\n\n${INDEX_MANAGED_START}\n## Project Index\n@${INDEX_POINTER}\n${INDEX_MANAGED_END}\n`;
     fs.set(abs("AGENTS.md"), withPointer("# 主记忆"));
     fs.set(abs("docs/IFLOW.md"), withPointer("# 子目录记忆"));
     const files = [abs("AGENTS.md"), abs("docs/IFLOW.md")];
@@ -1888,7 +1888,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.degradationReason).toContain("batch boom");
     expect(result.staticRetainedFiles).toContain("src/f000.ts");
     const failedCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`)) ?? "";
-    expect(failedCard).toContain("路径: src/f000.ts");
+    expect(failedCard).toContain("Path: src/f000.ts");
     expect(failedCard).not.toContain("LLM summary");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f031.ts.md`))).toContain(
       "LLM summary for src/f031.ts",
@@ -1928,7 +1928,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.degradationReason).toContain("丢弃");
     expect(result.staticRetainedFiles).toContain("src/f000.ts");
     const f000 = s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`)) ?? "";
-    expect(f000).toContain("路径: src/f000.ts");
+    expect(f000).toContain("Path: src/f000.ts");
     expect(f000).not.toContain("out of batch");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f031.ts.md`))).toContain("LLM summary");
   });
@@ -2001,7 +2001,7 @@ describe("init-index service: arbitrary-size batching", () => {
     expect(result.errors.join("\n")).toContain("预算耗尽");
     expect(result.staticRetainedFiles.length).toBe(48);
     for (const rel of Object.keys(files)) {
-      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("路径: ");
+      expect(s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`))).toContain("Path: ");
     }
   });
 
@@ -2164,7 +2164,7 @@ describe("init-index service: arbitrary-size batching", () => {
             };
             const target = body.upsertCards.find((card) => card.path === "modules/src/a.ts.md");
             // 20K 'x' ≈ 5000 heuristic tokens — still over the raised 3K cap.
-            if (target) target.content = `# 模块 src/a.ts\n\n${"x".repeat(20_000)}\n`;
+            if (target) target.content = `# Module src/a.ts\n\n${"x".repeat(20_000)}\n`;
             return { text: JSON.stringify(body), reason: "complete" };
           },
         });
@@ -2178,7 +2178,7 @@ describe("init-index service: arbitrary-size batching", () => {
         expect(result.staticRetainedFiles).toContain("src/a.ts");
     
         const staticCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
-        expect(staticCard).toContain("## 关键导出");
+        expect(staticCard).toContain("## Key Exports");
         expect(staticCard).not.toContain("xxxxx");
         // Other cards keep their LLM content — the failure did not spread.
         expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
@@ -2300,7 +2300,7 @@ describe("init-index service: self-reference guard", () => {
     // as a workspace source. The buggy build treated it as a BRAND-NEW file
     // (extra call, card churn, manifest drift), breaking zero-diff
     // incrementality. Already carrying our block, so no re-injection write.
-    const childMemory = `# 项目记忆\n\n- keep me\n\n${INDEX_MANAGED_START}\n## 项目索引\n@${INDEX_POINTER}\n${INDEX_MANAGED_END}\n`;
+    const childMemory = `# 项目记忆\n\n- keep me\n\n${INDEX_MANAGED_START}\n## Project Index\n@${INDEX_POINTER}\n${INDEX_MANAGED_END}\n`;
     s.fs.set(abs("AGENTS.md"), childMemory);
     s.fs.list.push({
       path: abs("AGENTS.md"),
@@ -2411,7 +2411,7 @@ describe("init-index service: bounded split-retry", () => {
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
     for (const rel of Object.keys(files)) {
       const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
-      expect(card).toContain("路径: ");
+      expect(card).toContain("Path: ");
       expect(card).not.toContain("LLM summary");
     }
   });
@@ -2548,7 +2548,7 @@ describe("init-index service: bounded split-retry", () => {
     if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
     for (const rel of Object.keys(files)) {
       const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
-      expect(card).toContain("路径: ");
+      expect(card).toContain("Path: ");
       expect(card).not.toContain("LLM summary");
     }
   });
@@ -2582,7 +2582,7 @@ describe("init-index service: bounded split-retry", () => {
       if (manifest.ok) expect(manifest.manifest.stats.incomplete).toBe(true);
       for (const rel of Object.keys(files)) {
         const card = s.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(rel)}.md`)) ?? "";
-        expect(card).toContain("路径: ");
+        expect(card).toContain("Path: ");
         expect(card).not.toContain("LLM summary");
       }
     }
@@ -2876,7 +2876,7 @@ describe("init-index service: enrichment defaults and time budget", () => {
       Array.from({ length: 8 }, (_, i) => `src/f${String(16 + i).padStart(3, "0")}.ts`),
     );
     const f016 = s.fs.get(abs(`${INDEX_DIR}/modules/src/f016.ts.md`)) ?? "";
-    expect(f016).toContain("路径: src/f016.ts");
+    expect(f016).toContain("Path: src/f016.ts");
     expect(f016).not.toContain("LLM summary");
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/f000.ts.md`))).toContain("LLM summary");
@@ -2957,7 +2957,7 @@ describe("init-index service: centrality hub selection", () => {
     const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
     expect(rootText).toContain("`modules/src/hub.ts.md`");
     expect(rootText).toContain("`groups/src.md`");
-    expect(rootText).toContain("中心性枢纽");
+    expect(rootText).toContain("Hubs");
     // The v4 root carries no `@` imports at all.
     expect(extractPointers(rootText)).toEqual([]);
 
@@ -3026,7 +3026,7 @@ describe("init-index service: centrality hub selection", () => {
     });
     expect(result.files).toContain(".iflow/index/groups/src.md");
     const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
-    expect(rootText).not.toContain("中心性枢纽");
+    expect(rootText).not.toContain("Hubs");
   });
 });
 
@@ -3064,7 +3064,7 @@ describe("init-index service: FRAS card validation", () => {
     expect(result.staticRetainedFiles).toContain("src/a.ts");
 
     const bad = s.fs.get(abs(`${INDEX_DIR}/modules/src/a.ts.md`)) ?? "";
-    expect(bad).toContain("路径: src/a.ts");
+    expect(bad).toContain("Path: src/a.ts");
     expect(bad).not.toContain("LLM summary");
     expect(s.fs.get(abs(`${INDEX_DIR}/modules/src/b.ts.md`))).toContain("LLM summary for src/b.ts");
     expect(s.fs.get(abs(`${INDEX_DIR}/incomplete.md`))).not.toBeNull();
@@ -3210,8 +3210,8 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
       complete: async (prompt) => {
         batchNo += 1;
         const body = JSON.parse(batchEnvelope(prompt)) as Record<string, unknown>;
-        body.symbols = `# 符号索引\n- MODEL_SYMBOLS_${batchNo} | function | fake\n`;
-        body.deps = `# 依赖边\n- MODEL_DEPS_${batchNo} | x | import | fake\n`;
+        body.symbols = `# Symbol Index\n- MODEL_SYMBOLS_${batchNo} | function | fake\n`;
+        body.deps = `# Dependency Edges\n- MODEL_DEPS_${batchNo} | x | import | fake\n`;
         return { text: JSON.stringify(body), reason: "complete" };
       },
     });
@@ -3237,16 +3237,16 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
       complete: async () => {
         const body = JSON.parse(fullEnvelope(FILE_IDS)) as Record<string, unknown>;
         body.root = [
-          "# 项目索引",
+          "# Project Index",
           "",
-          "## 模块",
+          "## Modules",
           "",
           "- MODEL_ROOT_PARTIAL — partial batch summary",
           "`modules/src/a.ts.md`",
           "",
         ].join("\n");
-        body.symbols = "# 符号索引\n- MODEL_SYMBOLS_PARTIAL | function | fake\n";
-        body.deps = "# 依赖边\n- MODEL_DEPS_PARTIAL | x | import | fake\n";
+        body.symbols = "# Symbol Index\n- MODEL_SYMBOLS_PARTIAL | function | fake\n";
+        body.deps = "# Dependency Edges\n- MODEL_DEPS_PARTIAL | x | import | fake\n";
         body.incomplete = "MODEL_INCOMPLETE_PARTIAL";
         return { text: JSON.stringify(body), reason: "timeout" };
       },
@@ -3257,7 +3257,7 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
 
     const root = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
     expect(root).not.toContain("MODEL_ROOT_PARTIAL");
-    expect(root).toContain("## 模块");
+    expect(root).toContain("## Modules");
     expect(root).toContain("`modules/src/a.ts.md`");
     const symbols = s.fs.get(abs(`${INDEX_DIR}/symbols.md`)) ?? "";
     expect(symbols).not.toContain("MODEL_SYMBOLS_PARTIAL");
@@ -3275,9 +3275,9 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
       complete: async () => {
         const body = JSON.parse(fullEnvelope(FILE_IDS)) as Record<string, unknown>;
         body.root = [
-          "# 项目索引",
+          "# Project Index",
           "",
-          "## 模块",
+          "## Modules",
           "",
           "- MODEL_ROOT_NO_POINTER — summary without pointers",
           "",
@@ -3290,7 +3290,7 @@ describe("init-index service: repo-wide fact invariants (P0)", () => {
     expect(result.degraded).toBe(false);
     const root = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
     expect(root).not.toContain("MODEL_ROOT_NO_POINTER");
-    expect(root).toContain("## 模块");
+    expect(root).toContain("## Modules");
     const references = extractIndexReferences(root);
     expect(references.length).toBeGreaterThan(0);
     expect(checkIndexReferences(root, result.files, INDEX_ROOT_CARD).ok).toBe(true);
@@ -3343,11 +3343,11 @@ describe("init-index service: root reference case normalization", () => {
       complete: async () => {
         const body = JSON.parse(fullEnvelope(ids)) as Record<string, unknown>;
         body.root = [
-          "# 项目索引",
+          "# Project Index",
           "",
           "- MODEL_ROOT_CAMEL — summary with original source casing",
           "",
-          "## 模块",
+          "## Modules",
           "",
           `\`modules/webview/src/components/InitIndexSkipBar.tsx.md\``,
           `\`modules/webview/src/components/OtherThing.tsx.md\``,
@@ -3424,7 +3424,7 @@ describe("init-index service: P1 diagnostics and card consistency", () => {
       "src/engine.ts": "export class Engine { start(): void {} }\n",
     };
     const mismatchedCard = [
-      "# 模块 src/models-query.ts",
+      "# Module src/models-query.ts",
       "",
       "## Responsibility",
       "- 查询模块",
@@ -3441,7 +3441,7 @@ describe("init-index service: P1 diagnostics and card consistency", () => {
     ].join("\n");
     // Chinese prose that mentions only the file basename — tolerated.
     const tolerantCard = [
-      "# 模块 src/engine.ts",
+      "# Module src/engine.ts",
       "",
       "## Responsibility",
       "- 引擎模块",
@@ -3475,7 +3475,7 @@ describe("init-index service: P1 diagnostics and card consistency", () => {
     expect(result.calls).toBeGreaterThan(result.batches); // targeted per-card retry
     expect(result.staticRetainedFiles).toContain("src/models-query.ts");
     const queryCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/models-query.ts.md`)) ?? "";
-    expect(queryCard).toContain("路径: src/models-query.ts");
+    expect(queryCard).toContain("Path: src/models-query.ts");
     expect(queryCard).not.toContain("totallyWrongSymbol");
     // The basename-only Chinese card is NOT a false positive.
     const engineCard = s.fs.get(abs(`${INDEX_DIR}/modules/src/engine.ts.md`)) ?? "";
@@ -3513,15 +3513,15 @@ describe("init-index service: root coverage guard", () => {
   const groupReferences = groupDirs.map((dir) => `\`groups/${makeModuleId(dir)}.md\``);
   const rootBudget = 1_000;
 
-  /** The real defect shape: `## 模块` + 3 reachable top-level-style cards,
+  /** The real defect shape: `## Modules` + 3 reachable top-level-style cards,
    * but zero group references and only 3/40 cards covered. */
   const partialRoot = [
-    "# 项目索引",
+    "# Project Index",
     "",
-    "- 模块数: 3",
+    "- Module count: 3",
     "- 来源: model-partial",
     "",
-    "## 模块",
+    "## Modules",
     "",
     ...Object.keys(files)
       .slice(0, 3)
@@ -3537,12 +3537,12 @@ describe("init-index service: root coverage guard", () => {
 
   /** A complete repo-wide root expressed through every group file. */
   const fullGroupRoot = [
-    "# 项目索引",
+    "# Project Index",
     "",
-    "- 模块数: 40",
+    "- Module count: 40",
     "- 来源: model-full-groups",
     "",
-    "## 分组",
+    "## Groups",
     "",
     ...groupReferences,
     "",
@@ -3602,8 +3602,8 @@ describe("init-index service: root coverage guard", () => {
     const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
     // Deterministic grouped root adopted: model marker gone, all groups present.
     expect(rootText).not.toContain("model-partial");
-    expect(rootText).toContain("## 分组");
-    expect(rootText).toContain(`- 模块数: ${Object.keys(files).length}`);
+    expect(rootText).toContain("## Groups");
+    expect(rootText).toContain(`- Module count: ${Object.keys(files).length}`);
     for (const reference of groupReferences) expect(rootText).toContain(reference);
     expectAllCardsReachable(result, s.fs);
   });
@@ -3641,7 +3641,7 @@ describe("init-index service: root coverage guard", () => {
       deps: first.deps,
     });
     const staticRootText = first.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
-    expect(staticRootText).toContain("## 分组");
+    expect(staticRootText).toContain("## Groups");
 
     const changedRel = Object.keys(files)[0]!;
     const changed: Record<string, string> = { ...files, [changedRel]: "export function f0(): number { return 99; }\n" };
@@ -3682,7 +3682,7 @@ describe("init-index service: root coverage guard", () => {
     // root from the first run, with every group still reachable.
     const rootText = second.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
     expect(rootText).toBe(staticRootText);
-    expect(rootText).toContain("## 分组");
+    expect(rootText).toContain("## Groups");
     expect(rootText).not.toContain("model-partial");
     expect(second.fs.get(abs(`${INDEX_DIR}/modules/${makeModuleId(changedRel)}.md`))).toContain(
       "UPDATED",
@@ -3785,7 +3785,7 @@ describe("init-index service: CLI inline budget (v4)", () => {
       deps: s.deps,
     });
     const rootText = s.fs.get(abs(INDEX_ROOT_CARD)) ?? "";
-    expect(rootText).toContain("## 分组");
+    expect(rootText).toContain("## Groups");
     // The grouped root carries backticked references, not `@` imports.
     expect(extractPointers(rootText)).toEqual([]);
 
@@ -3826,7 +3826,7 @@ describe("init-index service: CLI inline budget (v4)", () => {
     );
     s.fs.set(
       abs(INDEX_ROOT_CARD),
-      "# 项目索引\n\n## 模块\n@.iflow/index/modules/legacy.md\n",
+      "# Project Index\n\n## Modules\n@.iflow/index/modules/legacy.md\n",
     );
     s.fs.set(
       abs(`${INDEX_DIR}/modules/legacy.md`),

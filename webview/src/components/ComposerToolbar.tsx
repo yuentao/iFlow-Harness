@@ -60,7 +60,7 @@ export interface ComposerToolbarProps {
   stopPending: boolean;
   compressPending: boolean;
   compressBlocked: boolean;
-  delegateMode: boolean;
+  enqueueMode: boolean;
   hasPayload: boolean;
   onEnhance: () => void;
   onPickAttachments: () => void;
@@ -101,7 +101,7 @@ export function ComposerToolbar({
   stopPending,
   compressPending,
   compressBlocked,
-  delegateMode,
+  enqueueMode,
   hasPayload,
   onEnhance,
   onPickAttachments,
@@ -486,8 +486,9 @@ export function ComposerToolbar({
             {/* P1-7: stop and send share ONE slot (swap in place) — the old
                 separate stop button made the primary action area jump every
                 time a turn started/ended. Sending while generating stays on
-                Enter, where the host dispatches a child session (the
-                textarea's delegateMode placeholder says so). */}
+                Enter, where the host enqueues the message (the textarea's
+                enqueueMode placeholder says so); Stop is that independent
+                action and takes this slot whenever a real turn runs. */}
             {canStop ? (
               <Button
                 variant="emphasis"
@@ -502,13 +503,13 @@ export function ComposerToolbar({
               </Button>
             ) : (
               <Button
-                variant={delegateMode ? "primary-soft" : "primary"}
-                icon={delegateMode ? <ListOrdered className={ICON_INLINE} /> : <SendHorizontal className={ICON_INLINE} />}
-                title={delegateMode ? t("派发为超流体 (Enter)") : t("发送 (Enter)")}
+                variant={enqueueMode ? "primary-soft" : "primary"}
+                icon={enqueueMode ? <ListOrdered className={ICON_INLINE} /> : <SendHorizontal className={ICON_INLINE} />}
+                title={enqueueMode ? t("排队发送 (Enter)") : t("发送 (Enter)")}
                 disabled={sendBlocked || !hasPayload}
                 onClick={onSubmit}
               >
-                <span className="@max-[340px]:hidden">{delegateMode ? t("派发") : t("发送")}</span>
+                <span className="@max-[340px]:hidden">{enqueueMode ? t("排队") : t("发送")}</span>
               </Button>
             )}
           </div>

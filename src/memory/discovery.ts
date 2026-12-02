@@ -3,8 +3,11 @@ import path from "node:path";
 import type { MemoryFileRole, MemoryScope } from "../../shared/messages.js";
 import {
   displayPathFor,
+  GLOBAL_MEMORIES_FILE_NAME,
+  globalMemoriesFile,
   isWithin,
   memoryHome,
+  projectMemoriesFile,
   resolveContextFileNames,
 } from "./files.js";
 
@@ -71,9 +74,16 @@ function projectRootFor(cwd: string | null, workspaceRoots: readonly string[]): 
  * Discover the files the CLI's hierarchical memory loader reads. Order:
  *   1. global `~/.iflow/<name>` (hardcoded home, IFLOW_HOME intentionally not
  *      honored — see files.ts header)
+ *   1b. dedicated global `~/.iflow/memories.md` (explicit: `.iflow` is skipped
+ *      by the recursive walk)
  *   2. project ancestors from the project root down to cwd
+ *   2b. dedicated project `<root>/.iflow/memories.md` (explicit, same reason)
  *   3. recursive matches under the workspace roots (bounded)
  *   4. legacy `~/.iflow/memory.md` (shown, never injected)
+ *
+ * The two dedicated memories files are always `injected` and `editable` but
+ * keep `role: "additional"` so they never displace the `contextFileName`
+ * primary; `buildState` derives the primary purely from the context files.
  */
 export async function discoverMemoryFiles(options: MemoryDiscoveryOptions): Promise<DiscoveredMemoryFile[]> {
   const names = resolveContextFileNames(options.contextFileName);
@@ -93,6 +103,22 @@ export async function discoverMemoryFiles(options: MemoryDiscoveryOptions): Prom
       displayPath: displayPathFor(resolved, workspaceRoots, home),
       ...entry,
     });
+  };
+  /** A custom contextFileName may already name a memories file; upgrade that
+   * entry in place instead of dropping it (a missing primary is not injected). */
+  const upsertExplicit = (
+    file: string,
+    entry: Omit<DiscoveredMemoryFile, "path" | "displayPath">,
+  ) => {
+    const key = keyOf(path.resolve(file));
+    const existing = out.find((candidate) => keyOf(candidate.path) === key);
+    if (existing) {
+      existing.injected = true;
+      existing.editable = true;
+      existing.exists = entry.exists;
+      return;
+    }
+    push(file, entry);
   };
 
   // 1. Global candidates. Primary = first candidate that exists; when none
@@ -121,6 +147,19 @@ export async function discoverMemoryFiles(options: MemoryDiscoveryOptions): Prom
       });
     });
   }
+
+  // 1b. Dedicated global memories file. It is a dot-directory entry, so the
+  // recursive walk below can never see it — it must be added explicitly.
+  const globalMemory = options.home
+    ? path.join(home, GLOBAL_MEMORIES_FILE_NAME)
+    : globalMemoriesFile();
+  upsertExplicit(globalMemory, {
+    scope: "global",
+    role: "additional",
+    exists: await existsOrNull(globalMemory),
+    editable: true,
+    injected: true,
+  });
 
   // 2. Project ancestor chain (root -> cwd), matching the CLI's unshift order.
   const ancestorFiles: string[] = [];
@@ -158,6 +197,18 @@ export async function discoverMemoryFiles(options: MemoryDiscoveryOptions): Prom
         editable: workspaceRoots.some((r) => isWithin(r, file)),
         injected: true,
       });
+    });
+  }
+
+  // 2b. Dedicated project memories file, also under a dot directory.
+  if (root) {
+    const projectMemory = projectMemoriesFile(root);
+    upsertExplicit(projectMemory, {
+      scope: "project",
+      role: "additional",
+      exists: await existsOrNull(projectMemory),
+      editable: workspaceRoots.some((r) => isWithin(r, projectMemory)),
+      injected: true,
     });
   }
 

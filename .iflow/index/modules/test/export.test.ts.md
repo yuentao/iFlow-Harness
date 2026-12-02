@@ -1,34 +1,11 @@
-# 模块 test/export.test.ts
-
-- 路径: test/export.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/export.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vitest suite for shared/export.js. Covers redactSecrets, unifiedFromOldNew, transcriptToMarkdown and transcriptToJson.
 
 ## Coupled files
-
-- ../shared/export.js (test/export.test.ts:2)
-- ../shared/messages.js (test/export.test.ts:3)
-- vitest (test/export.test.ts:1)
+shared/export.js provides the tested functions. shared/messages.js supplies the Block and ToolBlock types. Runs under vitest.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/export.js | test/export.test.ts:2
-- ../shared/messages.js | test/export.test.ts:3
-- vitest | test/export.test.ts:1
+Exports no symbols. Defines a toolBlock helper plus one describe block per tested function.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/export.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+sk- and sk-ant- shaped keys become «redacted». Short tokens and ordinary code pass through unchanged.

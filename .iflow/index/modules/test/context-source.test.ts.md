@@ -1,34 +1,11 @@
-# 模块 test/context-source.test.ts
-
-- 路径: test/context-source.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/context-source.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests shared context-source helpers: truncation, fences, folder listing, diagnostics, git status, HTML/meta, decode.
 
 ## Coupled files
-
-- ../shared/context-source.js (test/context-source.test.ts:2)
-- ../shared/messages.js (test/context-source.test.ts:19)
-- vitest (test/context-source.test.ts:1)
+`shared/context-source.js`, `shared/messages.js`, `vitest`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-source.js | test/context-source.test.ts:2
-- ../shared/messages.js | test/context-source.test.ts:19
-- vitest | test/context-source.test.ts:1
+Covers truncation, fencing, section order, folder listing cap, diagnostic/git formatting, HTML/meta/decoding, URL checks.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/context-source.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+No slash-leading prefix; card order retained; empty cards skipped; fences outgrow backticks; folder listing capped.

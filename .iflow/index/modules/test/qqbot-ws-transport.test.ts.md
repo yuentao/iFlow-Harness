@@ -1,38 +1,8 @@
-# 模块 test/qqbot-ws-transport.test.ts
-
-- 路径: test/qqbot-ws-transport.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-ws-transport.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+M3-B：node 侧真实 QQBot transport 单测，使用注入假 WebSocket 与本机 HTTP server。
 ## Coupled files
-
-- ../src/qq/qqbot/adapter.js (test/qqbot-ws-transport.test.ts:11)
-- ../src/qq/qqbot/ws-transport.js (test/qqbot-ws-transport.test.ts:12)
-- node:http (test/qqbot-ws-transport.test.ts:8)
-- node:net (test/qqbot-ws-transport.test.ts:9)
-- vitest (test/qqbot-ws-transport.test.ts:10)
-
+`src/qq/qqbot/ws-transport.ts`, `src/qq/qqbot/adapter.ts`
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/qq/qqbot/adapter.js | test/qqbot-ws-transport.test.ts:11
-- ../src/qq/qqbot/ws-transport.js | test/qqbot-ws-transport.test.ts:12
-- node:http | test/qqbot-ws-transport.test.ts:8
-- node:net | test/qqbot-ws-transport.test.ts:9
-- vitest | test/qqbot-ws-transport.test.ts:10
-
+覆盖 createNodeQqBotTransport、createNodeQqBotMultipartPoster、DEFAULT_QQBOT_HTTP_TIMEOUT_MS。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-ws-transport.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不起真实网关；access token 仅作断言值，不打印日志。

@@ -1,8 +1,8 @@
-# 分组 prompts
+# Group prompts
 
-- 模块数: 23
+- Module count: 23
 
-## 模块
+## Modules
 
 - prompts/ask-selection.md
 `../modules/prompts/ask-selection.md.md`
@@ -40,9 +40,6 @@
 - prompts/followup.md
 `../modules/prompts/followup.md.md`
 
-- prompts/index.ts
-`../modules/prompts/index.ts.md`
-
 - prompts/init-index-incremental.md
 `../modules/prompts/init-index-incremental.md.md`
 
@@ -66,6 +63,9 @@
 
 - prompts/super-agent-task.md
 `../modules/prompts/super-agent-task.md.md`
+
+- prompts/super-child-memory-rules.md
+`../modules/prompts/super-child-memory-rules.md.md`
 
 - prompts/system-prompt-child.md
 `../modules/prompts/system-prompt-child.md.md`

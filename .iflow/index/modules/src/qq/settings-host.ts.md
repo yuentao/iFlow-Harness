@@ -1,11 +1,11 @@
 ## Responsibility
-QQ 桥接配置的宿主读取、作用域优先级裁剪、值校验归整与密钥补全。
+Pure QQ settings layer: reads effective values, coerces patches, ensures bridge secrets behind an injected IO port.
 
 ## Coupled files
-无（当前摘要未包含完整 import 路径）。
+Type-only imports `QqSettingsPatch`, `QqSettingsUi`, `QqAllowEntryStored`; concrete module specifiers are not in the outline.
 
 ## Contract
-导出 readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo。
+Exports `readQqSettings`, `applyQqSettingsPatch`, `ensureBridgeSecrets`, `createVscodeQqSettingsIo`, `QQ_SETTING_KEYS`.
 
 ## Invariants
-枚举仅认预设值、整数按范围钳制、不合法补丁记入 ignored；检测工作区覆盖提示。
+Secret values are only read through the IO port; allowlist patches reread effective settings first.

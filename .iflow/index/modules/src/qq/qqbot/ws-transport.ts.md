@@ -1,11 +1,11 @@
 ## Responsibility
-QQBot Node 侧 HTTP/HTTPS、WebSocket 与 multipart 传输适配器实现。
+Implements Node QQBot transport: HTTP POST, token diagnostics, WebSocket connect wrapper and multipart upload poster.
 
 ## Coupled files
-未在输入文件树中列出完整耦合路径（导入同目录 adapter 的 QqBotTransport 等类型）。
+Imports `node:http`, `node:https`, `ws` and `./adapter.js` types.
 
 ## Contract
-导出 createNodeQqBotTransport、createNodeQqBotMultipartPoster、QqBotHttpError。
+Exports `createNodeQqBotTransport`, `createNodeQqBotMultipartPoster`, `QqBotHttpError` and dependency interfaces.
 
 ## Invariants
-默认 HTTP 超时 15_000ms、响应上限 1MB、待处理帧上限 64；支持注入 WebSocketImpl。
+HTTP responses are size-limited; pending frames are capped; token endpoint failures use diagnostic body parsing.

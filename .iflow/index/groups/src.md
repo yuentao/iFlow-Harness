@@ -1,8 +1,8 @@
-# 分组 src
+# Group src
 
-- 模块数: 60
+- Module count: 60
 
-## 模块
+## Modules
 
 - src/acp/api-profiles.ts
 `../modules/src/acp/api-profiles.ts.md`

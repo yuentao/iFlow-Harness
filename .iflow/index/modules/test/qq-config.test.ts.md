@@ -1,34 +1,11 @@
-# 模块 test/qq-config.test.ts
-
-- 路径: test/qq-config.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-config.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `src/qq/config.js` 的配置归一化、校验与启动门禁，锁定默认值与白名单行为。
 
 ## Coupled files
-
-- ../src/qq/config.js (test/qq-config.test.ts:3)
-- node:path (test/qq-config.test.ts:1)
-- vitest (test/qq-config.test.ts:2)
+`src/qq/config.js`、`node:path`、`vitest`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/qq/config.js | test/qq-config.test.ts:3
-- node:path | test/qq-config.test.ts:1
-- vitest | test/qq-config.test.ts:2
+断言 `normalizeQqConfig` 返回 `{ config, warnings }`；`validateQqConfig` 与 `checkQqStartupGate` 返回 issue 列表；检查 `QQ_SECRET_KEYS`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-config.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+空对象回退 `DEFAULTS`；已移除键被忽略；数值取整/截断；工作区需在允许根内；启用需白名单。

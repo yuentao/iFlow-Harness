@@ -1,11 +1,11 @@
 ## Responsibility
-纯 TypeScript 实现 QR 码矩阵构建与 PNG 图像编码，不依赖外部 QR 库。
+Encodes text into a QR PNG data URL using a local QR encoder and `node:zlib` deflate.
 
 ## Coupled files
-无外部仓库路径（仅使用 node:zlib 的 deflateSync）。
+Imports `node:zlib`.
 
 ## Contract
-导出 encodeQrPng(content: string): string。
+Exports `encodeQrPng`; internal helpers build Reed-Solomon codewords, QR matrices and PNG chunks.
 
 ## Invariants
-最高 QR 版本 20；像素缩放 4、静默区 4 模块；采用 Reed-Solomon L 级纠错。
+Uses error correction level L, version up to 20, pixel scale 4, quiet zone 4 and mask 0.

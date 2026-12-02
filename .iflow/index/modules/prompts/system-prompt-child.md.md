@@ -1,11 +1,11 @@
 ## Responsibility
-定义 iFlow CLI（心流 CLI）子会话系统提示词与独立工作树执行规范。
+Child-session system prompt for iFlow Harness; directs direct implementation, verification and final reporting.
 
 ## Coupled files
-无直接引用的仓库源码文件（输入摘要末尾有截断）。
+Used in child sessions; no repository paths named in the excerpt.
 
 ## Contract
-规定 SubAgent 角色约束、项目记忆范围、路径拼接及 todo_write 并行任务流。
+Child implements delegated task, runs project checks, commits on own branch, and returns conclusion as final answer.
 
 ## Invariants
-不调度下级子会话或操作主会话看板；须先验证再报告结果；项目记忆仅记本仓证据。
+Do not dispatch child sessions or operate main board; report failures honestly; never claim unverified success.

@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt template guiding incremental updates to the .iflow/index/ project map.
-
+Prompt for updating the `.iflow/index/` file set from a change set only. Emits one JSON object.
 ## Coupled files
-prompts/index.ts imports prompts/init-index-incremental.md as text.
-
+`prompts/index.ts` loads it. `prompts/init-index.md` covers the full initial build.
 ## Contract
-Instructs model to emit JSON with upsertCards, removePaths, optional root and incomplete from inputs.
-
+Requires `upsertCards` and `removePaths`; `root` and `incomplete` only when changed. FRAS headings per card.
 ## Invariants
-Cards require four FRAS headings under 120 chars; unchanged cards and symbols/deps keys must be omitted.
+Only added or modified files are re-summarised. No invented paths. No `symbols` or `deps` keys.

@@ -135,7 +135,7 @@ function run(s: Scene, mode: "full" | "incremental" = "full") {
 function envelope(ids: readonly string[]): string {
   const frasCard = (id: string): string =>
     [
-      `# 模块 ${id}`,
+      `# Module ${id}`,
       "",
       "## Responsibility",
       `- summary for ${id}.`,
@@ -151,14 +151,14 @@ function envelope(ids: readonly string[]): string {
       "",
     ].join("\n");
   return JSON.stringify({
-    root: `# 项目索引\n\n- 模块数: ${ids.length}\n`,
+    root: `# Project Index\n\n- Module count: ${ids.length}\n`,
     upsertCards: ids.map((id) => ({
       path: `modules/${id}.md`,
       content: frasCard(id),
     })),
     removePaths: [],
-    symbols: "# 符号索引\n",
-    deps: "# 依赖边\n",
+    symbols: "# Symbol Index\n",
+    deps: "# Dependency Edges\n",
     incomplete: null,
   });
 }
@@ -314,10 +314,10 @@ describe("init-index drift diagnostics", () => {
     const report = first.fs.get(abs(INDEX_DRIFT_REPORT));
     expect(report).not.toBeNull();
     for (const header of [
-      "缺失源文件 (missing)",
-      "孤儿卡片 (orphan)",
-      "哈希不一致 (stale)",
-      "未纳入基线 (unbaselined)",
+      "Missing source files (missing)",
+      "Orphan cards (orphan)",
+      "Hash mismatch (stale)",
+      "Unbaselined (unbaselined)",
     ]) {
       expect(report).toContain(header);
     }

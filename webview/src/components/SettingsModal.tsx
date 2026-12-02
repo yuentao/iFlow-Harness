@@ -1302,8 +1302,7 @@ function AppearanceSection() {
       </SettingsGroup>
       <SettingsGroup title={t("快捷键")}>
         <div className="space-y-2 px-4 py-4">
-          <ShortcutRow keys="Esc" label={t("停止生成（在审批卡上为拒绝）")} />
-          <ShortcutRow keys="Y / N" label={t("审批允许 / 拒绝")} />
+          <ShortcutRow keys="Esc" label={t("停止生成")} />
           <ShortcutRow keys="Alt+← / Alt+→" label={t("上一个 / 下一个会话")} />
           <ShortcutRow keys="Alt+N" label={t("新建会话")} />
           <ShortcutRow keys="/" label={t("聚焦输入框")} />
@@ -1362,56 +1361,19 @@ function RuntimeSection() {
       <SettingsGroup title={t("检查点")}>
         <ToggleRow
           label={t("启用检查点")}
-          description={t("每轮对话前保存一份工作区快照，之后可以按轮回退。")}
-          detail={t("快照放在单独的目录里，不会动你的 Git 仓库。")}
+          description={t("每一轮对话记录一个回退锚点，之后可以按轮回退对话。")}
+          detail={t("只保存对话轮次锚点，不会动你的 Git 仓库。")}
           checked={settings.checkpoints}
           onChange={(checkpoints) => update({ checkpoints })}
         />
-        <div className="px-4 py-4">
-          <div className="text-ui-body font-medium leading-snug text-foreground">{t("磁盘占用")}</div>
-          <Hint className="mt-1">
-            {t("快照会占用磁盘空间，上限等参数在「高级」里调整。")}
-          </Hint>
-        </div>
       </SettingsGroup>
       <SettingsDisclosure title={t("高级")} hint={t("检查点限额与内核运行时")}>
         <NumberRow
-          label={t("最大文件数")}
-          description={t("工作区文件超过这个数量就不再保存快照。")}
-          value={settings.checkpointMaxFiles}
-          min={1}
-          onCommit={(checkpointMaxFiles) => update({ checkpointMaxFiles })}
-        />
-        <NumberRow
-          label={t("单文件上限（MB）")}
-          description={t("跳过大于该尺寸的文件；0 表示不限。")}
-          value={settings.checkpointMaxFileMB}
-          min={0}
-          unit="MB"
-          onCommit={(checkpointMaxFileMB) => update({ checkpointMaxFileMB })}
-        />
-        <NumberRow
           label={t("保留轮数")}
-          description={t("每会话保留的快照轮数；0 表示不清理。")}
+          description={t("每会话保留的对话锚点轮数；0 表示不清理。")}
           value={settings.checkpointMaxTurns}
           min={0}
           onCommit={(checkpointMaxTurns) => update({ checkpointMaxTurns })}
-        />
-        <NumberRow
-          label={t("总大小上限（MB）")}
-          description={t("所有会话快照的总磁盘上限；0 表示不限制。")}
-          value={settings.checkpointMaxSizeMB}
-          min={0}
-          unit="MB"
-          onCommit={(checkpointMaxSizeMB) => update({ checkpointMaxSizeMB })}
-        />
-        <TextRow
-          label={t("存储目录")}
-          description={t("快照存放在哪里")}
-          detail={t("留空则用默认位置；支持 ~ 和相对路径。")}
-          value={settings.checkpointDir}
-          placeholder="~/.iflow/checkpoints"
-          onCommit={(checkpointDir) => update({ checkpointDir })}
         />
         <TextRow
           label={t("Node.js 路径")}

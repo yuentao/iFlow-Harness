@@ -1,11 +1,8 @@
 ## Responsibility
-Plain-text follow-up prompt template requesting one JSON object with specified analysis keys and sections.
-
+Plain-text follow-up analysis task template. Defines the exact-key JSON output contract for the model.
 ## Coupled files
-prompts/index.ts imports prompts/followup.md as text.
-
+`prompts/index.ts` imports it as text through `prompts/md.d.ts`.
 ## Contract
-Substitutes {{keys}} and {{sections}} placeholders; forbids tool calls, code fences, and extra keys.
-
+Placeholders `{{keys}}` and `{{sections}}`. Model returns one JSON object with exactly the listed keys.
 ## Invariants
-Output must be one JSON object matching only keys listed via {{keys}} with no additions or renames.
+No tool calls, file reads or conversation continuation. Output carries no markdown fences or numbering.

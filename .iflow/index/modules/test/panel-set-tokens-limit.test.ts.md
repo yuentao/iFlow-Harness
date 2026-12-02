@@ -1,48 +1,11 @@
-# 模块 test/panel-set-tokens-limit.test.ts
-
-- 路径: test/panel-set-tokens-limit.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-set-tokens-limit.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+锁住模型热切换成功后再串行推送 `session/set_tokens_limit`，并保证 set_model 与 set_tokens_limit 之间不并发发 prompt。
 
 ## Coupled files
-
-- ../src/acp/cli-tokens-limit.js (test/panel-set-tokens-limit.test.ts:9)
-- ../src/acp/models-query.js (test/panel-set-tokens-limit.test.ts:8)
-- ../src/panel/panel.js (test/panel-set-tokens-limit.test.ts:10)
-- ./vscode-stub.js (test/panel-set-tokens-limit.test.ts:12)
-- node:fs (test/panel-set-tokens-limit.test.ts:1)
-- node:os (test/panel-set-tokens-limit.test.ts:2)
-- node:path (test/panel-set-tokens-limit.test.ts:3)
-- node:url (test/panel-set-tokens-limit.test.ts:4)
-- vitest (test/panel-set-tokens-limit.test.ts:7)
-- vscode (test/panel-set-tokens-limit.test.ts:5)
+`src/panel/panel.ts`、`src/acp/cli-tokens-limit.js`、`src/acp/models-query.js`、`test/vscode-stub.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/cli-tokens-limit.js | test/panel-set-tokens-limit.test.ts:9
-- ../src/acp/models-query.js | test/panel-set-tokens-limit.test.ts:8
-- ../src/panel/panel.js | test/panel-set-tokens-limit.test.ts:10
-- ./vscode-stub.js | test/panel-set-tokens-limit.test.ts:12
-- node:fs | test/panel-set-tokens-limit.test.ts:1
-- node:os | test/panel-set-tokens-limit.test.ts:2
-- node:path | test/panel-set-tokens-limit.test.ts:3
-- node:url | test/panel-set-tokens-limit.test.ts:4
-- vitest | test/panel-set-tokens-limit.test.ts:7
-- vscode | test/panel-set-tokens-limit.test.ts:5
+用 `IFLOW_HOME` 指向临时目录保持 hermetic；窗口口径与 spawnEnv 共用同一 resolver。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-set-tokens-limit.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+完全无依据时不推窗口；刻意不用 `vi.mock`，避免 `--no-isolate` 下跨文件泄漏。

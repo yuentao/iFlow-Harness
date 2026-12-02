@@ -1,42 +1,11 @@
-# 模块 test/composer-feedback.test.tsx
-
-- 路径: test/composer-feedback.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/composer-feedback.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+覆盖输入区在飞反馈态：文件暂存、@搜索、@文件夹解析、模型/思考/模式切换、停止生成。
 
 ## Coupled files
-
-- ../shared/messages (test/composer-feedback.test.tsx:15)
-- ../webview/src/components/Composer (test/composer-feedback.test.tsx:14)
-- ../webview/src/components/ui (test/composer-feedback.test.tsx:55)
-- ./helpers/store-mock (test/composer-feedback.test.tsx:26)
-- react (test/composer-feedback.test.tsx:11)
-- react-dom/client (test/composer-feedback.test.tsx:12)
-- vitest (test/composer-feedback.test.tsx:13)
+`webview/src/components/Composer`, `webview/src/store`, `webview/src/i18n`, `webview/src/components/ui`, `test/helpers/store-mock`, `shared/messages`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-feedback.test.tsx:15
-- ../webview/src/components/Composer | test/composer-feedback.test.tsx:14
-- ../webview/src/components/ui | test/composer-feedback.test.tsx:55
-- ./helpers/store-mock | test/composer-feedback.test.tsx:26
-- react | test/composer-feedback.test.tsx:11
-- react-dom/client | test/composer-feedback.test.tsx:12
-- vitest | test/composer-feedback.test.tsx:13
+mock store 暴露 pending 与 beginPending；用 paste 事件与宿主回包消息驱动各分支。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-feedback.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+在飞时按钮显示 Loader2 并禁用；回包或回 idle 后恢复；停止显示「正在停止…」。

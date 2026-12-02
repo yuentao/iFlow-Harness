@@ -1,46 +1,11 @@
-# 模块 test/super-qq-tags.test.tsx
-
-- 路径: test/super-qq-tags.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-qq-tags.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 QQ 远程任务并入 Super Agent 看板：关联函数、渠道/发起人 tag 渲染、独立看板入口已从 App 移除。
 
 ## Coupled files
-
-- ../shared/messages (test/super-qq-tags.test.tsx:15)
-- ../shared/qq-task (test/super-qq-tags.test.tsx:16)
-- ../shared/super-agent (test/super-qq-tags.test.tsx:17)
-- ../webview/src/components/SuperAgentBoard (test/super-qq-tags.test.tsx:18)
-- node:fs (test/super-qq-tags.test.tsx:10)
-- node:path (test/super-qq-tags.test.tsx:11)
-- react (test/super-qq-tags.test.tsx:12)
-- react-dom/client (test/super-qq-tags.test.tsx:13)
-- vitest (test/super-qq-tags.test.tsx:14)
+`webview/src/components/SuperAgentBoard.tsx`、`shared/qq-task.ts`、`shared/messages.ts`、`shared/super-agent.ts`、`webview/src/App.tsx`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/super-qq-tags.test.tsx:15
-- ../shared/qq-task | test/super-qq-tags.test.tsx:16
-- ../shared/super-agent | test/super-qq-tags.test.tsx:17
-- ../webview/src/components/SuperAgentBoard | test/super-qq-tags.test.tsx:18
-- node:fs | test/super-qq-tags.test.tsx:10
-- node:path | test/super-qq-tags.test.tsx:11
-- react | test/super-qq-tags.test.tsx:12
-- react-dom/client | test/super-qq-tags.test.tsx:13
-- vitest | test/super-qq-tags.test.tsx:14
+jsdom 下用 react act 渲染 SuperAgentBoard；store 与 i18n 由 vi.mock 替换；断言关联函数结果、DOM tag 与 App.tsx 源码。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-qq-tags.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+只有远程子会话渲染渠道/发起人 tag；channel 为 main 的主会话被排除；App.tsx 中不得再出现独立看板入口。

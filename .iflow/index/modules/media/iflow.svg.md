@@ -1,11 +1,15 @@
 ## Responsibility
-Vector icon asset (160x160 SVG path) for the iFlow extension.
+
+Static SVG icon asset for iFlow; viewBox and dimensions are 160 by 160.
 
 ## Coupled files
-None directly referenced in the SVG excerpt.
+
+Referenced by repository UI/asset paths; no coupled source file confirmed in excerpts.
 
 ## Contract
-Defines an XML SVG with viewBox "0 0 160 160" and one filled path (#675cff).
+
+Exposes SVG path geometry with fill and stroke #675cff and stroke width 0.25.
 
 ## Invariants
-SVG dimensions remain 160x160 with fill-rule="evenodd" and fill "#675cff".
+
+Remains a standalone XML/SVG document; preserve viewBox 0 0 160 160 and dimensions 160x160.

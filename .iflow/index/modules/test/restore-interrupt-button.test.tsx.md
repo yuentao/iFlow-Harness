@@ -1,40 +1,11 @@
-# 模块 test/restore-interrupt-button.test.tsx
-
-- 路径: test/restore-interrupt-button.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/restore-interrupt-button.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证恢复进行中顶栏“新会话”按钮可用，并检查其 tooltip 说明。
 
 ## Coupled files
-
-- ../shared/messages (test/restore-interrupt-button.test.tsx:14)
-- ../webview/src/App (test/restore-interrupt-button.test.tsx:13)
-- ./helpers/store-mock (test/restore-interrupt-button.test.tsx:20)
-- react (test/restore-interrupt-button.test.tsx:10)
-- react-dom/client (test/restore-interrupt-button.test.tsx:11)
-- vitest (test/restore-interrupt-button.test.tsx:12)
+`webview/src/App`、`webview/src/store`、`webview/src/i18n`、`shared/messages`、`test/helpers/store-mock`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/restore-interrupt-button.test.tsx:14
-- ../webview/src/App | test/restore-interrupt-button.test.tsx:13
-- ./helpers/store-mock | test/restore-interrupt-button.test.tsx:20
-- react | test/restore-interrupt-button.test.tsx:10
-- react-dom/client | test/restore-interrupt-button.test.tsx:11
-- vitest | test/restore-interrupt-button.test.tsx:12
+在 jsdom 中 mock store 与 i18n，渲染 `App` 后查找并操作新会话按钮。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/restore-interrupt-button.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+replaying 时按钮可点；生成中、创建中、切换中、等待子会话汇报时仍禁用。

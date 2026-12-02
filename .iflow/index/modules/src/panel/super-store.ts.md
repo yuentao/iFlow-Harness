@@ -1,11 +1,11 @@
 ## Responsibility
-负责 Super 会话归档、恢复状态分类与子代理转录快照的持久化读写与清理。
+Persists super-session archives and transcript snapshots under a base directory. Classifies archive damage and recovery state.
 
 ## Coupled files
-大纲仅见 node:crypto，其余导入路径被截断。
+No repo-internal paths are confirmable from the provided outline. Imports `node:crypto` `createHash`.
 
 ## Contract
-导出会话归档与转录快照异步读写删除函数、classifySuperRecovery 及相关类型。
+Exports archive/transcript read, write, delete and list helpers plus classifySuperRecovery and fingerprint helpers.
 
 ## Invariants
-ARCHIVE_VERSION 为 1，诊断事件上限 200 条、文本限 500 字符，写入追踪缓存限 64 项。
+Filenames sanitize session ids and append a sha256 prefix. Diagnostics are capped by MAX constants.

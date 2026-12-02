@@ -420,6 +420,24 @@ describe("turn-followup prompt & envelope (pure)", () => {
     expect(prompt).toContain("Tool calls this turn: run_shell_command");
   });
 
+  it("injects scoped existing memory with stable ids and the dedupe/update rules", () => {
+    const prompt = buildFollowupPrompt({
+      memory: {
+        conversation: "User: 以后用 pnpm",
+        existingFacts: ["全局旧约定"],
+        existingMemory: [
+          { id: "G1", scope: "global", text: "全局旧约定", path: "/tmp/AGENTS.md" },
+          { id: "P1", scope: "project", text: "项目旧约定", path: "/repo/AGENTS.md" },
+        ],
+      },
+    });
+    expect(prompt).toContain("[G1] (global) 全局旧约定");
+    expect(prompt).toContain("[P1] (project) 项目旧约定");
+    expect(prompt).toContain('NEVER emit an "add" candidate');
+    expect(prompt).toContain("targetId");
+    expect(prompt).toContain('"action":"add|update"');
+  });
+
   it("parses a fenced envelope and keeps the raw reply for the memory task", () => {
     const raw = '```json\n{"title":"重构登录流程","nextSteps":["跑测试"]}\n```';
     const result = parseFollowupResponse(raw, ["title", "nextSteps", "memory"]);
@@ -1038,6 +1056,9 @@ describe("prompt templates (prompts/)", () => {
       expect(text).toContain("Never copy global prompts, global memory entries, user preferences");
       expect(text).toContain("cross-project conventions");
       expect(text).toContain("If you are unsure whether an item is project-specific, leave it out");
+      expect(text).toContain(
+        "Do not create, modify or delete `~/.iflow/memories.md` or `.iflow/memories.md`",
+      );
     }
     // /init 专节与任务书模板各自也要带上约束：子会话看不到主会话对话。
     expect(main).toContain("Project scope only — never copy global instructions into the project memory file");

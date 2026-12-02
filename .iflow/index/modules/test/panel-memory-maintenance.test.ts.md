@@ -1,48 +1,11 @@
-# 模块 test/panel-memory-maintenance.test.ts
-
-- 路径: test/panel-memory-maintenance.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-memory-maintenance.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖记忆整理接入层，驱动 panel 导出的 deps、空闲判定与跨窗口锁适配器及 MaintenanceScheduler。
 
 ## Coupled files
-
-- ../shared/memory-curate.js (test/panel-memory-maintenance.test.ts:16)
-- ../src/memory/files.js (test/panel-memory-maintenance.test.ts:15)
-- ../src/memory/maintenance-scheduler.js (test/panel-memory-maintenance.test.ts:13)
-- ../src/memory/maintenance.js (test/panel-memory-maintenance.test.ts:14)
-- ../src/panel/panel.js (test/panel-memory-maintenance.test.ts:5)
-- ./vscode-stub.js (test/panel-memory-maintenance.test.ts:448)
-- node:fs (test/panel-memory-maintenance.test.ts:2)
-- node:os (test/panel-memory-maintenance.test.ts:3)
-- node:path (test/panel-memory-maintenance.test.ts:4)
-- vitest (test/panel-memory-maintenance.test.ts:1)
+`src/panel/panel.ts`、`src/memory/maintenance-scheduler.ts`、`src/memory/maintenance.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/memory-curate.js | test/panel-memory-maintenance.test.ts:16
-- ../src/memory/files.js | test/panel-memory-maintenance.test.ts:15
-- ../src/memory/maintenance-scheduler.js | test/panel-memory-maintenance.test.ts:13
-- ../src/memory/maintenance.js | test/panel-memory-maintenance.test.ts:14
-- ../src/panel/panel.js | test/panel-memory-maintenance.test.ts:5
-- ./vscode-stub.js | test/panel-memory-maintenance.test.ts:448
-- node:fs | test/panel-memory-maintenance.test.ts:2
-- node:os | test/panel-memory-maintenance.test.ts:3
-- node:path | test/panel-memory-maintenance.test.ts:4
-- vitest | test/panel-memory-maintenance.test.ts:1
+用假 deps 与假时钟运行 runNow、锁 TTL 和空闲判定；验证 curateMemoryNow 回复发布 memoryCurated。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-memory-maintenance.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+测试只使用系统临时目录，不读写真实 ~/.iflow；MaintenanceScheduler 通过跨窗口锁避免并发运行。

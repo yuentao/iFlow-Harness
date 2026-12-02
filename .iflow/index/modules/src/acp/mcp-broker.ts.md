@@ -1,11 +1,11 @@
 ## Responsibility
-Normalizes MCP server configs and brokers stdio, HTTP, SSE, and WebSocket upstream calls.
+Proxies MCP servers over HTTP and upstream transports for ACP sessions.
 
 ## Coupled files
-Outline imports truncated; uses McpToolView concepts from src/acp/protocol.ts.
+Uses `node:child_process` and `node:path`; no local imports shown in outline.
 
 ## Contract
-Exports McpBroker, normalizeBrokerServers, buildStdioSpawn, and MCP_BROKER_TOKEN_HEADER.
+Exports `McpBroker`, `normalizeBrokerServers`, `buildStdioSpawn`, `MCP_BROKER_TOKEN_HEADER`.
 
 ## Invariants
-Caps request, upstream, and NDJSON frames at 8 MiB and tool listing JSON budget at 4 MiB.
+Request and frame bodies are capped at 8 MiB; broker token header is `x-iflow-mcp-broker`.

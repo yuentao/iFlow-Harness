@@ -1,40 +1,11 @@
-# 模块 test/super-prompt-schema.test.ts
-
-- 路径: test/super-prompt-schema.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-prompt-schema.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+校验 prompts/system-prompt.md 的 Super Agent 示例、super-agent-task 模板占位符、宿主解析器三处文本一致。
 
 ## Coupled files
-
-- ../prompts/index.js (test/super-prompt-schema.test.ts:6)
-- ../shared/super-agent.js (test/super-prompt-schema.test.ts:7)
-- node:fs (test/super-prompt-schema.test.ts:3)
-- node:path (test/super-prompt-schema.test.ts:4)
-- node:url (test/super-prompt-schema.test.ts:5)
-- vitest (test/super-prompt-schema.test.ts:2)
+`prompts/system-prompt.md`、`prompts/super-agent-task.md`、`prompts/index.ts`、`shared/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/super-prompt-schema.test.ts:6
-- ../shared/super-agent.js | test/super-prompt-schema.test.ts:7
-- node:fs | test/super-prompt-schema.test.ts:3
-- node:path | test/super-prompt-schema.test.ts:4
-- node:url | test/super-prompt-schema.test.ts:5
-- vitest | test/super-prompt-schema.test.ts:2
+用 renderPrompt 渲染 super-agent-task；用 parseSuperDelegationPayload、extractSuperDirectives 解析内联示例与围栏示例。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-prompt-schema.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+读文件后先把 CRLF/CR 归一化为 LF；示例串与解析器共用同一份文本；占位符清单与宿主渲染变量同源。

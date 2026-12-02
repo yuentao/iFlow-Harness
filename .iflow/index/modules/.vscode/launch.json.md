@@ -1,11 +1,30 @@
+# Module .vscode/launch.json
+
+- Path: .vscode/launch.json
+- Symbol count: 0
+
 ## Responsibility
-配置 VS Code 扩展宿主的 F5 本地调试启动项。
+
+- Statically extracted from source file `.vscode/launch.json`; semantic summary pending LLM enrichment.
 
 ## Coupled files
-.vscode/tasks.json
+
+- .vscode/launch.json
 
 ## Contract
-提供 Run iFlow Extension (F5) 配置，加载 ${workspaceFolder} 与 dist/**/*.cjs。
+
+### Key Exports
+
+- (none)
+
+### Notable Dependencies
+
+- (none)
 
 ## Invariants
-启动前执行 preLaunchTask: npm: build，依赖 .vscode/tasks.json。
+
+- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.
+- Module ID for `.vscode/launch.json` is derived from the repo-relative path; line numbers are not considered.
+
+`../../symbols.md`
+`../../deps.md`

@@ -1,13 +1,11 @@
-# scripts/iflow-defaults/output-token-limits.json
-
 ## Responsibility
-定义模型输出 token 下限与按正则匹配的分模型限额配置。
+Defines output token limit floors for model patterns.
 
 ## Coupled files
-被 scripts/vendor-cli.mjs 同步。
+No coupled files confirmed in the provided outline.
 
 ## Contract
-含 version(1.0.0)、mode(floor)、defaultLimit(65536) 与 modelLimits。
+`mode` is `floor`, `defaultLimit` is 65536, and `modelLimits` maps qwen patterns to limits.
 
 ## Invariants
-qwen3 规则下限 65536，qwen2.5 规则下限 32768。
+`^qwen3` maps to 65536; `^qwen2\.5` maps to 32768.

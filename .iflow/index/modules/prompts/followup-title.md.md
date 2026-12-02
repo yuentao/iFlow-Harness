@@ -1,13 +1,11 @@
-# prompts/followup-title.md
-
 ## Responsibility
-Prompt template summarizing a user request into a plain-text session title.
+Generates a short session title from the user request, written in the language the user actually used.
 
 ## Coupled files
-None explicitly referenced in provided inputs.
+Uses `{{request}}`, `{{retryInstruction}}`, `{{languageInstruction}}` and `{{lengthConstraint}}` placeholders.
 
 ## Contract
-Accepts {{retryInstruction}}, {{lengthConstraint}}, {{languageInstruction}}, {{request}}.
+Output is the title text only: no quotes, no punctuation, no explanation. Length follows the length constraint.
 
 ## Invariants
-Outputs title text only without quotes or punctuation; follows the user request language.
+Title language follows the user's wording, not the English instructions or English technical terms in the request.

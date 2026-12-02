@@ -1,34 +1,11 @@
-# 模块 test/super-timeline.test.ts
-
-- 路径: test/super-timeline.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-timeline.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+子会话阶段轨契约测试：仅由真实发生阶段派生节点，并校验几何、聚焦与提示。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-timeline.test.ts:9)
-- ../shared/super-timeline.js (test/super-timeline.test.ts:10)
-- vitest (test/super-timeline.test.ts:8)
+`shared/super-timeline.ts`、`shared/super-agent.ts`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-timeline.test.ts:9
-- ../shared/super-timeline.js | test/super-timeline.test.ts:10
-- vitest | test/super-timeline.test.ts:8
+覆盖 `deriveSuperTimeline`、进度摘要、几何换算、边缘提示、聚焦布局与 `isCriticalTimelineNode`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-timeline.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不生成固定模板阶段；空 todos 不产生虚假进度；失败/取消/完成按状态与时间生成；节点常量参与布局。

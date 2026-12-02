@@ -1,8 +1,8 @@
-# 分组 test
+# Group test
 
-- 模块数: 317
+- Module count: 318
 
-## 模块
+## Modules
 
 - test/acp-client.test.ts
 `../modules/test/acp-client.test.ts.md`
@@ -159,6 +159,9 @@
 
 - test/followup-title-language.test.ts
 `../modules/test/followup-title-language.test.ts.md`
+
+- test/helpers/store-mock.ts
+`../modules/test/helpers/store-mock.ts.md`
 
 - test/helpers/temp-dir.ts
 `../modules/test/helpers/temp-dir.ts.md`

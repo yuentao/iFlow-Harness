@@ -1,32 +1,11 @@
-# 模块 test/fixtures/probe-agent-cancel.mjs
-
-- 路径: test/fixtures/probe-agent-cancel.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-agent-cancel.mjs` 静态提取生成；语义摘要待 LLM 补全。
+E2E probe for _iflow/agent/cancel in the vendored CLI. Checks unknown agentId returns not_found and a real subagent can be cancelled mid-flight.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-agent-cancel.mjs:4)
-- node:readline (test/fixtures/probe-agent-cancel.mjs:5)
+Spawns vendor/iflow-cli/bundle/entry.js through node:child_process and reads frames with node:readline.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-agent-cancel.mjs:4
-- node:readline | test/fixtures/probe-agent-cancel.mjs:5
+Sends initialize, session/new, session/prompt and _iflow/agent/cancel. Answers session/request_permission, _iflow/user/questions and _iflow/plan/exit.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-agent-cancel.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+ENTRY and cwd are hardcoded to J:\git\iflow-harness. Unknown agentId must yield {stopped:false, reason:"not_found"}.

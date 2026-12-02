@@ -14,11 +14,13 @@
  * ambient `*.md` declaration in `md.d.ts`; vitest mirrors the same contract with
  * a text loader plugin in `vitest.config.ts`.
  *
- * The two templates that must exist on disk are the system-prompt variants:
- * `system-prompt` (main session) and `system-prompt-child` (Super Agent child
- * sessions, trimmed of the main-session orchestration section). The CLI reads
- * `IFLOW_SYSTEM_MD` as a file path, so `ChatPanel` materialises the right
- * variant into its own storage dir before spawning each CLI process.
+ * The templates that must exist on disk are `system-prompt` (main session),
+ * `system-prompt-child` (Super Agent child sessions, trimmed of the
+ * main-session orchestration section), and `super-child-memory-rules` (the
+ * generic discipline sheet injected into child sessions by the vendored CLI's
+ * memory Mod). The CLI reads `IFLOW_SYSTEM_MD` / `IFLOW_SUPER_MEMORY_RULES` as
+ * file paths, so `ChatPanel` materialises them into its own storage dir before
+ * spawning each CLI process.
  *
  * A missing template or placeholder throws rather than degrading: sending the
  * model an instruction-less (or half-filled) prompt would silently produce junk.
@@ -43,6 +45,7 @@ import knowledgeIncremental from "./knowledge-incremental.md";
 import memoryCurate from "./memory-curate.md";
 import modelMetadata from "./model-metadata.md";
 import superAgentTask from "./super-agent-task.md";
+import superChildMemoryRules from "./super-child-memory-rules.md";
 import systemPrompt from "./system-prompt.md";
 import systemPromptChild from "./system-prompt-child.md";
 
@@ -71,6 +74,7 @@ const templates: Record<string, string> = {
   "memory-curate": normalize(memoryCurate),
   "model-metadata": normalize(modelMetadata),
   "super-agent-task": normalize(superAgentTask),
+  "super-child-memory-rules": normalize(superChildMemoryRules),
   "system-prompt": normalize(systemPrompt),
   "system-prompt-child": normalize(systemPromptChild),
 };
@@ -90,6 +94,7 @@ const templates: Record<string, string> = {
  * output is parsed or fed back into the system, never shown as prose:
  *   - `system-prompt`, `system-prompt-child`
  *   - `super-agent-task`
+ *   - `super-child-memory-rules`
  *   - `init-index`, `init-index-incremental`
  *   - `knowledge`, `knowledge-incremental`
  *   - `ask-selection`

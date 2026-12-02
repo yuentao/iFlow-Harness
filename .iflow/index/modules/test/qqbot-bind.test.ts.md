@@ -1,34 +1,8 @@
-# 模块 test/qqbot-bind.test.ts
-
-- 路径: test/qqbot-bind.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-bind.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+`QqBotBindSession` 扫码绑定测试：覆盖二维码渲染、TTL、成功凭据归一、失败回调、取消与并发渲染。
 ## Coupled files
-
-- ../shared/messages.js (test/qqbot-bind.test.ts:7)
-- ../src/qq/qqbot/bind.js (test/qqbot-bind.test.ts:2)
-- vitest (test/qqbot-bind.test.ts:1)
-
+`../src/qq/qqbot/bind.js`、`../shared/messages.js`；依赖 vitest。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qqbot-bind.test.ts:7
-- ../src/qq/qqbot/bind.js | test/qqbot-bind.test.ts:2
-- vitest | test/qqbot-bind.test.ts:1
-
+通过 `QqBotBindDeps.startQrConnect` 注入回调与选项，验证 `onQr`、`onProgress`、`onSuccess`、`onFailure`。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-bind.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+仅接受合法 PNG data URL；`displayQrCodeToConsole` 为 false；`source` 透传；过期时间由 `now`/`ttlMs` 决定。

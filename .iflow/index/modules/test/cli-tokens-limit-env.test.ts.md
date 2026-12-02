@@ -1,40 +1,11 @@
-# 模块 test/cli-tokens-limit-env.test.ts
-
-- 路径: test/cli-tokens-limit-env.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/cli-tokens-limit-env.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Verifies CLI context-window authority resolution and `IFLOW_TOKENS_LIMIT` env production from settings and profiles.
 
 ## Coupled files
-
-- ../shared/context-window.js (test/cli-tokens-limit-env.test.ts:13)
-- ../src/acp/cli-tokens-limit.js (test/cli-tokens-limit-env.test.ts:5)
-- node:fs (test/cli-tokens-limit-env.test.ts:2)
-- node:os (test/cli-tokens-limit-env.test.ts:3)
-- node:path (test/cli-tokens-limit-env.test.ts:4)
-- vitest (test/cli-tokens-limit-env.test.ts:1)
+`src/acp/cli-tokens-limit.ts`, `shared/context-window.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-window.js | test/cli-tokens-limit-env.test.ts:13
-- ../src/acp/cli-tokens-limit.js | test/cli-tokens-limit-env.test.ts:5
-- node:fs | test/cli-tokens-limit-env.test.ts:2
-- node:os | test/cli-tokens-limit-env.test.ts:3
-- node:path | test/cli-tokens-limit-env.test.ts:4
-- vitest | test/cli-tokens-limit-env.test.ts:1
+Tests `parseContextWindowOverrides`, `resolveCliTokensLimit`, and `tokensLimitEnvFromSettings`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/cli-tokens-limit-env.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Uses explicit temp `settingsPath` and temp `IFLOW_HOME`; restores env and removes temp dir; no dev-machine settings.

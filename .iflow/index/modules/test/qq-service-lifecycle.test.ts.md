@@ -1,36 +1,8 @@
-# 模块 test/qq-service-lifecycle.test.ts
-
-- 路径: test/qq-service-lifecycle.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-lifecycle.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Tests QQ restart recovery, task projections, retention pruning, worktree paths and remote policy behavior.
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-lifecycle.test.ts:4)
-- ../src/qq/service.js (test/qq-service-lifecycle.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-lifecycle.test.ts:2)
-- vitest (test/qq-service-lifecycle.test.ts:1)
-
+Imports `./qq-service.fixtures.js`, `../src/qq/service.js`, `../shared/qq-task.js`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-lifecycle.test.ts:4
-- ../src/qq/service.js | test/qq-service-lifecycle.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-lifecycle.test.ts:2
-- vitest | test/qq-service-lifecycle.test.ts:1
-
+Uses makeService, inbound, SEED_BASE, seedTask, waitFor, lastTask; QQ_DEFAULT_RETENTION_DAYS; shortTaskId.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-lifecycle.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+start marks non-terminal tasks failed(host_restarted); listTasks sorts updatedAt desc; retention controls prune.

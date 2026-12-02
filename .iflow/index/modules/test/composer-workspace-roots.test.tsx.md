@@ -1,40 +1,11 @@
-# 模块 test/composer-workspace-roots.test.tsx
-
-- 路径: test/composer-workspace-roots.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/composer-workspace-roots.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+覆盖多仓库协作的 Composer 根选择器：多选 chip 与写回。
 
 ## Coupled files
-
-- ../shared/messages (test/composer-workspace-roots.test.tsx:11)
-- ../webview/src/components/Composer (test/composer-workspace-roots.test.tsx:10)
-- ./helpers/store-mock (test/composer-workspace-roots.test.tsx:20)
-- react (test/composer-workspace-roots.test.tsx:7)
-- react-dom/client (test/composer-workspace-roots.test.tsx:8)
-- vitest (test/composer-workspace-roots.test.tsx:9)
+`webview/src/components/Composer`, `webview/src/store`, `webview/src/i18n`, `test/helpers/store-mock`, `shared/messages`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-workspace-roots.test.tsx:11
-- ../webview/src/components/Composer | test/composer-workspace-roots.test.tsx:10
-- ./helpers/store-mock | test/composer-workspace-roots.test.tsx:20
-- react | test/composer-workspace-roots.test.tsx:7
-- react-dom/client | test/composer-workspace-roots.test.tsx:8
-- vitest | test/composer-workspace-roots.test.tsx:9
+stateWithRoots 注入 workspaceRoots（ROOT_A/ROOT_B）；按 aria-pressed 与 chip 标签定位。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-workspace-roots.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+多根时才出现；点击写回 setSessionRoots；至少保留一个根；pendingChange 提示「新会话生效」。

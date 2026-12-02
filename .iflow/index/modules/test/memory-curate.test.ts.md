@@ -1,32 +1,8 @@
-# 模块 test/memory-curate.test.ts
-
-- 路径: test/memory-curate.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-curate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Vitest coverage for managed-memory parsing and deterministic curation planning.
 ## Coupled files
-
-- ../shared/memory-curate.js (test/memory-curate.test.ts:2)
-- vitest (test/memory-curate.test.ts:1)
-
+`shared/memory-curate.js` supplies parsing, planning, application, scheduling and token helpers.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/memory-curate.js | test/memory-curate.test.ts:2
-- vitest | test/memory-curate.test.ts:1
-
+Asserts fenced/import-safe parsing, normalization, dedupe/archive actions, budget limits and plan application.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-curate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Only the managed iFlow Added Memories section is edited; fingerprints collapse equivalent facts.

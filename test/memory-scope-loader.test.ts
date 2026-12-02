@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
@@ -12,12 +11,13 @@ import { join } from "node:path";
  * bundle and is covered by test/memory-files.test.ts on the host side). What is
  * verified here:
  *   - the anchor in `bundle/iflow.js` exists exactly once and registers the
- *     loader with the upstream tool class;
+ *     loader with the upstream tool class; the hierarchical reader lists both
+ *     global and project `memories.md` candidates exactly once;
  *   - the loader file is present and exports `create`;
  *   - the schema keeps `fact` required and adds an optional `scope` enum;
- *   - target selection: global -> $IFLOW_HOME/<contextFileName>, project ->
- *     cwd/<contextFileName>, `..`/absolute names rejected, settings.json
- *     missing -> AGENTS.md;
+ *   - target selection: global -> `$HOME/.iflow/memories.md` (never IFLOW_HOME),
+ *     project -> `cwd/.iflow/memories.md`, `..`/absolute names rejected,
+ *     settings.json missing -> `memories.md`;
  *   - `IFLOW_MEMORY_SCOPE=0` returns the upstream class, and a missing
  *     upstream writer makes `create()` decline (call site keeps the original).
  */
@@ -59,6 +59,11 @@ interface Loader {
 
 const require = createRequire(import.meta.url);
 const loader = require("../vendor/iflow-fork/bundle/memory-scope-loader.cjs") as Loader;
+// The loader calls `os.homedir()` on the CJS module object captured at require
+// time. Patch that exact object so the production code path is exercised (the
+// CLI's reader also resolves the global memory file from homedir()).
+const nodeOs = require("node:os") as typeof import("node:os") & { homedir(): string };
+const ORIGINAL_HOMEDIR = nodeOs.homedir;
 
 const BUNDLE = join(process.cwd(), "vendor", "iflow-fork", "bundle", "iflow.js");
 const LOADER_FILE = join(process.cwd(), "vendor", "iflow-fork", "bundle", "memory-scope-loader.cjs");
@@ -152,18 +157,20 @@ function writeSettings(value: unknown): void {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "iflow-memory-scope-"));
+  root = mkdtempSync(join(nodeOs.tmpdir(), "iflow-memory-scope-"));
   globalDir = join(root, ".iflow");
   projectDir = join(root, "project");
   mkdirSync(globalDir, { recursive: true });
   mkdirSync(projectDir, { recursive: true });
-  // The loader mirrors the bundle's `Tn()`: IFLOW_HOME wins over homedir.
-  process.env.IFLOW_HOME = globalDir;
+  // Global memory follows os.homedir(), and deliberately ignores IFLOW_HOME.
+  nodeOs.homedir = () => root;
+  process.env.IFLOW_HOME = join(root, "iflow-home-decoy");
   delete process.env.IFLOW_MEMORY_SCOPE;
   FakeUpstream.writes = [];
 });
 
 afterEach(() => {
+  nodeOs.homedir = ORIGINAL_HOMEDIR;
   if (ORIGINAL_IFLOW_HOME === undefined) delete process.env.IFLOW_HOME;
   else process.env.IFLOW_HOME = ORIGINAL_IFLOW_HOME;
   if (ORIGINAL_SWITCH === undefined) delete process.env.IFLOW_MEMORY_SCOPE;
@@ -182,6 +189,13 @@ describe("memory-scope-loader: bundle wiring", () => {
     expect(bundle.slice(anchor, anchor + 400)).toContain("upstream:cA");
     // Exactly one registration site: the raw `t(cA),` must be gone.
     expect(bundle.split("t(cA),").length - 1).toBe(0);
+  });
+
+  it("lists global and project memories.md candidates exactly once", () => {
+    const bundle = readFileSync(BUNDLE, "utf-8");
+    // Both sentinels were injected into the hierarchical loader `jva`.
+    expect(bundle.split('Zf.join(d,".iflow","memories.md")').length - 1).toBe(1);
+    expect(bundle.split('Zf.join(p,".iflow","memories.md")').length - 1).toBe(1);
   });
 
   it("ships the loader file next to the bundle", () => {
@@ -211,33 +225,35 @@ describe("memory-scope-loader: schema", () => {
 });
 
 describe("memory-scope-loader: target selection", () => {
-  it("writes to the global memory file by default (no scope)", async () => {
+  it("writes to ~/.iflow/memories.md by default, ignoring IFLOW_HOME", async () => {
     const result = await makeTool().execute({ fact: "likes tea" }, null, null);
     expect(result.returnDisplay).toContain("全局");
-    expect(FakeUpstream.writes).toEqual([join(globalDir, "AGENTS.md")]);
-    expect(readFileSync(join(globalDir, "AGENTS.md"), "utf-8")).toContain("- likes tea");
+    // homedir() is mocked to `root`; IFLOW_HOME points at a decoy directory.
+    expect(FakeUpstream.writes).toEqual([join(root, ".iflow", "memories.md")]);
+    expect(readFileSync(join(root, ".iflow", "memories.md"), "utf-8")).toContain("- likes tea");
+    expect(existsSync(join(root, "iflow-home-decoy", "memories.md"))).toBe(false);
     // Never leak the absolute path into the model-facing message.
-    expect(result.returnDisplay).not.toContain(globalDir);
+    expect(result.returnDisplay).not.toContain(root);
     expect(result.llmContent).toContain('"scope":"global"');
   });
 
-  it("writes to the project memory file for scope=project", async () => {
+  it("writes to <cwd>/.iflow/memories.md for scope=project", async () => {
     const result = await makeTool().execute({ fact: "uses pnpm", scope: "project" }, null, null);
     expect(result.returnDisplay).toContain("项目");
-    expect(FakeUpstream.writes).toEqual([join(projectDir, "AGENTS.md")]);
-    expect(readFileSync(join(projectDir, "AGENTS.md"), "utf-8")).toContain("- uses pnpm");
-    expect(existsSync(join(globalDir, "AGENTS.md"))).toBe(false);
+    expect(FakeUpstream.writes).toEqual([join(projectDir, ".iflow", "memories.md")]);
+    expect(readFileSync(join(projectDir, ".iflow", "memories.md"), "utf-8")).toContain("- uses pnpm");
+    expect(existsSync(join(globalDir, "memories.md"))).toBe(false);
   });
 
   it("treats an unknown scope value as global (backward compatible)", async () => {
     await makeTool().execute({ fact: "x", scope: "nonsense" }, null, null);
-    expect(FakeUpstream.writes).toEqual([join(globalDir, "AGENTS.md")]);
+    expect(FakeUpstream.writes).toEqual([join(globalDir, "memories.md")]);
   });
 
   it("follows the first contextFileName from settings.json (array form)", async () => {
-    writeSettings({ contextFileName: ["PROJECT_NOTES.md", "AGENTS.md"] });
+    writeSettings({ contextFileName: ["PROJECT_NOTES.md", "memories.md"] });
     await makeTool().execute({ fact: "note", scope: "project" }, null, null);
-    expect(FakeUpstream.writes).toEqual([join(projectDir, "PROJECT_NOTES.md")]);
+    expect(FakeUpstream.writes).toEqual([join(projectDir, ".iflow", "PROJECT_NOTES.md")]);
   });
 
   it("follows a string contextFileName", async () => {
@@ -246,17 +262,17 @@ describe("memory-scope-loader: target selection", () => {
     expect(FakeUpstream.writes).toEqual([join(globalDir, "IFLOW.md")]);
   });
 
-  it("falls back to AGENTS.md when settings.json is missing", async () => {
+  it("falls back to memories.md when settings.json is missing", async () => {
     expect(existsSync(join(globalDir, "settings.json"))).toBe(false);
     await makeTool().execute({ fact: "note" }, null, null);
-    expect(FakeUpstream.writes).toEqual([join(globalDir, "AGENTS.md")]);
-    expect(loader.DEFAULT_CONTEXT_FILE).toBe("AGENTS.md");
+    expect(FakeUpstream.writes).toEqual([join(globalDir, "memories.md")]);
+    expect(loader.DEFAULT_CONTEXT_FILE).toBe("memories.md");
   });
 
-  it("falls back to AGENTS.md when settings.json is malformed", async () => {
+  it("falls back to memories.md when settings.json is malformed", async () => {
     writeFileSync(join(globalDir, "settings.json"), "{ not json", "utf-8");
     await makeTool().execute({ fact: "note" }, null, null);
-    expect(FakeUpstream.writes).toEqual([join(globalDir, "AGENTS.md")]);
+    expect(FakeUpstream.writes).toEqual([join(globalDir, "memories.md")]);
   });
 });
 
@@ -276,17 +292,18 @@ describe("memory-scope-loader: project target safety", () => {
     expect(result.llmContent).toContain('"success":false');
   });
 
-  it("rejects a nested relative name that escapes the project root", async () => {
-    writeSettings({ contextFileName: "sub/../../outside.md" });
+  it("rejects a nested relative name that escapes the project .iflow dir", async () => {
+    // Resolves to <cwd>/outside.md: inside the repo root but outside .iflow/.
+    writeSettings({ contextFileName: "../outside.md" });
     const result = await makeTool().execute({ fact: "bad", scope: "project" }, null, null);
     expect(FakeUpstream.writes).toEqual([]);
     expect(result.llmContent).toContain('"success":false');
   });
 
-  it("allows a nested relative name that stays inside the project", async () => {
-    writeSettings({ contextFileName: "docs/AGENTS.md" });
+  it("allows a nested relative name that stays inside .iflow", async () => {
+    writeSettings({ contextFileName: "docs/memories.md" });
     await makeTool().execute({ fact: "ok", scope: "project" }, null, null);
-    expect(FakeUpstream.writes).toEqual([join(projectDir, "docs", "AGENTS.md")]);
+    expect(FakeUpstream.writes).toEqual([join(projectDir, ".iflow", "docs", "memories.md")]);
   });
 
   it("reports an error when the working directory is unavailable", async () => {
@@ -312,13 +329,14 @@ describe("memory-scope-loader: project target safety", () => {
 
 describe("memory-scope-loader: confirmation preview", () => {
   it("builds the preview with the same append code as the real write", async () => {
-    writeFileSync(join(projectDir, "AGENTS.md"), "# Project\n\nSome text\n", "utf-8");
+    mkdirSync(join(projectDir, ".iflow"), { recursive: true });
+    writeFileSync(join(projectDir, ".iflow", "memories.md"), "# Project\n\nSome text\n", "utf-8");
     const tool = makeTool();
     const details = await tool.shouldConfirmExecute({ fact: "remember me", scope: "project" });
     expect(details).not.toBe(false);
     if (details === false) return;
     expect(details.type).toBe("edit");
-    expect(details.fileName).toBe(join(projectDir, "AGENTS.md"));
+    expect(details.fileName).toBe(join(projectDir, ".iflow", "memories.md"));
     expect(details.originalContent).toBe("# Project\n\nSome text\n");
     expect(details.newContent).toContain("- remember me");
     expect(details.newContent).toContain("## iFlow Added Memories");

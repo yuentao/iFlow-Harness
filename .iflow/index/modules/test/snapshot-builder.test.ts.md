@@ -1,36 +1,11 @@
-# 模块 test/snapshot-builder.test.ts
-
-- 路径: test/snapshot-builder.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/snapshot-builder.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins `buildSnapshotMessage` wire shapes for full snapshots and incremental tails.
 
 ## Coupled files
-
-- ../shared/messages.js (test/snapshot-builder.test.ts:8)
-- ../shared/super-agent.js (test/snapshot-builder.test.ts:15)
-- ../src/panel/snapshot-builder.js (test/snapshot-builder.test.ts:7)
-- vitest (test/snapshot-builder.test.ts:6)
+`test/snapshot-builder.test.ts`, `../src/panel/snapshot-builder.js`, `../shared/messages.js`, `../shared/super-agent.js`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/snapshot-builder.test.ts:8
-- ../shared/super-agent.js | test/snapshot-builder.test.ts:15
-- ../src/panel/snapshot-builder.js | test/snapshot-builder.test.ts:7
-- vitest | test/snapshot-builder.test.ts:6
+Covers empty sessions, streaming tails, super-session UI, prompts, approvals, and version stamps.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/snapshot-builder.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+State is a shallow shell copy; `blocks` keep reference; version, status, locale, and anchors match.

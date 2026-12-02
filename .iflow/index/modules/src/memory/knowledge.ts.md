@@ -1,11 +1,13 @@
+# src/memory/knowledge.ts
+
 ## Responsibility
-管理 .iflow/knowledge 知识库构建：源文件差异对比、清单解析、托管区块维护与摘要提示词生成。
+Builds and diffs knowledge sources; generates workspace digest/prompts; maintains managed knowledge index imports.
 
 ## Coupled files
-摘要未显示仓库内相对导入路径。
+Uses `node:path`; writes `.iflow/knowledge/index.md`; managed block markers `MANAGED_START`/`MANAGED_END`.
 
 ## Contract
-导出 KNOWLEDGE_DIR、diffKnowledgeSources、parseKnowledgeManifest、setManagedKnowledgeBlock、buildKnowledgePrompt 等。
+Exports knowledge paths, source build/diff, manifest parsing, managed-block rewrite, and prompt builders.
 
 ## Invariants
-以 normalizeRel 规范相对路径对比变更；托管导入块由 MANAGED_START 与 MANAGED_END 界定。
+Imports sit between `MANAGED_START` and `MANAGED_END`. Diffs classify added/modified/deleted; markdown is sanitized.

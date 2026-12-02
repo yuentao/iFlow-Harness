@@ -1,32 +1,11 @@
-# 模块 webview/src/components/superresidueconfirmdialog.tsx
-
-- 路径: webview/src/components/SuperResidueConfirmDialog.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/SuperResidueConfirmDialog.tsx` 静态提取生成；语义摘要待 LLM 补全。
+新建会话前 Super Agent 残留清空的二次确认框。
 
 ## Coupled files
-
-- ../store (webview/src/components/SuperResidueConfirmDialog.tsx:1)
-- ./ui (webview/src/components/SuperResidueConfirmDialog.tsx:2)
+依赖 `../store` 的 useChat 与 `./ui` 的 ConfirmDialog。
 
 ## Contract
-
-### 关键导出
-
-- SuperResidueConfirmDialog | function | export function SuperResidueConfirmDialog() {
-
-### 显著依赖
-
-- ../store | webview/src/components/SuperResidueConfirmDialog.tsx:1
-- ./ui | webview/src/components/SuperResidueConfirmDialog.tsx:2
+导出 `SuperResidueConfirmDialog`；读取 superResidueConfirm，调用 respondSuperResidueConfirm。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/SuperResidueConfirmDialog.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+宿主下发的 title/message/按钮文案原样渲染，不新增 i18n key；回答前同步清空展示态，保证同一请求只回答一次。

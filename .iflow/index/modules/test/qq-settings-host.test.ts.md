@@ -1,40 +1,11 @@
-# 模块 test/qq-settings-host.test.ts
-
-- 路径: test/qq-settings-host.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-settings-host.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证宿主侧 QQ 设置读取、补丁应用、密钥保障与 VSCode 作用域桥接。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qq-settings-host.test.ts:16)
-- ../src/qq/config.js (test/qq-settings-host.test.ts:15)
-- ../src/qq/settings-host.js (test/qq-settings-host.test.ts:2)
-- ./vscode-stub.js (test/qq-settings-host.test.ts:17)
-- vitest (test/qq-settings-host.test.ts:1)
-- vscode (test/qq-settings-host.test.ts:26)
+依赖 `../src/qq/settings-host.js`、`../src/qq/config.js`、`../shared/messages.js`、`./vscode-stub.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qq-settings-host.test.ts:16
-- ../src/qq/config.js | test/qq-settings-host.test.ts:15
-- ../src/qq/settings-host.js | test/qq-settings-host.test.ts:2
-- ./vscode-stub.js | test/qq-settings-host.test.ts:17
-- vitest | test/qq-settings-host.test.ts:1
-- vscode | test/qq-settings-host.test.ts:26
+覆盖 `readQqSettings`、`applyQqSettingsPatch`、`ensureBridgeSecrets`、`createVscodeQqSettingsIo`、`findShadowedWorkspaceKeys`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-host.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+密钥空白视为未设置；非法补丁被拒；写入与读取记录可断言。

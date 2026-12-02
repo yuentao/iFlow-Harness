@@ -1,42 +1,11 @@
-# 模块 test/init-index-service.test.ts
-
-- 路径: test/init-index-service.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-service.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Exercises `runIndexGeneration` full and incremental flows, envelope parsing, card writes, and memory block updates.
 
 ## Coupled files
-
-- ../shared/init-index.js (test/init-index-service.test.ts:43)
-- ../shared/panel-constants.js (test/init-index-service.test.ts:55)
-- ../src/memory/init-index.js (test/init-index-service.test.ts:5)
-- node:fs (test/init-index-service.test.ts:2)
-- node:os (test/init-index-service.test.ts:3)
-- node:path (test/init-index-service.test.ts:4)
-- vitest (test/init-index-service.test.ts:1)
+Uses `src/memory/init-index.js`, `shared/init-index.js`, `AGENTS.md`, and index manifest/state files.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/init-index.js | test/init-index-service.test.ts:43
-- ../shared/panel-constants.js | test/init-index-service.test.ts:55
-- ../src/memory/init-index.js | test/init-index-service.test.ts:5
-- node:fs | test/init-index-service.test.ts:2
-- node:os | test/init-index-service.test.ts:3
-- node:path | test/init-index-service.test.ts:4
-- vitest | test/init-index-service.test.ts:1
+Covers generation modes, manifest/card writes, `AGENTS.md` managed block, symbols/deps output, and envelope validation.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-service.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Incremental reruns avoid rewriting unchanged cards; malformed or drifted cards are replaced; memory pointer block stays stable.

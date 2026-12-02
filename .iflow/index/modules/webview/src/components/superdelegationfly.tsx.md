@@ -1,39 +1,11 @@
-# 模块 webview/src/components/superdelegationfly.tsx
-
-- 路径: webview/src/components/SuperDelegationFly.tsx
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/SuperDelegationFly.tsx` 静态提取生成；语义摘要待 LLM 补全。
+委派成功时子会话飞入看板的一次性动效层。
 
 ## Coupled files
-
-- ../../../shared/super-agent (webview/src/components/SuperDelegationFly.tsx:33)
-- ./ui (webview/src/components/SuperDelegationFly.tsx:34)
-- lucide-react (webview/src/components/SuperDelegationFly.tsx:32)
-- react (webview/src/components/SuperDelegationFly.tsx:23)
-- react-dom (webview/src/components/SuperDelegationFly.tsx:31)
+依赖 `react`、`react-dom`（createPortal）、`lucide-react`、`../../../shared/super-agent`、`./ui`。
 
 ## Contract
-
-### 关键导出
-
-- DELEGATION_ORIGIN_ATTR | const | export const DELEGATION_ORIGIN_ATTR = "data-super-delegation-origin";
-- SuperDelegationFly | function | export function SuperDelegationFly({
-
-### 显著依赖
-
-- ../../../shared/super-agent | webview/src/components/SuperDelegationFly.tsx:33
-- ./ui | webview/src/components/SuperDelegationFly.tsx:34
-- lucide-react | webview/src/components/SuperDelegationFly.tsx:32
-- react | webview/src/components/SuperDelegationFly.tsx:23
-- react-dom | webview/src/components/SuperDelegationFly.tsx:31
+导出 `SuperDelegationFly` 与 `DELEGATION_ORIGIN_ATTR = "data-super-delegation-origin"`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/SuperDelegationFly.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+以 superSessions 新增 id 为触发信号并跳过 restored 子会话；整批只合成一个飞入体；portal 到 body，播完即卸载并清定时器。

@@ -1,30 +1,11 @@
-# 模块 test/rm-temp-dir.ts
-
-- 路径: test/rm-temp-dir.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `test/rm-temp-dir.ts` 静态提取生成；语义摘要待 LLM 补全。
+提供 `rmTempDir`，在 Windows 临时目录删除遇文件锁时指数退避重试。
 
 ## Coupled files
-
-- node:fs/promises (test/rm-temp-dir.ts:1)
+无本地耦合文件；依赖 `node:fs/promises`。
 
 ## Contract
-
-### 关键导出
-
-- rmTempDir | function | export async function rmTempDir(dir: string): Promise<void> {
-
-### 显著依赖
-
-- node:fs/promises | test/rm-temp-dir.ts:1
+`rmTempDir(dir: string): Promise<void>` 在 8s 截止前重试，延迟从 50ms 翻倍至 500ms。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/rm-temp-dir.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+仅重试 `EBUSY`、`EPERM`、`ENOTEMPTY`、`EEXIST`；超时抛最后错误，不静默吞失败。

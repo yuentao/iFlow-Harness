@@ -1,38 +1,8 @@
-# 模块 test/memory-files.test.ts
-
-- 路径: test/memory-files.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-files.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Vitest coverage for CLI-compatible memory file formatting, parsing and safe writes.
 ## Coupled files
-
-- ../src/memory/files.js (test/memory-files.test.ts:5)
-- node:fs (test/memory-files.test.ts:2)
-- node:os (test/memory-files.test.ts:3)
-- node:path (test/memory-files.test.ts:4)
-- vitest (test/memory-files.test.ts:1)
-
+`src/memory/files.js` supplies append/parse/delete/write/containment/hash helpers.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/files.js | test/memory-files.test.ts:5
-- node:fs | test/memory-files.test.ts:2
-- node:os | test/memory-files.test.ts:3
-- node:path | test/memory-files.test.ts:4
-- vitest | test/memory-files.test.ts:1
-
+Asserts marker creation, bullet normalization, section-scoped parsing/deletion, path containment and atomic writes.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-files.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Empty facts leave content unchanged; symlink and outside-root paths must be rejected by containment checks.

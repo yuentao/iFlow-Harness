@@ -1,38 +1,11 @@
-# 模块 test/super-board-pending.test.tsx
-
-- 路径: test/super-board-pending.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-pending.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 可访问性契约：看板待回答提问与六种状态语义。
 
 ## Coupled files
-
-- ../shared/super-agent (test/super-board-pending.test.tsx:20)
-- ../webview/src/components/SuperAgentBoard (test/super-board-pending.test.tsx:21)
-- react (test/super-board-pending.test.tsx:17)
-- react-dom/client (test/super-board-pending.test.tsx:18)
-- vitest (test/super-board-pending.test.tsx:19)
+依赖 `shared/super-agent` 与 `webview/src/components/SuperAgentBoard`；mock store 与 i18n。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent | test/super-board-pending.test.tsx:20
-- ../webview/src/components/SuperAgentBoard | test/super-board-pending.test.tsx:21
-- react | test/super-board-pending.test.tsx:17
-- react-dom/client | test/super-board-pending.test.tsx:18
-- vitest | test/super-board-pending.test.tsx:19
+校验单选 radiogroup、多选 checkbox、选项描述、自定义回答、倒计时与状态编码。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-pending.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+子会话免确认常驻可见；合并禁用原因可读；六种状态不依赖颜色或 hover。

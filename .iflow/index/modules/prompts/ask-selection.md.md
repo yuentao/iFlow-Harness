@@ -1,11 +1,15 @@
 ## Responsibility
-Prompt template for asking iFlow to explain or work on selected editor code.
+
+Prompt template asks the model to explain or work on a selected code range with path, range, and code placeholders.
 
 ## Coupled files
-None observed in the provided excerpt.
+
+Consumed by the extension prompt-loading flow; no specific caller is confirmed in the excerpt.
 
 ## Contract
-Formats a prompt with {{path}}, {{range}}, and fenced {{code}} placeholders.
+
+Uses `{{path}}`, `{{range}}`, and `{{code}}` placeholders inside a fenced code block.
 
 ## Invariants
-Preserves {{path}}, {{range}}, and {{code}} template placeholders.
+
+The template remains Markdown with the path/range header and code fence.

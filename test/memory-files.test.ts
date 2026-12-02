@@ -6,9 +6,12 @@ import {
   appendFact,
   deleteFacts,
   displayPathFor,
+  GLOBAL_MEMORIES_FILE_NAME,
+  globalMemoriesFile,
   isWithin,
   MEMORY_MARKER,
   parseFacts,
+  projectMemoriesFile,
   resolveContextFileNames,
   sha256,
   writeAtomic,
@@ -73,6 +76,27 @@ describe("memory files: fact parsing and deletion", () => {
 
   it("is a no-op for unknown ids", () => {
     expect(deleteFacts(content, ["missing"])).toBe(content);
+  });
+});
+
+describe("memory files: dedicated memories.md paths", () => {
+  it("uses the same file name in the global and project .iflow directories", () => {
+    expect(GLOBAL_MEMORIES_FILE_NAME).toBe("memories.md");
+    expect(globalMemoriesFile()).toBe(path.join(os.homedir(), ".iflow", "memories.md"));
+    const root = path.resolve(os.tmpdir(), "iflow-project-mem-");
+    expect(projectMemoriesFile(root)).toBe(path.join(root, ".iflow", "memories.md"));
+  });
+
+  it("keeps the shared marker format when writing into a memories file", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "iflow-mem-file-"));
+    try {
+      const file = path.join(dir, "memories.md");
+      writeFileSync(file, appendFact("", "remember this"), "utf8");
+      expect(readFileSync(file, "utf8")).toBe(`${MEMORY_MARKER}\n- remember this\n`);
+      expect(parseFacts(readFileSync(file, "utf8")).map((f) => f.text)).toEqual(["remember this"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    }
   });
 });
 

@@ -1,38 +1,11 @@
-# 模块 test/init-index-card-lifecycle.test.tsx
-
-- 路径: test/init-index-card-lifecycle.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-card-lifecycle.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Verifies `InitIndexCard` lifecycle: completed and failed states persist, and new sessions or init runs reset normally.
 
 ## Coupled files
-
-- ../webview/src/components/InitIndexCard (test/init-index-card-lifecycle.test.tsx:5)
-- ./helpers/store-mock (test/init-index-card-lifecycle.test.tsx:6)
-- react (test/init-index-card-lifecycle.test.tsx:2)
-- react-dom/client (test/init-index-card-lifecycle.test.tsx:3)
-- vitest (test/init-index-card-lifecycle.test.tsx:4)
+Imports `webview/src/components/InitIndexCard` and `test/helpers/store-mock`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/InitIndexCard | test/init-index-card-lifecycle.test.tsx:5
-- ./helpers/store-mock | test/init-index-card-lifecycle.test.tsx:6
-- react | test/init-index-card-lifecycle.test.tsx:2
-- react-dom/client | test/init-index-card-lifecycle.test.tsx:3
-- vitest | test/init-index-card-lifecycle.test.tsx:4
+Renders `InitIndexCard`, dispatches `initIndexProgress` messages, and asserts persistent completed and failed card states.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-card-lifecycle.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Completed and failed cards stay visible; new session state clears them; a new init run appears normally.

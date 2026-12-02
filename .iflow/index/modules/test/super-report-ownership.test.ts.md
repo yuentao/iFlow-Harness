@@ -1,48 +1,11 @@
-# 模块 test/super-report-ownership.test.ts
-
-- 路径: test/super-report-ownership.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-report-ownership.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+宿主侧验证子会话汇报的归属与投递时机：不跨主会话串台、等待提示只统计当前会话、汇报回合让位用户回合。
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-report-ownership.test.ts:25)
-- ../shared/super-agent.js (test/super-report-ownership.test.ts:24)
-- ../src/panel/panel.js (test/super-report-ownership.test.ts:21)
-- ./vscode-stub.js (test/super-report-ownership.test.ts:23)
-- node:fs (test/super-report-ownership.test.ts:16)
-- node:os (test/super-report-ownership.test.ts:17)
-- node:path (test/super-report-ownership.test.ts:18)
-- node:url (test/super-report-ownership.test.ts:19)
-- vitest (test/super-report-ownership.test.ts:15)
-- vscode (test/super-report-ownership.test.ts:20)
+`src/panel/panel.ts`、`shared/super-agent.ts`、`shared/messages.ts`、`test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-report-ownership.test.ts:25
-- ../shared/super-agent.js | test/super-report-ownership.test.ts:24
-- ../src/panel/panel.js | test/super-report-ownership.test.ts:21
-- ./vscode-stub.js | test/super-report-ownership.test.ts:23
-- node:fs | test/super-report-ownership.test.ts:16
-- node:os | test/super-report-ownership.test.ts:17
-- node:path | test/super-report-ownership.test.ts:18
-- node:url | test/super-report-ownership.test.ts:19
-- vitest | test/super-report-ownership.test.ts:15
-- vscode | test/super-report-ownership.test.ts:20
+用假 ExtensionContext 与假 manager 构造 ChatPanel，经 handleWebviewMessage 与内部字段断言投递行为、pendingCount 与 toast。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-report-ownership.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+汇报不插入用户回合准备窗口；扫描缓冲上限为 MAX_SUPER_SCAN_BUFFER_CHARS；裁剪不切断未闭合的委派块载荷。

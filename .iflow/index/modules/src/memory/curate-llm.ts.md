@@ -1,11 +1,8 @@
 ## Responsibility
-提供 L2 记忆语义合并的提示词构建、响应解析、严格校验与动作转换纯函数。
-
+Pure memory-curation merge logic. Builds prompts, parses replies, validates suggestions and maps actions.
 ## Coupled files
-shared/memory-curate.ts, shared/json-extract.ts, prompts/memory-curate.md, src/acp/complete.ts
-
+Imports ../../shared/json-extract.js and ../../shared/memory-curate.js; prompt template is supplied by caller.
 ## Contract
-导出 buildMergePrompt、parseMergeResponse、suggestionsToActions、chunkFacts 与 MAX_MERGE_FACTS。
-
+Exports MAX_MERGE_FACTS, buildMergePrompt, parseMergeResponse, suggestionsToActions and chunkFacts.
 ## Invariants
-零 I/O 纯逻辑；keep 与 absorb 须逐字匹配输入事实且无交集，无效建议进 rejected。
+keep and absorb must be verbatim input facts; invalid suggestions enter rejected; module has no I/O, VSCode or clock.

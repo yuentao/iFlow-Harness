@@ -1,42 +1,8 @@
-# 模块 test/ui-settings.test.tsx
-
-- 路径: test/ui-settings.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/ui-settings.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+Exercises SettingsModal tabs, toggles, auth fields, context-window overrides, memory, and super-agent controls.
 ## Coupled files
-
-- ../shared/messages (test/ui-settings.test.tsx:7)
-- ../shared/super-agent (test/ui-settings.test.tsx:8)
-- ../webview/src/App (test/ui-settings.test.tsx:5)
-- ../webview/src/components/SettingsModal (test/ui-settings.test.tsx:6)
-- react (test/ui-settings.test.tsx:2)
-- react-dom/client (test/ui-settings.test.tsx:3)
-- vitest (test/ui-settings.test.tsx:4)
-
+Uses hoisted mocks for store send, host settings, model metadata, and context-window state.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/ui-settings.test.tsx:7
-- ../shared/super-agent | test/ui-settings.test.tsx:8
-- ../webview/src/App | test/ui-settings.test.tsx:5
-- ../webview/src/components/SettingsModal | test/ui-settings.test.tsx:6
-- react | test/ui-settings.test.tsx:2
-- react-dom/client | test/ui-settings.test.tsx:3
-- vitest | test/ui-settings.test.tsx:4
-
+Clicks tabs and controls; asserts aria roles, settings sends, override removal, auth fields, and overflow menus.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/ui-settings.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Settings UI remains keyboard/ARIA accessible; tab selection and control state follow store values.

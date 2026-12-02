@@ -1,11 +1,11 @@
 ## Responsibility
-Streams SSE chat completions over HTTP/HTTPS with thinking-mode options and reasoning salvage.
+Streams chat completions over HTTP(S) and parses SSE deltas.
 
 ## Coupled files
-src/acp/jsonrpc.ts, src/acp/models-query.ts
+Imports `./jsonrpc.js`, `./models-query.js`, `../../shared/url.js`, `../../shared/reasoning-salvage.js`.
 
 ## Contract
-Exports streamChatCompletion, parseSseLine, normalizeCompletionsUrl, and deepMergeExtraBody.
+Exports `streamChatCompletion`, `parseSseLine`, `normalizeCompletionsUrl`, `deepMergeExtraBody`.
 
 ## Invariants
-Reasoning deltas are never returned as answer text unless salvageFromReasoning is enabled.
+Reasoning deltas are salvage-only; `empty-content` never promotes thinking text to answer.

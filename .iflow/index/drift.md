@@ -1,21 +1,57 @@
-# 索引漂移报告
+# Index Drift
 
-> 本文件由上一次运行开始时检测到的漂移生成；漂移消失后自动删除。
+> Generated from drift detected at the start of the previous run; removed automatically once the drift clears.
 
-## 缺失源文件 (missing)
+## Missing source files (missing)
 - (none)
 
-## 孤儿卡片 (orphan)
+## Orphan cards (orphan)
 - (none)
 
-## 哈希不一致 (stale)
+## Hash mismatch (stale)
+- CHANGELOG.md
+- README.md
+- l10n/bundle.l10n.en.json
+- l10n/source.en.json
+- package.json
+- prompts/followup-keys.md
+- prompts/followup-memory.md
+- prompts/index.ts
 - prompts/init-index-incremental.md
 - prompts/init-index.md
-- shared/init-index.ts
+- prompts/model-metadata.md
+- prompts/super-agent-task.md
+- prompts/system-prompt-child.md
+- prompts/system-prompt.md
+- shared/messages.ts
+- shared/super-agent-guard.ts
+- shared/turn-followup.ts
+- src/memory/extract.ts
 - src/memory/init-index.ts
+- src/memory/service.ts
+- src/panel/panel.ts
+- src/panel/super-agent-host.ts
+- src/panel/super-agent.ts
+- src/panel/worktree.ts
+- test/complete-disable-thinking.test.ts
+- test/complete-empty-content.test.ts
 - test/init-index-prompt-contract.test.ts
+- test/init-index-scope-drift.test.ts
 - test/init-index-service.test.ts
 - test/init-index.test.ts
+- test/internal-prompt.test.ts
+- test/memory-extract.test.ts
+- test/memory-service.test.ts
+- test/panel-spawn-env.test.ts
+- test/panel-super-wiring-e2e.test.ts
+- test/prompt-language-contract.test.ts
+- test/super-agent-guard.test.ts
+- test/super-worktree-merge-safety.test.ts
+- test/worktree-dependencies.test.ts
+- test/worktree.test.ts
+- webview/src/components/MemoryReviewDialog.tsx
+- webview/src/i18n.ts
 
-## 未纳入基线 (unbaselined)
-- (none)
+## Unbaselined (unbaselined)
+- prompts/super-child-memory-rules.md
+- shared/super-git-identity.ts

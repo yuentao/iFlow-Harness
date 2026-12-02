@@ -1,40 +1,8 @@
-# 模块 test/qq-takeover-topbar.test.tsx
-
-- 路径: test/qq-takeover-topbar.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-takeover-topbar.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+webview 顶栏接管态冻结的 jsdom 测试：远端接管时禁用会话/配置/视图变更控件，保留状态 chip。
 ## Coupled files
-
-- ../shared/messages (test/qq-takeover-topbar.test.tsx:16)
-- ../shared/super-agent (test/qq-takeover-topbar.test.tsx:17)
-- ../webview/src/App (test/qq-takeover-topbar.test.tsx:15)
-- react (test/qq-takeover-topbar.test.tsx:12)
-- react-dom/client (test/qq-takeover-topbar.test.tsx:13)
-- vitest (test/qq-takeover-topbar.test.tsx:14)
-
+`../webview/src/App`、`../shared/messages`、`../webview/src/store`；mock `../webview/src/i18n`。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-takeover-topbar.test.tsx:16
-- ../shared/super-agent | test/qq-takeover-topbar.test.tsx:17
-- ../webview/src/App | test/qq-takeover-topbar.test.tsx:15
-- react | test/qq-takeover-topbar.test.tsx:12
-- react-dom/client | test/qq-takeover-topbar.test.tsx:13
-- vitest | test/qq-takeover-topbar.test.tsx:14
-
+渲染 `App` 并定位「超流体看板」等按钮；验证会话切换、Focus、新会话、设置、子会话看板在接管态禁用。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-takeover-topbar.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+非接管态控件照常可用；接管态纯展示状态 chip 仍可见；冻结控件位于锁定祖先内。

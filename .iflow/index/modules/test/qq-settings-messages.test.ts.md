@@ -1,32 +1,11 @@
-# 模块 test/qq-settings-messages.test.ts
-
-- 路径: test/qq-settings-messages.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-settings-messages.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 `pickQqSettingsUi` 的默认值、非法枚举回退与数值裁剪。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qq-settings-messages.test.ts:2)
-- vitest (test/qq-settings-messages.test.ts:1)
+依赖 `../shared/messages.js` 与 `vitest`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qq-settings-messages.test.ts:2
-- vitest | test/qq-settings-messages.test.ts:1
+覆盖 `qqSettings`、`qqStatus`、`qqPendingUsers`、`qqSettingsPatch`、`qqTaskAction`、`qqConfigAction` 消息类型。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-messages.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+非对象输入按空对象；枚举回退默认；数字取整并夹到允许范围。

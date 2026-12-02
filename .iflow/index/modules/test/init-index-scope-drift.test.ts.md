@@ -1,40 +1,11 @@
-# 模块 test/init-index-scope-drift.test.ts
-
-- 路径: test/init-index-scope-drift.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-scope-drift.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Verifies index generation scope drift, manifest updates, and drift-report output.
 
 ## Coupled files
-
-- ../shared/init-index.js (test/init-index-scope-drift.test.ts:16)
-- ../src/memory/init-index.js (test/init-index-scope-drift.test.ts:5)
-- node:fs (test/init-index-scope-drift.test.ts:2)
-- node:os (test/init-index-scope-drift.test.ts:3)
-- node:path (test/init-index-scope-drift.test.ts:4)
-- vitest (test/init-index-scope-drift.test.ts:1)
+Uses `src/memory/init-index.js`, `shared/init-index.js`, and Node `fs`, `os`, `path` modules.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/init-index.js | test/init-index-scope-drift.test.ts:16
-- ../src/memory/init-index.js | test/init-index-scope-drift.test.ts:5
-- node:fs | test/init-index-scope-drift.test.ts:2
-- node:os | test/init-index-scope-drift.test.ts:3
-- node:path | test/init-index-scope-drift.test.ts:4
-- vitest | test/init-index-scope-drift.test.ts:1
+Runs full and incremental generation with `FakeIndexFs`; checks manifest modules, hashes, schema versions, and drift report.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-scope-drift.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Changed modules update manifest hashes; unaffected modules stay stable; schema-version seeds are tested.

@@ -101,3 +101,66 @@ describe("normalizeFact", () => {
     expect(normalizeFact("- 先给结论，再展开。")).toBe("先给结论再展开");
   });
 });
+
+describe("memory candidate de-duplication and updates", () => {
+  const existing = [
+    { id: "G1", scope: "global" as const, text: "回答使用中文", path: "/home/u/.iflow/AGENTS.md" },
+    { id: "P1", scope: "project" as const, text: "本项目用 pnpm", path: "/repo/AGENTS.md" },
+  ];
+
+  it("filters candidates identical to existing memory after whitespace normalization", () => {
+    const raw = JSON.stringify({
+      facts: [
+        { text: "  回答使用中文！ ", scope: "global", confidence: 0.9 },
+        { text: "本项目用  pnpm", scope: "project", confidence: 0.9 },
+        { text: " 回答 使用  中文 ", scope: "global", confidence: 0.9 },
+      ],
+    });
+    expect(parseCandidates(raw, { existingMemory: existing })).toEqual([]);
+  });
+
+  it("parses an update candidate with a resolvable target", () => {
+    const raw = JSON.stringify({
+      facts: [
+        {
+          text: "回答使用中文，技术术语保留英文",
+          scope: "global",
+          category: "preference",
+          confidence: 0.93,
+          action: "update",
+          targetId: "G1",
+        },
+      ],
+    });
+    const out = parseCandidates(raw, { existingMemory: existing });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({
+      action: "update",
+      targetId: "G1",
+      targetText: "回答使用中文",
+      targetPath: "/home/u/.iflow/AGENTS.md",
+      scope: "global",
+      category: "preference",
+    });
+  });
+
+  it("rejects updates with unknown targets or an unchanged replacement", () => {
+    const raw = JSON.stringify({
+      facts: [
+        { text: "指向不存在的记忆条目", action: "update", targetId: "G9", confidence: 0.9 },
+        { text: "回答使用中文", action: "update", targetId: "G1", confidence: 0.9 },
+      ],
+    });
+    expect(parseCandidates(raw, { existingMemory: existing })).toEqual([]);
+  });
+
+  it("defaults a missing action to add", () => {
+    const out = parseCandidates(
+      JSON.stringify({ facts: [{ text: "新增一条长期偏好记录", scope: "global", confidence: 0.9 }] }),
+      { existingMemory: existing },
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]?.action).toBeUndefined();
+    expect(out[0]?.targetId).toBeUndefined();
+  });
+});

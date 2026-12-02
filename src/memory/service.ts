@@ -8,6 +8,7 @@ import type {
   KnowledgeDocUi,
   KnowledgeStateUi,
   MemoryCandidateUi,
+  MemoryExistingFact,
   MemoryFileUi,
   MemoryScope,
   MemoryStateUi,
@@ -24,6 +25,7 @@ import { buildExtractionConversation, normalizeFact, parseCandidates } from "./e
 import {
   appendFact,
   deleteFacts,
+  GLOBAL_MEMORIES_FILE_NAME,
   isWithin,
   MEMORY_MARKER,
   memoryHome,
@@ -720,11 +722,19 @@ export class MemoryService {
    * Null when there is nothing to feed the model. */
   async buildExtractionInput(
     blocks: readonly Block[],
-  ): Promise<{ conversation: string; existingFacts: string[] } | null> {
+  ): Promise<{
+    conversation: string;
+    existingFacts: string[];
+    existingMemory: MemoryExistingFact[];
+  } | null> {
     const conversation = buildExtractionConversation(blocks, { maxInputChars: 6_000 });
     if (!conversation) return null;
-    const existingFacts = await this.collectExistingFacts();
-    return { conversation, existingFacts };
+    const existingMemory = await this.collectExistingMemory();
+    return {
+      conversation,
+      existingFacts: existingMemory.map((fact) => fact.text),
+      existingMemory,
+    };
   }
 
   /** The merged request is about to run: take the rate-limit slot and show the
@@ -745,10 +755,15 @@ export class MemoryService {
    * the candidates. Nothing is written until the user confirms in the review
    * dialog; a session swap or a disposed panel drops the batch.
    */
-  applyExtractionResult(raw: string, sessionId: string, existingFacts: readonly string[]): void {
+  applyExtractionResult(
+    raw: string,
+    sessionId: string,
+    existingFacts: readonly (string | MemoryExistingFact)[],
+    existingMemory: readonly MemoryExistingFact[] = [],
+  ): void {
     if (this.disposed || this.options.getSessionId() !== sessionId) return;
     const allowProject = Boolean(this.options.getCwd() ?? this.options.getWorkspaceRoots()[0]);
-    const candidates = parseCandidates(raw, { existingFacts, allowProject });
+    const candidates = parseCandidates(raw, { existingFacts, existingMemory, allowProject });
     if (candidates.length === 0) {
       this.options.log.info("memory extraction produced no candidates");
       return;
@@ -816,29 +831,55 @@ export class MemoryService {
       this.pendingCandidates = null;
       return;
     }
-    let saved = 0;
+    let added = 0;
+    let updated = 0;
     let failed = 0;
     let firstError: string | undefined;
     for (const candidate of valid) {
+      if (candidate.action === "update" && candidate.targetPath && candidate.targetText) {
+        try {
+          const result = await this.rewriteFacts(candidate.targetPath, [
+            { from: candidate.targetText, to: candidate.text },
+          ]);
+          if (result.applied > 0) {
+            updated++;
+          } else {
+            failed++;
+            firstError ??= vscode.l10n.t("原记忆已被改动，更新未应用");
+          }
+        } catch (error) {
+          failed++;
+          firstError ??= messageOf(error);
+        }
+        continue;
+      }
       const result = await this.appendFact({
         scope: candidate.scope,
         fact: candidate.text,
       });
-      if (result.ok) saved++;
+      if (result.ok) added++;
       else {
         failed++;
         firstError ??= result.error;
       }
     }
+    const saved = added + updated;
     this.pendingCandidates = null;
     if (saved > 0) {
+      const message =
+        failed > 0
+          ? updated > 0
+            ? vscode.l10n.t("已处理 {0} 条记忆，{1} 条失败：{2}", saved, failed, firstError ?? "")
+            : vscode.l10n.t("已添加 {0} 条记忆，{1} 条失败：{2}", saved, failed, firstError ?? "")
+          : updated > 0 && added > 0
+            ? vscode.l10n.t("已添加 {0} 条记忆并更新 {1} 条（新会话生效）", added, updated)
+            : updated > 0
+              ? vscode.l10n.t("已更新 {0} 条记忆（新会话生效）", updated)
+              : vscode.l10n.t("已添加 {0} 条记忆（新会话生效）", added);
       this.options.post({
         type: "toast",
         level: failed > 0 ? "warning" : "info",
-        message:
-          failed > 0
-            ? vscode.l10n.t("已添加 {0} 条记忆，{1} 条失败：{2}", saved, failed, firstError ?? "")
-            : vscode.l10n.t("已添加 {0} 条记忆（新会话生效）", saved),
+        message,
       });
     } else {
       this.options.post({
@@ -855,17 +896,35 @@ export class MemoryService {
     this.toastId = null;
   }
 
-  private async collectExistingFacts(): Promise<string[]> {
+  /** Existing facts from every loaded memory file, each with a stable,
+   * scope-prefixed locator (G1… / P1…) the model echoes back on updates.
+   * Read order is global first, project second; when the same fact exists in
+   * both scopes the project copy wins (the global duplicate is dropped).
+   * Legacy AGENTS.md / IFLOW.md marker sections are still read for
+   * compatibility — only new writes are redirected to memories.md. */
+  private async collectExistingMemory(): Promise<MemoryExistingFact[]> {
     const files = await this.discover();
-    const facts: string[] = [];
+    const byScope: Record<MemoryScope, MemoryExistingFact[]> = { global: [], project: [] };
     for (const file of files) {
       if (!file.exists) continue;
       const content = await readIfExists(file.path);
       if (!content) continue;
-      for (const fact of parseFacts(content)) facts.push(fact.text);
-      if (facts.length >= 60) break;
+      const scope = file.scope === "project" ? "project" : "global";
+      for (const fact of parseFacts(content)) {
+        byScope[scope].push({ id: "", scope, text: fact.text, path: file.path });
+      }
     }
-    return facts.slice(0, 60);
+    const projectTexts = new Set(
+      byScope.project.map((fact) => normalizeFact(fact.text)).filter((text) => text.length > 0),
+    );
+    const keptGlobal = byScope.global.filter((fact) => {
+      const normalized = normalizeFact(fact.text);
+      return normalized.length === 0 || !projectTexts.has(normalized);
+    });
+    return [
+      ...keptGlobal.map((fact, index) => ({ ...fact, id: `G${index + 1}` })),
+      ...byScope.project.map((fact, index) => ({ ...fact, id: `P${index + 1}` })),
+    ].slice(0, 60);
   }
 
   // --- F3 Phase 3: project knowledge -----------------------------------------
@@ -894,7 +953,13 @@ export class MemoryService {
   }
 
   /** Every project memory file the CLI will load: primary, additional
-   * ancestors and recursively discovered hierarchy files. */
+   * ancestors, the dedicated `<root>/.iflow/memories.md` and recursively
+   * discovered hierarchy files. The memories file participates in knowledge
+   * import de-duplication/removal, but is NEVER selected as the import target:
+   * `memoryFileForKnowledge` still uses the `contextFileName` primary under
+   * the workspace root. `sourceRel` intentionally drops `.iflow/` paths, so
+   * writing the managed import into memories.md would make it invisible to
+   * the manifest's source fingerprints and look deleted on every refresh. */
   private async projectMemoryFiles(root: string): Promise<string[]> {
     const files = await this.discover();
     const paths = new Map<string, string>();
@@ -1496,12 +1561,24 @@ export class MemoryService {
     );
   }
 
+  /**
+   * New facts go to the dedicated `memories.md` file for the requested scope,
+   * never to AGENTS.md / IFLOW.md. Those remain project context files whose
+   * marker sections are still read for compatibility (deprecated), but new
+   * writes must land in `~/.iflow/memories.md` or `<root>/.iflow/memories.md`.
+   * Discovery always exposes both files, so there is deliberately no fallback
+   * to the `contextFileName` primary here.
+   */
   private async primaryTarget(scope: MemoryScope): Promise<DiscoveredMemoryFile | null> {
     const files = await this.discover();
-    if (scope === "global") {
-      return files.find((f) => f.scope === "global" && f.role === "primary") ?? null;
-    }
-    return files.find((f) => f.scope === "project" && f.role === "primary") ?? null;
+    return (
+      files.find(
+        (f) =>
+          f.scope === scope &&
+          path.basename(f.path) === GLOBAL_MEMORIES_FILE_NAME &&
+          f.editable,
+      ) ?? null
+    );
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {

@@ -1,13 +1,11 @@
-# prompts/followup-memory.md
-
 ## Responsibility
-Prompt template for extracting reusable cross-session long-term memory facts from conversation.
+Instructs extraction of stable long-term memory facts from a conversation and comparison against the existing entries.
 
 ## Coupled files
-None explicitly referenced in provided inputs.
+Uses `{{existing}}` and `{{conversation}}` placeholders. Fact shape described in `prompts/followup-keys.md`.
 
 ## Contract
-Accepts {{existing}} and {{conversation}}; guides extraction of stable memory facts.
+Returns a `facts` array, empty when nothing is worth remembering. Each fact is written in the conversation language.
 
 ## Invariants
-Excludes one-off tasks, code, secrets, temp paths, and guesses; matches conversation language.
+No duplicate adds of existing facts. Outdated or merged entries become one `update` carrying the existing `[id]` in `targetId`.

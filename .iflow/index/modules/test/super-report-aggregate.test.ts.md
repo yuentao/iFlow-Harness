@@ -1,32 +1,11 @@
-# 模块 test/super-report-aggregate.test.ts
-
-- 路径: test/super-report-aggregate.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-report-aggregate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 buildSuperReportPrompt 的聚合增强：按 wave 分组、头部 counts/usage 摘要、每条汇报的 lastError.kind 简述。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-report-aggregate.test.ts:7)
-- vitest (test/super-report-aggregate.test.ts:6)
+`shared/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-report-aggregate.test.ts:7
-- vitest | test/super-report-aggregate.test.ts:6
+构造 SuperSessionUi 与 SuperReport 数组调用 buildSuperReportPrompt，覆盖 pendingCount 为 0、2、1 及 finalOverride 分支。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-report-aggregate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+pendingCount 三支结尾语义保持不变；还有子会话在跑时不做最终汇报，QQ 回执依赖该约定。

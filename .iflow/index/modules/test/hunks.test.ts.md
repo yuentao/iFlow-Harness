@@ -1,34 +1,8 @@
-# 模块 test/hunks.test.ts
-
-- 路径: test/hunks.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/hunks.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证按 hunk 的保留/回退计算，覆盖 `computeHunks`、`diffRows`、`replayHunks` 与 `HUNK_MAX`。
 ## Coupled files
-
-- ../shared/hunks.js (test/hunks.test.ts:2)
-- ../shared/messages.js (test/hunks.test.ts:3)
-- vitest (test/hunks.test.ts:1)
-
+依赖 `shared/hunks` 与 `DiffHunkUi` 类型；用 `diffRows` 对齐结果作为独立 oracle 校验 hunk 范围。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/hunks.js | test/hunks.test.ts:2
-- ../shared/messages.js | test/hunks.test.ts:3
-- vitest | test/hunks.test.ts:1
-
+断言无变化返回空列表；单行替换为一个 hunk；远距离修改拆成独立 hunk；保留/回退重放得到期望文本。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/hunks.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+hunk 判定按行范围包含关系；重放保持未修改行；CRLF 与末尾换行等边界不得错位；覆盖 `HUNK_MAX` 边界。

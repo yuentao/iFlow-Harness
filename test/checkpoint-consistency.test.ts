@@ -1,11 +1,12 @@
 /**
- * 检查点 / 转录落盘一致性回归。
+ * Checkpoint index / transcript durability regression.
  *
- * - M2: 索引写失败必须跳过 gc；成功路径先落新索引再 gc；两者与所有索引写
- *   共用同一串行链；fire-and-forget 调用不得留下 unhandled rejection。
- * - M4: 同一目标的并发写必须用 pid+seq 唯一临时名，失败路径清理临时文件。
- *
- * 用轻量的原型 spy 替代真实 git / VSCode；只验证服务层的顺序与落盘契约。
+ * - Conversation-anchor index writes share one serial chain; a failed write
+ *   must not change the live projection, must clean its unique temp file,
+ *   and must never leave an unhandled rejection in fire-and-forget callers.
+ * - Max-turn retention prunes anchors, persists the rewritten index FIRST,
+ *   then updates the projection. No shadow git repo / gc is involved.
+ * - Two writers targeting the same index never collide on a fixed temp path.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -17,7 +18,6 @@ import {
   CheckpointService,
   type CheckpointServiceDeps,
 } from "../src/panel/checkpoint-service.js";
-import { CheckpointManager } from "../src/panel/checkpoints.js";
 import {
   SessionPersistenceService,
   TranscriptWriteFailureTracker,
@@ -26,13 +26,13 @@ import {
 import { parseCheckpointIndex } from "../shared/checkpoints.js";
 import { initialSessionState, type CheckpointUi, type SessionState } from "../shared/messages.js";
 
-function cp(userBlockId: string, turnIndex: number, sha: string | null = `sha-${turnIndex}`): CheckpointUi {
+function cp(userBlockId: string, turnIndex: number): CheckpointUi {
   return {
     userBlockId,
     turnIndex,
-    sha,
+    sha: null,
     createdAt: 1_000 + turnIndex,
-    partial: sha === null,
+    partial: true,
     label: `turn ${turnIndex}`,
   };
 }
@@ -62,13 +62,9 @@ describe("checkpoint / transcript 落盘一致性", () => {
       setCheckpoints: (next) => {
         state.checkpoints = next;
       },
-      sendToast: () => {},
       appendNotice: () => {},
       isDisposed: () => false,
       isHistorySyncBusy: () => false,
-      getSessionCwd: () => storageDir,
-      getWorkspaceRoot: () => storageDir,
-      getExtensionPath: () => storageDir,
       getStorageDir: () => storageDir,
       deleteUserMessage: async () => {},
       readUserSetting: <T>(key: string, fallback: T): T =>
@@ -96,78 +92,38 @@ describe("checkpoint / transcript 落盘一致性", () => {
     return new SessionPersistenceService(deps);
   }
 
-  it("索引写失败时跳过 gc，并清理唯一临时文件", async () => {
-    const events: string[] = [];
-    vi.spyOn(CheckpointManager.prototype, "rewriteKeptShas").mockImplementation(async () => {
-      events.push("rewrite");
-      return [{ oldSha: "sha-1", newSha: "new-1" }];
-    });
-    const gc = vi.spyOn(CheckpointManager.prototype, "gcSession").mockImplementation(async () => {
-      events.push("gc");
-    });
-
-    state.checkpoints = [cp("u0", 0, "sha-0"), cp("u1", 1, "sha-1")];
-    const svc = service({ checkpointMaxTurns: 1, checkpointMaxSizeMB: 0 });
-    // 目标路径被目录占用 → rename 必定失败；旧实现会在 gc 之后才 void 写索引。
+  it("索引写失败时投影不变、唯一临时文件被清理，并拒绝返回的 promise", async () => {
+    state.checkpoints = [cp("u0", 0), cp("u1", 1)];
+    const svc = service({ checkpointMaxTurns: 1 });
+    // 目标路径被目录占用 → rename 必定失败。
     await mkdir(indexPath(), { recursive: true });
 
-    await svc.enforceCheckpointRetention("s1");
+    await expect(svc.enforceCheckpointRetention("s1")).rejects.toThrow();
 
-    expect(events).toEqual(["rewrite"]);
-    expect(gc).not.toHaveBeenCalled(); // 索引写失败 → 不 gc，旧 sha 仍可回滚
-    expect(warns.some((w) => w.includes("retention failed"))).toBe(true);
+    expect(state.checkpoints.map((c) => c.userBlockId)).toEqual(["u0", "u1"]);
     const leftovers = (await readdir(path.dirname(indexPath()))).filter((name) => name.endsWith(".tmp"));
     expect(leftovers).toEqual([]);
   });
 
-  it("成功路径先落新索引，再 gc", async () => {
-    const events: string[] = [];
-    vi.spyOn(CheckpointManager.prototype, "rewriteKeptShas").mockImplementation(async () => {
-      events.push("rewrite");
-      return [{ oldSha: "sha-1", newSha: "new-1" }];
-    });
-    vi.spyOn(CheckpointManager.prototype, "gcSession").mockImplementation(async () => {
-      // gc 发生时，磁盘索引必须已经是重写后的 sha。
-      const raw = await readFile(indexPath(), "utf8");
-      expect(parseCheckpointIndex(raw)?.map((c) => c.sha)).toEqual(["new-1"]);
-      events.push("gc");
-    });
+  it("轮数裁剪先落盘再更新投影，只保留最新锚点", async () => {
+    state.checkpoints = [cp("u0", 0), cp("u1", 1), cp("u2", 2)];
+    const svc = service({ checkpointMaxTurns: 1 });
 
-    state.checkpoints = [cp("u0", 0, "sha-0"), cp("u1", 1, "sha-1")];
-    const svc = service({ checkpointMaxTurns: 1, checkpointMaxSizeMB: 0 });
     await svc.enforceCheckpointRetention("s1");
 
-    expect(events).toEqual(["rewrite", "gc"]);
+    expect(parseCheckpointIndex(await readFile(indexPath(), "utf8"))?.map((c) => c.userBlockId)).toEqual(["u2"]);
+    expect(state.checkpoints.map((c) => c.userBlockId)).toEqual(["u2"]);
   });
 
-  it("gc 与索引写共用同一串行链：并发 persist 排在 retention 之后", async () => {
-    let releaseRewrite!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      releaseRewrite = resolve;
-    });
-    const events: string[] = [];
-    vi.spyOn(CheckpointManager.prototype, "rewriteKeptShas").mockImplementation(async () => {
-      events.push("rewrite-start");
-      await gate;
-      events.push("rewrite-end");
-      return [{ oldSha: "sha-1", newSha: "new-1" }];
-    });
-    vi.spyOn(CheckpointManager.prototype, "gcSession").mockImplementation(async () => {
-      events.push("gc");
-    });
+  it("索引写与裁剪共用同一串行链：并发 persist 排在 retention 之后", async () => {
+    state.checkpoints = [cp("u0", 0), cp("u1", 1)];
+    const svc = service({ checkpointMaxTurns: 1 });
 
-    state.checkpoints = [cp("u0", 0, "sha-0"), cp("u1", 1, "sha-1")];
-    const svc = service({ checkpointMaxTurns: 1, checkpointMaxSizeMB: 0 });
     const retention = svc.enforceCheckpointRetention("s1");
-    await vi.waitFor(() => expect(events).toContain("rewrite-start"));
-    // 在 retention 卡住时排队一次普通索引写：若不在同一链上，它会先落盘，
-    // retention 的索引写随后覆盖它；串行链下它必须排在 gc 之后。
-    const sentinel = cp("sentinel", 9, "sentinel-sha");
+    const sentinel = cp("sentinel", 9);
     const persist = svc.persistCheckpointIndex("s1", [sentinel]);
-    releaseRewrite();
     await Promise.all([retention, persist]);
 
-    expect(events).toEqual(["rewrite-start", "rewrite-end", "gc"]);
     expect(parseCheckpointIndex(await readFile(indexPath(), "utf8"))?.map((c) => c.userBlockId)).toEqual([
       "sentinel",
     ]);
@@ -181,9 +137,9 @@ describe("checkpoint / transcript 落盘一致性", () => {
     };
     process.on("unhandledRejection", listener);
     try {
-      const svc = service({ checkpointMaxTurns: 0, checkpointMaxSizeMB: 0 });
-      state.checkpoints = [cp("u0", 0, "sha-0")];
-      svc.recordCheckpoint("s1", cp("u0", 0, "sha-0"));
+      const svc = service({ checkpointMaxTurns: 0 });
+      state.checkpoints = [cp("u0", 0)];
+      svc.recordCheckpoint("s1", cp("u0", 0));
       await new Promise((resolve) => setTimeout(resolve, 100));
       expect(unhandled).toEqual([]);
       expect(warns.some((w) => w.includes("index persist failed"))).toBe(true);
@@ -195,7 +151,7 @@ describe("checkpoint / transcript 落盘一致性", () => {
   it("并发 transcript 写使用唯一临时名：占用固定 .tmp 路径也不影响写入", async () => {
     const dir = path.join(storageDir, "transcripts");
     const target = path.join(dir, "shared.json");
-    await mkdir(`${target}.tmp`, { recursive: true }); // 旧实现的固定临时名被占
+    await mkdir(`${target}.tmp`, { recursive: true });
     const a = persistence();
     const b = persistence();
     const payloadA = a.serializeTranscript("A", []);
@@ -213,9 +169,9 @@ describe("checkpoint / transcript 落盘一致性", () => {
 
   it("索引写失败时唯一临时文件被清理，且返回的 promise 拒绝可被观察", async () => {
     await mkdir(indexPath(), { recursive: true });
-    const svc = service({ checkpointMaxTurns: 0, checkpointMaxSizeMB: 0 });
+    const svc = service({ checkpointMaxTurns: 0 });
 
-    await expect(svc.persistCheckpointIndex("s1", [cp("u0", 0, "sha-0")])).rejects.toThrow();
+    await expect(svc.persistCheckpointIndex("s1", [cp("u0", 0)])).rejects.toThrow();
     const leftovers = (await readdir(path.dirname(indexPath()))).filter((name) => name.endsWith(".tmp"));
     expect(leftovers).toEqual([]);
   });

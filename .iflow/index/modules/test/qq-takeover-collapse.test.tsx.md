@@ -1,40 +1,11 @@
-# 模块 test/qq-takeover-collapse.test.tsx
-
-- 路径: test/qq-takeover-collapse.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-takeover-collapse.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证远程接管时底部 `Composer` 收缩为“关闭接续”按钮的形态与解冻出口。
 
 ## Coupled files
-
-- ../shared/messages (test/qq-takeover-collapse.test.tsx:12)
-- ../webview/src/components/Composer (test/qq-takeover-collapse.test.tsx:11)
-- ../webview/src/components/ui (test/qq-takeover-collapse.test.tsx:53)
-- react (test/qq-takeover-collapse.test.tsx:8)
-- react-dom/client (test/qq-takeover-collapse.test.tsx:9)
-- vitest (test/qq-takeover-collapse.test.tsx:10)
+依赖 `Composer`、`shared/messages`、`webview/src/store`、`webview/src/i18n`、`webview/src/components/ui`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-takeover-collapse.test.tsx:12
-- ../webview/src/components/Composer | test/qq-takeover-collapse.test.tsx:11
-- ../webview/src/components/ui | test/qq-takeover-collapse.test.tsx:53
-- react | test/qq-takeover-collapse.test.tsx:8
-- react-dom/client | test/qq-takeover-collapse.test.tsx:9
-- vitest | test/qq-takeover-collapse.test.tsx:10
+mock `useChat`；覆盖 `remoteTakeover`、CSS 收缩类、建议栏与发送按钮。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-takeover-collapse.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不卸载 DOM，用 CSS 过渡收缩；jsdom 环境；仅接管态显示关闭接续。

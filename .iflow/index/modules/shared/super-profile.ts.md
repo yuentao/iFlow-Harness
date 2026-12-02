@@ -1,13 +1,13 @@
 # shared/super-profile.ts
 
 ## Responsibility
-子会话独立 API 端点与模型解析，纯逻辑且零 VSCode 与 IO 依赖。
+超流体子会话独立 API 端点与模型解析的纯逻辑，零 VSCode、零 IO 依赖。
 
 ## Coupled files
-无直接模块导入；摘要注释提及 src/panel/settings-write-service.ts。
+无运行时 import。调用方提供 Profile 库、指针名、活动凭据、内核默认端点与 live 模型列表。
 
 ## Contract
-导出 resolveSuperEndpoint、resolveSuperModel、resolveSuperApiSpec 及配置类型。
+导出 resolveSuperEndpoint、resolveSuperModel、resolveSuperApiSpec 与对应 Profile/Endpoint/Model/ApiSpec 类型。
 
 ## Invariants
-纯逻辑且不写盘，不新增 SecretStorage 键；按任务覆盖与指针顺序解析。
+端点回退顺序：任务级 profileId → iflow.superAgentProfile → iflow.workspaceActiveProfile → 活动凭据 → 内核 profile / 默认端点。不新增 SecretStorage key，不写盘。

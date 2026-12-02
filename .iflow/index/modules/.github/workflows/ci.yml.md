@@ -1,11 +1,30 @@
+# Module .github/workflows/ci.yml
+
+- Path: .github/workflows/ci.yml
+- Symbol count: 0
+
 ## Responsibility
-定义 release 分支的跨平台 CI 质量门禁工作流。
+
+- Statically extracted from source file `.github/workflows/ci.yml`; semantic summary pending LLM enrichment.
 
 ## Coupled files
-vitest.config.ts, .github/workflows/release.yml
+
+- .github/workflows/ci.yml
 
 ## Contract
-在 ubuntu/windows/macos 上运行 l10n:check、typecheck、lint:deps、audit、test:coverage 与 build。
+
+### Key Exports
+
+- (none)
+
+### Notable Dependencies
+
+- (none)
 
 ## Invariants
-仅限 release 分支 push/PR 触发；vitest.config.ts 超时保持 10000ms，CI 覆盖率传 20000。
+
+- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.
+- Module ID for `.github/workflows/ci.yml` is derived from the repo-relative path; line numbers are not considered.
+
+`../../../symbols.md`
+`../../../deps.md`

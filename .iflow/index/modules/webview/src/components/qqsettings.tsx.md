@@ -1,47 +1,11 @@
-# 模块 webview/src/components/qqsettings.tsx
-
-- 路径: webview/src/components/QqSettings.tsx
-- 符号数: 8
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/QqSettings.tsx` 静态提取生成；语义摘要待 LLM 补全。
+QQ remote-control settings: bot bind/unbind, allowed-user access list, remote policy, result detail and QR login.
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/QqSettings.tsx:15)
-- ../../../shared/qq-access (webview/src/components/QqSettings.tsx:22)
-- ../i18n (webview/src/components/QqSettings.tsx:28)
-- ./ui (webview/src/components/QqSettings.tsx:29)
-- lucide-react (webview/src/components/QqSettings.tsx:2)
-- react (webview/src/components/QqSettings.tsx:1)
+`shared/messages` (`QqSettingsUi`, `QqSettingsPatch`, `QqAllowEntry`, `HostToWebview`); `webview/src/i18n`.
 
 ## Contract
-
-### 关键导出
-
-- QqLoginQr | type | export type QqLoginQr = Extract<HostToWebview, { type: "qqLoginQr" }>;
-- QqManagedStatus | type | export type QqManagedStatus = Extract<HostToWebview, { type: "qqManagedStatus" }>;
-- QqRemotePolicy | type | export type QqRemotePolicy = QqSettingsUi["remotePolicy"];
-- QqResultDetail | type | export type QqResultDetail = QqSettingsUi["resultDetail"];
-- QqSettings | function | export function QqSettings({
-- QqSettingsProps | interface | export interface QqSettingsProps {
-- QqSettingsValue | type | export type QqSettingsValue = QqSettingsUi;
-- QrAction | type | export type QrAction = "startQrLogin" | "refreshQr" | "cancelQrLogin";
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/QqSettings.tsx:15
-- ../../../shared/qq-access | webview/src/components/QqSettings.tsx:22
-- ../i18n | webview/src/components/QqSettings.tsx:28
-- ./ui | webview/src/components/QqSettings.tsx:29
-- lucide-react | webview/src/components/QqSettings.tsx:2
-- react | webview/src/components/QqSettings.tsx:1
+Exports `QqSettings`, `QqSettingsProps` and UI types `QqRemotePolicy`, `QqResultDetail`, `QrAction`, `QqSettingsValue`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/QqSettings.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+OpenIDs displayed only masked through `maskQqOpenId`. Unbind asks for confirmation first.

@@ -102,8 +102,10 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
     iflowHome = fs.mkdtempSync(path.join(os.tmpdir(), "iflow-spawnenv-home-"));
     process.env.IFLOW_HOME = iflowHome;
     delete process.env.IFLOW_SUPER_TOOL;
-    // 宿主 shell 可能带着真实的 IFLOW_SYSTEM_MD；不清掉会掩盖宿主自己设的值。
+    // 宿主 shell 可能带着真实的 IFLOW_SYSTEM_MD / IFLOW_SUPER_MEMORY_RULES；
+    // 不清掉会掩盖宿主自己设的值。
     delete process.env.IFLOW_SYSTEM_MD;
+    delete process.env.IFLOW_SUPER_MEMORY_RULES;
     // 宿主 shell 可能带着 IFLOW_TOKENS_LIMIT：子进程会继承它，掩盖「无依据
     // 不推」这档的真实行为。先存后删，测完在 afterEach 里恢复。
     originalTokensLimitEnv = process.env.IFLOW_TOKENS_LIMIT;
@@ -127,6 +129,7 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
     delete process.env.ACP_MOCK_ARGV_DUMP;
     delete process.env.IFLOW_SUPER_TOOL;
     delete process.env.IFLOW_SYSTEM_MD;
+    delete process.env.IFLOW_SUPER_MEMORY_RULES;
     delete process.env.IFLOW_HOME;
     // 恢复宿主 shell 原有的 IFLOW_TOKENS_LIMIT（无则维持删除）。
     if (originalTokensLimitEnv === undefined) delete process.env.IFLOW_TOKENS_LIMIT;
@@ -589,6 +592,14 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
         expect(env.IFLOW_HARNESS).toBe("1");
         expect(env.IFLOW_SUPER_CHILD).toBe("1");
         expect(env.IFLOW_SUPER_TOOL).toBeUndefined();
+        // 子会话的记忆纪律切片来自 prompts/ 统一管理：env 指向物化后的绝对路径，
+        // 文件逐字节等于模板，且必须是英文通用版（不得残留旧 vendor 中文快照）。
+        const rulesFile = env.IFLOW_SUPER_MEMORY_RULES!;
+        expect(path.isAbsolute(rulesFile)).toBe(true);
+        expect(fs.existsSync(rulesFile)).toBe(true);
+        const rules = fs.readFileSync(rulesFile, "utf8");
+        expect(rules).toBe(loadPrompt("super-child-memory-rules"));
+        expect(/[\u4e00-\u9fa5]/.test(rules)).toBe(false);
       } finally {
         await child.dispose();
       }

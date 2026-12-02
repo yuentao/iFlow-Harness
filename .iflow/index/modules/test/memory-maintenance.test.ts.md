@@ -1,44 +1,13 @@
-# 模块 test/memory-maintenance.test.ts
-
-- 路径: test/memory-maintenance.test.ts
-- 符号数: 0
+# test/memory-maintenance.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/memory-maintenance.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests maintenance dedupe, writes, backups, event log, conflict handling, token budgets.
 
 ## Coupled files
-
-- ../shared/memory-curate.js (test/memory-maintenance.test.ts:6)
-- ../shared/messages.js (test/memory-maintenance.test.ts:5)
-- ../src/memory/files.js (test/memory-maintenance.test.ts:7)
-- ../src/memory/maintenance.js (test/memory-maintenance.test.ts:8)
-- node:fs (test/memory-maintenance.test.ts:2)
-- node:os (test/memory-maintenance.test.ts:3)
-- node:path (test/memory-maintenance.test.ts:4)
-- vitest (test/memory-maintenance.test.ts:1)
+Imports `src/memory/maintenance.js`, `src/memory/files.js`, `shared/memory-curate.js`, `shared/messages.js`, `vitest`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/memory-curate.js | test/memory-maintenance.test.ts:6
-- ../shared/messages.js | test/memory-maintenance.test.ts:5
-- ../src/memory/files.js | test/memory-maintenance.test.ts:7
-- ../src/memory/maintenance.js | test/memory-maintenance.test.ts:8
-- node:fs | test/memory-maintenance.test.ts:2
-- node:os | test/memory-maintenance.test.ts:3
-- node:path | test/memory-maintenance.test.ts:4
-- vitest | test/memory-maintenance.test.ts:1
+Covers curation plans, writes, backups, events, conflict errors, per-file failures, token estimates.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-maintenance.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Conflicts raise `MaintenanceConflictError`; events are NDJSON; healthy files still process after failures.

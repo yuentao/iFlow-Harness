@@ -1,40 +1,11 @@
-# 模块 test/qq-mount.test.tsx
-
-- 路径: test/qq-mount.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-mount.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证 QQ 机器人设置页在 webview 中的挂载、快照消费与连接状态/待审核列表展示。
 
 ## Coupled files
-
-- ../shared/messages (test/qq-mount.test.tsx:14)
-- ../webview/src/components/SettingsModal (test/qq-mount.test.tsx:39)
-- ../webview/src/store (test/qq-mount.test.tsx:38)
-- react (test/qq-mount.test.tsx:11)
-- react-dom/client (test/qq-mount.test.tsx:12)
-- vitest (test/qq-mount.test.tsx:13)
+`webview/src/store`、`webview/src/components/SettingsModal`、`shared/messages`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-mount.test.tsx:14
-- ../webview/src/components/SettingsModal | test/qq-mount.test.tsx:39
-- ../webview/src/store | test/qq-mount.test.tsx:38
-- react | test/qq-mount.test.tsx:11
-- react-dom/client | test/qq-mount.test.tsx:12
-- vitest | test/qq-mount.test.tsx:13
+mock `acquireVsCodeApi`；处理 `qqSettings`、`qqSettingsPatch`、`qqStatus`、`qqPendingUsers` 与快照消息。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-mount.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+设置弹窗显示 QQ 页签；普通改动走 `qqSettingsPatch`；凭据仅由扫码写入，页面无输入框；store 消息不被快照覆盖。

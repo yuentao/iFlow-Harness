@@ -1,11 +1,11 @@
 ## Responsibility
-管理编辑前文件快照、工具差异定位合成、VS Code diff 预览及按 hunk/turn 回退。
+Builds tool-edit diffs, locates changed files, and reverts or replays edit hunks.
 
 ## Coupled files
-引用 shared/ 与 src/acp/ 下相对导入，完整源文件路径未在树中列出。
+Uses ACP JSON-RPC helpers and shared message, hunk, and turn-change modules.
 
 ## Contract
-导出 ToolDiffService 类与 ToolDiffServiceDeps 注入接口。
+Exports `ToolDiffService` and its dependency interface.
 
 ## Invariants
-目录搜索跳过 .git、node_modules、dist、.iflow 等构建与隐藏目录。
+Pre-edit snapshots drive post-edit diffs; reverted edits update tool block state.

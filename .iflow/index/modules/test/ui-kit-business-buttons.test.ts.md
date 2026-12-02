@@ -1,34 +1,8 @@
-# 模块 test/ui-kit-business-buttons.test.ts
-
-- 路径: test/ui-kit-business-buttons.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/ui-kit-business-buttons.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Regression test ensuring business components use kit Button instead of a native `<button>`.
 ## Coupled files
-
-- node:fs (test/ui-kit-business-buttons.test.ts:2)
-- node:path (test/ui-kit-business-buttons.test.ts:3)
-- vitest (test/ui-kit-business-buttons.test.ts:4)
-
+Reads `webview/src` components `DiffView`, `App`, `Composer`, and `MemoryCard`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/ui-kit-business-buttons.test.ts:2
-- node:path | test/ui-kit-business-buttons.test.ts:3
-- vitest | test/ui-kit-business-buttons.test.ts:4
-
+Asserts no native button in target slices and checks kit Button props, titles, labels, and disabled state.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/ui-kit-business-buttons.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Anchors must exist; failures identify missing start/end markers; semantic copy stays intact.

@@ -1,11 +1,11 @@
 ## Responsibility
-封装扩展侧记忆服务 MemoryService：发现文件、读写/重写/归档记忆事实、备份恢复与对话抽取。
+Owns workspace memory discovery, read/write, fact append/delete, managed-section rewrites, archives, and backup reads.
 
 ## Coupled files
-摘要未显示仓库内相对导入路径。
+No in-repo imports are shown in the excerpt; uses node:fs/promises and node:path.
 
 ## Contract
-导出 MemoryService、MemoryServiceOptions、MemoryWriteResult、MemoryConflictError、RewriteFactsResult 等。
+Exports MemoryService, MemoryConflictError, MemoryServiceOptions, and result interfaces.
 
 ## Invariants
-写入前以 sha256 校验并发冲突；重写与归档限定在 MEMORY_MARKER 区块内，并在修改前创建备份。
+Managed edits stay inside MEMORY_MARKER; empty facts are rejected; workspace-external files reject writes.

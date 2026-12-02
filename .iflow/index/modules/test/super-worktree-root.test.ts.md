@@ -1,36 +1,11 @@
-# 模块 test/super-worktree-root.test.ts
-
-- 路径: test/super-worktree-root.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-worktree-root.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests super worktree root placement, ancestor safety probes, and slug sanitization.
 
 ## Coupled files
-
-- ../src/panel/worktree.js (test/super-worktree-root.test.ts:4)
-- node:os (test/super-worktree-root.test.ts:3)
-- node:path (test/super-worktree-root.test.ts:2)
-- vitest (test/super-worktree-root.test.ts:1)
+Imports `src/panel/worktree.js`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/worktree.js | test/super-worktree-root.test.ts:4
-- node:os | test/super-worktree-root.test.ts:3
-- node:path | test/super-worktree-root.test.ts:2
-- vitest | test/super-worktree-root.test.ts:1
+Verifies sibling root, unsafe ancestor markers, safe fallback to global dir, and 24-char slug cap.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-worktree-root.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+New root stays outside repoRoot; unsafe ancestor chains fall back to global directory; empty slug becomes `task`.

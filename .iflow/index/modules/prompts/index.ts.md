@@ -1,11 +1,8 @@
 ## Responsibility
-Single prompt loader and renderer bundling prompts/*.md templates for callers.
-
+Single reader for every model-facing prompt. Loads `prompts/*.md` text and fills `{{placeholder}}` values.
 ## Coupled files
-prompts/md.d.ts, prompts/followup.md, prompts/init-index.md, prompts/knowledge.md, vitest.config.ts.
-
+`prompts/*.md` templates via text imports, `prompts/md.d.ts` types, esbuild and `vitest.config.ts` loaders.
 ## Contract
-Exports loadPrompt, renderPrompt, loadPromptKeys, promptKey, USER_VISIBLE_PROMPT_TEMPLATES, USER_VISIBLE_LANGUAGE_RULE.
-
+Exports loadPrompt, renderPrompt, loadPromptKeys, promptKey, USER_VISIBLE_* constants and EFFICIENCY_TURBO/STEADY_PROMPT.
 ## Invariants
-Prompt templates are imported as inlined text strings via prompts/md.d.ts and esbuild.mjs text loader.
+Templates are inlined into `dist/extension.cjs` at build time, so an installed extension ships no prompt files.

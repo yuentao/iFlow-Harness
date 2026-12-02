@@ -1,34 +1,11 @@
-# 模块 test/os-notify.test.ts
-
-- 路径: test/os-notify.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/os-notify.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Unit tests for OS notification helpers: `sanitizeNotifyText`, `buildTerminalNotifierArgs`, `buildSnoreToastArgs`, path resolvers and `MAX_NOTIFY_CHARS`.
 
 ## Coupled files
-
-- ../src/acp/os-notify.js (test/os-notify.test.ts:3)
-- node:path (test/os-notify.test.ts:2)
-- vitest (test/os-notify.test.ts:1)
+`src/acp/os-notify.ts`. Uses `node:path` and the arch-derived `snoretoast-x64.exe` / `snoretoast-x86.exe` names.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/os-notify.js | test/os-notify.test.ts:3
-- node:path | test/os-notify.test.ts:2
-- vitest | test/os-notify.test.ts:1
+ANSI stripped, newlines collapsed; body capped at `MAX_NOTIFY_CHARS` with `…`; whitespace-only input returns the empty string.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/os-notify.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+terminal-notifier: `-group iflow-harness` + `vscode://` open URL. SnoreToast: short flags, branded appID, `-silent`; icon only when provided.

@@ -1,36 +1,11 @@
-# 模块 test/l10n-key-coverage.test.ts
-
-- 路径: test/l10n-key-coverage.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/l10n-key-coverage.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Verifies literal `t()` and `l10n.t()` keys exist in `l10n/source.en.json` and reports unreferenced keys.
 
 ## Coupled files
-
-- ../scripts/gen-l10n.mjs (test/l10n-key-coverage.test.ts:5)
-- node:fs (test/l10n-key-coverage.test.ts:1)
-- node:path (test/l10n-key-coverage.test.ts:2)
-- vitest (test/l10n-key-coverage.test.ts:3)
+`scripts/gen-l10n.mjs`, `l10n/source.en.json`, `src`, `webview/src`, `shared`, `webview/src/i18n.ts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../scripts/gen-l10n.mjs | test/l10n-key-coverage.test.ts:5
-- node:fs | test/l10n-key-coverage.test.ts:1
-- node:path | test/l10n-key-coverage.test.ts:2
-- vitest | test/l10n-key-coverage.test.ts:3
+Tokenizes source to skip comments and regex; recursively scans template expressions; ignores dynamic keys for missing checks.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/l10n-key-coverage.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Missing literal keys fail. Dead-key detection is conservative. Generated `webview/src/i18n.ts` is excluded from scanning.

@@ -1,13 +1,11 @@
-# src/panel/qqbot-host.ts
-
 ## Responsibility
-提供 QQ Bot 凭据读写、渠道分发适配器与扫码绑定运行时的宿主辅助函数。
+Host-side QQ Bot support: managed status/QR messages, credentials, channel dispatch, bind runtime, QR rendering.
 
 ## Coupled files
-节选未包含导入路径，待补充。
+No coupled file paths are given in the excerpt; imports reference QQ adapter and QR protocol types.
 
 ## Contract
-导出 storeQqBotCredentials、readQqBotCredentials、createQqChannelDispatch、createQqBotBindRuntime 及 QR 消息函数。
+Exports message builders, credential keys/IO, dispatch factory, bind runtime, QR helpers, and renderQrPng.
 
 ## Invariants
-凭据以 QQBOT_APP_ID_SECRET_KEY 与 QQBOT_USER_OPENID_SECRET_KEY 键写入读取。
+Redacts managed tokens; trims stored credentials; cleared QR messages include now.

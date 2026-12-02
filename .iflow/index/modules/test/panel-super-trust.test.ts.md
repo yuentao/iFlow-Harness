@@ -1,48 +1,11 @@
-# 模块 test/panel-super-trust.test.ts
-
-- 路径: test/panel-super-trust.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-trust.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+完全信任子会话回归：buildTaskPrompt brief、子会话 settings 与 MCP 策略、子 shell 命令分类，以及 spawnMerge 去重。
 
 ## Coupled files
-
-- ../shared/super-agent-guard.js (test/panel-super-trust.test.ts:13)
-- ../shared/super-agent.js (test/panel-super-trust.test.ts:12)
-- ../shared/super-tool-policy.js (test/panel-super-trust.test.ts:14)
-- ../src/acp/client.js (test/panel-super-trust.test.ts:10)
-- ../src/panel/super-agent.js (test/panel-super-trust.test.ts:11)
-- node:child_process (test/panel-super-trust.test.ts:1)
-- node:fs (test/panel-super-trust.test.ts:2)
-- node:os (test/panel-super-trust.test.ts:3)
-- node:path (test/panel-super-trust.test.ts:4)
-- vitest (test/panel-super-trust.test.ts:5)
+`src/panel/super-agent.js`（SuperAgentManager、buildTaskPrompt）、`shared/super-agent.js`（superIsolationLabel）、`shared/super-agent-guard.js`（classifyChildShellCommand）、`shared/super-tool-policy.js`、`src/acp/client.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent-guard.js | test/panel-super-trust.test.ts:13
-- ../shared/super-agent.js | test/panel-super-trust.test.ts:12
-- ../shared/super-tool-policy.js | test/panel-super-trust.test.ts:14
-- ../src/acp/client.js | test/panel-super-trust.test.ts:10
-- ../src/panel/super-agent.js | test/panel-super-trust.test.ts:11
-- node:child_process | test/panel-super-trust.test.ts:1
-- node:fs | test/panel-super-trust.test.ts:2
-- node:os | test/panel-super-trust.test.ts:3
-- node:path | test/panel-super-trust.test.ts:4
-- vitest | test/panel-super-trust.test.ts:5
+文件级 `vi.setConfig` 将超时放宽到 60000。makeRepo 用真实 git 建仓，FakeClient 只实现 manager 触及的接口，afterAll 清理临时根目录。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-trust.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+fullTrust 隔离把允许根与包含目录下发给子会话。mergeChild 上下文的命令判定不同于普通子会话。同源重复 merge 不重复创建。

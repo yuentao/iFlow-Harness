@@ -1,40 +1,8 @@
-# 模块 test/ui-kit-guard.test.ts
-
-- 路径: test/ui-kit-guard.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/ui-kit-guard.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Guards UI kit controls, theme tokens, CSS variables, modal/menu layout, and accessible form behavior.
 ## Coupled files
-
-- ../webview/src/components/ui (test/ui-kit-guard.test.ts:7)
-- node:fs (test/ui-kit-guard.test.ts:2)
-- node:path (test/ui-kit-guard.test.ts:3)
-- react (test/ui-kit-guard.test.ts:4)
-- react-dom/client (test/ui-kit-guard.test.ts:5)
-- vitest (test/ui-kit-guard.test.ts:6)
-
+Reads `webview/src/styles.css` and kit/component sources such as `ui.tsx`, `Composer.tsx`, and `SettingsModal.tsx`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/ui | test/ui-kit-guard.test.ts:7
-- node:fs | test/ui-kit-guard.test.ts:2
-- node:path | test/ui-kit-guard.test.ts:3
-- react | test/ui-kit-guard.test.ts:4
-- react-dom/client | test/ui-kit-guard.test.ts:5
-- vitest | test/ui-kit-guard.test.ts:6
-
+Asserts native input/textarea/select limits, Tailwind color tokens, modal/menu layout, and password reveal behavior.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/ui-kit-guard.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Kit-owned controls stay centralized; CSS custom properties stay consistent; code-only scanning ignores comments.

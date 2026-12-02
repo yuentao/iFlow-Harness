@@ -1,40 +1,11 @@
-# 模块 test/composer-efficiency-mode.test.tsx
-
-- 路径: test/composer-efficiency-mode.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/composer-efficiency-mode.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 Composer 提示词档位（效率开关）分段控件的渲染与取值。
 
 ## Coupled files
-
-- ../shared/messages (test/composer-efficiency-mode.test.tsx:15)
-- ../webview/src/components/Composer (test/composer-efficiency-mode.test.tsx:14)
-- ./helpers/store-mock (test/composer-efficiency-mode.test.tsx:26)
-- react (test/composer-efficiency-mode.test.tsx:11)
-- react-dom/client (test/composer-efficiency-mode.test.tsx:12)
-- vitest (test/composer-efficiency-mode.test.tsx:13)
+`webview/src/components/Composer`, `webview/src/store`, `webview/src/i18n`, `test/helpers/store-mock`, `shared/messages`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-efficiency-mode.test.tsx:15
-- ../webview/src/components/Composer | test/composer-efficiency-mode.test.tsx:14
-- ./helpers/store-mock | test/composer-efficiency-mode.test.tsx:26
-- react | test/composer-efficiency-mode.test.tsx:11
-- react-dom/client | test/composer-efficiency-mode.test.tsx:12
-- vitest | test/composer-efficiency-mode.test.tsx:13
+用 radiogroup「提示词档位」与 tooltip「档位说明」定位控件；mock store 的 updateHostSetting 断言调用。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-efficiency-mode.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+默认档位「平稳」选中且 models 为空时控件可见；点「速推」发送 efficiencyMode: "turbo"；「平稳」不注入额外 prompt。

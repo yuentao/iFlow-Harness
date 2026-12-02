@@ -1,42 +1,8 @@
-# 模块 test/qq-service-security.test.ts
-
-- 路径: test/qq-service-security.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-security.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Security regression tests for QQ unbind authorization, admin confirmation codes, unknown binder and approval outcomes.
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-security.test.ts:7)
-- ../src/panel/super-agent.js (test/qq-service-security.test.ts:6)
-- ../src/qq/adapter/types.js (test/qq-service-security.test.ts:3)
-- ../src/qq/service.js (test/qq-service-security.test.ts:4)
-- ../src/qq/store.js (test/qq-service-security.test.ts:5)
-- ./qq-service.fixtures.js (test/qq-service-security.test.ts:2)
-- vitest (test/qq-service-security.test.ts:1)
-
+Imports `./qq-service.fixtures.js`, `../src/qq/service.js`, `../src/qq/store.js`, `../src/panel/super-agent.js`.
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-security.test.ts:7
-- ../src/panel/super-agent.js | test/qq-service-security.test.ts:6
-- ../src/qq/adapter/types.js | test/qq-service-security.test.ts:3
-- ../src/qq/service.js | test/qq-service-security.test.ts:4
-- ../src/qq/store.js | test/qq-service-security.test.ts:5
-- ./qq-service.fixtures.js | test/qq-service-security.test.ts:2
-- vitest | test/qq-service-security.test.ts:1
-
+Uses makeService, inbound, waitFor, lastTask, APPROVAL_CODE_PATTERN; QqService, QqTaskStore, SuperPermissionDecision.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-security.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Non-binder non-admin cannot unbind; admin code is required and single-use; unknown binder denies privileged ops.

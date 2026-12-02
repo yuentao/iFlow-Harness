@@ -1,38 +1,11 @@
-# 模块 test/splash-restart.test.tsx
-
-- 路径: test/splash-restart.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/splash-restart.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Checks splash restart click dispatch and `connectEpoch` re-anchoring of the patience timer.
 
 ## Coupled files
-
-- ../shared/messages (test/splash-restart.test.tsx:6)
-- ../webview/src/App (test/splash-restart.test.tsx:5)
-- react (test/splash-restart.test.tsx:2)
-- react-dom/client (test/splash-restart.test.tsx:3)
-- vitest (test/splash-restart.test.tsx:4)
+`test/splash-restart.test.tsx`, `../webview/src/App`, `../webview/src/store`, `../shared/messages`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/splash-restart.test.tsx:6
-- ../webview/src/App | test/splash-restart.test.tsx:5
-- react | test/splash-restart.test.tsx:2
-- react-dom/client | test/splash-restart.test.tsx:3
-- vitest | test/splash-restart.test.tsx:4
+Mocks store and i18n; renders `App`; verifies 30s button visibility and `restartCli` send.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/splash-restart.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Epoch bump clears elapsed seconds and patience hint; hint relabels as restarting the kernel.

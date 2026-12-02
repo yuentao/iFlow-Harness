@@ -1,11 +1,13 @@
+# src/memory/extract.ts
+
 ## Responsibility
-构建用于记忆提取的对话摘录并解析、去重和过滤模型返回的候选记忆事实。
+Builds a clipped transcript excerpt and parses model JSON into deduplicated memory candidates.
 
 ## Coupled files
-shared/messages.ts, shared/memory-format.ts, src/memory/files.ts, shared/turn-followup.ts
+Imports `./files.js`, `../../shared/memory-format.js`, `../../shared/messages.js`, `shared/turn-followup.ts`.
 
 ## Contract
-导出 buildExtractionConversation、parseCandidates、normalizeFact 及选项接口。
+Exports `ExtractLimits`, `buildExtractionConversation`, `ParseCandidateOptions`, `parseCandidates`, and `normalizeFact`.
 
 ## Invariants
-解析失败降级返回空数组，按归一化文本去重，丢弃置信度低于 minConfidence（默认 0.6）的项。
+Transcript clips newest blocks to 6000 chars. Parsing enforces `maxFacts` 5, `minConfidence` 0.6, dedupe, categories.

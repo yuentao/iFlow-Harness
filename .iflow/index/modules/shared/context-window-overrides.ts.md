@@ -1,11 +1,11 @@
 ## Responsibility
-iflow.contextWindowOverrides 覆写行的解析、格式化、草稿校验与归一化纯逻辑，零 VSCode 依赖。
+Shared pure logic for parsing, formatting, validating, and normalizing context-window override rows.
 
 ## Coupled files
-`shared/context-window.ts`
+shared/context-window.js.
 
 ## Contract
-导出 ContextWindowRow、parseContextWindowRow、formatContextWindowRow、validateContextWindowDraft 等。
+Exports row parse/format/validate/normalize helpers plus ContextWindowRow and ContextWindowDraftError types.
 
 ## Invariants
-模型名经 normalizeModelId 归一化；parseContextWindowRow 仅接受有限正数并向下取整；草稿校验要求正整数。
+Rows are model=positive-integer tokens; model names normalized via normalizeModelId; invalid rows are not applied.

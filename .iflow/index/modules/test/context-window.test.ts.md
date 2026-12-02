@@ -1,32 +1,11 @@
-# 模块 test/context-window.test.ts
-
-- 路径: test/context-window.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/context-window.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests shared context-window model normalization, override parsing, window/cost resolution, and cost estimation.
 
 ## Coupled files
-
-- ../shared/context-window.js (test/context-window.test.ts:2)
-- vitest (test/context-window.test.ts:1)
+`shared/context-window.js`, `vitest`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-window.js | test/context-window.test.ts:2
-- vitest | test/context-window.test.ts:1
+Covers `normalizeModelId`, `parseContextWindowOverrides`, window/cost resolvers, source variants, and `estimateCost`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/context-window.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Provider prefixes/case stripped; overrides floor to integers; malformed entries dropped; curated hits not marked estimated.

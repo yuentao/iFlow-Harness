@@ -1,38 +1,8 @@
-# 模块 test/qr-png.test.ts
-
-- 路径: test/qr-png.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qr-png.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+QR/PNG 编码器搬迁回归锁：encodeQrPng 与 renderQrPng 输出逐字节一致。
 ## Coupled files
-
-- ../shared/messages.js (test/qr-png.test.ts:10)
-- ../src/panel/qqbot-host.js (test/qr-png.test.ts:12)
-- ../src/qq/qqbot/qr-png.js (test/qr-png.test.ts:11)
-- node:crypto (test/qr-png.test.ts:9)
-- vitest (test/qr-png.test.ts:8)
-
+`src/qq/qqbot/qr-png.ts`, `src/panel/qqbot-host.ts`, `shared/messages.ts`
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qr-png.test.ts:10
-- ../src/panel/qqbot-host.js | test/qr-png.test.ts:12
-- ../src/qq/qqbot/qr-png.js | test/qr-png.test.ts:11
-- node:crypto | test/qr-png.test.ts:9
-- vitest | test/qr-png.test.ts:8
-
+固定输入校验 sha256、长度、前后 64 字符、IHDR 宽度与 data URL 前缀。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qr-png.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+golden 值来自搬迁前内联实现；不引入随机性。

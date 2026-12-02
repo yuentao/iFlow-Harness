@@ -541,7 +541,7 @@ describe("init-index centrality ranking (pure)", () => {
 
 describe("init-index FRAS card contract (pure)", () => {
   const validCard = [
-    "# 模块 src/a.ts",
+    "# Module src/a.ts",
     "",
     "## Responsibility",
     "- run does work.",

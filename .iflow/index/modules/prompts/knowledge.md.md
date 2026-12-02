@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt template for generating the initial Project Knowledge Index markdown document.
-
+Prompt for generating a project knowledge index so a coding assistant understands the project quickly later.
 ## Coupled files
-prompts/index.ts imports prompts/knowledge.md as text.
-
+`prompts/index.ts` loads it. `prompts/knowledge-incremental.md` refreshes it from changes.
 ## Contract
-Substitutes {{digest}} to request a 1500-2500 token index with five fixed headings in user language.
-
+Placeholder `{{digest}}`. Fixed headings from `# Project Knowledge Index` through `## Common Commands`.
 ## Invariants
-Must not wrap output in code fences; unconfirmed facts must use "not confirmed from files".
+Target 1500-2500 tokens. No whole-document code fence. Unconfirmed facts marked "not confirmed from files".

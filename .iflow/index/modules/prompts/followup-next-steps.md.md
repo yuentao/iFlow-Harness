@@ -1,13 +1,11 @@
-# prompts/followup-next-steps.md
-
 ## Responsibility
-Prompt template predicting the 3 most likely follow-up instructions from a conversation turn.
+Predicts the three most likely next user operations from the conversation and emits short instructions the user can send as-is.
 
 ## Coupled files
-None explicitly referenced in provided inputs.
+Uses `{{user}}`, `{{assistant}}` and `{{tools}}` placeholders. Key shape described in `prompts/followup-keys.md`.
 
 ## Contract
-Accepts {{user}}, {{assistant}}, {{tools}}; requests 3 specific actionable candidates.
+Each candidate is at most 20 characters, in the conversation language, specific and inferable from the conversation.
 
 ## Invariants
-Each candidate is at most 20 characters, matches conversation language, and avoids danger.
+Candidates never suggest deleting data or running dangerous commands. Generic candidates are not allowed.

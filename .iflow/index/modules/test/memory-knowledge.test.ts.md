@@ -1,32 +1,13 @@
-# 模块 test/memory-knowledge.test.ts
-
-- 路径: test/memory-knowledge.test.ts
-- 符号数: 0
+# test/memory-knowledge.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/memory-knowledge.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests managed knowledge block editing, workspace digest, prompts, sanitizing, source diffs, manifest parsing.
 
 ## Coupled files
-
-- ../src/memory/knowledge.js (test/memory-knowledge.test.ts:2)
-- vitest (test/memory-knowledge.test.ts:1)
+Imports `src/memory/knowledge.js` and `vitest`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/knowledge.js | test/memory-knowledge.test.ts:2
-- vitest | test/memory-knowledge.test.ts:1
+Covers block append/replace/remove, import dedupe, digest, prompts, sanitize, diffs, manifest parsing.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-knowledge.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Managed markers stay singular; imports round-trip; generated markdown is cleaned and capped.

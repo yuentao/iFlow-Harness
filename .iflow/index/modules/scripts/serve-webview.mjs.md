@@ -1,13 +1,11 @@
-# scripts/serve-webview.mjs
-
 ## Responsibility
-提供本地静态 HTTP 服务以调试构建后的 webview 前端页面。
+Serves built webview static assets over local HTTP for UI debugging.
 
 ## Coupled files
-依赖 node:http、node:fs、node:path；调试数据源自 webview/src/store.ts。
+Imports `node:http`, `node:fs`, `node:path`; serves `webview/dist` by default.
 
 ## Contract
-无导出；接收可选 port 与目录参数，默认端口 8791，服务 index.html。
+Accepts optional port and directory args; defaults to 8791 and `webview/dist`; maps MIME types.
 
 ## Invariants
-端口非法或缺少 index.html 时退出；createServer 回调体在节选中截断。
+Read-only local server; no auth or directory traversal protection; responses use no-store.

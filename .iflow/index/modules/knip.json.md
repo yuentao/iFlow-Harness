@@ -1,11 +1,8 @@
 ## Responsibility
-配置 Knip 死代码与未使用依赖检查的入口、作用域及忽略规则。
-
+Knip configuration declares workspaces, entry points, project globs and dependency ignore rules.
 ## Coupled files
-声明入口 webview/src/main.tsx，关联 Vite 配置 webview/vite.config.ts。
-
+`webview/src/main.tsx`, `scripts/**/*.mjs`, `webview/vite.config.ts`.
 ## Contract
-扫描 src、shared、prompts 与 webview 源码及 scripts 脚本。
-
+Uses Knip v6 schema; ignores `node-notifier`; marks exports used in file as ignored.
 ## Invariants
-启用 ignoreExportsUsedInFile，并忽略 node-notifier 依赖。
+Project covers `src`, `shared`, `prompts` and `webview` TypeScript sources.

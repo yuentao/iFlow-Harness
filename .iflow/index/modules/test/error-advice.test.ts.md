@@ -1,32 +1,11 @@
-# 模块 test/error-advice.test.ts
-
-- 路径: test/error-advice.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/error-advice.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests `classifyErrorAdvice` routing of CLI, auth, model, network, rate-limit, and overflow errors.
 
 ## Coupled files
-
-- ../shared/error-advice (test/error-advice.test.ts:2)
-- vitest (test/error-advice.test.ts:1)
+`shared/error-advice`, `vitest`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/error-advice | test/error-advice.test.ts:2
-- vitest | test/error-advice.test.ts:1
+Asserts advice kind/tab for CLI-missing, ENOENT, 401/403, key/balance, delisted model, transport, 429, and overflow.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/error-advice.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Rate limit/overflow rank above generic buckets; network has no settings tab; unknown messages return null.

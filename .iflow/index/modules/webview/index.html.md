@@ -1,30 +1,11 @@
-# 模块 webview/index.html
-
-- 路径: webview/index.html
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `webview/index.html` 静态提取生成；语义摘要待 LLM 补全。
+Webview HTML entry for iFlow Harness; mounts React root and loads module script `/src/main.tsx`.
 
 ## Coupled files
-
-- webview/index.html
+No imports; loads `/src/main.tsx`; uses `#root` mount point.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+Sets Chinese lang, title, empty favicon, aurora background, and `#root` div.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/index.html` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Single module script entry; no inline application code beyond background markup.

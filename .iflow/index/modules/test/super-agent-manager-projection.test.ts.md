@@ -1,52 +1,11 @@
-# 模块 test/super-agent-manager-projection.test.ts
-
-- 路径: test/super-agent-manager-projection.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-projection.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vitest suite for SuperAgentManager projection: todo plan updates, foreign-entry filtering and long task text projection.
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-agent-manager-projection.test.ts:28)
-- ../shared/super-agent.js (test/super-agent-manager-projection.test.ts:21)
-- ../src/acp/client.js (test/super-agent-manager-projection.test.ts:19)
-- ../src/acp/protocol.js (test/super-agent-manager-projection.test.ts:20)
-- ../src/panel/super-agent.js (test/super-agent-manager-projection.test.ts:11)
-- ../src/panel/worktree.js (test/super-agent-manager-projection.test.ts:14)
-- ./helpers/temp-dir (test/super-agent-manager-projection.test.ts:10)
-- node:child_process (test/super-agent-manager-projection.test.ts:6)
-- node:fs (test/super-agent-manager-projection.test.ts:7)
-- node:os (test/super-agent-manager-projection.test.ts:8)
-- node:path (test/super-agent-manager-projection.test.ts:9)
-- vitest (test/super-agent-manager-projection.test.ts:1)
+Imports `src/panel/super-agent.js`, `src/panel/worktree.js`, `shared/super-agent.js`, `shared/messages.js`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-projection.test.ts:28
-- ../shared/super-agent.js | test/super-agent-manager-projection.test.ts:21
-- ../src/acp/client.js | test/super-agent-manager-projection.test.ts:19
-- ../src/acp/protocol.js | test/super-agent-manager-projection.test.ts:20
-- ../src/panel/super-agent.js | test/super-agent-manager-projection.test.ts:11
-- ../src/panel/worktree.js | test/super-agent-manager-projection.test.ts:14
-- ./helpers/temp-dir | test/super-agent-manager-projection.test.ts:10
-- node:child_process | test/super-agent-manager-projection.test.ts:6
-- node:fs | test/super-agent-manager-projection.test.ts:7
-- node:os | test/super-agent-manager-projection.test.ts:8
-- node:path | test/super-agent-manager-projection.test.ts:9
-- vitest | test/super-agent-manager-projection.test.ts:1
+`makeRepo` temp git repos; `sendPlan` drives plan updates; `running()` helper yields a live session; 60000 ms timeouts.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-projection.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Todos from other owners are filtered out; projected task text stays bounded in `list("main-1")` results.

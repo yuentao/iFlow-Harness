@@ -1,33 +1,11 @@
-# 模块 webview/src/store/handlers/context.ts
-
-- 路径: webview/src/store/handlers/context.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/handlers/context.ts` 静态提取生成；语义摘要待 LLM 补全。
+Defines the narrow handler context and host-message handler type for store dispatch handlers.
 
 ## Coupled files
-
-- ../../../../shared/messages (webview/src/store/handlers/context.ts:1)
-- ../types (webview/src/store/handlers/context.ts:2)
+Imported by `webview/src/store/handlers/qq.ts`, `session.ts`, `settings.ts`, `super.ts`, and `index.ts`.
 
 ## Contract
-
-### 关键导出
-
-- HandlerCtx | interface | export interface HandlerCtx {
-- HostMessageHandler | type | export type HostMessageHandler = (ctx: HandlerCtx, msg: HostToWebview) => boolean;
-
-### 显著依赖
-
-- ../../../../shared/messages | webview/src/store/handlers/context.ts:1
-- ../types | webview/src/store/handlers/context.ts:2
+`HandlerCtx` exposes `get`, `set`, `clearPendingTimer`, `requestResync`; handlers return true when they claim a message.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/handlers/context.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+Handlers are pure dispatch targets; `applyHostMessage` remains the dispatcher.

@@ -108,13 +108,12 @@ function TurnChangesInner({ sessionId, userBlockId }: {
   const deletions = records?.reduce((sum, item) => sum + item.deletions, 0) ?? 0;
   const latest = isLatestTurn(blocks, userBlockId);
   // UI-audit 4.3 P1: turn rollback lives in this footer; the user bubble keeps
-  // 复制/编辑/删除 only. Same three-action ConfirmDialog and restoreCheckpoint
+  // 复制/编辑/删除 only. Conversation-only ConfirmDialog and restoreCheckpoint
   // message as the per-turn user block.
   const checkpoint = checkpoints.find((c) => c.userBlockId === userBlockId);
-  const canRollbackFiles = !!checkpoint && !checkpoint.partial;
-  const rollback = (mode: "files" | "conversation" | "both") => {
+  const rollback = () => {
     setConfirmRollback(false);
-    useChat.getState().send({ type: "restoreCheckpoint", userBlockId, mode });
+    useChat.getState().send({ type: "restoreCheckpoint", userBlockId });
   };
   return (
     <>
@@ -181,29 +180,14 @@ function TurnChangesInner({ sessionId, userBlockId }: {
       {confirmRollback && (
         <ConfirmDialog
           title={t("回滚到这一轮之前")}
-          message={
-            canRollbackFiles
-              ? t("选择回滚范围：只把文件回退到这一轮之前、只删除这条消息及之后的对话，或两者都做。")
-              : t("这一轮的快照不完整，无法回退文件，只能删除这条消息及之后的对话。")
-          }
+          message={t("只删除这条消息及之后的所有对话")}
           onCancel={() => setConfirmRollback(false)}
           actions={[
             {
-              label: t("文件"),
-              title: canRollbackFiles ? t("只把工作区文件回退到这一轮之前") : t("这一轮的快照不完整，无法回退文件"),
-              disabled: !canRollbackFiles,
-              onClick: () => rollback("files"),
-            },
-            {
-              label: t("对话"),
+              label: t("回退对话"),
               title: t("只删除这条消息及之后的所有对话"),
-              onClick: () => rollback("conversation"),
-            },
-            {
-              label: t("全部"),
-              title: canRollbackFiles ? t("回退文件，并删除这条消息及之后的对话") : t("这一轮的快照不完整，无法回退文件"),
               variant: "primary",
-              onClick: () => rollback("both"),
+              onClick: () => rollback(),
             },
           ]}
         />

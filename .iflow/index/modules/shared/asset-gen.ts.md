@@ -1,11 +1,11 @@
 ## Responsibility
-资产卡片「AI 生成」纯函数辅助模块，生成单轮补全提示词并规范化模型输出。
+Builds AI asset-generation prompts and normalizes generated agent, skill, or command files with required frontmatter.
 
 ## Coupled files
-`prompts/asset-gen.md`、`prompts/asset-gen-nouns.md`、`prompts/asset-gen-contracts.md`
+prompts/index.js; shared/messages.ts; prompts/asset-gen.md; prompts/asset-gen-nouns.md; prompts/asset-gen-contracts.md.
 
 ## Contract
-导出 buildAssetGenPrompt 与 normalizeGeneratedAsset；依赖 promptKey/renderPrompt 与 AssetKind。
+Exports buildAssetGenPrompt and normalizeGeneratedAsset; returns loader-valid asset text.
 
 ## Invariants
-不走 CLI 会话；空 name 回退为 "generated"；剥离外层代码围栏并保证合法 frontmatter。
+Direct gateway completion only; strips code fences; guarantees per-kind frontmatter; empty answers get stubs.

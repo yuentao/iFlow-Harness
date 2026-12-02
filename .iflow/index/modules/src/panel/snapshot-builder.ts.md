@@ -1,13 +1,8 @@
-# src/panel/snapshot-builder.ts
-
 ## Responsibility
-纯函数组装向 WebView 推送的完整 snapshot 或增量 blockPatch 线协议消息。
-
+Builds full `snapshot` or incremental `blockPatch` wire messages from SessionState.
 ## Coupled files
-src/panel/store.ts
-
+- src/panel/store.ts
 ## Contract
-导出 buildSnapshotMessage、SnapshotBuilderInput 与 SnapshotBuilderResult。
-
+Exports buildSnapshotMessage, SnapshotBuilderInput, SnapshotBuilderResult.
 ## Invariants
-严禁导入 vscode 或持有可变状态；仅当数组引用与 blockVersion 连续时走增量路径。
+Pure and `vscode`-free; patches only on anchor identity/version match; forwards language on full snapshots.

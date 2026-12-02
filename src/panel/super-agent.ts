@@ -64,6 +64,7 @@ import {
   classifyChildFileWrite,
   classifyChildShellCommand,
   classifyChildToolCall,
+  DEPENDENCY_DIR_NAMES,
   extractShellCommand,
   isShellToolCall,
   pickChildPermissionOption,
@@ -3283,7 +3284,7 @@ export class SuperAgentManager {
             // 同样跑在 repo 档（主仓工作区），但它的任务书允许 push / 合并。
             // 真源就是派发时登记的合并目标表，不看隔离档位。
             mergeChild: this.mergeTargets.has(id),
-            nodeModulesIsLink: isLinkedNodeModules(session.isolation.path),
+            nodeModulesIsLink: hasLinkedDependencyDir(session.isolation.path),
             readLocalFile: (filePath) => {
               try {
                 if (statSync(filePath).size > 1024 * 1024) return null;
@@ -3470,7 +3471,7 @@ export class SuperAgentManager {
       repoWorkspace: session.isolation.kind === "repo",
       // 与预检路径同一口径：合并边界只看真合并子会话。
       mergeChild: this.mergeTargets.has(id),
-      nodeModulesIsLink: isLinkedNodeModules(session.isolation.path),
+      nodeModulesIsLink: hasLinkedDependencyDir(session.isolation.path),
     });
     return verdict.decision === "deny" ? { reason: verdict.reason } : null;
   }
@@ -5219,20 +5220,26 @@ export function capTail(text: string, max: number): string {
 }
 
 /**
- * 子会话工作目录的 `node_modules` 是不是一个指向别处的链接。
+ * 子会话工作目录里是否有任一依赖目录是指向别处的链接。
+ *
+ * 白名单复用 {@link DEPENDENCY_DIR_NAMES}（node_modules / .venv / venv /
+ * vendor），与 worktree 依赖预置的探测口径一致：任何一项被链接到主工作区，
+ * 下一次安装 / 删除都可能顺着链接改写用户依赖树，必须一视同仁。
  *
  * Windows 目录联接（junction）在 Node 里同样报 `lstat().isSymbolicLink()`
- * 为 true —— 正是 2026-11-11 事故的形态：worktree 的 `node_modules` 链到
- * 主仓那份，`npm ci` 第一步删目录就顺着链接清空了用户依赖。`lstat` 看的是
- * 链接本身（不跟进去），所以这项探测只读不写。文件不存在 / 无权限时按
- * 「不是链接」处理（新 worktree 本来就没有 node_modules）。
+ * 为 true —— 正是 2026-11-11 事故的形态。`lstat` 看的是链接本身（不跟进去），
+ * 所以这项探测只读不写。目录不存在 / 无权限时按「不是链接」处理（新 worktree
+ * 本来就没有这些目录）。
  */
-function isLinkedNodeModules(cwd: string): boolean {
-  try {
-    return lstatSync(path.join(cwd, "node_modules")).isSymbolicLink();
-  } catch {
-    return false;
+export function hasLinkedDependencyDir(cwd: string): boolean {
+  for (const name of DEPENDENCY_DIR_NAMES) {
+    try {
+      if (lstatSync(path.join(cwd, name)).isSymbolicLink()) return true;
+    } catch {
+      // 不存在 / 无权限：按「不是链接」处理，继续看下一项。
+    }
   }
+  return false;
 }
 
 export interface SuperAnswer {

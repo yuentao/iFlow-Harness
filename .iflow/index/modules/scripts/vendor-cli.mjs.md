@@ -1,13 +1,11 @@
-# scripts/vendor-cli.mjs
-
 ## Responsibility
-将 iFlow CLI 打包裁剪并同步默认配置到仓库 vendor 目录。
+Vendors @yuentao/iflow-cli into vendor/iflow-cli and prunes and patches the bundled CLI for packaging.
 
 ## Coupled files
-同步 scripts/iflow-defaults 下配置；注释关联 src/acp/cli-locator.ts。
+package.json; src/acp/cli-locator.ts; vendor/iflow-cli; scripts/iflow-defaults; vendor/iflow-defaults.
 
 ## Contract
-无导出；CLI 入口支持 --version、--from、--from-dir、--force 参数。
+Flags: --version, --from, --from-dir, --force; installs via npm and applies loader patches.
 
 ## Invariants
-节选有截断；硬编码包名 @yuentao/iflow-cli，应用 PATCH_LOADERS 补丁。
+Runtime resolves vendor/iflow-cli/bundle/entry.js; pruning was verified against CLI 0.5.19; no external fallback.

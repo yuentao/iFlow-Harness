@@ -1,40 +1,11 @@
-# 模块 test/pending-cards-stack.test.tsx
-
-- 路径: test/pending-cards-stack.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/pending-cards-stack.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `PendingCards` 堆叠：审批与提问同时到达时的层级顺序、遮罩、计数气泡与展开形态。
 
 ## Coupled files
-
-- ../shared/messages (test/pending-cards-stack.test.tsx:6)
-- ../webview/src/components/PendingCards (test/pending-cards-stack.test.tsx:5)
-- ./helpers/store-mock (test/pending-cards-stack.test.tsx:10)
-- react (test/pending-cards-stack.test.tsx:2)
-- react-dom/client (test/pending-cards-stack.test.tsx:3)
-- vitest (test/pending-cards-stack.test.tsx:4)
+`webview/src/components/PendingCards`、`shared/messages`、`test/helpers/store-mock`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/pending-cards-stack.test.tsx:6
-- ../webview/src/components/PendingCards | test/pending-cards-stack.test.tsx:5
-- ./helpers/store-mock | test/pending-cards-stack.test.tsx:10
-- react | test/pending-cards-stack.test.tsx:2
-- react-dom/client | test/pending-cards-stack.test.tsx:3
-- vitest | test/pending-cards-stack.test.tsx:4
+jsdom 环境用 `createRoot` 渲染，按 `data-pending-slot`、`data-pending-overlay` 选择器读 DOM 与 `style.order`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/pending-cards-stack.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+store 与 i18n 被 mock；断言落在文件级 `send`；`{i}` 占位符被替换。

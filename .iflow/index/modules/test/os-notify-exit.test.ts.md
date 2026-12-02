@@ -1,36 +1,11 @@
-# 模块 test/os-notify-exit.test.ts
-
-- 路径: test/os-notify-exit.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/os-notify-exit.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests `runQuiet` in the OS notifier by mocking `node:child_process` spawn and driving the child through the real Node `exit` event.
 
 ## Coupled files
-
-- ../src/acp/os-notify.js (test/os-notify-exit.test.ts:11)
-- node:child_process (test/os-notify-exit.test.ts:7)
-- node:events (test/os-notify-exit.test.ts:2)
-- vitest (test/os-notify-exit.test.ts:1)
+`src/acp/os-notify.ts` (subject under test). Local helper `driveExit` emits `exit` with (code, signal).
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/os-notify.js | test/os-notify-exit.test.ts:11
-- node:child_process | test/os-notify-exit.test.ts:7
-- node:events | test/os-notify-exit.test.ts:2
-- vitest | test/os-notify-exit.test.ts:1
+`runQuiet` resolves 0 for exit code 0, 1 for exit code 1, and -1 when `code` is null and `signal` is `SIGKILL`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/os-notify-exit.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Listeners are registered synchronously inside the promise executor, so an `exit` event emitted right after spawn is still observed.

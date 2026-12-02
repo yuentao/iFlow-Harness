@@ -1,13 +1,13 @@
 # shared/super-tool-call.ts
 
 ## Responsibility
-将工具调用式超流体派发与管理载荷转为围栏文本，转交协议解析器处理。
+把 super-agent / super-agent-actions 工具调用帧载荷重新包成围栏文本，再交给既有协议解析器的纯逻辑。
 
 ## Coupled files
-摘要含截断的 import 语句，导入源路径未见；调用 extractSuperDirectives 等。
+依赖 extractSuperDirectives、extractSuperActions、parseSuperDelegationPayload 与 SuperAction、SuperTaskSpec 类型。
 
 ## Contract
-导出 classifySuperToolName、resolveSuperToolCallKind、parseSuperToolCall 等。
+导出分类、合成、解析函数与 SuperToolCallKind / SuperToolCallResult 等类型；函数按名称、标题、参数判定 kind。
 
 ## Invariants
-纯逻辑零 IO 依赖；不复制校验规则，占位符过滤与截断沿用协议解析器。
+不复制校验逻辑：载荷合法性、任务与动作结构、占位符过滤、上限截断全部沿用协议解析器。

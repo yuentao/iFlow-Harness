@@ -1,34 +1,11 @@
-# 模块 test/super-board-aggregate.test.ts
-
-- 路径: test/super-board-aggregate.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-aggregate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+波次聚合纯逻辑的 node 单测：分组、分层、统计、诊断与纯度。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-board-aggregate.test.ts:9)
-- ../shared/super-board.js (test/super-board-aggregate.test.ts:10)
-- vitest (test/super-board-aggregate.test.ts:8)
+依赖 `shared/super-agent.js` 与 `shared/super-board.js`；使用 vitest。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-board-aggregate.test.ts:9
-- ../shared/super-board.js | test/super-board-aggregate.test.ts:10
-- vitest | test/super-board-aggregate.test.ts:8
+覆盖分组、波次聚合、聚合构建、诊断、计数与用量辅助函数。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-aggregate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+纯函数：不改入参、不返回可变共享引用；空输入得空聚合；兼容旧会话。

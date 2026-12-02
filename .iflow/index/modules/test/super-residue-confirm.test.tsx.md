@@ -1,38 +1,11 @@
-# 模块 test/super-residue-confirm.test.tsx
-
-- 路径: test/super-residue-confirm.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-residue-confirm.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 覆盖残留清空确认框闭环：收到 superResidueConfirm 后用消息内文案弹框，确认/取消各回传一次并关闭。
 
 ## Coupled files
-
-- ../webview/src/components/SuperResidueConfirmDialog (test/super-residue-confirm.test.tsx:28)
-- ../webview/src/store (test/super-residue-confirm.test.tsx:27)
-- react (test/super-residue-confirm.test.tsx:12)
-- react-dom/client (test/super-residue-confirm.test.tsx:13)
-- vitest (test/super-residue-confirm.test.tsx:11)
+`webview/src/components/SuperResidueConfirmDialog.tsx`、`webview/src/store.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/SuperResidueConfirmDialog | test/super-residue-confirm.test.tsx:28
-- ../webview/src/store | test/super-residue-confirm.test.tsx:27
-- react | test/super-residue-confirm.test.tsx:12
-- react-dom/client | test/super-residue-confirm.test.tsx:13
-- vitest | test/super-residue-confirm.test.tsx:11
+导入前用 vi.hoisted 注入 acquireVsCodeApi 桩捕获 postMessage；用 applyHostMessage 投递请求，再按按钮文本点击。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-residue-confirm.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+文案原样使用 host 下发的字符串，不改写不重译；确认与取消都只回传一次 respondSuperResidueConfirm。

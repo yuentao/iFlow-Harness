@@ -1,54 +1,8 @@
-# 模块 test/super-profile-models.test.ts
-
-- 路径: test/super-profile-models.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-profile-models.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+回归测试超流体独立 API 配置的模型查询通道，覆盖本地假 HTTP 端点与设置写入。
 ## Coupled files
-
-- ../shared/messages.js (test/super-profile-models.test.ts:30)
-- ../src/acp/auth.js (test/super-profile-models.test.ts:31)
-- ../src/acp/models-query.js (test/super-profile-models.test.ts:32)
-- ../src/panel/panel.js (test/super-profile-models.test.ts:28)
-- ./vscode-stub.js (test/super-profile-models.test.ts:33)
-- node:fs (test/super-profile-models.test.ts:20)
-- node:http (test/super-profile-models.test.ts:21)
-- node:net (test/super-profile-models.test.ts:25)
-- node:os (test/super-profile-models.test.ts:22)
-- node:path (test/super-profile-models.test.ts:23)
-- node:url (test/super-profile-models.test.ts:24)
-- vitest (test/super-profile-models.test.ts:19)
-- vscode (test/super-profile-models.test.ts:26)
-
+导入 src/panel/panel.js、shared/messages.js、src/acp/auth.js、src/acp/models-query.js、test/vscode-stub.js，使用 node:http 假端点。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-profile-models.test.ts:30
-- ../src/acp/auth.js | test/super-profile-models.test.ts:31
-- ../src/acp/models-query.js | test/super-profile-models.test.ts:32
-- ../src/panel/panel.js | test/super-profile-models.test.ts:28
-- ./vscode-stub.js | test/super-profile-models.test.ts:33
-- node:fs | test/super-profile-models.test.ts:20
-- node:http | test/super-profile-models.test.ts:21
-- node:net | test/super-profile-models.test.ts:25
-- node:os | test/super-profile-models.test.ts:22
-- node:path | test/super-profile-models.test.ts:23
-- node:url | test/super-profile-models.test.ts:24
-- vitest | test/super-profile-models.test.ts:19
-- vscode | test/super-profile-models.test.ts:26
-
+无导出；调用 querySuperProfileModelIds/resolveSuperProfileTarget，监听 refreshSuperProfileModels 与 hostSettings 消息。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-profile-models.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+端点不可达返回空列表且不回退内建目录；设置写入失败发 toast；空串解析活动 Profile 并与主链路一致。

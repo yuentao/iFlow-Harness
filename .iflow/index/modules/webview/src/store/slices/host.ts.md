@@ -1,30 +1,8 @@
-# 模块 webview/src/store/slices/host.ts
-
-- 路径: webview/src/store/slices/host.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/slices/host.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Transport/dispatcher contract for the root store: outgoing `send` and incoming `applyHostMessage`.
 ## Coupled files
-
-- ../../../../shared/messages (webview/src/store/slices/host.ts:1)
-
+Types from `shared/messages`; implemented by the root store.
 ## Contract
-
-### 关键导出
-
-- HostSlice | interface | export interface HostSlice {
-
-### 显著依赖
-
-- ../../../../shared/messages | webview/src/store/slices/host.ts:1
-
+Exports `HostSlice` with `applyHostMessage: (msg: HostToWebview) => void` and `send: (msg: WebviewToHost) => void`.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/slices/host.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+`send` debounces outgoing messages. `applyHostMessage` is the single ingress dispatcher.

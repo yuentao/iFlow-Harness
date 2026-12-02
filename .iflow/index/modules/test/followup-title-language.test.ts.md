@@ -1,36 +1,8 @@
-# 模块 test/followup-title-language.test.ts
-
-- 路径: test/followup-title-language.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/followup-title-language.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+验证会话标题语言跟随 locale，覆盖提示词约束、生成后校验、一次重试与回退。
 ## Coupled files
-
-- ../prompts/index.js (test/followup-title-language.test.ts:2)
-- ../shared/session-state.js (test/followup-title-language.test.ts:3)
-- ../shared/turn-followup.js (test/followup-title-language.test.ts:4)
-- vitest (test/followup-title-language.test.ts:1)
-
+覆盖标题模板、会话标签与 turn-followup 生成/重试/回退链路。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/followup-title-language.test.ts:2
-- ../shared/session-state.js | test/followup-title-language.test.ts:3
-- ../shared/turn-followup.js | test/followup-title-language.test.ts:4
-- vitest | test/followup-title-language.test.ts:1
-
+断言 zh-cn/zh-tw 固定中文与字数规则；其它 locale 固定语言；校验失败后重试一次并回退。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/followup-title-language.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+标题语言只由 locale 决定；不再从请求文本推断语言；回退使用 `clampSessionLabel`；无效生成触发一次重试。

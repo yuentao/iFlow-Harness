@@ -1,32 +1,11 @@
-# 模块 test/fixtures/probe-mcp-status.mjs
-
-- 路径: test/fixtures/probe-mcp-status.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-mcp-status.mjs` 静态提取生成；语义摘要待 LLM 补全。
+E2E probe that the patched vendored CLI answers _iflow/mcp/status with {available:true, discoveryState, servers} and honours IFLOW_MCP_STATUS=0.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-mcp-status.mjs:8)
-- node:readline (test/fixtures/probe-mcp-status.mjs:9)
+Spawns vendor/iflow-cli/bundle/entry.js with IFLOW_HARNESS=1 via node:child_process and node:readline.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-mcp-status.mjs:8
-- node:readline | test/fixtures/probe-mcp-status.mjs:9
+Sends initialize, session/new and _iflow/mcp/status. Sends no prompt, so no tokens or credentials are needed.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-mcp-status.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Default env must report available:true. IFLOW_MCP_STATUS=0 must answer {available:false, reason:"disabled"}. Hard timeout is 60s.

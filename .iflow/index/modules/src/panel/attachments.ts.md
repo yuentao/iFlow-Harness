@@ -1,11 +1,11 @@
 ## Responsibility
-管理拖放或粘贴附件在 OS 临时目录的分会话暂存路径、base64 解码字节计算及过期目录清理。
+Owns per-session staged attachment temp directories, base64 decoded byte length, and age-based stale directory sweeping.
 
 ## Coupled files
-无直接仓内源码耦合；仅依赖 `node:os`、`node:path`、`node:fs/promises`，注释提及 `src/panel/panel.ts`。
+No in-repo imports are shown; uses node:os, node:path, node:fs/promises.
 
 ## Contract
-导出附件根目录与过期常量，以及 `base64DecodedByteLength`、`attachmentSessionDir`、`sweepStaleAttachmentDirs`。
+Exports ATTACHMENT_TMP_ROOT, ATTACHMENT_TMP_MAX_AGE_MS, base64DecodedByteLength, attachmentSessionDir, sweepStaleAttachmentDirs.
 
 ## Invariants
-不引入 `vscode`；`attachmentSessionDir` 过滤非 `[\w.-]` 字符防逃逸；`sweepStaleAttachmentDirs` 尽力清理不抛错。
+Staging root is under OS temp dir; session ids are sanitized; sweep is best-effort and never throws.

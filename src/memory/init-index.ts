@@ -582,8 +582,14 @@ function selfReferenceIgnoreRules(
   const rels = memoryAbsPaths
     .map((abs) => normalizeRepoPath(path.relative(workspaceRoot, abs).replace(/\\/g, "/")))
     .filter((rel) => rel && !rel.startsWith("../") && !path.isAbsolute(rel));
-  // Leading `/` anchors each memory path to the workspace root.
-  return compileIgnoreRules([".iflow/", ...rels.map((rel) => `/${rel}`)]);
+  // Leading `/` anchors each memory path to the workspace root. The dedicated
+  // `.iflow/memories.md` is named explicitly (not just covered by `.iflow/`)
+  // so this contract survives narrowing the directory rule above.
+  return compileIgnoreRules([
+    ".iflow/",
+    "/.iflow/memories.md",
+    ...rels.map((rel) => `/${rel}`),
+  ]);
 }
 
 // ---------------------------------------------------------------------------
@@ -1083,14 +1089,14 @@ function renderStaticCard(module: ModuleView): string {
     : [`- ${module.path}`];
   const cardRel = cardIndexPath(module.id);
   const lines = [
-    `# 模块 ${module.id}`,
+    `# Module ${module.id}`,
     "",
-    `- 路径: ${module.path}`,
-    `- 符号数: ${module.symbols.length}`,
+    `- Path: ${module.path}`,
+    `- Symbol count: ${module.symbols.length}`,
     "",
     "## Responsibility",
     "",
-    `- 由源文件 \`${module.path}\` 静态提取生成；语义摘要待 LLM 补全。`,
+    `- Statically extracted from source file \`${module.path}\`; semantic summary pending LLM enrichment.`,
     "",
     "## Coupled files",
     "",
@@ -1098,18 +1104,18 @@ function renderStaticCard(module: ModuleView): string {
     "",
     "## Contract",
     "",
-    "### 关键导出",
+    "### Key Exports",
     "",
     ...exports,
     "",
-    "### 显著依赖",
+    "### Notable Dependencies",
     "",
     ...dependencies,
     "",
     "## Invariants",
     "",
-    "- 静态骨架仅含可验证事实；细节见符号与依赖索引。",
-    `- \`${module.path}\` 的模块 ID 由仓库相对路径确定，行号不参与。`,
+    "- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.",
+    `- Module ID for \`${module.path}\` is derived from the repo-relative path; line numbers are not considered.`,
     "",
     renderIndexReference(cardRel, `${INDEX_DIR}/symbols.md`),
     renderIndexReference(cardRel, `${INDEX_DIR}/deps.md`),
@@ -1125,11 +1131,11 @@ export function rootGroupIndexPath(dir: string): string {
 /** Flat (one pointer per module) root index. */
 function renderFlatStaticRoot(modules: readonly ModuleView[]): string {
   const lines = [
-    "# 项目索引",
+    "# Project Index",
     "",
-    `- 模块数: ${modules.length}`,
+    `- Module count: ${modules.length}`,
     "",
-    "## 模块",
+    "## Modules",
     "",
   ];
   for (const module of modules) {
@@ -1211,19 +1217,19 @@ function renderDegradedRoot(
     .map((group) => ({ ...group, paths: group.paths.filter((path) => !hubSet.has(path)) }))
     .filter((group) => group.paths.length > 0);
   const lines = [
-    "# 项目索引",
+    "# Project Index",
     "",
-    `- 模块数: ${modules.length}`,
-    `- 分组数: ${activeGroups.length}`,
-    ...(hubs.length > 0 ? [`- 中心性枢纽: ${hubs.length}`] : []),
+    `- Module count: ${modules.length}`,
+    `- Group count: ${activeGroups.length}`,
+    ...(hubs.length > 0 ? [`- Hubs: ${hubs.length}`] : []),
     "",
     hubs.length > 0
-      ? "> 根索引超出 token 预算，已保留高中心性模块引用，其余按顶层目录分组；所有模块引用可达。"
-      : "> 根索引超出 token 预算，已按顶层目录分组；所有模块引用经分组文件可达。",
+      ? "> Root index exceeded the token budget: high-centrality module pointers are kept and the rest are grouped by top-level directory; all module pointers remain reachable."
+      : "> Root index exceeded the token budget: modules are grouped by top-level directory; all module pointers remain reachable via the group files.",
     "",
   ];
   if (hubs.length > 0) {
-    lines.push("## 中心性枢纽", "");
+    lines.push("## Hubs", "");
     for (const path of hubs) {
       const module = modules.find((candidate) => candidate.path === path);
       lines.push(`- ${path} — ${module?.symbols.length ?? 0} symbols`);
@@ -1231,19 +1237,19 @@ function renderDegradedRoot(
       lines.push("");
     }
   }
-  lines.push("## 分组", "");
+  lines.push("## Groups", "");
   const groupFiles = new Map<string, string>();
   for (const group of activeGroups) {
     const rel = rootGroupIndexPath(group.dir);
-    lines.push(`- ${group.dir} — ${group.paths.length} 个模块`);
+    lines.push(`- ${group.dir} — ${group.paths.length} modules`);
     lines.push(renderIndexReference(INDEX_ROOT_CARD, rel));
     lines.push("");
     const body = [
-      `# 分组 ${group.dir}`,
+      `# Group ${group.dir}`,
       "",
-      `- 模块数: ${group.paths.length}`,
+      `- Module count: ${group.paths.length}`,
       "",
-      "## 模块",
+      "## Modules",
       "",
     ];
     for (const path of group.paths) {
@@ -1303,18 +1309,18 @@ function renderStaticSymbols(symbols: readonly ExtractedSymbol[]): string {
     (symbol) =>
       `- ${symbol.name} | ${symbol.kind} | ${symbol.id} | ${symbol.signature} | ${symbol.rel}:${symbol.line}`,
   );
-  return ["# 符号索引", "", ...body].join("\n").trimEnd() + "\n";
+  return ["# Symbol Index", "", ...body].join("\n").trimEnd() + "\n";
 }
 
 function renderStaticDeps(edges: readonly DepEdge[]): string {
   const body = [...edges]
     .sort((a, b) => cmp(a.source, b.source) || cmp(a.target, b.target))
     .map((edge) => `- ${edge.source} | ${edge.target} | import | ${edge.evidence}`);
-  return ["# 依赖边", "", ...body].join("\n").trimEnd() + "\n";
+  return ["# Dependency Edges", "", ...body].join("\n").trimEnd() + "\n";
 }
 
 function renderIncomplete(reason: string): string {
-  return `# 降级标注\n\n- 原因: ${reason.trim().replace(/\s+/g, " ")}\n`;
+  return `# Degradation Notes\n\n- Reason: ${reason.trim().replace(/\s+/g, " ")}\n`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1996,7 +2002,7 @@ export function setManagedIndexBlock(content: string, pointers: readonly string[
   }
   const block = [
     INDEX_MANAGED_START,
-    vscode.l10n.t("## 项目索引"),
+    "## Project Index",
     ...unique.map((pointer) => `@${pointer}`),
     INDEX_MANAGED_END,
   ].join("\n");
@@ -2199,7 +2205,7 @@ function cardIdsFromIndexFiles(rels: readonly string[]): string[] {
 }
 
 /** Deterministic, locale-independent drift report body (same conventions as
- * the other generated markdown files: hardcoded Chinese, code-point order). */
+ * the other generated markdown files: hardcoded English, code-point order). */
 function renderDriftReport(drift: IndexDrift): string {
   const section = (title: string, paths: readonly string[]): string[] => [
     title,
@@ -2207,14 +2213,14 @@ function renderDriftReport(drift: IndexDrift): string {
     "",
   ];
   return [
-    "# 索引漂移报告",
+    "# Index Drift",
     "",
-    "> 本文件由上一次运行开始时检测到的漂移生成；漂移消失后自动删除。",
+    "> Generated from drift detected at the start of the previous run; removed automatically once the drift clears.",
     "",
-    ...section("## 缺失源文件 (missing)", drift.missing),
-    ...section("## 孤儿卡片 (orphan)", drift.orphan),
-    ...section("## 哈希不一致 (stale)", drift.stale),
-    ...section("## 未纳入基线 (unbaselined)", drift.unbaselined),
+    ...section("## Missing source files (missing)", drift.missing),
+    ...section("## Orphan cards (orphan)", drift.orphan),
+    ...section("## Hash mismatch (stale)", drift.stale),
+    ...section("## Unbaselined (unbaselined)", drift.unbaselined),
   ]
     .join("\n")
     .trimEnd() + "\n";

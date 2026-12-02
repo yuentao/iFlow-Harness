@@ -1,42 +1,11 @@
-# 模块 test/markdown-highlight.test.ts
-
-- 路径: test/markdown-highlight.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/markdown-highlight.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests `renderCodeBlock` and `Markdown` fenced code rendering for highlighting, escaping, and injection safety.
 
 ## Coupled files
-
-- ../webview/src/components/Markdown (test/markdown-highlight.test.ts:9)
-- ../webview/src/highlight (test/markdown-highlight.test.ts:8)
-- node:fs (test/markdown-highlight.test.ts:2)
-- node:path (test/markdown-highlight.test.ts:3)
-- react (test/markdown-highlight.test.ts:4)
-- react-dom/client (test/markdown-highlight.test.ts:5)
-- vitest (test/markdown-highlight.test.ts:7)
+`webview/src/highlight.ts`, `webview/src/components/Markdown.tsx`, `webview/src/styles.css`, `webview/src/store`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/Markdown | test/markdown-highlight.test.ts:9
-- ../webview/src/highlight | test/markdown-highlight.test.ts:8
-- node:fs | test/markdown-highlight.test.ts:2
-- node:path | test/markdown-highlight.test.ts:3
-- react | test/markdown-highlight.test.ts:4
-- react-dom/client | test/markdown-highlight.test.ts:5
-- vitest | test/markdown-highlight.test.ts:7
+Known-language fences emit `hljs` spans. Unknown languages stay escaped without spans. Infostrings cannot inject HTML.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/markdown-highlight.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Language badge class remains. `.md pre` and `.thought-body .md pre` CSS rules exist. Fence content cannot leak raw HTML.

@@ -1,40 +1,11 @@
-# 模块 webview/src/components/profileswitchcard.tsx
-
-- 路径: webview/src/components/ProfileSwitchCard.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ProfileSwitchCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Renders the profile-switch choice dialog for a pending credentials switch (`PendingProfileSwitchUi`) as a custom modal.
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ProfileSwitchCard.tsx:3)
-- ../i18n (webview/src/components/ProfileSwitchCard.tsx:5)
-- ../store (webview/src/components/ProfileSwitchCard.tsx:4)
-- ./ui (webview/src/components/ProfileSwitchCard.tsx:6)
-- lucide-react (webview/src/components/ProfileSwitchCard.tsx:2)
-- react (webview/src/components/ProfileSwitchCard.tsx:1)
+Imports `webview/src/store`, `webview/src/i18n`, `webview/src/components/ui`, `shared/messages`, `lucide-react`, `react`.
 
 ## Contract
-
-### 关键导出
-
-- ProfileSwitchCard | function | export function ProfileSwitchCard({ pending }: { pending: PendingProfileSwitchUi }) {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ProfileSwitchCard.tsx:3
-- ../i18n | webview/src/components/ProfileSwitchCard.tsx:5
-- ../store | webview/src/components/ProfileSwitchCard.tsx:4
-- ./ui | webview/src/components/ProfileSwitchCard.tsx:6
-- lucide-react | webview/src/components/ProfileSwitchCard.tsx:2
-- react | webview/src/components/ProfileSwitchCard.tsx:1
+Exports `ProfileSwitchCard`. `true` keeps the session, `false` starts new, `null` cancels; sends `respondProfileSwitch` with `pending.id`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ProfileSwitchCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Modal is non-dismissible `alertdialog`. First click locks buttons via `answered`. Cancel calls `clearPending()` on the store.

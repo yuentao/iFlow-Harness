@@ -1,54 +1,13 @@
-# 模块 test/panel-qq-managed.test.ts
-
-- 路径: test/panel-qq-managed.test.ts
-- 符号数: 0
+# test/panel-qq-managed.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/panel-qq-managed.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vitest suite for the QQ managed setup entry. Asserts the entry always uses the QQBot official QR scan path and that stop cleans up.
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-qq-managed.test.ts:15)
-- ../src/panel/panel.js (test/panel-qq-managed.test.ts:13)
-- ../src/panel/qqbot-host.js (test/panel-qq-managed.test.ts:17)
-- ../src/qq/config.js (test/panel-qq-managed.test.ts:18)
-- ../src/qq/qqbot/bind.js (test/panel-qq-managed.test.ts:108)
-- ../src/qq/settings-host.js (test/panel-qq-managed.test.ts:14)
-- ./vscode-stub.js (test/panel-qq-managed.test.ts:19)
-- node:fs (test/panel-qq-managed.test.ts:8)
-- node:os (test/panel-qq-managed.test.ts:9)
-- node:path (test/panel-qq-managed.test.ts:10)
-- node:url (test/panel-qq-managed.test.ts:11)
-- vitest (test/panel-qq-managed.test.ts:7)
-- vscode (test/panel-qq-managed.test.ts:12)
+`src/panel/panel.js`. `src/panel/qqbot-host.js` (QQBOT_APP_ID_SECRET_KEY). `src/qq/config.js` (QQ_SECRET_KEYS). `src/qq/settings-host.js`. `src/qq/qqbot/bind.js`. `shared/messages.js` (QR_DATA_URL_PREFIX, HostToWebview).
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-qq-managed.test.ts:15
-- ../src/panel/panel.js | test/panel-qq-managed.test.ts:13
-- ../src/panel/qqbot-host.js | test/panel-qq-managed.test.ts:17
-- ../src/qq/config.js | test/panel-qq-managed.test.ts:18
-- ../src/qq/qqbot/bind.js | test/panel-qq-managed.test.ts:108
-- ../src/qq/settings-host.js | test/panel-qq-managed.test.ts:14
-- ./vscode-stub.js | test/panel-qq-managed.test.ts:19
-- node:fs | test/panel-qq-managed.test.ts:8
-- node:os | test/panel-qq-managed.test.ts:9
-- node:path | test/panel-qq-managed.test.ts:10
-- node:url | test/panel-qq-managed.test.ts:11
-- vitest | test/panel-qq-managed.test.ts:7
-- vscode | test/panel-qq-managed.test.ts:12
+No exports; suite registers via describe/it. makeIo returns in-memory settings, secrets map and writes log. Protocol callbacks are captured from QqBotQrProtocolLike.start.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-qq-managed.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+No network and no spawn; QR frames are a fixed base64 PNG. Asserted messages are qqManagedStatus phases and qqStatus snapshots. Wait helpers settle qqStarting and bind promises.

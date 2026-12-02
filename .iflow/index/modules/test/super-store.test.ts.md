@@ -1,40 +1,11 @@
-# 模块 test/super-store.test.ts
-
-- 路径: test/super-store.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+归档存储契约测试：读写、删除、文件列举、恢复分类、指纹与诊断裁剪。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-store.test.ts:20)
-- ../src/panel/super-store.js (test/super-store.test.ts:5)
-- node:fs (test/super-store.test.ts:1)
-- node:os (test/super-store.test.ts:2)
-- node:path (test/super-store.test.ts:3)
-- vitest (test/super-store.test.ts:4)
+`src/panel/super-store.ts`、`shared/super-agent.ts`；使用 `node:fs`、`node:fs/promises`、`node:os`、`node:path`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-store.test.ts:20
-- ../src/panel/super-store.js | test/super-store.test.ts:5
-- node:fs | test/super-store.test.ts:1
-- node:os | test/super-store.test.ts:2
-- node:path | test/super-store.test.ts:3
-- vitest | test/super-store.test.ts:4
+覆盖归档读写/删除/列举、`classifySuperRecovery`、两种指纹与 `sanitizeSuperArchiveRecord`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+诊断数量与文本受 `MAX_SUPER_ARCHIVE_DIAGNOSTICS`、`MAX_SUPER_ARCHIVE_DIAGNOSTIC_TEXT` 限制；legacy 归档可读；写入不留下 `.tmp`。

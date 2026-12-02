@@ -1,11 +1,13 @@
+# src/memory/init-index.ts
+
 ## Responsibility
-提供 .iflow/index 索引构建工具：文件过滤、符号/依赖提取、批次切分、信封解析与托管指针读取。
+Defines `.iflow/index` paths, ignore rules, symbol/dependency extraction, batching and envelope parsing.
 
 ## Coupled files
-摘要未显示仓库内相对导入路径。
+Imports `vscode` and `node:path`; uses `IgnoreRule`, `SourceDoc`, `ExtractedSymbol`, `DepEdge` from other modules.
 
 ## Contract
-导出 INDEX_DIR、filterIndexFiles、extractSymbols、extractDependencies、parseIndexEnvelope 等。
+Exports `INDEX_DIR`, `INDEX_ROOT_CARD`, `INDEX_MANIFEST`, `extractSymbols`, `extractDependencies`, `parseIndexEnvelope`.
 
 ## Invariants
-批次上限 ENRICH_BATCH_MAX_FILES 为 8、CHARS 为 48_000；validateIndexCardPath 与 resolveIndexPath 校验索引路径。
+`ENRICH_BATCH_MAX_FILES` is 8 and `ENRICH_MAX_CONCURRENCY` 8; managed block markers delimit inserted index text.

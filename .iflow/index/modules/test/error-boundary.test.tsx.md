@@ -1,36 +1,11 @@
-# 模块 test/error-boundary.test.tsx
-
-- 路径: test/error-boundary.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/error-boundary.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Regression tests for the webview ErrorBoundary white-out fix: fallback rendering, logging, retry, and resetKey auto-retry.
 
 ## Coupled files
-
-- ../webview/src/components/ErrorBoundary (test/error-boundary.test.tsx:5)
-- react (test/error-boundary.test.tsx:3)
-- react-dom/client (test/error-boundary.test.tsx:4)
-- vitest (test/error-boundary.test.tsx:2)
+`webview/src/components/ErrorBoundary`, React, React DOM client, `vitest`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/ErrorBoundary | test/error-boundary.test.tsx:5
-- react | test/error-boundary.test.tsx:3
-- react-dom/client | test/error-boundary.test.tsx:4
-- vitest | test/error-boundary.test.tsx:2
+Asserts render-phase throws show fallback, log `[iflow] render error`, recover via 重试, and retry on `resetKey`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/error-boundary.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+React tree stays mounted; retry button recovers; changing `resetKey` clears the error state.

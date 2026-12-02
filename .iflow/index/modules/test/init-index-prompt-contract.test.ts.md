@@ -1,32 +1,11 @@
-# 模块 test/init-index-prompt-contract.test.ts
-
-- 路径: test/init-index-prompt-contract.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-prompt-contract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Verifies the `init-index` and `init-index-incremental` prompts document index root structure and reference rules.
 
 ## Coupled files
-
-- ../prompts/index.js (test/init-index-prompt-contract.test.ts:2)
-- vitest (test/init-index-prompt-contract.test.ts:1)
+Loads prompts through `prompts/index.js` using `loadPrompt` for both init prompt names.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/init-index-prompt-contract.test.ts:2
-- vitest | test/init-index-prompt-contract.test.ts:1
+Checks `# Project Index`, `## Modules`, `## Groups`, backticked references, and host-generated symbols/deps.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-prompt-contract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Prompt text forbids `@` inside the index; only `@.iflow/index/root.md` is allowed as the AGENTS.md entry.

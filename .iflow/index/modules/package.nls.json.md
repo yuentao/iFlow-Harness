@@ -1,11 +1,15 @@
 ## Responsibility
-Default English localization strings for iflow-harness manifest and settings.
+
+English localization strings for iFlow Harness display name, commands, and configuration descriptions.
 
 ## Coupled files
-package.json, package.nls.zh-cn.json
+
+Used by `package.json` through the `%...%` localization placeholders.
 
 ## Contract
-Maps %...% keys (displayName, commands, configuration descriptions) to English text.
+
+Provides keys such as iflow.displayName, command.openPanel.title, and iflow.configuration.* descriptions.
 
 ## Invariants
-Keys match localization placeholders referenced in package.json.
+
+Values are English UI text; key names must match placeholders used by the extension manifest.

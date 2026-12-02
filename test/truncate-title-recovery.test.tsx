@@ -9,14 +9,13 @@
  * 的 recoverRow（`已截断 N 字符` + `复制全部` + `查看完整输出`）。
  *
  * 这里钉住三组修复：
- *  1. Composer / ApprovalCard / MemoryCard 的截断文本都带上了 title；
+ *  1. Composer / MemoryCard 的截断文本都带上了 title；
  *  2. 只读子代理条目的工具输出改走 OutputDetails（不再是裸 <pre>）；
  *  3. 载荷被释放（evicted）的工具卡仍保留「查看完整输出」出口。
  */
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApprovalCard } from "../webview/src/components/ApprovalCard";
 import { Composer } from "../webview/src/components/Composer";
 import { MemorySection } from "../webview/src/components/MemoryCard";
 import { BlockView } from "../webview/src/components/MessageList";
@@ -24,7 +23,6 @@ import {
   initialSessionState,
   type Block,
   type MemoryStateUi,
-  type PendingApprovalUi,
   type SessionState,
 } from "../shared/messages";
 
@@ -207,32 +205,6 @@ describe("Composer：弹层里的截断文本都要有 title", () => {
 
     const label = truncateByText(container, "src");
     expect(label.getAttribute("title")).toBe("src");
-  });
-});
-
-describe("ApprovalCard：标题里的目标路径带 title", () => {
-  const APPROVAL: PendingApprovalUi = {
-    id: "approval-1",
-    toolName: "write_file",
-    title: "Write a.ts",
-    toolKind: "edit",
-    locations: [{ path: "src/panel/panel.ts", line: 12 }],
-    options: [
-      { optionId: "reject-1", name: "拒绝", kind: "reject_once" },
-      { optionId: "allow-1", name: "允许", kind: "allow_once" },
-    ],
-    deadline: Date.now() + 60_000,
-    timeoutMs: 60_000,
-  };
-
-  it("标题 span（truncate）带 actionTarget 的 title", () => {
-    act(() => root.render(<ApprovalCard approval={APPROVAL} />));
-    const card = container.querySelector('[role="alertdialog"]')!;
-    const labelledBy = card.getAttribute("aria-labelledby")!;
-    const titleEl = document.getElementById(labelledBy)!;
-    expect(titleEl).toBeTruthy();
-    expect(titleEl.classList.contains("truncate")).toBe(true);
-    expect(titleEl.getAttribute("title")).toBe("src/panel/panel.ts");
   });
 });
 

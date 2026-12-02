@@ -1,13 +1,8 @@
-# src/panel/status-presenter.ts
-
 ## Responsibility
-管理右下角 StatusBarItem 生命周期，并将 SessionState 映射为状态栏文本与提示。
-
+Owns the status-bar item and renders SessionState text, tooltip and background.
 ## Coupled files
-src/extension.ts、esbuild.mjs
-
+- shared/messages.ts
 ## Contract
-导出 StatusPresenter 类，提供 statusBar 只读属性及 show、update 方法。
-
+Exports StatusPresenter with `statusBar`, `show()`, `update(state)`, and tooltip rendering.
 ## Invariants
-严禁导入 panel.ts；文案内置去重且经 vscode.l10n.t 本地化，replaying 优先于生成文案。
+Creates one right-aligned `iflow.openPanel` item; dedups identical text/tooltip; routes strings through `vscode.l10n.t`.

@@ -1,11 +1,11 @@
 ## Responsibility
-QQ 桥接核心调度、消息投递、主会话注入、审批/提问与幂等去重状态协调。
+Coordinates QQ task dispatch, delivery planning, prompt construction, main injection, approvals and retention.
 
 ## Coupled files
-无（当前摘要在 qqDetailProfile 处截断，未包含 import 语句）。
+No coupled source files are confirmed by the bounded outline.
 
 ## Contract
-导出 buildQqMainPrompt、formatQqQuestionNotice、qqDetailProfile 及服务输入输出接口。
+Exports service input/result interfaces, `formatQqQuestionNotice`, `buildQqMainPrompt` and `QqTaskAction`.
 
 ## Invariants
-投递最多 3 次、审批 3 次、幂等保留 30 天（上限 5_000 键）、相似回复窗口 15_000ms。
+Delivery, approval, answer and unbind timeouts are constants; tracked sender/progress/idempotency maps are capped.

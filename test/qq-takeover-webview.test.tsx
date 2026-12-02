@@ -11,13 +11,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Composer } from "../webview/src/components/Composer";
-import { ApprovalCard } from "../webview/src/components/ApprovalCard";
 import { QuestionCard } from "../webview/src/components/QuestionCard";
 import { MessageList } from "../webview/src/components/MessageList";
 import { SuperAgentBoard } from "../webview/src/components/SuperAgentBoard";
 import {
   initialSessionState,
-  type PendingApprovalUi,
   type PendingQuestionsUi,
   type SessionState,
 
@@ -75,19 +73,6 @@ vi.mock("../webview/src/components/ui", async (importOriginal) => {
   };
 });
 
-const APPROVAL: PendingApprovalUi = {
-  id: "approval-1",
-  toolName: "write_file",
-  title: "Write a.ts",
-  toolKind: "edit",
-  locations: [],
-  options: [
-    { optionId: "reject-1", name: "拒绝", kind: "reject_once" },
-    { optionId: "allow-1", name: "允许", kind: "allow_once" },
-  ],
-  deadline: Date.now() + 60_000,
-  timeoutMs: 60_000,
-};
 const QUESTIONS: PendingQuestionsUi = {
   id: "q-1",
   questions: [
@@ -214,19 +199,6 @@ describe("远程接续按钮", () => {
 });
 
 describe("远程接管的卡片冻结", () => {
-  it("审批卡按钮在接管时禁用，键盘决策也不发送", () => {
-    mocked.takeover = true;
-    act(() => root.render(<ApprovalCard approval={APPROVAL} />));
-    const decision = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter((b) =>
-      ["允许", "拒绝", "取消"].some((label) => b.textContent?.includes(label)),
-    );
-    expect(decision.length).toBeGreaterThan(0);
-    expect(decision.every((b) => b.disabled)).toBe(true);
-
-    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "y", bubbles: true })));
-    expect(mocked.send).not.toHaveBeenCalled();
-  });
-
   it("提问卡按钮在接管时禁用，且不发送回答", () => {
     mocked.takeover = true;
     act(() => root.render(<QuestionCard pending={QUESTIONS} />));

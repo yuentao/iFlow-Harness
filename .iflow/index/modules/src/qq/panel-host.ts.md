@@ -1,11 +1,11 @@
 ## Responsibility
-通过 `QqHostPorts` 注入面板能力并实现 `QqServiceHost`，编排 QQ 任务的派发、等待与结果汇总。
+QQ host adapter mapping the `QqServiceHost` contract onto injected ports: dispatch, wait, cancel, merge and delivery orchestration only.
 
 ## Coupled files
-直接依赖 `shared/qq-task.ts`、`src/qq/pending-users.ts`，并通过 `QqHostPorts` 对接 `QqServiceHost` 契约。
+Imports `../../shared/qq-task.js`, `../panel/super-agent.js` and local `./service.js`, `./wiring.js`, `./translate.js`, `./pending-users.js`.
 
 ## Contract
-导出 `createQqServiceHost`、`stopReasonForSuperStatus`、`QqSettleTimeoutError` 及 `QqHostPorts` 等端口接口。
+Exports `createQqServiceHost`, `stopReasonForSuperStatus`, `QqSettleTimeoutError`, `QqHostPorts`, `QQ_DEFAULT_SETTLE_TIMEOUT_MS`, `QQ_MISSING_SUMMARY_TEXT`.
 
 ## Invariants
-不导入 `vscode`、不直接启进程或读盘；缺省摘要返回 `QQ_MISSING_SUMMARY_TEXT`；等待超时直接抛错不伪造成功。
+Missing summaries return the placeholder text. Settle timeout raises `QqSettleTimeoutError`. Spawn failures propagate unchanged. No logging, no disk, no `vscode`.

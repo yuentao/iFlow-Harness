@@ -1,13 +1,11 @@
-# scripts/iflow-defaults/multimodal-models.json
-
 ## Responsibility
-定义 OpenAI 兼容模式下的多模态模型识别规则配置。
+Defines model recognition rules for OpenAI Compatible API multimodal support.
 
 ## Coupled files
-被 scripts/vendor-cli.mjs 同步。
+No coupled files confirmed in the provided outline.
 
 ## Contract
-含 version、directMultimodal、multimodalModels、multimodalPatterns 等配置字段。
+Exports `directMultimodal`, model/pattern lists, and `descriptionModelConfig` values.
 
 ## Invariants
-节选被截断，nonMultimodalModels 与 descriptionModelConfig 外细节未全。
+`nonMultimodalModels` is empty; `descriptionModelConfig.temperature` is 0.1 and `max_tokens` is 2000.

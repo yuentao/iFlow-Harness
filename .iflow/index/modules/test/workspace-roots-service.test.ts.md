@@ -1,40 +1,11 @@
-# 模块 test/workspace-roots-service.test.ts
-
-- 路径: test/workspace-roots-service.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/workspace-roots-service.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Direct tests for `WorkspaceRootsService` with fake deps; source-level wiring lock on `panel.ts`.
 
 ## Coupled files
-
-- ../shared/messages.js (test/workspace-roots-service.test.ts:16)
-- ../src/panel/workspace-roots-service.js (test/workspace-roots-service.test.ts:21)
-- node:fs (test/workspace-roots-service.test.ts:12)
-- node:path (test/workspace-roots-service.test.ts:13)
-- node:url (test/workspace-roots-service.test.ts:14)
-- vitest (test/workspace-roots-service.test.ts:15)
+Imports `../shared/messages.js`, `../src/panel/workspace-roots-service.js`, and vitest; reads `../src/panel/panel.ts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/workspace-roots-service.test.ts:16
-- ../src/panel/workspace-roots-service.js | test/workspace-roots-service.test.ts:21
-- node:fs | test/workspace-roots-service.test.ts:12
-- node:path | test/workspace-roots-service.test.ts:13
-- node:url | test/workspace-roots-service.test.ts:14
-- vitest | test/workspace-roots-service.test.ts:15
+Pins root index 0, `applied` three-state, `add_dirs` cwd sourcing, and empty-selection full-roots normalization.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/workspace-roots-service.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`panel.ts` must delegate to the service; service must not import `panel.ts`; behaviour stays equivalent.

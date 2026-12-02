@@ -1,46 +1,11 @@
-# 模块 test/super-worktree-recycle.test.ts
-
-- 路径: test/super-worktree-recycle.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-worktree-recycle.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Real-git regression tests for Super Agent worktree terminal recycling and stale sweep.
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-worktree-recycle.test.ts:30)
-- ../src/acp/client.js (test/super-worktree-recycle.test.ts:28)
-- ../src/acp/protocol.js (test/super-worktree-recycle.test.ts:29)
-- ../src/panel/super-agent.js (test/super-worktree-recycle.test.ts:27)
-- node:child_process (test/super-worktree-recycle.test.ts:23)
-- node:fs (test/super-worktree-recycle.test.ts:24)
-- node:os (test/super-worktree-recycle.test.ts:25)
-- node:path (test/super-worktree-recycle.test.ts:26)
-- vitest (test/super-worktree-recycle.test.ts:18)
+Imports `src/panel/super-agent.js` and `shared/super-agent.js`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-worktree-recycle.test.ts:30
-- ../src/acp/client.js | test/super-worktree-recycle.test.ts:28
-- ../src/acp/protocol.js | test/super-worktree-recycle.test.ts:29
-- ../src/panel/super-agent.js | test/super-worktree-recycle.test.ts:27
-- node:child_process | test/super-worktree-recycle.test.ts:23
-- node:fs | test/super-worktree-recycle.test.ts:24
-- node:os | test/super-worktree-recycle.test.ts:25
-- node:path | test/super-worktree-recycle.test.ts:26
-- vitest | test/super-worktree-recycle.test.ts:18
+Covers default recycle, keepWorktree retention, dirty-worktree guard, maxKeep sweep, and failed/cancelled skip.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-worktree-recycle.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Branch survives directory recycle; only clean unmerged worktrees are swept; newest maxKeep directories remain.

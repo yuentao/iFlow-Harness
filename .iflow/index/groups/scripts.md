@@ -1,8 +1,8 @@
-# 分组 scripts
+# Group scripts
 
-- 模块数: 12
+- Module count: 12
 
-## 模块
+## Modules
 
 - scripts/gen-l10n.mjs
 `../modules/scripts/gen-l10n.mjs.md`

@@ -1,11 +1,11 @@
 ## Responsibility
-说明 iFlow Harness for VSCode 的三层架构、超流体协作模型与核心功能。
+iFlow Harness for VSCode 的项目总览，说明架构、超流、功能与安全设计。
 
 ## Coupled files
-说明文档引用 shared/session-state.ts、src/panel/panel.ts、src/panel/store.ts、src/acp/jsonrpc.ts。
+`shared/session-state.ts`, `src/panel/store.ts`, `src/acp/jsonrpc.ts`, `vendor/iflow-cli`.
 
 ## Contract
-说明 Extension Host 持有状态真值、webview/ 仅作渲染投影及内置 CLI 固定入口规则。
+说明 ACP/NDJSON 数据流、Extension Host 到 webview 的投影，以及 `src/panel/panel.ts` 的消息路由。
 
 ## Invariants
-会话状态只存于 Extension Host；执行体固定解析内置裁剪 CLI，不回退系统路径或外部 CLI。
+会话状态只存放在 Extension Host；执行体固定为内置裁剪 CLI。

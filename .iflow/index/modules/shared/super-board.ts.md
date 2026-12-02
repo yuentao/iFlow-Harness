@@ -1,13 +1,11 @@
-# shared/super-board.ts
-
 ## Responsibility
-Aggregates super-agent sessions into board counts, usage, waves, groups, and diagnostic timelines.
+Pure super-session board aggregation. Exports counts, usage, diagnostics, wave/group aggregation, and aggregate builder.
 
 ## Coupled files
-Uses SuperSessionUi and sumSuperUsage from shared/super-agent.ts; outline truncated.
+Extends `SuperSessionUi` from `shared/super-agent.ts`; uses super-session summaries and usage.
 
 ## Contract
-Exports SuperBoardSession, SuperBoardAggregate, countSuperBoardSessions, buildSuperBoardAggregate.
+Exports counts, usage, diagnostics, wave/group aggregation, and `buildSuperBoardAggregate`.
 
 ## Invariants
-Defaults missing runId to "default" and wave to 0; classifies running, retrying, and blocked states.
+Default run id is `default` and default wave is `0`. Running/retrying/blocked predicates derive from session state.

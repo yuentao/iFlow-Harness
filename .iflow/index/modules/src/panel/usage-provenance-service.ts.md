@@ -1,11 +1,11 @@
 ## Responsibility
-解析模型上下文窗口与成本五档权威来源，并在内存中记录 AI 补充模型数据的 provenance 标记。
+Resolves usage context, context-window, and cost provenance for the panel.
 
 ## Coupled files
-esbuild.mjs；注释提及 src/extension.ts，经由 ChatPanel 导入并引用 shared/。
+Uses shared context-window, model-metadata, session-state, and message contracts.
 
 ## Contract
-导出 UsageProvenanceService 及 UsageOverridesCache、AiMetadataStampEntry、UsageProvenanceServiceDeps。
+Exports `UsageProvenanceService` and cache/provenance interfaces.
 
 ## Invariants
-不依赖 ChatPanel 实现类，所有依赖通过回调按调用时读取；AI 来源标记仅存内存不落盘。
+AI provenance stamps stay in memory; no panel import is allowed.

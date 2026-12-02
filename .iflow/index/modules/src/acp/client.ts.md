@@ -1,11 +1,11 @@
 ## Responsibility
-Spawns the ACP child process and handles JSON-RPC lifecycle and workspace-bounded fs callbacks.
+Spawns the ACP child process, speaks JSON-RPC, and mediates filesystem and session callbacks.
 
 ## Coupled files
-src/acp/jsonrpc.ts, src/acp/protocol.ts
+Imports `./jsonrpc.js` and `./protocol.js`; uses `node:child_process`, `node:fs`, `node:path`.
 
 ## Contract
-Exports AcpClient, AcpClientOptions, AcpClientCallbacks, and PathBoundaryError.
+Exports `AcpClient`, `AcpClientOptions`, `AcpClientCallbacks`, `PathBoundaryError`.
 
 ## Invariants
-ACP_PROTOCOL_VERSION is 1; file access is restricted to cwd and allowedRoots.
+Filesystem access is restricted to `cwd` plus `allowedRoots`; path traversal outside roots throws.

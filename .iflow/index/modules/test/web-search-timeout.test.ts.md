@@ -1,32 +1,13 @@
-# 模块 test/web-search-timeout.test.ts
-
-- 路径: test/web-search-timeout.test.ts
-- 符号数: 0
+# test/web-search-timeout.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/web-search-timeout.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Timeout regression test for `fetchPageText` and `searchWeb`, driven by a fake node:http/node:https request.
 
 ## Coupled files
-
-- ../src/acp/web-search.js (test/web-search-timeout.test.ts:2)
-- vitest (test/web-search-timeout.test.ts:1)
+Imports `src/acp/web-search.js`; mocks `node:http` request and captures the setTimeout callback.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/web-search.js | test/web-search-timeout.test.ts:2
-- vitest | test/web-search-timeout.test.ts:1
+Fake request keeps a fetch pending until the captured timer fires; destroy() may emit or omit an 'error' event.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/web-search-timeout.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+withResolveCounts wraps Promise to count resolutions, so tests observe how many times pending fetches settle.

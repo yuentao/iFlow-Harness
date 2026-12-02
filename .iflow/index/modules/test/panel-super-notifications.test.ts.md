@@ -1,50 +1,11 @@
-# 模块 test/panel-super-notifications.test.ts
-
-- 路径: test/panel-super-notifications.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-notifications.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+宿主侧测试：Super Agent 完成提示分档与汇报回合通知。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-super-notifications.test.ts:27)
-- ../shared/notifications.js (test/panel-super-notifications.test.ts:29)
-- ../shared/super-agent.js (test/panel-super-notifications.test.ts:28)
-- ../src/panel/panel.js (test/panel-super-notifications.test.ts:24)
-- ./vscode-stub.js (test/panel-super-notifications.test.ts:26)
-- node:fs (test/panel-super-notifications.test.ts:19)
-- node:os (test/panel-super-notifications.test.ts:20)
-- node:path (test/panel-super-notifications.test.ts:21)
-- node:url (test/panel-super-notifications.test.ts:22)
-- vitest (test/panel-super-notifications.test.ts:18)
-- vscode (test/panel-super-notifications.test.ts:23)
+导入 ../src/panel/panel.js、../shared/super-agent.js、../shared/notifications.js、./vscode-stub.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-super-notifications.test.ts:27
-- ../shared/notifications.js | test/panel-super-notifications.test.ts:29
-- ../shared/super-agent.js | test/panel-super-notifications.test.ts:28
-- ../src/panel/panel.js | test/panel-super-notifications.test.ts:24
-- ./vscode-stub.js | test/panel-super-notifications.test.ts:26
-- node:fs | test/panel-super-notifications.test.ts:19
-- node:os | test/panel-super-notifications.test.ts:20
-- node:path | test/panel-super-notifications.test.ts:21
-- node:url | test/panel-super-notifications.test.ts:22
-- vitest | test/panel-super-notifications.test.ts:18
-- vscode | test/panel-super-notifications.test.ts:23
+覆盖 childDone、superReport、动作回执静音、普通用户回合 turnDone 不变。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-notifications.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+断言每个子会话终态各提示一次、汇报回合 done 音、动作回执完全静音。

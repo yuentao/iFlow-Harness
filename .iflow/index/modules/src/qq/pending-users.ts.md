@@ -1,11 +1,11 @@
 ## Responsibility
-Extension Host 侧 QQ 待审核用户的持久化存储，负责过期清理、容量上限裁剪与预览截断。
+Persistence for QQ pending-authorization users: TTL pruning, user/rejected capacity caps and atomic JSON writes.
 
 ## Coupled files
-向 `src/qq/panel-host.ts` 导出 `QqPendingUserInput` 类型；自身仅依赖 Node 内置模块。
+Imports `node:crypto`, `node:fs/promises` and `node:path`; store options are supplied by the caller.
 
 ## Contract
-导出 `QqPendingUserStore`、`truncateQqPreview`、`QqPendingUser` 及 `QQ_PENDING_*` 配额常量。
+Exports `QqPendingUserStore`, `truncateQqPreview`, `QQ_PENDING_TTL_MS`, `QQ_PENDING_MAX_USERS`, `QQ_PENDING_MAX_REJECTED`, `QQ_PENDING_PREVIEW_CHARS`, `QQ_PENDING_DROPPED_TOAST_COOLDOWN_MS`.
 
 ## Invariants
-最多保留 `QQ_PENDING_MAX_USERS`（50）名待审用户，TTL 7 天，写盘通过临时文件原子重命名并串行化。
+TTL is 7 days, at most 50 users and 100 rejected ids. Writes are serialized and go through a temp file plus rename.

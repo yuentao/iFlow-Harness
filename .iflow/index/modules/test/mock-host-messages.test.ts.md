@@ -1,34 +1,11 @@
-# 模块 test/mock-host-messages.test.ts
-
-- 路径: test/mock-host-messages.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/mock-host-messages.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+jsdom test of createMockHost postMessage handlers in the dev/browser preview path.
 
 ## Coupled files
-
-- ../shared/messages (test/mock-host-messages.test.ts:3)
-- ../webview/src/store (test/mock-host-messages.test.ts:38)
-- vitest (test/mock-host-messages.test.ts:2)
+`../shared/messages`, `../webview/src/store`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/mock-host-messages.test.ts:3
-- ../webview/src/store | test/mock-host-messages.test.ts:38
-- vitest | test/mock-host-messages.test.ts:2
+Deletes `acquireVsCodeApi`, calls `vi.resetModules()` per case, imports `useChat` and `initialSessionState`, sets `TEST_TIMEOUT_MS` to 20000.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mock-host-messages.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`regenerate` and `editAndResend` answer with a toast; the unhandled-message `console.warn` stays uncalled.

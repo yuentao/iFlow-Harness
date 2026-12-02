@@ -1,50 +1,11 @@
-# 模块 test/panel-init-delegate.test.ts
-
-- 路径: test/panel-init-delegate.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-init-delegate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 ChatPanel 的 /init 索引委托，验证进度事件、跳过计时器与重复入口。
 
 ## Coupled files
-
-- ../src/memory/init-index.js (test/panel-init-delegate.test.ts:582)
-- ../src/panel/panel.js (test/panel-init-delegate.test.ts:8)
-- ./rm-temp-dir.js (test/panel-init-delegate.test.ts:11)
-- ./vscode-stub.js (test/panel-init-delegate.test.ts:10)
-- node:child_process (test/panel-init-delegate.test.ts:5)
-- node:fs (test/panel-init-delegate.test.ts:2)
-- node:os (test/panel-init-delegate.test.ts:3)
-- node:path (test/panel-init-delegate.test.ts:4)
-- node:url (test/panel-init-delegate.test.ts:6)
-- vitest (test/panel-init-delegate.test.ts:1)
-- vscode (test/panel-init-delegate.test.ts:7)
+`src/panel/panel.ts`、`src/memory/init-index.ts`、`test/vscode-stub.ts`、`test/rm-temp-dir.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/init-index.js | test/panel-init-delegate.test.ts:582
-- ../src/panel/panel.js | test/panel-init-delegate.test.ts:8
-- ./rm-temp-dir.js | test/panel-init-delegate.test.ts:11
-- ./vscode-stub.js | test/panel-init-delegate.test.ts:10
-- node:child_process | test/panel-init-delegate.test.ts:5
-- node:fs | test/panel-init-delegate.test.ts:2
-- node:os | test/panel-init-delegate.test.ts:3
-- node:path | test/panel-init-delegate.test.ts:4
-- node:url | test/panel-init-delegate.test.ts:6
-- vitest | test/panel-init-delegate.test.ts:1
-- vscode | test/panel-init-delegate.test.ts:7
+用 runIndexGeneration mock 驱动分批进度、成功与失败；断言 initIndexProgress 的 active、canSkip、skipped 状态。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-init-delegate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+initIndexRunId 关联同一轮进度；initIndexSkipTimer 控制跳过窗口；AGENTS.md 注入在重复执行后保持一致。

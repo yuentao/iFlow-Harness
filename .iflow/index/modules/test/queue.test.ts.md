@@ -1,34 +1,8 @@
-# 模块 test/queue.test.ts
-
-- 路径: test/queue.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/queue.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+M2 P0-3 queue reducers 纯逻辑测试：入队、移除、移动、查看、出队、清空。
 ## Coupled files
-
-- ../shared/messages.js (test/queue.test.ts:11)
-- ../shared/queue.js (test/queue.test.ts:2)
-- vitest (test/queue.test.ts:1)
-
+`shared/queue.ts`, `shared/messages.ts`
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/queue.test.ts:11
-- ../shared/queue.js | test/queue.test.ts:2
-- vitest | test/queue.test.ts:1
-
+覆盖 enqueuePrompt、removeQueued、moveQueued、peekQueued、shiftQueued、clearQueue、QUEUE_MAX。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/queue.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+reducers 不可变；输入数组不变；移动在两端 clamp。

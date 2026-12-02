@@ -1,46 +1,11 @@
-# 模块 test/panel-efficiency-mode.test.ts
-
-- 路径: test/panel-efficiency-mode.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-efficiency-mode.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 ChatPanel 在效率模式下的系统提示注入，覆盖多轮、regenerate 与隐藏子会话状态报告。
 
 ## Coupled files
-
-- ../prompts/index.js (test/panel-efficiency-mode.test.ts:10)
-- ../src/panel/panel.js (test/panel-efficiency-mode.test.ts:7)
-- ./vscode-stub.js (test/panel-efficiency-mode.test.ts:9)
-- node:fs (test/panel-efficiency-mode.test.ts:2)
-- node:os (test/panel-efficiency-mode.test.ts:3)
-- node:path (test/panel-efficiency-mode.test.ts:4)
-- node:url (test/panel-efficiency-mode.test.ts:5)
-- vitest (test/panel-efficiency-mode.test.ts:1)
-- vscode (test/panel-efficiency-mode.test.ts:6)
+`src/panel/panel.ts`、`prompts/index.ts`、`test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/panel-efficiency-mode.test.ts:10
-- ../src/panel/panel.js | test/panel-efficiency-mode.test.ts:7
-- ./vscode-stub.js | test/panel-efficiency-mode.test.ts:9
-- node:fs | test/panel-efficiency-mode.test.ts:2
-- node:os | test/panel-efficiency-mode.test.ts:3
-- node:path | test/panel-efficiency-mode.test.ts:4
-- node:url | test/panel-efficiency-mode.test.ts:5
-- vitest | test/panel-efficiency-mode.test.ts:1
-- vscode | test/panel-efficiency-mode.test.ts:6
+发送普通消息并检查 prompt 文本是否使用 EFFICIENCY_STEADY_PROMPT 或 EFFICIENCY_TURBO_PROMPT；断言 regenerate 后的调用。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-efficiency-mode.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+隐藏子会话状态报告通过 sendPrompt 的额外参数发送；真实消息与隐藏报告都经 sendPrompt 进入 prompt 调用。

@@ -1,48 +1,11 @@
-# 模块 test/tool-diff-revert.test.ts
-
-- 路径: test/tool-diff-revert.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/tool-diff-revert.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Disk-level regression tests for tool diff revert, turn-file revert, and hunk selection writes.
 
 ## Coupled files
-
-- ../shared/hunks.js (test/tool-diff-revert.test.ts:26)
-- ../shared/messages.js (test/tool-diff-revert.test.ts:19)
-- ../shared/turn-changes.js (test/tool-diff-revert.test.ts:27)
-- ../src/panel/tool-diff-service.js (test/tool-diff-revert.test.ts:28)
-- node:fs (test/tool-diff-revert.test.ts:15)
-- node:fs/promises (test/tool-diff-revert.test.ts:16)
-- node:os (test/tool-diff-revert.test.ts:14)
-- node:path (test/tool-diff-revert.test.ts:13)
-- vitest (test/tool-diff-revert.test.ts:17)
-- vscode (test/tool-diff-revert.test.ts:18)
+Imports `src/panel/tool-diff-service.js`, `shared/hunks.js`, `shared/turn-changes.js`, and `shared/messages.js`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/hunks.js | test/tool-diff-revert.test.ts:26
-- ../shared/messages.js | test/tool-diff-revert.test.ts:19
-- ../shared/turn-changes.js | test/tool-diff-revert.test.ts:27
-- ../src/panel/tool-diff-service.js | test/tool-diff-revert.test.ts:28
-- node:fs | test/tool-diff-revert.test.ts:15
-- node:fs/promises | test/tool-diff-revert.test.ts:16
-- node:os | test/tool-diff-revert.test.ts:14
-- node:path | test/tool-diff-revert.test.ts:13
-- vitest | test/tool-diff-revert.test.ts:17
-- vscode | test/tool-diff-revert.test.ts:18
+Asserts revert paths call `vscode.workspace.fs.writeFile`, produce expected bytes, and skip protected writes.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/tool-diff-revert.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Reverts write through host file service; hunk replay keeps selected changes; protected writes are conditional.

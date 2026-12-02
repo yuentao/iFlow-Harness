@@ -1,11 +1,8 @@
 ## Responsibility
-在 memory-backups 目录管理记忆文件备份的创建、列举、读取与按数量裁剪。
-
+Creates, lists, prunes and reads memory-file backups under the memory home.
 ## Coupled files
-src/memory/files.ts
-
+Imports node:fs/promises, node:path and ./files.js helpers readIfExists and writeAtomic.
 ## Contract
-导出 BACKUP_DIR、backupDir、createBackup、listBackups、pruneBackups、readBackup 及结果类型。
-
+Exports BACKUP_DIR, BackupEntry, CreateBackupResult, backupDir, createBackup, listBackups, pruneBackups and readBackup.
 ## Invariants
-文件名去除冒号以兼容 Windows，createBackup 原子写入并只返回结果而不抛异常。
+Backups use memory-backups/<stamp>-<basename>; failures are reported, not thrown; user memory files are never deleted.

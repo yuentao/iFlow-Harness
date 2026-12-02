@@ -1,11 +1,11 @@
 ## Responsibility
-解析 ## iFlow Added Memories 事实条目，生成并应用去重与预算归档计划。
+记忆整理引擎：解析 `## iFlow Added Memories` 托管区，按指纹去重并在 token 预算内合并、归档。
 
 ## Coupled files
-shared/memory-format.ts（复用 normalizeFact 与围栏规则）
+`shared/memory-format.ts` 提供 normalizeFact、createFenceState 与 advanceFence。
 
 ## Contract
-导出 ManagedFact、CurationPlan 等类型及 parseManagedFacts、planCuration、applyCurationPlan 等函数。
+导出 ManagedFact、CurationAction、CurationPlan、parseManagedFacts、estimateMarkdownTokens、planCuration、applyCurationPlan、shouldRunCuration、computeNextPlanAt、factFingerprint、normalizeFactText。
 
 ## Invariants
-仅作用于 ## iFlow Added Memories 区块；normalizeFactText 与 shared/memory-format.ts 保持一致。
+围栏内的 `-` 行不算事实；托管区之外的文本不改动；applyCurationPlan 只按 plan 的行号与动作重写。

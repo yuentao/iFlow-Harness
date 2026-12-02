@@ -116,8 +116,7 @@ export const WEBVIEW_ROUTES = {
   exportToolOutput: toSession,
   initIndexSkip: toSession,
 
-  // --- 审批 / 提问 / Plan / diff 回退确认 ---
-  respondApproval: toApproval,
+  // --- 提问 / Plan / diff 回退确认 ---
   answerQuestions: toApproval,
   respondProfileSwitch: toApproval,
   revertTool: toApproval,

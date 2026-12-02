@@ -1,42 +1,8 @@
-# 模块 test/qqbot-protocol-client.test.ts
-
-- 路径: test/qqbot-protocol-client.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-protocol-client.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+QQBot 扫码协议与绑定会话单测：HTTP 注入、加密、轮询、错误脱敏、上传请求构造。
 ## Coupled files
-
-- ../shared/messages.js (test/qqbot-protocol-client.test.ts:24)
-- ../src/qq/qqbot/bind.js (test/qqbot-protocol-client.test.ts:3)
-- ../src/qq/qqbot/protocol-client.js (test/qqbot-protocol-client.test.ts:4)
-- ../src/qq/qqbot/protocol.js (test/qqbot-protocol-client.test.ts:25)
-- node:crypto (test/qqbot-protocol-client.test.ts:2)
-- node:https (test/qqbot-protocol-client.test.ts:504)
-- vitest (test/qqbot-protocol-client.test.ts:1)
-
+摘录未给出被导入源文件路径；覆盖 QqBotQrProtocol、QqBotBindSession。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qqbot-protocol-client.test.ts:24
-- ../src/qq/qqbot/bind.js | test/qqbot-protocol-client.test.ts:3
-- ../src/qq/qqbot/protocol-client.js | test/qqbot-protocol-client.test.ts:4
-- ../src/qq/qqbot/protocol.js | test/qqbot-protocol-client.test.ts:25
-- node:crypto | test/qqbot-protocol-client.test.ts:2
-- node:https | test/qqbot-protocol-client.test.ts:504
-- vitest | test/qqbot-protocol-client.test.ts:1
-
+校验 QqBotQrProtocol、QqBotBindSession、createNodeCrypto、createNodeHttp、buildUploadRequest。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-protocol-client.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不连真实网关；secret 只作断言值；错误信息脱敏。

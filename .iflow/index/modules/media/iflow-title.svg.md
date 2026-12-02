@@ -1,11 +1,8 @@
 ## Responsibility
-提供用于编辑器标题栏 16px 图标槽位的 SVG 矢量图标。
-
+Title-bar icon SVG for the iFlow logo, scaled to fit the 16px editor icon slot.
 ## Coupled files
-无；摘要未引用其他仓库文件路径。
-
+No coupled files confirmed in the excerpt.
 ## Contract
-160x160 画布 SVG，内含 #675cff 填充的居中 logo 路径。
-
+160x160 viewBox; glyph group translated 20,20 and scaled 0.75; fill and stroke `#675cff`.
 ## Invariants
-图形组通过 translate(20 20) scale(0.75) 缩放以匹配 VSCode codicon 视觉尺寸。
+Logo glyph remains centered; rendered size matches VS Code codicons at 16px.

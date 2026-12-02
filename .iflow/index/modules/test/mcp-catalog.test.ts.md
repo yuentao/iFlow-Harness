@@ -1,32 +1,11 @@
-# 模块 test/mcp-catalog.test.ts
-
-- 路径: test/mcp-catalog.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/mcp-catalog.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests MCP catalog templates and `buildCatalogConfig` argument construction.
 
 ## Coupled files
-
-- ../shared/mcp-catalog (test/mcp-catalog.test.ts:1)
-- vitest (test/mcp-catalog.test.ts:7)
+`shared/mcp-catalog`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/mcp-catalog | test/mcp-catalog.test.ts:1
-- vitest | test/mcp-catalog.test.ts:7
+Covers six npx `stdio` templates, filesystem args, required fields, unknown form keys, and url transport.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mcp-catalog.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Unknown form keys are ignored. Field-less templates round-trip base args. Remote templates are builder-supported.

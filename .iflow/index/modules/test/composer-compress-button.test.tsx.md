@@ -1,42 +1,11 @@
-# 模块 test/composer-compress-button.test.tsx
-
-- 路径: test/composer-compress-button.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/composer-compress-button.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Locks composer compress-context button behavior: single message per click, debounce, disabled states, and icon.
 
 ## Coupled files
-
-- ../shared/messages (test/composer-compress-button.test.tsx:15)
-- ../webview/src/components/Composer (test/composer-compress-button.test.tsx:14)
-- ../webview/src/components/ui (test/composer-compress-button.test.tsx:55)
-- ./helpers/store-mock (test/composer-compress-button.test.tsx:26)
-- react (test/composer-compress-button.test.tsx:11)
-- react-dom/client (test/composer-compress-button.test.tsx:12)
-- vitest (test/composer-compress-button.test.tsx:13)
+`webview/src/components/Composer`, `webview/src/components/ui`, `shared/messages`, `test/helpers/store-mock`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-compress-button.test.tsx:15
-- ../webview/src/components/Composer | test/composer-compress-button.test.tsx:14
-- ../webview/src/components/ui | test/composer-compress-button.test.tsx:55
-- ./helpers/store-mock | test/composer-compress-button.test.tsx:26
-- react | test/composer-compress-button.test.tsx:11
-- react-dom/client | test/composer-compress-button.test.tsx:12
-- vitest | test/composer-compress-button.test.tsx:13
+Renders `Composer`; checks one `compressNow` send, compress label, and `lucide-chevrons-down-up` icon.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-compress-button.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Single button; click sends one message; disabled for not-ready, generating, stopping, compressing, or no-content states.

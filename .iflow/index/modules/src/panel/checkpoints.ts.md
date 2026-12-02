@@ -1,11 +1,11 @@
 ## Responsibility
-扩展宿主侧影子 Git 检查点管理器，为每个会话维护独立裸仓库以捕获和重写工作区轮次快照。
+Owns shadow-git checkpoint repos, file capture, commit rewriting, size accounting, and custom directory resolution.
 
 ## Coupled files
-由 `src/panel/checkpoint-service.ts` 调用；仅依赖 Node 内置模块与外部 `git` 命令。
+No in-repo imports are shown; uses node:os, node:path, node:crypto, node:fs/promises, node:child_process, node:util.
 
 ## Contract
-导出 `CheckpointLog` 与 `CheckpointManager`，通过 `--git-dir` 与 `--work-tree` 捕获及重写快照。
+Exports CheckpointManager and CheckpointLog; key methods are captureTurn, rewriteKeptShas, skippedFiles, safeSessionId.
 
 ## Invariants
-不触碰用户 `.git`；所有 `git` 调用异步执行并设 10s 超时与 `windowsHide`，超文件数上限则禁用会话。
+Uses bare repo via --git-dir and --work-tree; never opens user .git; git calls are async execFile with timeout.

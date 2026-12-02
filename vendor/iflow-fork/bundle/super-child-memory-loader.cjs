@@ -71,7 +71,8 @@ function readRules(env) {
 
 /**
  * True when a `--- Context from: <path> ---` path denotes a PROJECT memory file
- * (AGENTS.md / IFLOW.md under the child's cwd), not a global-memory file.
+ * (AGENTS.md / IFLOW.md legacy files, or the new .iflow/memories.md), not a
+ * global-memory file.
  *
  * `Gva()` in the CLI renders global paths as absolute (cross-drive on Windows)
  * or as parent-relative paths when homedir is reachable from cwd; project paths
@@ -80,7 +81,7 @@ function readRules(env) {
  */
 function isProjectMemory(p) {
   const name = path.basename(String(p).replace(/\\/g, "/")).toLowerCase();
-  if (name !== "agents.md" && name !== "iflow.md") return false;
+  if (name !== "agents.md" && name !== "iflow.md" && name !== "memories.md") return false;
   if (/^[A-Za-z]:[\\/]/.test(p)) return false; // absolute Windows path => global
   if (p.startsWith("/")) return false; // absolute POSIX path => global
   if (p.split(/[\\/]/).indexOf("..") >= 0) return false; // parent-relative => global

@@ -1,30 +1,11 @@
-# 模块 tsconfig.test.json
-
-- 路径: tsconfig.test.json
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `tsconfig.test.json` 静态提取生成；语义摘要待 LLM 补全。
+Test TypeScript config extending the base with noEmit and DOM/JSX support.
 
 ## Coupled files
-
-- tsconfig.test.json
+Extends `./tsconfig.json`; includes `src`, `test`, `scripts`, `prompts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+Sets `noEmit`, ESNext module, Bundler resolution, `react-jsx`, and vite/client plus node types.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `tsconfig.test.json` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../symbols.md`
-`../deps.md`
+rootDir is `.`; outDir is null; test config emits no files.

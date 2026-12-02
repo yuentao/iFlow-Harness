@@ -1,38 +1,8 @@
-# 模块 test/host-hardening-rpc.test.ts
-
-- 路径: test/host-hardening-rpc.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/host-hardening-rpc.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+覆盖 host hardening 的 inbound request reply chain 与孤立 transcript/archive 清理路径。
 ## Coupled files
-
-- ../src/acp/jsonrpc.js (test/host-hardening-rpc.test.ts:2)
-- ../src/panel/session-restore.js (test/host-hardening-rpc.test.ts:3)
-- ../src/panel/store.js (test/host-hardening-rpc.test.ts:5)
-- node:fs/promises (test/host-hardening-rpc.test.ts:16)
-- vitest (test/host-hardening-rpc.test.ts:1)
-
+mock `node:fs/promises` 的 `rm`/`readdir`，并依赖 `JsonRpcPeer`、`SessionRestoreService`、`SessionStore` 与 super-store 空实现。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/jsonrpc.js | test/host-hardening-rpc.test.ts:2
-- ../src/panel/session-restore.js | test/host-hardening-rpc.test.ts:3
-- ../src/panel/store.js | test/host-hardening-rpc.test.ts:5
-- node:fs/promises | test/host-hardening-rpc.test.ts:16
-- vitest | test/host-hardening-rpc.test.ts:1
-
+断言 JSON-RPC 入站请求回复链；用可控 fs 失败验证 session-restore 孤儿清理；保留真实 store 行为。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/host-hardening-rpc.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+只替换 `pruneUnrestorableSessions` 用到的两个 fs seam；super-agent archive seam 返回空；测试不触碰真实文件系统。

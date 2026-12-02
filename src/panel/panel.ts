@@ -46,7 +46,6 @@ import type { AuthUiState } from "../../shared/messages.js";
 import type {
   ContentBlock,
   NewSessionMeta,
-  PermissionOption,
   PromptResponse,
   RequestPermissionRequest,
   RequestPermissionResponse,
@@ -58,7 +57,7 @@ import type {
   McpServerStatusView,
   SessionSettings,
 } from "../acp/protocol.js";
-import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, QueuedPromptUi, SessionState, SessionSummaryUi, SuperProfileModelsUi, SuperResidueBranchUi, ToolBlock, ToolDiffUi, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
+import type { PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, MemoryExistingFact, QueuedPromptUi, SessionState, SessionSummaryUi, SuperProfileModelsUi, SuperResidueBranchUi, ToolBlock, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
 import { extractCorePrompt, normalizeUserPromptText, splitReportedContextSections, AGENT_ATTACHMENT_HEADER, QQ_LEASE_TAKEOVER_ACTION, QQ_LEASE_WAIT_ACTION } from "../../shared/messages.js";
 import {
   APPROVAL_TIMEOUT_MS,
@@ -83,9 +82,11 @@ import { commandRoots, findCommandPreexec } from "../../shared/command-preexec.j
 import { canReviewTurn, collectTurnChanges } from "../../shared/turn-changes.js";
 import {
   clearQueue as clearQueueUi,
+  enqueuePrompt as enqueuePromptUi,
   moveQueued as moveQueuedUi,
   removeQueued as removeQueuedUi,
   shiftQueued as shiftQueuedUi,
+  QUEUE_MAX,
 } from "../../shared/queue.js";
 import { checkpointLabelFromText } from "../../shared/checkpoints.js";
 import { ToolDiffService } from "./tool-diff-service.js";
@@ -107,8 +108,6 @@ import {
   DEFAULT_MAX_SUPER_WORKTREES,
   DEFAULT_SUPER_MAX_ATTEMPTS,
   hasActiveSuperSession,
-  MAX_SUPER_ATTACHMENTS,
-  normalizeSuperTitle,
   type SuperIntegrationMode,
 } from "../../shared/super-agent.js";
 import { isAbsoluteWorkspacePath } from "../../shared/super-workspace.js";
@@ -139,7 +138,6 @@ import {
   findCliHistoryCut,
   findToolBlockById,
   isAgentOutputUpdate,
-  isSubAgentToolCall,
   newSessionState,
   parseCompressionCommand,
   parseEditArgs,
@@ -244,13 +242,6 @@ const URL_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
  * Short enough to stay instantaneous for the notification center, long enough
  * to catch same-tick slot collisions. */
 const CARD_TOAST_CONFIRM_MS = 1_500;
-/**
- * Size cap for the approval card's diff preview (per side). The wire diff is
- * the tool's FULL old/new text — a whole-file rewrite of a large file would
- * otherwise ride every snapshot push. Same 256KB discipline as the MCP diff
- * synthesis cap; over the cap the card degrades to the title-only form.
- */
-const APPROVAL_DIFF_PREVIEW_MAX_CHARS = 256 * 1024;
 /**
  * Post-rejection liveness window (user-reported 2026-10-06: "审批超时自动拒绝
  * 之后就一直卡在正在生成"). After a timeout auto-reject the CLI continues the
@@ -604,15 +595,19 @@ export function stripFileMentions(text: string): string {
     "$1$2",
   );
 }
-/** OS toast text must stay ONE short line: `run_shell_command` titles carry
- * the WHOLE command — a 40-line python script flooded the native approval
- * toast verbatim (user report 2026-10-13). Collapse every whitespace run
- * (newlines included) to a single space and cap the length; the approval
- * CARD keeps the full text (that is where the command is reviewed), only
- * the toast gets the summary. */
-function notifySummary(raw: string, max = 80): string {
-  const flat = raw.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+/**
+ * 主会话没有工具审批卡（4 个主会话工具都不触发 `session/request_permission`，
+ * `super-agent` 已由 `autoApproveSuperAgentTool` 放行）。未被自动放行的权限
+ * 请求只能走安全默认拒绝：优先选 agent 真实提供的 `reject_once`，其次任意
+ * `reject_*` 选项；没有 reject 选项时回 `cancelled`。**绝不伪造 optionId** ——
+ * CLI 用 nativeEnum 解析，伪造会抛错并卡死回合。
+ */
+export function rejectPermissionRequest(req: RequestPermissionRequest): RequestPermissionResponse {
+  const reject =
+    req.options.find((option) => option.kind === "reject_once") ??
+    req.options.find((option) => option.kind.startsWith("reject"));
+  if (reject) return { outcome: { outcome: "selected", optionId: reject.optionId } };
+  return { outcome: { outcome: "cancelled" } };
 }
 /**
  * Last two labels of an endpoint host (`https://api.deepseek.com/v1` →
@@ -921,8 +916,6 @@ export interface MemoryMaintenanceIdleInput {
   pendingApproval: boolean;
   pendingQuestions: boolean;
   pendingProfileSwitch: boolean;
-  /** 宿主侧还在等回包的审批数（`pendingApprovals` 映射）。 */
-  pendingApprovals: number;
   /** 排队等发送的提示数。 */
   queuedPrompts: number;
   /** 是否有非终态子会话（preparing / running / awaiting_input）。 */
@@ -941,7 +934,6 @@ export function isMemoryMaintenanceIdle(input: MemoryMaintenanceIdleInput): bool
   if (input.status !== "idle") return false;
   if (input.initializing || input.replaying) return false;
   if (input.pendingApproval || input.pendingQuestions || input.pendingProfileSwitch) return false;
-  if (input.pendingApprovals > 0) return false;
   if (input.queuedPrompts > 0) return false;
   if (input.activeChildSessions) return false;
   if (!Number.isFinite(input.idleMinutes) || input.idleMinutes <= 0) return false;
@@ -1257,6 +1249,7 @@ export class ChatPanel implements vscode.Disposable {
       forwardQqMainTaskChildQuestion: (...args) => this.forwardQqMainTaskChildQuestion(...args),
       forwardQqTaskQuestion: (...args) => this.forwardQqTaskQuestion(...args),
       materializeSystemPrompt: (variant) => this.materializeSystemPrompt(variant),
+      materializePromptFile: (fileName, text) => this.materializePromptFile(fileName, text),
       mcpProjectCwd: () => this.mcpProjectCwd(),
       notifyOs: (event, text) => this.notifyOs(event, text),
       postToWebview: (m) => this.postToWebview(m),
@@ -1629,16 +1622,7 @@ export class ChatPanel implements vscode.Disposable {
    * report written after it is the current session's startChat output.
    */
   private contextReportBaseline = 0;
-  /** Awaiting user answers for `session/request_permission`, keyed by approval id. */
-  private readonly pendingApprovals = new Map<
-    string,
-    {
-      options: PermissionOption[];
-      toolName: string;
-      resolve: (response: RequestPermissionResponse) => void;
-      timer: NodeJS.Timeout;
-    }
-  >();
+  /** 提问卡 id 序号（审批卡已移除，仍供 `_iflow/user/questions` 使用）。 */
   private approvalSeq = 0;
   /** Awaiting user answers for `_iflow/user/questions`, keyed by card id. */
   private readonly pendingQuestions = new Map<
@@ -1687,11 +1671,11 @@ export class ChatPanel implements vscode.Disposable {
    * `session/cancel` 打的是 CLI 里**当前在飞的请求**：bundle 实证
    * `cancelPendingPrompt()` 在 `pendingPrompt` 为空时直接抛
    * `Not currently generating`，而 `pendingPrompt` 只在 `prompt()` 里赋值。
-   * 宿主的回合在状态翻成 streaming 之后还要先拍一轮 checkpoint 快照
-   * （`captureWorkspaceSnapshot`）才发请求 —— 用户在这个窗口点停止，cancel
-   * 落在「上一轮早已结束的控制器」上被静默丢掉，本轮随后照常开跑。这正是
-   * 「点好几次才停得下来」的根因之一：`cancelSeen` 让未发出的回合就地收尾，
-   * 这个字段只用来判断「该不该给 CLI 发 cancel」。
+   * 宿主的回合在状态翻成 streaming 之后还要先异步准备回合（取客户端、记录
+   * 对话锚点）才发请求 —— 用户在这个窗口点停止，cancel 落在「上一轮早已
+   * 结束的控制器」上被静默丢掉，本轮随后照常开跑。这正是「点好几次才停得
+   * 下来」的根因之一：`cancelSeen` 让未发出的回合就地收尾，这个字段只用来
+   * 判断「该不该给 CLI 发 cancel」。
    */
   private promptRequestSessionId: string | null = null;
   /** 本轮在飞请求是否已经发过一次 `session/cancel`（同一回合内不重复发）。 */
@@ -1823,8 +1807,15 @@ export class ChatPanel implements vscode.Disposable {
    */
   private readonly queuePayloads = new Map<
     string,
-    { images?: { data: string; mimeType: string }[]; files?: { name: string; path: string }[]; contexts?: ContextRefUi[] }
+    {
+      images?: { data: string; mimeType: string }[];
+      files?: { name: string; path: string }[];
+      contexts?: ContextRefUi[];
+      /** 多模态方案 C：与 images 同下标的逐图说明，出队时随消息一并投出。 */
+      imageCaptions?: string[];
+    }
   >();
+  private queueSeqSeed = 0;
   /**
    * M2 P0-3: when the user clicks 立即发送 on a queued entry, we cancel the
    * in-flight turn and set this to that entry's id; the turn's completion
@@ -2078,13 +2069,9 @@ export class ChatPanel implements vscode.Disposable {
       log: { info: (m) => this.log.info(m), warn: (m) => this.log.warn(m) },
       getState: () => this.store.getState(),
       setCheckpoints: (checkpoints) => this.store.setCheckpoints(checkpoints),
-      sendToast: (level, message, opts) => { this.store.sendToast(level, message, opts); },
       appendNotice: (text) => this.store.appendNotice(text),
       isDisposed: () => this.disposed,
       isHistorySyncBusy: () => this.historySyncBusy,
-      getSessionCwd: () => this.sessionCwd,
-      getWorkspaceRoot: () => this.services.workspaceRoot ?? null,
-      getExtensionPath: () => this.context.extensionUri.fsPath,
       getStorageDir: () => (this.context.storageUri ?? this.context.globalStorageUri).fsPath,
       deleteUserMessage: (id, reason) => this.deleteUserMessage(id, reason),
       readUserSetting: (key, fallback) => this.readUserSetting(key, fallback),
@@ -2361,7 +2348,6 @@ export class ChatPanel implements vscode.Disposable {
         // expected: the handshake bailed on the disposed flag
       }
     }
-    this.cancelAllApprovals(vscode.l10n.t("扩展已停用"));
     this.cancelAllPendingQuestions("");
     // Super Agent: kill the child sessions' CLI processes too — each one is
     // its own process tree, and leaving them behind would leak node
@@ -3229,18 +3215,8 @@ export class ChatPanel implements vscode.Disposable {
           writes.push(["uiDensity", msg.uiDensity]);
         }
         if (typeof msg.nodePath === "string") writes.push(["nodePath", msg.nodePath]);
-        if (typeof msg.checkpointDir === "string") writes.push(["checkpointDir", msg.checkpointDir]);
-        if (msg.checkpointMaxFiles !== undefined && Number.isFinite(msg.checkpointMaxFiles) && msg.checkpointMaxFiles >= 1) {
-          writes.push(["checkpointMaxFiles", Math.trunc(msg.checkpointMaxFiles)]);
-        }
-        if (msg.checkpointMaxFileMB !== undefined && Number.isFinite(msg.checkpointMaxFileMB) && msg.checkpointMaxFileMB >= 0) {
-          writes.push(["checkpointMaxFileMB", Math.trunc(msg.checkpointMaxFileMB)]);
-        }
         if (msg.checkpointMaxTurns !== undefined && Number.isFinite(msg.checkpointMaxTurns) && msg.checkpointMaxTurns >= 0) {
           writes.push(["checkpointMaxTurns", Math.trunc(msg.checkpointMaxTurns)]);
-        }
-        if (msg.checkpointMaxSizeMB !== undefined && Number.isFinite(msg.checkpointMaxSizeMB) && msg.checkpointMaxSizeMB >= 0) {
-          writes.push(["checkpointMaxSizeMB", Math.trunc(msg.checkpointMaxSizeMB)]);
         }
         if (Array.isArray(msg.contextWindowOverrides) && msg.contextWindowOverrides.every((v) => typeof v === "string")) {
           writes.push(["contextWindowOverrides", msg.contextWindowOverrides]);
@@ -3493,9 +3469,6 @@ export class ChatPanel implements vscode.Disposable {
   /** 审批 / 提问 / Plan / diff 回退确认消息域：所有需要用户决策的卡片回包。 */
   private async handleApprovalMessage(msg: WebviewToHost): Promise<void> {
     switch (msg.type) {
-      case "respondApproval":
-        this.handleApprovalResponse(msg.id, msg.optionId);
-        break;
       case "answerQuestions":
         this.handleQuestionAnswers(msg.id, msg.answers);
         break;
@@ -3509,7 +3482,7 @@ export class ChatPanel implements vscode.Disposable {
         await this.applyHunkSelection(msg.toolCallId, msg.keep);
         break;
       case "restoreCheckpoint":
-        await this.restoreCheckpoint(msg.userBlockId, msg.mode);
+        await this.restoreCheckpoint(msg.userBlockId);
         break;
       case "requestTurnChanges": {
         const state = this.store.getState();
@@ -3864,7 +3837,6 @@ export class ChatPanel implements vscode.Disposable {
       pendingApproval: Boolean(state.pendingApproval),
       pendingQuestions: Boolean(state.pendingQuestions),
       pendingProfileSwitch: Boolean(state.pendingProfileSwitch),
-      pendingApprovals: this.pendingApprovals.size,
       queuedPrompts: state.queue?.length ?? 0,
       activeChildSessions: hasActiveSuperSession(state.superSessions),
       lastActivityAt: this.lastUserActivityAt,
@@ -4135,11 +4107,7 @@ export class ChatPanel implements vscode.Disposable {
       uiDensity: asUiDensity(this.readUserSetting<string>("uiDensity", "standard")),
       nodePath: this.readUserSetting<string>("nodePath", ""),
       checkpoints: this.readUserSetting<boolean>("checkpoints", true),
-      checkpointMaxFiles: this.readUserSetting<number>("checkpointMaxFiles", 50_000),
-      checkpointMaxFileMB: this.readUserSetting<number>("checkpointMaxFileMB", 300),
-      checkpointDir: this.readUserSetting<string>("checkpointDir", ""),
       checkpointMaxTurns: this.readUserSetting<number>("checkpointMaxTurns", 0),
-      checkpointMaxSizeMB: this.readUserSetting<number>("checkpointMaxSizeMB", 0),
       contextWindowOverrides: stringList("contextWindowOverrides"),
       costTable: stringList("costTable"),
       thinkingModelRules: sanitizeThinkingRules(this.readUserSetting<unknown>("thinkingModelRules", [])),
@@ -5428,7 +5396,11 @@ export class ChatPanel implements vscode.Disposable {
       input.nextSteps = prediction.input;
       tasks.push("nextSteps");
     }
-    let memory: { conversation: string; existingFacts: string[] } | null = null;
+    let memory: {
+      conversation: string;
+      existingFacts: string[];
+      existingMemory: MemoryExistingFact[];
+    } | null = null;
     if (
       opts.conversationTasks &&
       !childrenRunning &&
@@ -5482,7 +5454,7 @@ export class ChatPanel implements vscode.Disposable {
         if (titled) this.titledSessionIds.add(sessionId);
       }
       if (prediction) this.applyFollowupSuggestions(sessionId, prediction, result.nextSteps);
-      if (memory) this.memory.applyExtractionResult(raw, sessionId, memory.existingFacts);
+      if (memory) this.memory.applyExtractionResult(raw, sessionId, memory.existingFacts, memory.existingMemory);
     } finally {
       this.followupBusy = false;
       // Every settle path (empty reply, stale anchor, session switch, timeout)
@@ -6122,120 +6094,6 @@ export class ChatPanel implements vscode.Disposable {
   autoApproveSuperAgentTool(...args: Parameters<SuperAgentHost["autoApproveSuperAgentTool"]>): ReturnType<SuperAgentHost["autoApproveSuperAgentTool"]> {
     return this.superHost.autoApproveSuperAgentTool(...args);
   }
-  private async requestPermissionFromUser(req: RequestPermissionRequest): Promise<RequestPermissionResponse> {
-    const id = `ap-${++this.approvalSeq}`;
-    const toolCall = req.toolCall;
-    const now = Date.now();
-    // Edit-type tools carry their pending change on the permission request
-    // itself (probed, CLI 0.5.19 fork bundle: `shouldConfirmExecute` pushes
-    // `{type:"diff", path, oldText, newText}` into toolCall.content BEFORE
-    // the tool runs). Forwarding it lets the card show WHAT will be written
-    // instead of asking the user to approve blind. Over-cap sides drop the
-    // preview entirely (never truncate — a partial diff is a lying diff).
-    let diff: ToolDiffUi | null = null;
-    for (const entry of toolCall.content ?? []) {
-      if (entry.type !== "diff") continue;
-      const oldText = entry.oldText ?? null;
-      const newText = entry.newText ?? null;
-      if (
-        (oldText !== null && oldText.length > APPROVAL_DIFF_PREVIEW_MAX_CHARS) ||
-        (newText !== null && newText.length > APPROVAL_DIFF_PREVIEW_MAX_CHARS)
-      ) {
-        break;
-      }
-      diff = { path: entry.path, oldText, newText };
-      break;
-    }
-    const approval: PendingApprovalUi = {
-      id,
-      toolName: toolCall.toolName ?? "",
-      title: toolCall.title ?? "",
-      toolKind: toolCall.kind ?? "other",
-      locations: toolCall.locations ?? [],
-      diff,
-      options: req.options,
-      deadline: now + APPROVAL_TIMEOUT_MS,
-      timeoutMs: APPROVAL_TIMEOUT_MS,
-    };
-
-    return await new Promise<RequestPermissionResponse>((resolve) => {
-      const timer = setTimeout(() => {
-        // Safety: an unanswered card must not block the agent forever.
-        this.pendingApprovals.delete(id);
-        // Resolve FIRST: the wire response is what unblocks the agent — a
-        // throwing UI-layer store call must never swallow it (the turn would
-        // strand with the card gone and the agent still waiting).
-        resolve({ outcome: { outcome: "cancelled" } });
-        this.store.clearApproval(id);
-        this.store.approvalResolutionNote(approval.toolName, vscode.l10n.t("审批超时，已自动拒绝"));
-        this.armPostRejectionWatchdog();
-      }, APPROVAL_TIMEOUT_MS);
-
-      this.pendingApprovals.set(id, {
-        options: req.options,
-        toolName: approval.toolName,
-        resolve,
-        timer,
-      });
-      this.store.showApproval(approval);
-      // SubAgent approvals remain actionable in the panel, but must not wake
-      // the user through an OS notification. The wire agentId is preferred;
-      // the transcript lookup covers permission requests whose toolCall omits
-      // that extension field but whose nested tool call is already recorded.
-      // (Wire evidence, CLI 0.5.19 fork bundle: the permission request's toolCall
-      // carries only {toolCallId,status,title,content,locations,kind} — agentId
-      // never arrives on this channel, so the transcript lookup is the live path.)
-      const isSubAgentApproval = Boolean(
-        toolCall.agentId || isSubAgentToolCall(this.store.getState().blocks, toolCall.toolCallId),
-      );
-      // Policy (user restated 2026-10-16): the OS reminder may fire only while
-      // an approval card is actually displayed. The pendingApproval slot holds
-      // ONE card, and the CLI executes a turn's function calls in parallel
-      // (bundle: `A.map((R,P)=>this.runTool(...))` awaited with Promise.allSettled)
-      // — concurrent permission requests replace each other's card in the slot.
-      // A replaced card is invisible yet still pending on the wire: it silently
-      // auto-rejected at 300s, the agent retried the same tool, and every retry
-      // re-toasted a line whose card was long gone (screenshot 2026-10-16: three
-      // 「等待审批 Write a.ts」 toasts, no card in the panel). Defer + re-check
-      // slot ownership at fire time instead of toasting blind.
-      if (!isSubAgentApproval) {
-        this.toastWhileDisplayed(
-          () => this.pendingApprovals.has(id) &&
-            this.store.getState().pendingApproval?.id === approval.id,
-          "approval",
-          () =>
-            vscode.l10n.t(
-              "iFlow 等待审批：{0}（{1} 秒后自动拒绝）",
-              notifySummary(approval.title || approval.toolName),
-              Math.round(APPROVAL_TIMEOUT_MS / 1000),
-            ),
-        );
-      }
-    });
-  }
-
-  private handleApprovalResponse(id: string, optionId: string | null): void {
-    const pending = this.pendingApprovals.get(id);
-    if (!pending) return;
-    this.pendingApprovals.delete(id);
-    clearTimeout(pending.timer);
-    this.store.clearApproval(id);
-
-    if (optionId === null) {
-      // User dismissed the card — treat as cancel (agent decides what that means).
-      this.store.approvalResolutionNote(pending.toolName, vscode.l10n.t("已取消"));
-      pending.resolve({ outcome: { outcome: "cancelled" } });
-      return;
-    }
-    const option = pending.options.find((o) => o.optionId === optionId);
-    const isReject = option?.kind.startsWith("reject") ?? false;
-    this.store.approvalResolutionNote(
-      pending.toolName,
-      isReject ? vscode.l10n.t("已拒绝") : vscode.l10n.t("已允许（{0}）", option?.name ?? optionId),
-    );
-    pending.resolve({ outcome: { outcome: "selected", optionId } });
-  }
-
   /**
    * Shared complete user-stop chain: unblock cards, suppress retries/watchdog.
    *
@@ -6250,7 +6108,6 @@ export class ChatPanel implements vscode.Disposable {
    */
   private cancelCurrentTurn(): void {
     const client = this.client;
-    this.cancelAllApprovals(vscode.l10n.t("用户取消"));
     this.cancelAllPendingQuestions(vscode.l10n.t("用户取消"));
     this.cancelSeen = true;
     this.clearPostRejectionWatchdog();
@@ -6411,16 +6268,6 @@ export class ChatPanel implements vscode.Disposable {
   clearDeferredAutoTurnsToast(...args: Parameters<SuperAgentHost["clearDeferredAutoTurnsToast"]>): ReturnType<SuperAgentHost["clearDeferredAutoTurnsToast"]> {
     return this.superHost.clearDeferredAutoTurnsToast(...args);
   }
-  private cancelAllApprovals(reason: string): void {
-    for (const [id, pending] of this.pendingApprovals) {
-      clearTimeout(pending.timer);
-      this.store.clearApproval(id);
-      this.store.approvalResolutionNote(pending.toolName, reason);
-      pending.resolve({ outcome: { outcome: "cancelled" } });
-    }
-    this.pendingApprovals.clear();
-  }
-
   /**
    * Arm the post-rejection liveness watchdog (see POST_REJECTION_IDLE_MS).
    * Only timeout auto-rejections arm it: a manual reject/allow means the user
@@ -7054,7 +6901,6 @@ export class ChatPanel implements vscode.Disposable {
       // iflow.restoreLastSession.
       this.restartRestoreId = outgoingId;
     }
-    this.cancelAllApprovals(vscode.l10n.t("内核已重启"));
     this.cancelAllPendingQuestions("");
     // Tail rescue BEFORE the state swap (same rationale as the profile
     // switch): the in-memory blocks are discarded by replaceState below.
@@ -7686,7 +7532,6 @@ export class ChatPanel implements vscode.Disposable {
     // A3: a window close during the settle above would otherwise drive the
     // hot re-auth / restart path against a destroyed store.
     if (this.disposed) return;
-    this.cancelAllApprovals(vscode.l10n.t("重新认证"));
     this.cancelAllPendingQuestions(vscode.l10n.t("重新认证，提问已跳过"));
     // 热重认证的 keepSession 路径原地重载同一个会话（不经过新会话 / 恢复），
     // 扫描缓冲与去重账本属于旧凭据下的那段对话，这里显式清空。
@@ -8036,7 +7881,7 @@ export class ChatPanel implements vscode.Disposable {
    * The in-flight 新会话 flow. Concurrent requests share ONE run: the click
    * that interrupts a restore and the restore's own fallback both funnel
    * here, so a second `session/new` is never issued (and the destructive
-   * side effects — cleanupEmptySession / cancelAllApprovals /
+   * side effects — cleanupEmptySession / cancelAllPendingQuestions /
    * persistActiveTranscript — run exactly once).
    */
   private newSessionRun: Promise<void> | null = null;
@@ -8355,8 +8200,7 @@ export class ChatPanel implements vscode.Disposable {
     // approval while the user deleted an unrelated session from the switcher.
     const activeId = lockState.activeSessionId ?? lockState.sessionId;
     if (sessionId === activeId) {
-      this.cancelAllApprovals(vscode.l10n.t("会话已删除"));
-      this.cancelAllPendingQuestions(vscode.l10n.t("会话已删除，提问已跳过"));
+        this.cancelAllPendingQuestions(vscode.l10n.t("会话已删除，提问已跳过"));
     }
     try {
       await this.forgetSession(sessionId);
@@ -9067,24 +8911,22 @@ export class ChatPanel implements vscode.Disposable {
             this.persistTranscriptSafely();
             this.client = null;
             this.endStopWindow();
-            this.cancelAllApprovals(vscode.l10n.t("内核进程已退出"));
             this.cancelAllPendingQuestions(vscode.l10n.t("内核进程已退出，提问已跳过"));
             this.store.markError(vscode.l10n.t("内核进程已退出，重新打开面板可重试"));
             // Async failure — the user is likely in the editor; cue it.
             this.postSound("error");
           },
           onRequestPermission: async (req: RequestPermissionRequest) => {
-            // Dying client's approval cards would hang on the fresh state —
-            // auto-cancel instead (the process is being torn down anyway).
+            // 已退出 / 被接替的 client 一律安全拒绝（进程正在拆除）。
             if (this.client !== client || this.disposed) {
               return { outcome: { outcome: "cancelled" } as const };
             }
             // Super Agent 内置工具（dispatch / actions）只回 ack，真正干活的是
             // 宿主；与正文围栏派发同一信任级别，直接放行、不弹卡（见
-            // autoApproveSuperAgentTool）。其它工具不受影响。
+            // autoApproveSuperAgentTool）。其它工具一律安全拒绝。
             const superTool = this.autoApproveSuperAgentTool(req);
             if (superTool) return superTool;
-            return this.requestPermissionFromUser(req);
+            return rejectPermissionRequest(req);
           },
           onUserQuestions: (req: UserQuestionsRequest) => {
             if (this.client !== client) return Promise.resolve({ answers: {} });
@@ -9611,8 +9453,19 @@ export class ChatPanel implements vscode.Disposable {
   private async materializeSystemPrompt(variant: "main" | "child" = "main"): Promise<string | null> {
     const fileName = variant === "child" ? "system-prompt-child.md" : "system-prompt.md";
     const promptName = variant === "child" ? "system-prompt-child" : "system-prompt";
+    // loadPrompt stays OUTSIDE materializePromptFile's catch: a missing template
+    // is a programming error (throws), exactly as before this extraction.
+    return this.materializePromptFile(fileName, loadPrompt(promptName));
+  }
+
+  /**
+   * Write an inlined prompt template into our own storage dir and return its
+   * absolute path. Skips the write when the file already holds the exact text;
+   * returns null on failure so callers omit the env override instead of
+   * pointing the CLI at a path that does not exist.
+   */
+  private async materializePromptFile(fileName: string, text: string): Promise<string | null> {
     const fileUri = vscode.Uri.joinPath(this.context.storageUri ?? this.context.globalStorageUri, fileName);
-    const text = loadPrompt(promptName);
     try {
       let existing: Uint8Array | null;
       try {
@@ -9625,7 +9478,7 @@ export class ChatPanel implements vscode.Disposable {
       }
       return fileUri.fsPath;
     } catch (error) {
-      this.log.warn(`system prompt override unavailable: ${errorMessage(error)}`);
+      this.log.warn(`prompt file override unavailable (${fileName}): ${errorMessage(error)}`);
       return null;
     }
   }
@@ -9801,12 +9654,9 @@ export class ChatPanel implements vscode.Disposable {
     this.persistTranscriptSafely();
   }
 
-  // --- Turn-level checkpoints (M3 P0-1) ------------------------------------------
+  // --- Turn-level checkpoints (conversation anchors) ---------------------------
 
-  /**
-   * Root of the shadow-git stores (阶段 4 thin delegate). Read fresh per call
-   * by the service so `iflow.checkpointDir` applies without a window reload.
-   */
+  /** Root of the conversation-anchor index (thin delegate to the service). */
   private checkpointRoot(): string {
     return this.checkpointService.checkpointRoot();
   }
@@ -10357,7 +10207,7 @@ export class ChatPanel implements vscode.Disposable {
    * Concurrent requests share ONE run: a 新会话 clicked while the startup
    * restore was being abandoned and the restore's own fallback both funnel
    * through here, so the CLI sees a single `session/new` and the destructive
-   * side effects (cleanupEmptySession / cancelAllApprovals /
+   * side effects (cleanupEmptySession / cancelAllPendingQuestions /
    * persistActiveTranscript) run exactly once.
    */
   private async startNewSession(options?: { bypassSuperWait?: boolean }): Promise<void> {
@@ -10545,7 +10395,6 @@ export class ChatPanel implements vscode.Disposable {
     }
     // Settle pending approval/question cards BEFORE the clear: their
     // resolution notes belong to the old transcript and are cleared with it.
-    this.cancelAllApprovals(vscode.l10n.t("会话已重置"));
     this.cancelAllPendingQuestions("");
     // Defensive: a restore that STARTED after the abort request above (the
     // switcher can fire one while the panel is idle) must not interleave its
@@ -10828,15 +10677,14 @@ export class ChatPanel implements vscode.Disposable {
     const claimLane = (): void => {
       this.superHost.mainLane = laneToken;
     };
-    // The main session only DELEGATES: while a turn is streaming, a new user
-    // prompt is not queued behind it — it is dispatched as a child session
-    // (own CLI process, own worktree), so the main turn is never interleaved
-    // and the user never waits on a FIFO. replaying/historySyncBusy stay
-    // rejected: beginReplay also reports "streaming", and spawning during a
-    // restore would race the transcript the restore is rebuilding.
-    // Host-driven reports (`internal`) never delegate — a report arriving
-    // while the main session is busy is dropped, not turned into a child.
-    // ── 忙闸门：/init 回主会话（宿主仅并行刷新索引）、streaming 时按策略委派或拒绝 ──
+    // M2 P0-3: while a turn streams, a new user prompt is queued in the
+    // host-owned FIFO (not dispatched as a child session), so the main turn
+    // is never interleaved. replaying/historySyncBusy stay rejected:
+    // beginReplay also reports "streaming", and queueing during a restore
+    // would race the transcript the restore is rebuilding.
+    // Host-driven reports (`internal`) are never queued — a report arriving
+    // while the main session is busy stays pending for the idle re-delivery.
+    // ── 忙闸门：/init 回主会话（宿主仅并行刷新索引）、streaming 时入队或拒绝 ──
     if (!(await this.handleBusyGate({
       trimmed, hasContexts, contexts, images, files, imageCaptions,
       internal, hidden, options, laneBusy, claimLane,
@@ -10904,9 +10752,9 @@ export class ChatPanel implements vscode.Disposable {
    * Phase: busy gate. `/init` follows the same route as every other slash command —
    * it reaches the main session, which plans and delegates the concrete work. The
    * host refreshes its internal index FIRST and awaits it, so the managed pointer
-   * is in place before any child writes AGENTS.md. A streaming/lane-busy turn is
-   * delegated, refused, or dropped per policy. Returns false when sendPrompt
-   * must return false without running a turn.
+   * is in place before any child writes AGENTS.md. A streaming/lane-busy turn
+   * is enqueued (real user messages) or refused per policy. Returns false when
+   * sendPrompt must return false without running a turn.
    */
   private async handleBusyGate(input: {
     trimmed: string; hasContexts: boolean; contexts?: ContextRefUi[];
@@ -10984,55 +10832,14 @@ export class ChatPanel implements vscode.Disposable {
         }
         return false;
       }
-      const contextBlock = hasContexts
-        ? assembleContextSections(contexts!, (c) => this.contextSectionTitleEn(c))
-        : "";
-      // Attachments ride along in the child's OWN staging dir: images become
-      // inline image blocks (they never have a path), files are copied there.
-      // Quoting a main-workspace path in the task text would be useless — the
-      // child works inside its own worktree and cannot read the parent tree.
-      let droppedAttachments = 0;
-      const attachments = this.superHost.collectSuperAttachments(images, files, (count) => {
-        droppedAttachments += count;
-      }, imageCaptions);
-      const task = [contextBlock, trimmed].filter(Boolean).join("\n\n");
-      const title = normalizeSuperTitle(trimmed.split("\n")[0] ?? "");
-      // 唯一的判空点：宿主在没有打开工作区时会回退设置里的默认工作区，
-      // 校验失败时自己按真实原因（未配置 / 非绝对路径 / 不存在 / 不是目录）
-      // 弹 toast，这里不要再补一句一刀切文案。
-      const manager = await this.ensureSuperAgentForDispatch();
-      if (!manager) return false;
-      manager.spawn({ title, task, ...(attachments.length > 0 ? { attachments } : {}) });
-      // 主会话此刻收不到这条消息（本分支马上 return false）：先把原文与附件
-      // 缓存下来，等本回合结束后由 drainDelegatedUserTurns 以 hidden 回合补投。
-      // 绝不在这里碰 client.prompt（会与正在跑的回合并发）或 store.userPrompt
-      // （会造一条主会话从未处理过的用户气泡）。
-      this.pendingDelegatedUserTurns.push({
-        mainSessionId: this.currentMainSessionId(),
-        text: trimmed,
-        images: (images ?? []).map((img) => ({ data: img.data, mimeType: img.mimeType })),
-        imageCaptions,
-        files: (files ?? []).map((file) => ({ name: file.name, path: file.path })),
-        ...(contexts?.length ? { contexts } : {}),
-        droppedByChild: droppedAttachments,
-      });
-      // 心跳是「主会话一直没空闲 / 补投失败」时的重试通道：这里就把它点着，
-      // 免得子会话瞬间结束时没有任何事件再唤醒补投。
-      this.ensureSuperHeartbeat();
-      this.store.sendToast(
-        "info",
-        vscode.l10n.t("主会话正在生成，已把这条消息派发为超流体「{0}」", title),
-      );
-      if (droppedAttachments > 0) {
-        this.store.sendToast(
-          "warning",
-          vscode.l10n.t(
-            "每个超流体最多携带 {0} 个附件，超出上限的 {1} 个已忽略",
-            MAX_SUPER_ATTACHMENTS,
-            droppedAttachments,
-          ),
-        );
-      }
+      // M2 P0-3: a real user message typed mid-turn goes into the host-owned
+      // FIFO queue; the turn's settle dispatches it as the next normal user
+      // turn (see dispatchQueue). Never touch client.prompt / store.userPrompt
+      // here — that would interleave with the running turn — and never spawn
+      // a child session: the user addressed the MAIN session, not a child.
+      // Model-initiated `super-agent` dispatch is a separate path and stays
+      // untouched (see super-agent-host.ts).
+      this.enqueuePrompt(trimmed, images, files, contexts, imageCaptions);
       return false;
     }
     claimLane();
@@ -11230,17 +11037,14 @@ export class ChatPanel implements vscode.Disposable {
         this.log.warn(`turn-started callback failed: ${errorMessage(error)}`);
       }
     }
-    // M3 P0-1: snapshot the workspace BEFORE the agent runs so this turn's
-    // file changes are revertible. Awaited — a parallel capture would race
-    // the agent's writes and bake them into the "before" snapshot. Best
-    // effort: a partial capture never blocks the prompt. Host-driven turns
-    // (Super Agent reports) skip it: they change no files, and a snapshot
-    // per report would tax every child-session completion.
+    // Record a conversation anchor BEFORE the agent runs so this turn's
+    // message (and everything after it) can be rolled back. No workspace file
+    // snapshot is taken — checkpoints only anchor the dialogue. Host-driven
+    // turns (Super Agent reports) skip it: they have no real user message.
     if (!internal && !hidden) {
       const afterUser = this.store.getState().blocks;
       const userIndex = afterUser.length - 1;
       const userBlockId = afterUser[userIndex]?.id;
-      const sha = await this.captureWorkspaceSnapshot(promptSessionId, fullText);
       if (userBlockId) {
         const turnIndex = afterUser
           .slice(0, userIndex + 1)
@@ -11248,9 +11052,9 @@ export class ChatPanel implements vscode.Disposable {
         this.recordCheckpoint(promptSessionId, {
           userBlockId,
           turnIndex,
-          sha,
+          sha: null,
           createdAt: Date.now(),
-          partial: sha === null,
+          partial: true,
           label: checkpointLabelFromText(fullText),
         });
       }
@@ -11750,6 +11554,36 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
+   * M2 P0-3: queue a prompt typed while a turn streams. The UI projection
+   * (`QueuedPromptUi`) rides the snapshot tail; the heavy payload (base64
+   * images, files, contexts, captions) stays in `queuePayloads` so it never
+   * serializes onto every blockPatch. The next settle dispatches the head as
+   * a normal user turn.
+   */
+  private enqueuePrompt(
+    text: string,
+    images?: { data: string; mimeType: string }[],
+    files?: { name: string; path: string }[],
+    contexts?: ContextRefUi[],
+    imageCaptions?: string[],
+  ): void {
+    const state = this.store.getState();
+    const id = `q-${Date.now().toString(36)}-${++this.queueSeqSeed}`;
+    const attachments = [
+      ...(images ?? []).map((_, i) => vscode.l10n.t("图片{0}", i + 1)),
+      ...(files ?? []).map((f) => f.name),
+    ];
+    const entry: QueuedPromptUi = { id, text, attachments, enqueuedAt: Date.now() };
+    const { queue, ok } = enqueuePromptUi(state.queue ?? [], entry);
+    if (!ok) {
+      this.store.sendToast("warning", vscode.l10n.t("队列已满（最多 {0} 条），本条未加入", QUEUE_MAX));
+      return;
+    }
+    this.queuePayloads.set(id, { images, files, contexts, imageCaptions });
+    this.store.setQueue(queue, state.queuePaused ?? false);
+  }
+
+  /**
    * M2 P0-3: consume the queue when a slot is free. Dispatch order: the
    * `queueSendNowId` entry (Steer) if still present, else the FIFO head.
    * Gates: paused (error-pause), streaming/connecting (the next settle
@@ -11787,13 +11621,19 @@ export class ChatPanel implements vscode.Disposable {
     const payload = this.queuePayloads.get(head.id);
     this.queuePayloads.delete(head.id);
     this.store.setQueue(next, false);
-    await this.sendPrompt(head.text, payload?.images, payload?.files, payload?.contexts);
+    await this.sendPrompt(
+      head.text,
+      payload?.images,
+      payload?.files,
+      payload?.contexts,
+      payload?.imageCaptions ? { imageCaptions: payload.imageCaptions } : undefined,
+    );
   }
 
   /**
    * M2 P0-3: a real turn failure halts auto-dispatch (roadmap: every queued
    * message would hit the same broken endpoint — pause + warning asking the
-   * user to resend; the queue strip UI was removed). No-op when nothing is
+   * user to resume or clear from the queue strip). No-op when nothing is
    * queued.
    */
   private pauseQueueOnError(): void {
@@ -11872,8 +11712,7 @@ export class ChatPanel implements vscode.Disposable {
           // Steer: interrupt the current turn exactly like the Stop button
           // (settle the blocking cards first, then cancel the session); the
           // completion handler dispatches the marked entry first.
-          this.cancelAllApprovals(vscode.l10n.t("用户打断并立即发送"));
-          this.cancelAllPendingQuestions(vscode.l10n.t("用户打断并立即发送"));
+                this.cancelAllPendingQuestions(vscode.l10n.t("用户打断并立即发送"));
           this.cancelSeen = true;
           this.clearPostRejectionWatchdog();
           this.client?.cancel(state.sessionId ?? "");
@@ -12427,19 +12266,14 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
-   * M4 P1-9 — edit a historical user message and re-send it (Cline semantics,
-   * roadmap P1-9). Three steps, each reusing an existing chain:
-   * 1. restore the turn's checkpoint files FIRST (when the snapshot is
-   *    complete) so the re-run starts from the pre-turn workspace — same
-   *    unsaved-editor / modal confirmations as restoreCheckpoint "files";
-   *    cancelling the modal aborts the whole operation. Without a usable
-   *    checkpoint the flow degrades to truncate-and-resend with a warning
-   *    toast (roadmap: 无 checkpoint 时降级为纯截断重发并提示).
-   * 2. truncate the turn and everything after it via deleteUserMessage
-   *    (transcript + CLI chatHistory + reload, queue/Checkpoint prune inside).
-   * 3. re-send the edited text through sendPrompt — the normal turn pipeline
-   *    (context assembly, checkpoint capture, auto-retry) applies unchanged.
-   * If step 2 refused (history unverifiable → the block is still in the
+   * M4 P1-9 — edit a historical user message and re-send it (Cline semantics).
+   * Two steps, each reusing an existing chain:
+   * 1. truncate the turn and everything after it via deleteUserMessage
+   *    (transcript + CLI chatHistory + reload, queue/checkpoint prune inside).
+   * 2. re-send the edited text through sendPrompt — the normal turn pipeline
+   *    (context assembly, checkpoint anchor, auto-retry) applies unchanged.
+   * No workspace file state is restored: checkpoints are conversation anchors
+   * only. If step 1 refused (history unverifiable → the block is still in the
    * transcript) the resend is skipped: firing on top of a stale turn would
    * duplicate it.
    */
@@ -12460,17 +12294,7 @@ export class ChatPanel implements vscode.Disposable {
     }
     const target = state.blocks.find((b) => b.kind === "user" && b.id === blockId);
     if (!target || target.kind !== "user") return;
-    // 1. Files first — the same order and confirmations as restoreCheckpoint
-    //    "both", so a cancelled modal leaves transcript and CLI untouched.
-    const sessionId = state.activeSessionId ?? state.sessionId;
-    const entry = sessionId ? (state.checkpoints ?? []).find((c) => c.userBlockId === blockId) : undefined;
-    if (sessionId && entry && entry.sha && !entry.partial) {
-      const restored = await this.confirmAndRestoreCheckpointFiles(sessionId, entry);
-      if (!restored) return;
-    } else {
-      this.store.sendToast("warning", vscode.l10n.t("该轮没有可用的工作区文件快照，仅截断对话后重发。"));
-    }
-    // 2. Full truncation (transcript + CLI history + session reload).
+    // 1. Full truncation (transcript + CLI history + session reload).
     await this.deleteUserMessage(blockId, "rollback");
     if (this.disposed) return;
     if (this.store.getState().blocks.some((b) => b.kind === "user" && b.id === blockId)) {
@@ -12479,8 +12303,8 @@ export class ChatPanel implements vscode.Disposable {
       this.log.info(`editAndResend: truncation of ${blockId} did not land — resend skipped`);
       return;
     }
-    // 3. Edited text rides the normal prompt pipeline (new user block, fresh
-    //    checkpoint, queue/retry semantics all apply).
+    // 2. Edited text rides the normal prompt pipeline (new user block, fresh
+    //    checkpoint anchor, queue/retry semantics all apply).
     await this.sendPrompt(trimmed);
   }
 
@@ -12838,13 +12662,12 @@ export class ChatPanel implements vscode.Disposable {
     );
   }
 
-  // --- Turn-level checkpoints (M3 P0-1) ------------------------------------------
-  /** Thin delegates (阶段 4): checkpoint orchestration now lives in
-   * CheckpointService; signatures stay so message routing, sendPrompt /
-   * deleteUserMessage call sites and every test keep the same contract. */
+  // --- Turn-level checkpoints (conversation anchors) ---------------------------
+  /** Thin delegates: checkpoint orchestration lives in CheckpointService;
+   * call sites and tests keep the same narrow contract. */
 
-  private async captureWorkspaceSnapshot(sessionId: string, text: string): Promise<string | null> {
-    return this.checkpointService.captureWorkspaceSnapshot(sessionId, text);
+  private async restoreCheckpoint(userBlockId: string): Promise<void> {
+    await this.checkpointService.restoreCheckpoint(userBlockId);
   }
 
   private recordCheckpoint(sessionId: string, entry: CheckpointUi): void {
@@ -12865,17 +12688,6 @@ export class ChatPanel implements vscode.Disposable {
 
   private async removeCheckpointsForSession(sessionId: string): Promise<void> {
     await this.checkpointService.removeCheckpointsForSession(sessionId);
-  }
-
-  private async restoreCheckpoint(
-    userBlockId: string,
-    mode: "files" | "conversation" | "both",
-  ): Promise<void> {
-    await this.checkpointService.restoreCheckpoint(userBlockId, mode);
-  }
-
-  private async confirmAndRestoreCheckpointFiles(sessionId: string, entry: CheckpointUi): Promise<boolean> {
-    return this.checkpointService.confirmAndRestoreCheckpointFiles(sessionId, entry);
   }
 
   /**

@@ -1,11 +1,8 @@
 ## Responsibility
-Prompt template for generating the initial machine-first .iflow/index/ project map.
-
+Prompt for building the initial `.iflow/index/` project map: root index, per-file module cards, incomplete file.
 ## Coupled files
-prompts/index.ts imports prompts/init-index.md as text.
-
+`prompts/index.ts` loads it. `prompts/init-index-incremental.md` handles later change sets.
 ## Contract
-Instructs model to build root.md, FRAS module cards, and incomplete.md from provided tree and excerpts.
-
+Emits JSON with `root`, `upsertCards`, `removePaths` and `incomplete`. One card per source file.
 ## Invariants
-One card per source file with four FRAS headings under 120 chars; symbols.md and deps.md are host-written.
+`manifest.json`, `symbols.md` and `deps.md` are host-written. No invented paths, symbols or line numbers.

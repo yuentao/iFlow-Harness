@@ -1,38 +1,13 @@
-# 模块 test/message-list-feedback.test.tsx
-
-- 路径: test/message-list-feedback.test.tsx
-- 符号数: 0
+# test/message-list-feedback.test.tsx
 
 ## Responsibility
-
-- 由源文件 `test/message-list-feedback.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Tests MessageList copy feedback and transcript footer pill by initializing reason.
 
 ## Coupled files
-
-- ../shared/messages (test/message-list-feedback.test.tsx:15)
-- ../webview/src/components/MessageList (test/message-list-feedback.test.tsx:14)
-- react (test/message-list-feedback.test.tsx:11)
-- react-dom/client (test/message-list-feedback.test.tsx:12)
-- vitest (test/message-list-feedback.test.tsx:13)
+Mocks `webview/src/store` and `webview/src/i18n`; imports `webview/src/components/MessageList`, `shared/messages`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/message-list-feedback.test.tsx:15
-- ../webview/src/components/MessageList | test/message-list-feedback.test.tsx:14
-- react | test/message-list-feedback.test.tsx:11
-- react-dom/client | test/message-list-feedback.test.tsx:12
-- vitest | test/message-list-feedback.test.tsx:13
+Verifies copy success/failure feedback, focus mode, edit/resend controls, initializing labels.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/message-list-feedback.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Copy success resets after 2s; failure emits error toast; footer text follows `initializingReason`.

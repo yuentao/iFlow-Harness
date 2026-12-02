@@ -1,44 +1,13 @@
-# 模块 test/panel-mode-sync.test.ts
-
-- 路径: test/panel-mode-sync.test.ts
-- 符号数: 0
+# test/panel-mode-sync.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/panel-mode-sync.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vitest suite for ChatPanel session-mode sync. Drives handleRemovedPlanExit and asserts store state and block order afterwards.
 
 ## Coupled files
-
-- ../src/panel/panel.js (test/panel-mode-sync.test.ts:7)
-- ./vscode-stub.js (test/panel-mode-sync.test.ts:9)
-- node:fs (test/panel-mode-sync.test.ts:2)
-- node:os (test/panel-mode-sync.test.ts:3)
-- node:path (test/panel-mode-sync.test.ts:4)
-- node:url (test/panel-mode-sync.test.ts:5)
-- vitest (test/panel-mode-sync.test.ts:1)
-- vscode (test/panel-mode-sync.test.ts:6)
+`src/panel/panel.js` (ChatPanel, PanelServices). `test/vscode-stub.js` (setConfigOverrides). Fixtures makeContext and makeWatchers live in this file.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/panel.js | test/panel-mode-sync.test.ts:7
-- ./vscode-stub.js | test/panel-mode-sync.test.ts:9
-- node:fs | test/panel-mode-sync.test.ts:2
-- node:os | test/panel-mode-sync.test.ts:3
-- node:path | test/panel-mode-sync.test.ts:4
-- node:url | test/panel-mode-sync.test.ts:5
-- vitest | test/panel-mode-sync.test.ts:1
-- vscode | test/panel-mode-sync.test.ts:6
+No exports; suite registers via describe/it. Reaches internals through a PanelInternals cast. MODES fixture supplies mode objects; FakeClient stubs setMode and cancel.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-mode-sync.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Each case builds a fresh ChatPanel over a temp storageDir with mocked watchers. flush() awaits queued panel work before state assertions.

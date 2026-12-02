@@ -1,50 +1,8 @@
-# 模块 test/qq-takeover-webview.test.tsx
-
-- 路径: test/qq-takeover-webview.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-takeover-webview.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
-
+底部输入区「远程接续」开关的 jsdom 测试：开关仅在 `qqSettings.enabled` 时渲染，点击发 `qqTakeover` start/stop。
 ## Coupled files
-
-- ../shared/messages (test/qq-takeover-webview.test.tsx:18)
-- ../shared/super-agent (test/qq-takeover-webview.test.tsx:25)
-- ../webview/src/components/ApprovalCard (test/qq-takeover-webview.test.tsx:14)
-- ../webview/src/components/Composer (test/qq-takeover-webview.test.tsx:13)
-- ../webview/src/components/MessageList (test/qq-takeover-webview.test.tsx:16)
-- ../webview/src/components/QuestionCard (test/qq-takeover-webview.test.tsx:15)
-- ../webview/src/components/SuperAgentBoard (test/qq-takeover-webview.test.tsx:17)
-- ../webview/src/components/ui (test/qq-takeover-webview.test.tsx:68)
-- react (test/qq-takeover-webview.test.tsx:10)
-- react-dom/client (test/qq-takeover-webview.test.tsx:11)
-- vitest (test/qq-takeover-webview.test.tsx:12)
-
+`../webview/src/components/Composer`、`../shared/messages`；依赖 react 与 vitest。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-takeover-webview.test.tsx:18
-- ../shared/super-agent | test/qq-takeover-webview.test.tsx:25
-- ../webview/src/components/ApprovalCard | test/qq-takeover-webview.test.tsx:14
-- ../webview/src/components/Composer | test/qq-takeover-webview.test.tsx:13
-- ../webview/src/components/MessageList | test/qq-takeover-webview.test.tsx:16
-- ../webview/src/components/QuestionCard | test/qq-takeover-webview.test.tsx:15
-- ../webview/src/components/SuperAgentBoard | test/qq-takeover-webview.test.tsx:17
-- ../webview/src/components/ui | test/qq-takeover-webview.test.tsx:68
-- react | test/qq-takeover-webview.test.tsx:10
-- react-dom/client | test/qq-takeover-webview.test.tsx:11
-- vitest | test/qq-takeover-webview.test.tsx:12
-
+`remoteTakeover` 为真时禁用 Composer 输入与发送、审批卡和提问卡决策；开关本身仍可关闭。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-takeover-webview.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+转录区 `MessageList` 不受冻结且可滚动；决策按钮禁用；关闭接续出口可用。

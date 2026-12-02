@@ -1,11 +1,11 @@
 ## Responsibility
-提供无副作用的系统级 OS 通知门控逻辑，按事件等级、窗口焦点与节流冷却判定是否弹窗。
+操作系统通知的纯门控：事件分级、正在查看 / 焦点 / 节流 / 内容冷却判定。
 
 ## Coupled files
-无内部文件依赖（纯逻辑模块，大纲仅展示本文件导出）。
+无内部 import；宿主读 panel visible 后调用 gateOsNotification。
 
 ## Contract
-导出 OsNotifyEvent、OsNotifyGate、osNotifyAllowed、initOsNotifyGate、isUserWatching、gateOsNotification。
+导出 OsNotifyEvent、osNotifyAllowed、initOsNotifyGate、gateOsNotification、isUserWatching、isDuplicateNotificationBlock、OsNotifyGate、OsNotifyBlockReason。
 
 ## Invariants
-同事件节流 5000ms，同内容冷却 60000ms；approval 与 question 归入审批层，其余归入 all。
+节流 5_000ms、内容冷却 60_000ms；approval 与 question 属 approvals 层；childDone 与 superReport 仅在 all 层。

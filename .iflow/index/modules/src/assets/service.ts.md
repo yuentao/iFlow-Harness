@@ -1,11 +1,8 @@
 ## Responsibility
-管理用户级与项目级斜杠命令、子智能体及技能资产的扫描、读写与删除。
-
+Host-side manager for user-level commands, subagents and skills.
 ## Coupled files
-shared/asset-toml.ts, shared/messages.ts, shared/skill-scan.ts, src/memory/files.ts
-
+Imports vscode, node fs/path, shared asset-toml, messages, skill-scan and memory/files helpers.
 ## Contract
-导出 AssetsServiceOptions 与 AssetsService，处理资产状态同步与增删改消息。
-
+Exports AssetsServiceOptions and AssetsService; handles scan, read, save and delete asset messages.
 ## Invariants
-写操作经 writeChain 串行化，写入前校验哈希，命令扫描设数量上限 200 与深度上限 8。
+Writes are serialized by writeChain; asset names match ASSET_NAME_RE; command scan caps 200 files and depth 8.

@@ -1,38 +1,11 @@
-# 模块 test/panel-super-worktree-memory.test.ts
-
-- 路径: test/panel-super-worktree-memory.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-worktree-memory.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖超级 worktree 落点解析：外部兄弟目录安全时优先，否则回退全局目录 per-repo 子树，避免双份注入记忆文件。
 
 ## Coupled files
-
-- ../src/panel/worktree.js (test/panel-super-worktree-memory.test.ts:5)
-- node:fs (test/panel-super-worktree-memory.test.ts:4)
-- node:os (test/panel-super-worktree-memory.test.ts:3)
-- node:path (test/panel-super-worktree-memory.test.ts:2)
-- vitest (test/panel-super-worktree-memory.test.ts:1)
+`src/panel/worktree.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/worktree.js | test/panel-super-worktree-memory.test.ts:5
-- node:fs | test/panel-super-worktree-memory.test.ts:4
-- node:os | test/panel-super-worktree-memory.test.ts:3
-- node:path | test/panel-super-worktree-memory.test.ts:2
-- vitest | test/panel-super-worktree-memory.test.ts:1
+导入 `resolveSuperWorktreeRoot`、`externalSuperWorktreeRoot`、`homeSuperWorktreeRoot`、`isSuperWorktreeRootSafeAt`、`sanitizeWorktreeName`、`worktreePathFor`、`superRepoKey`、`probeGitRepo`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-worktree-memory.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+回退落点不在主仓内；祖先链遍历到全局目录即终止；`sanitizeWorktreeName` 截断超长名。

@@ -1,32 +1,11 @@
-# 模块 test/super-agent-guard.test.ts
-
-- 路径: test/super-agent-guard.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-guard.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests child-shell and file-write guard classification for super-agent sessions.
 
 ## Coupled files
-
-- ../shared/super-agent-guard.js (test/super-agent-guard.test.ts:2)
-- vitest (test/super-agent-guard.test.ts:1)
+`test/super-agent-guard.test.ts`; imported guard module path is not shown in the outline.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent-guard.js | test/super-agent-guard.test.ts:2
-- vitest | test/super-agent-guard.test.ts:1
+Covers shell allow/deny cases, repo and merge contexts, script probing, protected writes, and tool-call verdicts.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-guard.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Protected paths and destructive operations are denied; read-only searches and trusted-context commands remain allowed.

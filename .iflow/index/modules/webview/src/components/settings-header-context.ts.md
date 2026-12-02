@@ -1,33 +1,11 @@
-# 模块 webview/src/components/settings-header-context.ts
-
-- 路径: webview/src/components/settings-header-context.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/settings-header-context.ts` 静态提取生成；语义摘要待 LLM 补全。
+Shell 与各 section 之间的上下文头部 setter 通道。
 
 ## Coupled files
-
-- ./settings-types (webview/src/components/settings-header-context.ts:2)
-- react (webview/src/components/settings-header-context.ts:1)
+依赖 `react` 的 createContext/useContext 与 `./settings-types` 的 SectionHeaderSetter。
 
 ## Contract
-
-### 关键导出
-
-- SettingsHeaderContext | const | export const SettingsHeaderContext = createContext<SectionHeaderSetter>(() => {});
-- useSettingsHeader | function | export function useSettingsHeader(override?: SectionHeaderSetter): SectionHeaderSetter {
-
-### 显著依赖
-
-- ./settings-types | webview/src/components/settings-header-context.ts:2
-- react | webview/src/components/settings-header-context.ts:1
+导出 `SettingsHeaderContext`（默认 no-op）与 `useSettingsHeader(override?)`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/settings-header-context.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+默认 no-op 让 section 可独立渲染；显式 override 优先于 context；shell 无需逐层下钻 onHeader。

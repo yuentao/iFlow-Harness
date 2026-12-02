@@ -1,11 +1,11 @@
 ## Responsibility
-QQBot 鉴权令牌、事件归一化、私聊/群消息与富媒体上传协议构造及解析。
+Defines QQBot wire helpers: token request/parse, event normalization, send bodies and upload bodies.
 
 ## Coupled files
-无（当前摘要截断，未显示内部导入路径）。
+No coupled source files are confirmed by the bounded outline.
 
 ## Contract
-导出 normalizeQqBotEvent、buildSendPrivateMsg、buildSendGroupMsg、buildUploadRequest。
+Exports `cleanQqBotContent`, `normalizeQqBotEvent`, `buildAuthHeaders`, token/send/upload builders and parse helpers.
 
 ## Invariants
-图片 msg_type 为 2、文件为 3；事件经 normalizeQqBotEvent 与 cleanQqBotContent 归一清洗。
+QQBot API endpoints and upload constants are fixed; normalized events become `InboundMessage` with attachments.

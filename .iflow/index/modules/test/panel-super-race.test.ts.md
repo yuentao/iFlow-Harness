@@ -1,48 +1,11 @@
-# 模块 test/panel-super-race.test.ts
-
-- 路径: test/panel-super-race.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-race.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+宿主侧测试：Super Agent 动作、参数纠错、合并 drain 的竞态回归。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-super-race.test.ts:25)
-- ../shared/super-agent.js (test/panel-super-race.test.ts:26)
-- ../src/panel/panel.js (test/panel-super-race.test.ts:22)
-- ./vscode-stub.js (test/panel-super-race.test.ts:24)
-- node:fs (test/panel-super-race.test.ts:17)
-- node:os (test/panel-super-race.test.ts:18)
-- node:path (test/panel-super-race.test.ts:19)
-- node:url (test/panel-super-race.test.ts:20)
-- vitest (test/panel-super-race.test.ts:16)
-- vscode (test/panel-super-race.test.ts:21)
+导入 ../src/panel/panel.js、../shared/super-agent.js、../shared/messages.js、./vscode-stub.js。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-super-race.test.ts:25
-- ../shared/super-agent.js | test/panel-super-race.test.ts:26
-- ../src/panel/panel.js | test/panel-super-race.test.ts:22
-- ./vscode-stub.js | test/panel-super-race.test.ts:24
-- node:fs | test/panel-super-race.test.ts:17
-- node:os | test/panel-super-race.test.ts:18
-- node:path | test/panel-super-race.test.ts:19
-- node:url | test/panel-super-race.test.ts:20
-- vitest | test/panel-super-race.test.ts:16
-- vscode | test/panel-super-race.test.ts:21
+覆盖 drainSuperActionReceipts、drainSuperToolCallCorrections、dispose 清理、心跳、合并唤醒。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-race.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+断言回执安全出队、dispose 复位、心跳 auto-stop、共用车道锁、合并失败重排队尾。

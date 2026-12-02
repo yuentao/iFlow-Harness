@@ -1,38 +1,8 @@
-# 模块 test/qqbot-adapter.test.ts
-
-- 路径: test/qqbot-adapter.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-adapter.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+QQ 机器人适配器测试：覆盖事件归一化、访问令牌、私聊/群聊发送、富媒体上传、心跳/重连、重试与健康检查。
 ## Coupled files
-
-- ../shared/qq-command.js (test/qqbot-adapter.test.ts:24)
-- ../src/qq/adapter/types.js (test/qqbot-adapter.test.ts:2)
-- ../src/qq/qqbot/adapter.js (test/qqbot-adapter.test.ts:3)
-- ../src/qq/qqbot/protocol.js (test/qqbot-adapter.test.ts:12)
-- vitest (test/qqbot-adapter.test.ts:1)
-
+`outline` 未给出导入路径；覆盖 `QqBotAdapter`、`normalizeQqBotEvent`、`buildAccessTokenRequest` 与发送构造函数。
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-command.js | test/qqbot-adapter.test.ts:24
-- ../src/qq/adapter/types.js | test/qqbot-adapter.test.ts:2
-- ../src/qq/qqbot/adapter.js | test/qqbot-adapter.test.ts:3
-- ../src/qq/qqbot/protocol.js | test/qqbot-adapter.test.ts:12
-- vitest | test/qqbot-adapter.test.ts:1
-
+使用 `FakeSocket`/`FakeTransport` 校验 identify、heartbeat、resume、HTTP 发送体与并发发送顺序。
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-adapter.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+回复消息携带 `replyToMsgId` 与序号；HTTP 失败触发重试；关闭后心跳停止；`health()` 反映连接状态。

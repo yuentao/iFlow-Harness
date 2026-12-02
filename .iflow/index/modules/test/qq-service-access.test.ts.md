@@ -1,32 +1,11 @@
-# 模块 test/qq-service-access.test.ts
-
-- 路径: test/qq-service-access.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-access.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vitest suite for QqService inbound access control, whitelist, group mentions, disabled mode and pending users.
 
 ## Coupled files
-
-- ./qq-service.fixtures.js (test/qq-service-access.test.ts:2)
-- vitest (test/qq-service-access.test.ts:1)
+test/qq-service.fixtures.js
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ./qq-service.fixtures.js | test/qq-service-access.test.ts:2
-- vitest | test/qq-service-access.test.ts:1
+No exports; uses makeService, inbound, waitFor and LONG_OPENID to drive handleInboundMessage and task dispatch.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-access.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Unauthorized senders get no reply; disallowed groups are silent; enabled private text dispatches; pending users skip.

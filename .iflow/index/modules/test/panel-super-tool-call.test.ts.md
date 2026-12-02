@@ -1,48 +1,11 @@
-# 模块 test/panel-super-tool-call.test.ts
-
-- 路径: test/panel-super-tool-call.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-tool-call.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+模型把 `super-agent` / `super-agent-actions` 写成结构化工具调用时的宿主兜底回归：命中即走与正文围栏相同的派发链路。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-super-tool-call.test.ts:22)
-- ../src/acp/protocol.js (test/panel-super-tool-call.test.ts:20)
-- ../src/panel/panel.js (test/panel-super-tool-call.test.ts:18)
-- ./vscode-stub.js (test/panel-super-tool-call.test.ts:21)
-- node:fs (test/panel-super-tool-call.test.ts:13)
-- node:os (test/panel-super-tool-call.test.ts:14)
-- node:path (test/panel-super-tool-call.test.ts:15)
-- node:url (test/panel-super-tool-call.test.ts:16)
-- vitest (test/panel-super-tool-call.test.ts:12)
-- vscode (test/panel-super-tool-call.test.ts:17)
+`src/panel/panel.js`、`src/acp/protocol.js`（RequestPermissionRequest、RequestPermissionResponse）、`shared/messages.js`（SessionState）、`test/vscode-stub.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-super-tool-call.test.ts:22
-- ../src/acp/protocol.js | test/panel-super-tool-call.test.ts:20
-- ../src/panel/panel.js | test/panel-super-tool-call.test.ts:18
-- ./vscode-stub.js | test/panel-super-tool-call.test.ts:21
-- node:fs | test/panel-super-tool-call.test.ts:13
-- node:os | test/panel-super-tool-call.test.ts:14
-- node:path | test/panel-super-tool-call.test.ts:15
-- node:url | test/panel-super-tool-call.test.ts:16
-- vitest | test/panel-super-tool-call.test.ts:12
-- vscode | test/panel-super-tool-call.test.ts:17
+经 PanelInternals 调用 `autoApproveSuperAgentTool` 与 sendPrompt，FakeManager 记录 spawn 调用。flush/waitFor 等待异步落定。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-tool-call.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+同一载荷的 pending/in_progress/completed 重复帧不重复派发。载荷取不出时只留日志与一次 toast，不伪造派发。

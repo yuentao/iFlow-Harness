@@ -1,44 +1,11 @@
-# 模块 test/super-agent-policy.test.ts
-
-- 路径: test/super-agent-policy.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-policy.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 Super Agent 的 spawn 策略、权限响应、退出计划模式与合并子策略。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-agent-policy.test.ts:19)
-- ../src/acp/client.js (test/super-agent-policy.test.ts:17)
-- ../src/acp/protocol.js (test/super-agent-policy.test.ts:18)
-- ../src/panel/super-agent.js (test/super-agent-policy.test.ts:5)
-- node:fs (test/super-agent-policy.test.ts:2)
-- node:os (test/super-agent-policy.test.ts:3)
-- node:path (test/super-agent-policy.test.ts:4)
-- vitest (test/super-agent-policy.test.ts:1)
+`src/panel/super-agent.js`、`src/acp/client.js`、`src/acp/protocol.js`、`shared/super-agent.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-agent-policy.test.ts:19
-- ../src/acp/client.js | test/super-agent-policy.test.ts:17
-- ../src/acp/protocol.js | test/super-agent-policy.test.ts:18
-- ../src/panel/super-agent.js | test/super-agent-policy.test.ts:5
-- node:fs | test/super-agent-policy.test.ts:2
-- node:os | test/super-agent-policy.test.ts:3
-- node:path | test/super-agent-policy.test.ts:4
-- vitest | test/super-agent-policy.test.ts:1
+对 resolveSpawnPolicy、resolvePermissionResponse 等导出做定点断言，并用 FakeClient 触达回调。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-policy.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+非法策略回退；权限请求只接受允许选项；FakeClient.prompt 不结束。

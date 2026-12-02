@@ -1,32 +1,11 @@
-# 模块 test/notifications.test.ts
-
-- 路径: test/notifications.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/notifications.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests the OS notification policy gate, watching check, throttle/cooldown and duplicate blocking.
 
 ## Coupled files
-
-- ../shared/notifications.js (test/notifications.test.ts:2)
-- vitest (test/notifications.test.ts:1)
+`../shared/notifications.js`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/notifications.js | test/notifications.test.ts:2
-- vitest | test/notifications.test.ts:1
+Imports `osNotifyAllowed`, `isUserWatching`, `gateOsNotification`, `initOsNotifyGate`, `isDuplicateNotificationBlock`, `OS_NOTIFY_THROTTLE_MS`, `OS_NOTIFY_CONTENT_COOLDOWN_MS`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/notifications.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Unknown setting values fail closed; `approvals` covers only `approval` and `question`; `turnDone`, `childDone` and `superReport` are `all`-tier only.

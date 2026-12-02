@@ -1,3 +1,3 @@
-# 降级标注
+# Degradation Notes
 
-- 原因: 模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式
+- Reason: 索引指针不可达：.iflow/index

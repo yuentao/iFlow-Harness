@@ -1,40 +1,11 @@
-# 模块 test/init-index-card-in-flow.test.tsx
-
-- 路径: test/init-index-card-in-flow.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-card-in-flow.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Verifies the init card appears in the message flow near its init turn and that `/init` bubbles are hidden.
 
 ## Coupled files
-
-- ../shared/messages (test/init-index-card-in-flow.test.tsx:6)
-- ../webview/src/components/MessageList (test/init-index-card-in-flow.test.tsx:5)
-- ./helpers/store-mock (test/init-index-card-in-flow.test.tsx:7)
-- react (test/init-index-card-in-flow.test.tsx:2)
-- react-dom/client (test/init-index-card-in-flow.test.tsx:3)
-- vitest (test/init-index-card-in-flow.test.tsx:4)
+Imports `webview/src/components/MessageList`, `shared/messages`, and `test/helpers/store-mock`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/init-index-card-in-flow.test.tsx:6
-- ../webview/src/components/MessageList | test/init-index-card-in-flow.test.tsx:5
-- ./helpers/store-mock | test/init-index-card-in-flow.test.tsx:7
-- react | test/init-index-card-in-flow.test.tsx:2
-- react-dom/client | test/init-index-card-in-flow.test.tsx:3
-- vitest | test/init-index-card-in-flow.test.tsx:4
+Checks card placement, hidden `/init` bubbles, empty `.cv-block` avoidance, and focusMode bubble retention.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-card-in-flow.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+The card follows its init turn; ordinary mode hides `/init` bubbles; focusMode keeps them.

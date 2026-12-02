@@ -1,50 +1,11 @@
-# 模块 test/panel-super-restore.test.ts
-
-- 路径: test/panel-super-restore.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-restore.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+子会话归档的宿主接线回归：状态变更即落盘、重启后恢复历史子会话并重建看板、恢复记录如实标为历史、归档随会话删除。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-super-restore.test.ts:21)
-- ../shared/super-agent.js (test/panel-super-restore.test.ts:20)
-- ../src/panel/panel.js (test/panel-super-restore.test.ts:16)
-- ../src/panel/super-store.js (test/panel-super-restore.test.ts:19)
-- ./vscode-stub.js (test/panel-super-restore.test.ts:18)
-- node:fs (test/panel-super-restore.test.ts:11)
-- node:os (test/panel-super-restore.test.ts:12)
-- node:path (test/panel-super-restore.test.ts:13)
-- node:url (test/panel-super-restore.test.ts:14)
-- vitest (test/panel-super-restore.test.ts:10)
-- vscode (test/panel-super-restore.test.ts:15)
+`src/panel/super-store.js`（readSuperSessionArchive、writeSuperSessionArchive、writeSuperTranscriptSnapshot、superTranscriptFileName）、`shared/super-agent.js`、`shared/messages.js`、`src/panel/panel.js`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-super-restore.test.ts:21
-- ../shared/super-agent.js | test/panel-super-restore.test.ts:20
-- ../src/panel/panel.js | test/panel-super-restore.test.ts:16
-- ../src/panel/super-store.js | test/panel-super-restore.test.ts:19
-- ./vscode-stub.js | test/panel-super-restore.test.ts:18
-- node:fs | test/panel-super-restore.test.ts:11
-- node:os | test/panel-super-restore.test.ts:12
-- node:path | test/panel-super-restore.test.ts:13
-- node:url | test/panel-super-restore.test.ts:14
-- vitest | test/panel-super-restore.test.ts:10
-- vscode | test/panel-super-restore.test.ts:15
+经 PanelInternals 与 `getSuperAgent()` 断言落盘文件与看板状态。切换会话用 switchTo，消息经 postToWebview 桩捕获。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-restore.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+恢复出的子会话不得标成运行中。遗留 transcript 快照在 cleanup 后被清掉。会话删除时其归档一并消失。
