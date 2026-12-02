@@ -1,6 +1,6 @@
 /**
  * 定向回归：附件 base64 合法性、自动压缩的按会话归属，
- * 以及审批/提问回包按 id 精确路由（S1 核实：不存在跨请求串台）。
+ * 以及提问回包按 id 精确路由（S1 核实：不存在跨请求串台）。
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -39,15 +39,6 @@ type Internals = {
   handleApprovalResponse: (id: string, optionId: string | null) => void;
   handleQuestionAnswers: (id: string, answers: Record<string, string | string[]>) => void;
   postToWebview: (message: unknown) => void;
-  pendingApprovals: Map<
-    string,
-    {
-      options: Array<{ optionId: string; kind: string; name: string }>;
-      toolName: string;
-      resolve: (response: unknown) => void;
-      timer: NoopTimer;
-    }
-  >;
   pendingQuestions: Map<string, { resolve: (response: unknown) => void; timer: NoopTimer }>;
   client: unknown;
   historySyncBusy: boolean;
@@ -311,7 +302,7 @@ describe("自动压缩按 sessionId 归属", () => {
   });
 });
 
-describe("审批/提问回包按请求 id 路由", () => {
+describe("提问回包按请求 id 路由", () => {
   let panel: ChatPanel;
   let p: Internals;
   let tmp: string;
@@ -325,42 +316,6 @@ describe("审批/提问回包按请求 id 路由", () => {
   afterEach(async () => {
     await panel.dispose();
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-  });
-
-  it("点第二张审批卡只解析第二张，第一张仍在等待", () => {
-    let resolvedA: unknown = "pending";
-    let resolvedB: unknown = "pending";
-    const options = [
-      { optionId: "allow", kind: "allow", name: "允许" },
-      { optionId: "reject", kind: "reject", name: "拒绝" },
-    ];
-    p.pendingApprovals.set("ap-1", {
-      options,
-      toolName: "write_1",
-      resolve: (response) => {
-        resolvedA = response;
-      },
-      timer: deadTimer(),
-    });
-    p.pendingApprovals.set("ap-2", {
-      options,
-      toolName: "write_2",
-      resolve: (response) => {
-        resolvedB = response;
-      },
-      timer: deadTimer(),
-    });
-
-    p.handleApprovalResponse("ap-2", "allow");
-
-    expect(resolvedA).toBe("pending");
-    expect(resolvedB).toEqual({ outcome: { outcome: "selected", optionId: "allow" } });
-    expect(p.pendingApprovals.has("ap-1")).toBe(true);
-    expect(p.pendingApprovals.has("ap-2")).toBe(false);
-
-    p.handleApprovalResponse("ap-1", "reject");
-    expect(resolvedA).toEqual({ outcome: { outcome: "selected", optionId: "reject" } });
-    expect(p.pendingApprovals.size).toBe(0);
   });
 
   it("点第二张提问卡只解析第二张，第一张仍在等待", () => {

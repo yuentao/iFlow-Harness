@@ -3131,7 +3131,8 @@ export function parseTranscriptJsonl(text: string): { blocks: Block[]; firstUser
 
 // --- approval (session/request_permission) ----------------------------------
 
-/** Show an approval card. The WebView answers via `respondApproval`. */
+/** Legacy approval-slot setter kept for state-shape compatibility; the main
+ * session no longer surfaces a tool-approval card. */
 export function setPendingApproval(state: SessionState, approval: PendingApprovalUi): void {
   state.pendingApproval = approval;
 }

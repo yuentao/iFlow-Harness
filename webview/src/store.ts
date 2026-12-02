@@ -25,7 +25,6 @@ import type { HandlerCtx } from "./store/handlers/context";
 import {
   applyUiScale,
   DEFAULT_HOST_SETTINGS,
-  playCue,
   RESYNC_THROTTLE_MS,
   rt,
   SEND_DEBOUNCE_MS,
@@ -1593,37 +1592,6 @@ function createMockHost(): HostApi {
             auth: authState,
           },
         });
-        return;
-      }
-      if (m.type === "respondApproval") {
-        activeApproval = null;
-        const approved = m.optionId !== null && m.optionId.startsWith("allow");
-        demoBlocks.push({ kind: "text", text: `*write_file — ${approved ? "已允许" : m.optionId === null ? "已取消" : "已拒绝"}（mock）*` });
-        if (approved) {
-          demoBlocks.push({
-            kind: "tool",
-            toolCallId: "demo-3",
-            toolName: "write_file",
-            title: "Write scripts/iflow-defaults/web-search.json",
-            toolKind: "edit",
-            status: "completed",
-            output: "",
-            locations: [{ path: "j:\\git\\iflow-harness\\scripts\\iflow-defaults\\web-search.json", line: null }],
-            diff: {
-              path: "j:\\git\\iflow-harness\\scripts\\iflow-defaults\\web-search.json",
-              oldText: '{\n  "engines": ["iflow", "bing", "ddg"]\n}\n',
-              newText: '{\n  "engines": ["bing", "ddg"]\n}\n',
-            },
-          });
-        }
-        // Answer received → agent keeps working (still streaming) until done.
-        broadcastDemo("streaming", null);
-        window.setTimeout(() => {
-          demoBlocks.push({ kind: "text", text: "工具执行完成（mock host）" });
-          playCue("done"); // mirror the real host's turn-finished cue
-          activeApproval = null;
-          settleMockTurn();
-        }, 600);
         return;
       }
       if (m.type === "revertTool") {
