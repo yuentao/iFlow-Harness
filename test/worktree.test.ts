@@ -60,6 +60,10 @@ import {
 } from "../src/panel/worktree.js";
 import { normalizePathKey as sharedNormalizePathKey } from "../shared/path-key.js";
 import {
+  IFLOW_GIT_AUTHOR_EMAIL,
+  IFLOW_GIT_AUTHOR_NAME,
+} from "../shared/super-git-identity.js";
+import {
   INDEX_MANAGED_START,
   INDEX_POINTER,
   setManagedIndexBlock,
@@ -90,6 +94,18 @@ function git(cwd: string, ...args: string[]): string {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
+}
+
+/** 用户全局 git 身份快照（未设置时为空），用于证明宿主没有写用户 config。 */
+function globalGitIdentity(): string {
+  const read = (key: string): string => {
+    try {
+      return git(process.cwd(), "config", "--global", "--get", key).trim();
+    } catch {
+      return "";
+    }
+  };
+  return `${read("user.name")}|${read("user.email")}`;
 }
 
 /** A real git repo with one commit — worktrees need actual git. */
@@ -818,6 +834,7 @@ describe("worktree · 宿主代超流体提交", () => {
     writeFileSync(path.join(target, "new.txt"), "new\n", "utf8");
 
     const before = git(target, "rev-list", "--count", "HEAD").trim();
+    const globalBefore = globalGitIdentity();
     const result = await commitWorktree({
       repoRoot: repo,
       worktreePath: target,
@@ -832,8 +849,14 @@ describe("worktree · 宿主代超流体提交", () => {
     expect(Number(after)).toBe(Number(before) + 1);
     expect(git(target, "log", "-1", "--format=%s")).toContain("super-agent: commit test");
     expect(git(target, "status", "--porcelain").trim()).toBe("");
-    // 提交身份由宿主显式提供，不依赖用户全局配置。
-    expect(git(target, "log", "-1", "--format=%an")).toContain("iFlow Harness");
+    // 提交身份由宿主通过子进程 env 显式提供，不依赖用户 git 配置。
+    const identity = `${IFLOW_GIT_AUTHOR_NAME} <${IFLOW_GIT_AUTHOR_EMAIL}>`;
+    expect(git(target, "log", "-1", "--format=%an <%ae>").trim()).toBe(identity);
+    expect(git(target, "log", "-1", "--format=%cn <%ce>").trim()).toBe(identity);
+    // 只覆盖子进程 env：仓库 config 仍是夹具里的 test 身份，全局 config 不变。
+    expect(git(repo, "config", "--local", "user.name").trim()).toBe("test");
+    expect(git(repo, "config", "--local", "user.email").trim()).toBe("test@example.com");
+    expect(globalGitIdentity()).toBe(globalBefore);
   }, 30000);
 
   it("工作区本来就干净时不产生空提交", async () => {
@@ -858,6 +881,55 @@ describe("worktree · 宿主代超流体提交", () => {
     expect(result.files).toBe(0);
     expect(git(target, "rev-list", "--count", "HEAD").trim()).toBe(before);
   }, 30000);
+});
+
+describe("worktree · 合并/提交的 bot 身份", () => {
+  it("真正的合并提交用产品 bot 身份，且不写用户 config", async () => {
+    const repo = makeRepo();
+    const target = targetPath("wt-merge-identity");
+    const probe = await probeGitRepo(repo);
+    await createWorktree({
+      repoRoot: repo,
+      targetPath: target,
+      branch: superBranchName("merge-identity"),
+      baseRef: probe.head!,
+    });
+    writeFileSync(path.join(target, "identity.txt"), "bot\n", "utf8");
+    git(target, "add", "-A");
+    git(target, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "child work");
+
+    const globalBefore = globalGitIdentity();
+    const result = await mergeBranch({ repoRoot: repo, branch: "iflow/super/merge-identity" });
+    expect(result.ok).toBe(true);
+
+    const identity = `${IFLOW_GIT_AUTHOR_NAME} <${IFLOW_GIT_AUTHOR_EMAIL}>`;
+    expect(git(repo, "log", "-1", "--format=%an <%ae>").trim()).toBe(identity);
+    expect(git(repo, "log", "-1", "--format=%cn <%ce>").trim()).toBe(identity);
+    // 仓库 config 仍是夹具里的 test 身份，全局 config 也没被宿主改写。
+    expect(git(repo, "config", "--local", "user.name").trim()).toBe("test");
+    expect(git(repo, "config", "--local", "user.email").trim()).toBe("test@example.com");
+    expect(globalGitIdentity()).toBe(globalBefore);
+  }, 30000);
+
+  it("mergeBranch 把 identity 选项传给注入的 git runner（调用点不遗漏）", async () => {
+    const calls: Array<{ args: string[]; options?: { identity?: boolean } }> = [];
+    const result = await mergeBranch({
+      repoRoot: "/fake",
+      branch: "iflow/super/injected",
+      deps: {
+        marker: async () => false,
+        run: async (_cwd, args, _timeoutMs, options) => {
+          calls.push({ args, options });
+          return { stdout: "", stderr: "" };
+        },
+      },
+    });
+    expect(result.ok).toBe(true);
+    const merge = calls.find((c) => c.args[0] === "merge" && c.args[1] === "--no-ff");
+    expect(merge?.options).toEqual({ identity: true });
+    // merge --abort 不产生提交，不应带身份选项。
+    expect(calls.some((c) => c.args[0] === "merge" && c.args[1] === "--abort")).toBe(false);
+  });
 });
 
 describe("worktree · 删除可靠性与状态判定", () => {
