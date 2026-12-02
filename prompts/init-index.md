@@ -20,14 +20,14 @@ The host assembles and atomically writes the files below. You emit ONE JSON obje
 - NEVER merge multiple files from the same directory into one card. NEVER emit a directory-level, folder-summary or aggregate card covering more than one source file. One card per file, no exceptions.
 - Symbol id: module id + symbol name + kind, disambiguated. Line numbers never take part in ids.
 - A module card's file path is `modules/<id>.md`. Never rename an id when the inputs are unchanged.
-- Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `src/mod16.ts` → `modules/src/mod16.ts.md`, never `modules/src/mod16.md`).
+- Each card `path` must be exactly `modules/<source file's repo-relative path>.md` with the source file extension preserved (for example `path/to/module.ts` → `modules/path/to/module.ts.md`, never `modules/path/to/module.md`).
 
 ## Layering
 `root.md` holds only references to module cards. Module cards hold references to symbols and deps. Detail files carry the facts. Top-level summaries are aggregated from the lower layer — never re-read source to invent a summary that the layer below does not support. Each fact lives in one place; everything else references it.
 
 ## Reference format — backticked plain-text paths, NEVER `@` inside the index
 The coding CLI that consumes this index recursively inlines every `@<path>` token it finds (depth up to 5, resolved against the containing file's directory). If `root.md` or a card used `@` imports, starting from the single `@.iflow/index/root.md` entry in AGENTS.md would inline `root.md` → `groups/*.md` → every `modules/*.md` card at once and blow the context window. Therefore:
-- **Every cross-reference inside the index tree (`root.md`, `groups/*.md`, `modules/*.md`, `symbols.md`, `deps.md`) is a plain-text path wrapped in backticks**, with NO `@` prefix. Example: `` `modules/src/a.ts.md` `` in `root.md`, `` `../modules/src/a.ts.md` `` in a group file, `` `../../symbols.md` `` in a nested card. The model reads these paths and opens a card on demand; the CLI never expands them.
+- **Every cross-reference inside the index tree (`root.md`, `groups/*.md`, `modules/*.md`, `symbols.md`, `deps.md`) is a plain-text path wrapped in backticks**, with NO `@` prefix. Example: `` `modules/path/to/module.ts.md` `` in `root.md`, `` `../modules/path/to/module.ts.md` `` in a group file, `` `../../symbols.md` `` in a nested card. The model reads these paths and opens a card on demand; the CLI never expands them.
 - **The only `@` import anywhere is the single `@.iflow/index/root.md` entry injected into AGENTS.md**, which lives at the workspace root so it resolves correctly. Never put an `@`-prefixed index path inside `root.md` or any card.
 
 ## Root index structure (mandatory)
@@ -42,7 +42,7 @@ Each reference resolves as `path.dirname(currentFile) + reference`. A workspace-
 
 Do NOT use `@` anywhere inside `root.md` (or any card/group file): the CLI would recursively inline every `@` import, pulling the entire card tree into the prompt. The `@.iflow/index/root.md` import injected into AGENTS.md is the ONLY `@` import in the whole index, and it lives in AGENTS.md (workspace root), never here.
 
-A bare source path (`src/a.ts`, `shared/util.ts`, `webview/src/x.ts`) is a LABEL, not a reference. Put it in the bullet text; put the index file path on its own line inside backticks. Never use a bare source path, an absolute path, or a `..` traversal as the reference.
+A bare source path (`path/to/module.ts`, `lib/util.ts`, `app/widget.ts`) is a LABEL, not a reference. Put it in the bullet text; put the index file path on its own line inside backticks. Never use a bare source path, an absolute path, or a `..` traversal as the reference. Paths in examples are placeholders only.
 
 Correct example (structured, every index reference is a backticked plain-text path, no `@`):
 
@@ -53,11 +53,11 @@ Correct example (structured, every index reference is a backticked plain-text pa
 
 ## 模块
 
-- src/a.ts — 3 symbols
-`modules/src/a.ts.md`
+- path/to/module.ts — 3 symbols
+`modules/path/to/module.ts.md`
 
-- shared/util.ts — 1 symbols
-`modules/shared/util.ts.md`
+- lib/util.ts — 1 symbols
+`modules/lib/util.ts.md`
 
 `symbols.md`
 `deps.md`
@@ -67,12 +67,12 @@ Counter-example (FORBIDDEN — `@` imports inside root.md, or no `##` section wi
 
 ```markdown
 # 项目索引
-@modules/src/a.ts.md
-- src/a.ts
+@modules/path/to/module.ts.md
+- path/to/module.ts
 ```
 
 ## `symbols.md` and `deps.md` are host-generated — do NOT emit these keys
-These two files are deterministic facts. The host statically extracts them from EVERY source file in the repository (all top-level directories, including cross-directory edges such as `src/...` → `shared/...`) and writes them itself. Never output a `symbols` or `deps` key: any such key is ignored by the host and only wastes output tokens, which can push the reply past its budget and cause a timeout. Emit only the keys listed under "What you emit" below.
+These two files are deterministic facts. The host statically extracts them from EVERY source file in the repository (all top-level directories, including cross-directory edges such as `path/to/a` → `path/to/b`) and writes them itself. Never output a `symbols` or `deps` key: any such key is ignored by the host and only wastes output tokens, which can push the reply past its budget and cause a timeout. Emit only the keys listed under "What you emit" below.
 
 ## What you emit
 Exactly one JSON object and NOTHING else. Output the raw JSON object directly — do **not** wrap it in a Markdown code fence (no ```), do not prefix it with commentary, reasoning, a greeting or a summary, and do not append any explanation, note or text after the closing `}`. The very first character of your reply MUST be `{` and the very last MUST be `}`.
