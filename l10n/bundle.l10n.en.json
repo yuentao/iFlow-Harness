@@ -1723,7 +1723,6 @@
   "索引路径越出工作区": "Index path escapes the workspace",
   "索引范围配置无效（{0}），已忽略该文件": "Invalid index scope config ({0}); the file was ignored",
   "索引 schema 版本不匹配（{0} → {1}），强制全量重建": "Index schema version mismatch ({0} → {1}); forcing a full rebuild",
-  "## 项目索引": "## Project Index",
   "无可用模型凭据，生成静态索引": "No model credentials available; generating a static index",
   "模型未返回可用结果：{0}": "Model returned no usable result: {0}",
   "模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式": "The model returned only thinking content and no index body; switch models or turn off thinking mode",

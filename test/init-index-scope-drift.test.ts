@@ -151,7 +151,7 @@ function envelope(ids: readonly string[]): string {
       "",
     ].join("\n");
   return JSON.stringify({
-    root: `# 项目索引\n\n- 模块数: ${ids.length}\n`,
+    root: `# Project Index\n\n- Module count: ${ids.length}\n`,
     upsertCards: ids.map((id) => ({
       path: `modules/${id}.md`,
       content: frasCard(id),
