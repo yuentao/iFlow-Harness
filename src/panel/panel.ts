@@ -1257,6 +1257,7 @@ export class ChatPanel implements vscode.Disposable {
       forwardQqMainTaskChildQuestion: (...args) => this.forwardQqMainTaskChildQuestion(...args),
       forwardQqTaskQuestion: (...args) => this.forwardQqTaskQuestion(...args),
       materializeSystemPrompt: (variant) => this.materializeSystemPrompt(variant),
+      materializePromptFile: (fileName, text) => this.materializePromptFile(fileName, text),
       mcpProjectCwd: () => this.mcpProjectCwd(),
       notifyOs: (event, text) => this.notifyOs(event, text),
       postToWebview: (m) => this.postToWebview(m),
@@ -9611,8 +9612,19 @@ export class ChatPanel implements vscode.Disposable {
   private async materializeSystemPrompt(variant: "main" | "child" = "main"): Promise<string | null> {
     const fileName = variant === "child" ? "system-prompt-child.md" : "system-prompt.md";
     const promptName = variant === "child" ? "system-prompt-child" : "system-prompt";
+    // loadPrompt stays OUTSIDE materializePromptFile's catch: a missing template
+    // is a programming error (throws), exactly as before this extraction.
+    return this.materializePromptFile(fileName, loadPrompt(promptName));
+  }
+
+  /**
+   * Write an inlined prompt template into our own storage dir and return its
+   * absolute path. Skips the write when the file already holds the exact text;
+   * returns null on failure so callers omit the env override instead of
+   * pointing the CLI at a path that does not exist.
+   */
+  private async materializePromptFile(fileName: string, text: string): Promise<string | null> {
     const fileUri = vscode.Uri.joinPath(this.context.storageUri ?? this.context.globalStorageUri, fileName);
-    const text = loadPrompt(promptName);
     try {
       let existing: Uint8Array | null;
       try {
@@ -9625,7 +9637,7 @@ export class ChatPanel implements vscode.Disposable {
       }
       return fileUri.fsPath;
     } catch (error) {
-      this.log.warn(`system prompt override unavailable: ${errorMessage(error)}`);
+      this.log.warn(`prompt file override unavailable (${fileName}): ${errorMessage(error)}`);
       return null;
     }
   }
