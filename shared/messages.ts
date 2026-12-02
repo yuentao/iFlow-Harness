@@ -702,24 +702,27 @@ export interface QueuedPromptUi {
 }
 
 /**
- * M3 P0-1 — one turn-level workspace checkpoint (shadow-git snapshot taken
- * before the turn's prompt). The UI projection rides the blockPatch tail
- * channel like the queue; the shadow commits live on disk under
- * `storageUri/checkpoints/<sessionId>/git`. Anchored to the stable id (P4) of
- * the user block that opened the turn — the same key `deleteUserMessage`
- * truncates by, so "restore to this turn" and "delete from this turn" line up.
+ * One turn-level conversation checkpoint. It only anchors a user turn so its
+ * message and everything after it can be deleted; the JSON index rides the
+ * blockPatch tail channel like the queue and is persisted under
+ * `storageUri/checkpoints/<sessionId>/index.json`. Anchored to the stable id
+ * (P4) of the user block that opened the turn — the same id `deleteUserMessage`
+ * truncates by.
+ *
+ * `sha` / `partial` are legacy fields kept for old-index compatibility: new
+ * entries always use `sha: null` and `partial: true` because no file snapshot
+ * is taken anymore. Old entries carrying a sha are accepted but unused.
  */
 export interface CheckpointUi {
   /** Stable id of the user block that opened the turn (restore anchor). */
   userBlockId: string;
   /** 0-based turn ordinal (order of user prompts in the session). */
   turnIndex: number;
-  /** Shadow commit sha; null when the capture failed or was skipped (partial). */
+  /** Legacy shadow commit sha; always null for new entries. */
   sha: string | null;
   /** Host-side capture time (epoch ms). */
   createdAt: number;
-  /** True when the snapshot is incomplete (git unavailable / timed out /
-   * over the file-count cap) — file restore is unavailable for this turn. */
+  /** Legacy file-snapshot completeness flag; always true for new entries. */
   partial: boolean;
   /** First line of the turn's prompt (≤30 chars) for the restore dialog. */
   label: string;
@@ -2018,11 +2021,7 @@ export interface HostSettingsUi {
   uiDensity: UiDensity;
   nodePath: string;
   checkpoints: boolean;
-  checkpointMaxFiles: number;
-  checkpointMaxFileMB: number;
-  checkpointDir: string;
   checkpointMaxTurns: number;
-  checkpointMaxSizeMB: number;
   contextWindowOverrides: string[];
   costTable: string[];
   thinkingModelRules: ThinkingModelRuleUi[];
@@ -2693,11 +2692,8 @@ export type WebviewToHost =
    * M4 P1-9 — edit a historical user message and re-send it (Cline semantics).
    * The host truncates the turn and everything after it (the full
    * deleteUserMessage chain: transcript + CLI chatHistory + reload), then
-   * sends `text` as a fresh prompt. When the turn carries a complete
-   * checkpoint, its file snapshot is restored FIRST (same unsaved-editor /
-   * modal confirmations as restoreCheckpoint "files") so the re-run starts
-   * from the pre-turn workspace; without a checkpoint the host degrades to a
-   * pure truncate-and-resend and says so via a toast.
+   * sends `text` as a fresh prompt. Checkpoints are conversation anchors only,
+   * so no workspace file state is restored by this flow.
    */
   | { type: "editAndResend"; blockId: string; text: string }
   | { type: "cancel" }
@@ -2832,14 +2828,11 @@ export type WebviewToHost =
    */
   | { type: "applyHunkSelection"; toolCallId: string; keep: boolean[] }
   /**
-   * M3 P0-1 — restore the workspace / conversation to a turn checkpoint.
-   * `mode`: "files" = shadow-git checkout of that turn's snapshot (with the
-   * same unsaved-editor / disk-drift confirmations as revertTool);
-   * "conversation" = truncate the transcript at that user message (reuses the
-   * deleteUserMessage chain incl. the CLI chatHistory truncation);
-   * "both" = files first, then conversation.
+   * Roll back the conversation to a turn checkpoint: truncate the transcript
+   * at that user message (reuses the deleteUserMessage chain incl. the CLI
+   * chatHistory truncation). No workspace file snapshot is taken or restored.
    */
-  | { type: "restoreCheckpoint"; userBlockId: string; mode: "files" | "conversation" | "both" }
+  | { type: "restoreCheckpoint"; userBlockId: string }
   /** M5: open the tool's change in VSCode's native diff editor. */
   | { type: "openDiff"; toolCallId: string; sessionId?: string }
   /** Tool-card "在终端中打开/重跑": re-run the tool's shell command in a real

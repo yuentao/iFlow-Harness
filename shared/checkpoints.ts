@@ -1,21 +1,25 @@
 /**
- * M3 P0-1 — turn-level checkpoint reducers & index (pure, unit-testable).
+ * Turn-level conversation-checkpoint reducers & index (pure, unit-testable).
  *
- * One checkpoint per user turn: before the prompt is sent, the host snapshots
- * the workspace into a shadow git repo (GIT_DIR under the extension's
- * storageUri, work-tree = session cwd — the user's own .git is never touched).
- * The UI projection (`CheckpointUi`) rides the blockPatch tail channel like
- * the queue; the heavy truth (shadow commits) lives on disk, the JSON index
- * beside it mirrors the projection with the same temp-write + rename
- * discipline as transcripts.
+ * One checkpoint per user turn: before the prompt is sent the host records an
+ * anchor for the user block that opened it. No file snapshot and no shadow
+ * git repo are involved — only the anchor (id / ordinal / label / time) is
+ * persisted into a JSON index beside the transcripts, with the same
+ * temp-write + rename discipline. The UI projection (`CheckpointUi`) rides
+ * the blockPatch tail channel like the queue.
  *
  * Anchoring: a checkpoint is anchored to the stable id (P4 `BlockBase.id`) of
  * the user block that opened the turn — the same id `deleteUserMessage` uses,
- * so conversation truncation and index pruning share one key.
+ * so "roll back to this turn" and "delete from this turn" line up.
  */
 
 import type { CheckpointUi } from "./messages.js";
 import { normalizeUserPromptText } from "./messages.js";
+
+/** Filesystem-safe session dir name — same sanitizer as transcripts. */
+export function checkpointSessionDirName(sessionId: string): string {
+  return sessionId.replace(/[^A-Za-z0-9_-]/g, "-");
+}
 
 /** Label shown in the restore dialog: first line of the prompt, 30 chars. */
 export const CHECKPOINT_LABEL_MAX_CHARS = 30;

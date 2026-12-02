@@ -53,7 +53,7 @@ import {
   type RestoreMachineState,
   type RestoreStep,
 } from "../../shared/restore-machine.js";
-import { CheckpointManager } from "./checkpoints.js";
+import { checkpointSessionDirName } from "../../shared/checkpoints.js";
 import type { SessionPersistenceService } from "./session-persistence.js";
 import {
   listSuperSessionArchiveFiles,
@@ -728,10 +728,10 @@ export class SessionRestoreService {
         }
       }
     }
-    // M3 P0-1: same garbage collection for shadow-repo dirs — a checkpoint
-    // store whose session left the list is pure residue (dirs are keyed by
-    // the same sanitized id as the transcript files, minus the extension).
-    const keptDirNames = new Set(kept.map((s) => CheckpointManager.safeSessionId(s.id)));
+    // Same garbage collection for checkpoint index dirs — a store whose
+    // session left the list is pure residue (dirs are keyed by the same
+    // sanitized id as the transcript files, minus the extension).
+    const keptDirNames = new Set(kept.map((s) => checkpointSessionDirName(s.id)));
     try {
       for (const name of await readdir(this.deps.checkpointRoot())) {
         if (!keptDirNames.has(name)) {

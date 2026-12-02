@@ -9,7 +9,7 @@ import { describe, it, expect } from "vitest";
  * 与 `qq-settings-declared.test.ts` 的分工（采用覆盖全部项的方案 b）：
  * - QQ 专项钉住 9 个 iflow.qq.* 设置的**精确契约值**（type/default/range/enum 的具体值、
  *   文案措辞），是纵向的专项锁；
- * - 本测试钉住全部 59 个 iflow.* 设置的**结构完整性 + 双语 nls 键集合一致性 + 引用可达性**，
+ * - 本测试钉住全部 55 个 iflow.* 设置的**结构完整性 + 双语 nls 键集合一致性 + 引用可达性**，
  *   是横向的全局锁。「两份 bundle 互为翻译键集合一致」本质上是全局不变量，必须覆盖含 QQ
  *   键的整份 bundle 才真正有效，因此 QQ 项在两边都出现是可接受的冗余：两边检查的维度不同，
  *   不会因同一原因同时失效而互相掩盖。
@@ -91,11 +91,7 @@ const ALL_KEYS: string[] = [
   "iflow.compressTimeoutSeconds",
   "iflow.autoCompressThresholdPercent",
   "iflow.checkpoints",
-  "iflow.checkpointMaxFiles",
-  "iflow.checkpointMaxFileMB",
-  "iflow.checkpointDir",
   "iflow.checkpointMaxTurns",
-  "iflow.checkpointMaxSizeMB",
   "iflow.initIndex.enabled",
   "iflow.initIndex.tokenBudget",
 ];
@@ -127,7 +123,7 @@ const assertNlsPresent = (key: string): void => {
  * 显式 allowlist：声明了、但**不通过本扫描可识别的 VSCode 配置读取路径**拿值的设置。
  * 每条必须写明理由；新增前先确认没有隐藏的读取点（否则等于给空设置开后门）。
  *
- * 当前为空：59 个声明设置全部在 `src/` 有可达读取点——直读
+ * 当前为空：55 个声明设置全部在 `src/` 有可达读取点——直读
  * `getConfiguration("iflow").get("<key>")`、封装函数实参（readUserSetting / setting /
  * timeoutSeconds / ...）、或 QQ 段常量 + `QQ_SETTING_KEYS` 数组。
  *

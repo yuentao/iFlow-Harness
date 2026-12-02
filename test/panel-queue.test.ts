@@ -753,7 +753,6 @@ describe("ChatPanel 停止生成", () => {
     /** 停止超时后的强制执行内核重启（测试里替换成 spy）。 */
     performCliRestart: () => Promise<void>;
     ensureClient: () => Promise<unknown>;
-    captureWorkspaceSnapshot: (sessionId: string, text: string) => Promise<string | null>;
     promptWithRetry: (client: unknown, sessionId: string, prompt: unknown) => Promise<{ stopReason: string }>;
     persistActiveTranscript: () => Promise<void>;
     touchActiveSession: () => Promise<void>;
@@ -792,14 +791,17 @@ describe("ChatPanel 停止生成", () => {
   });
 
   it("请求还没发出时按停止：这一轮不会被发出去，按 cancelled 收尾", async () => {
-    // Hold the turn inside the checkpoint-snapshot window — the status is
-    // already "streaming" (the Stop button is on screen) but the CLI has no
-    // request yet, which is exactly where the old cancel was silently lost.
-    let releaseSnapshot!: (value: string | null) => void;
-    p.captureWorkspaceSnapshot = () =>
-      new Promise<string | null>((resolve) => {
-        releaseSnapshot = resolve;
-      });
+    // Hold the turn just before the CLI request: the status is already
+    // "streaming" (the Stop button is on screen) but no prompt is in flight.
+    // The real promptWithRetry still runs after the gate, so its cancelSeen
+    // short-circuit is what actually prevents the request.
+    const realPromptWithRetry = p.promptWithRetry;
+    let releasePromptWindow!: () => void;
+    const promptWindow = new Promise<void>((resolve) => { releasePromptWindow = resolve; });
+    p.promptWithRetry = async (clientArg, sessionArg, promptArg) => {
+      await promptWindow;
+      return realPromptWithRetry.call(p, clientArg, sessionArg, promptArg);
+    };
 
     const turn = p.handleWebviewMessage({ type: "sendPrompt", text: "跑个长任务" });
     await flush();
@@ -810,7 +812,7 @@ describe("ChatPanel 停止生成", () => {
     // no-op rejected as "Not currently generating").
     expect(client.cancel).not.toHaveBeenCalled();
 
-    releaseSnapshot(null);
+    releasePromptWindow();
     await turn;
     await flush();
 
@@ -829,8 +831,7 @@ describe("ChatPanel 停止生成", () => {
         }),
     );
 
-    // No snapshot hold here: this turn reaches the CLI and stays in flight.
-    p.captureWorkspaceSnapshot = async () => null;
+    // No preparation hold here: this turn reaches the CLI and stays in flight.
     const turn = p.handleWebviewMessage({ type: "sendPrompt", text: "跑个长任务" });
     await flush();
     expect(client.prompt).toHaveBeenCalledTimes(1);
@@ -857,7 +858,6 @@ describe("ChatPanel 停止生成", () => {
           releasePrompt = resolve;
         }),
     );
-    p.captureWorkspaceSnapshot = async () => null;
     const cancelAll = vi.fn(async (_source: string, _options?: { mainSessionId?: string | null }) => 3);
     (p as any).superHost.superAgent = { cancelAll } as never;
 
@@ -910,7 +910,6 @@ describe("ChatPanel 停止生成", () => {
   it("内核不响应取消：有界超时后走可见的强制重启兜底", async () => {
     // 请求永不 settle：模拟 cancel 被内核忽略。
     client.prompt.mockImplementation(() => new Promise<{ stopReason: string }>(() => {}));
-    p.captureWorkspaceSnapshot = async () => null;
     p.stopSettleTimeoutMs = 5;
     const forced = vi.fn(async () => {});
     p.performCliRestart = forced;
