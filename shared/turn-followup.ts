@@ -1,5 +1,6 @@
 import { promptKey, renderPrompt } from "../prompts/index.js";
 import { digObject } from "./json-extract.js";
+import type { MemoryExistingFact } from "./messages.js";
 import { sanitizeSuggestions } from "./session-state.js";
 
 /**
@@ -144,6 +145,9 @@ export interface FollowupMemoryInput {
   /** Transcript excerpt as `User: … / Assistant: …` lines. */
   conversation: string;
   existingFacts: readonly string[];
+  /** Scope-aware entries with stable `[id]` locators used by update candidates.
+   * When absent, ids are generated positionally from existingFacts. */
+  existingMemory?: readonly MemoryExistingFact[];
 }
 
 export interface FollowupInput {
@@ -211,10 +215,20 @@ export function buildFollowupPrompt(input: FollowupInput, options: FollowupPromp
   }
   const memory = input.memory;
   if (memory) {
-    const existing = memory.existingFacts
-      .map((fact) => `- ${fact.trim()}`)
-      .filter((fact) => fact.length > 2)
+    const entries: readonly MemoryExistingFact[] =
+      memory.existingMemory && memory.existingMemory.length > 0
+        ? memory.existingMemory
+        : memory.existingFacts.map((fact, index) => ({
+            id: `M${index + 1}`,
+            scope: "global" as const,
+            text: fact,
+            path: "",
+          }));
+    const existing = entries
+      .map((fact) => ({ ...fact, text: fact.text.trim() }))
+      .filter((fact) => fact.text.length > 2)
       .slice(0, 60)
+      .map((fact) => `[${fact.id}] (${fact.scope}) ${fact.text}`)
       .join("\n");
     sections.push(
       renderPrompt("followup-memory", {

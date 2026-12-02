@@ -8,6 +8,7 @@ import type {
   KnowledgeDocUi,
   KnowledgeStateUi,
   MemoryCandidateUi,
+  MemoryExistingFact,
   MemoryFileUi,
   MemoryScope,
   MemoryStateUi,
@@ -720,11 +721,19 @@ export class MemoryService {
    * Null when there is nothing to feed the model. */
   async buildExtractionInput(
     blocks: readonly Block[],
-  ): Promise<{ conversation: string; existingFacts: string[] } | null> {
+  ): Promise<{
+    conversation: string;
+    existingFacts: string[];
+    existingMemory: MemoryExistingFact[];
+  } | null> {
     const conversation = buildExtractionConversation(blocks, { maxInputChars: 6_000 });
     if (!conversation) return null;
-    const existingFacts = await this.collectExistingFacts();
-    return { conversation, existingFacts };
+    const existingMemory = await this.collectExistingMemory();
+    return {
+      conversation,
+      existingFacts: existingMemory.map((fact) => fact.text),
+      existingMemory,
+    };
   }
 
   /** The merged request is about to run: take the rate-limit slot and show the
@@ -745,10 +754,15 @@ export class MemoryService {
    * the candidates. Nothing is written until the user confirms in the review
    * dialog; a session swap or a disposed panel drops the batch.
    */
-  applyExtractionResult(raw: string, sessionId: string, existingFacts: readonly string[]): void {
+  applyExtractionResult(
+    raw: string,
+    sessionId: string,
+    existingFacts: readonly (string | MemoryExistingFact)[],
+    existingMemory: readonly MemoryExistingFact[] = [],
+  ): void {
     if (this.disposed || this.options.getSessionId() !== sessionId) return;
     const allowProject = Boolean(this.options.getCwd() ?? this.options.getWorkspaceRoots()[0]);
-    const candidates = parseCandidates(raw, { existingFacts, allowProject });
+    const candidates = parseCandidates(raw, { existingFacts, existingMemory, allowProject });
     if (candidates.length === 0) {
       this.options.log.info("memory extraction produced no candidates");
       return;
@@ -816,29 +830,55 @@ export class MemoryService {
       this.pendingCandidates = null;
       return;
     }
-    let saved = 0;
+    let added = 0;
+    let updated = 0;
     let failed = 0;
     let firstError: string | undefined;
     for (const candidate of valid) {
+      if (candidate.action === "update" && candidate.targetPath && candidate.targetText) {
+        try {
+          const result = await this.rewriteFacts(candidate.targetPath, [
+            { from: candidate.targetText, to: candidate.text },
+          ]);
+          if (result.applied > 0) {
+            updated++;
+          } else {
+            failed++;
+            firstError ??= vscode.l10n.t("原记忆已被改动，更新未应用");
+          }
+        } catch (error) {
+          failed++;
+          firstError ??= messageOf(error);
+        }
+        continue;
+      }
       const result = await this.appendFact({
         scope: candidate.scope,
         fact: candidate.text,
       });
-      if (result.ok) saved++;
+      if (result.ok) added++;
       else {
         failed++;
         firstError ??= result.error;
       }
     }
+    const saved = added + updated;
     this.pendingCandidates = null;
     if (saved > 0) {
+      const message =
+        failed > 0
+          ? updated > 0
+            ? vscode.l10n.t("已处理 {0} 条记忆，{1} 条失败：{2}", saved, failed, firstError ?? "")
+            : vscode.l10n.t("已添加 {0} 条记忆，{1} 条失败：{2}", saved, failed, firstError ?? "")
+          : updated > 0 && added > 0
+            ? vscode.l10n.t("已添加 {0} 条记忆并更新 {1} 条（新会话生效）", added, updated)
+            : updated > 0
+              ? vscode.l10n.t("已更新 {0} 条记忆（新会话生效）", updated)
+              : vscode.l10n.t("已添加 {0} 条记忆（新会话生效）", added);
       this.options.post({
         type: "toast",
         level: failed > 0 ? "warning" : "info",
-        message:
-          failed > 0
-            ? vscode.l10n.t("已添加 {0} 条记忆，{1} 条失败：{2}", saved, failed, firstError ?? "")
-            : vscode.l10n.t("已添加 {0} 条记忆（新会话生效）", saved),
+        message,
       });
     } else {
       this.options.post({
@@ -855,17 +895,25 @@ export class MemoryService {
     this.toastId = null;
   }
 
-  private async collectExistingFacts(): Promise<string[]> {
+  /** Existing facts from every loaded memory file, each with a stable,
+   * scope-prefixed locator (G1… / P1…) the model echoes back on updates. */
+  private async collectExistingMemory(): Promise<MemoryExistingFact[]> {
     const files = await this.discover();
-    const facts: string[] = [];
+    const facts: MemoryExistingFact[] = [];
+    let globalIndex = 0;
+    let projectIndex = 0;
     for (const file of files) {
-      if (!file.exists) continue;
+      if (!file.exists || facts.length >= 60) continue;
       const content = await readIfExists(file.path);
       if (!content) continue;
-      for (const fact of parseFacts(content)) facts.push(fact.text);
-      if (facts.length >= 60) break;
+      const scope = file.scope === "project" ? "project" : "global";
+      for (const fact of parseFacts(content)) {
+        if (facts.length >= 60) break;
+        const id = scope === "project" ? `P${++projectIndex}` : `G${++globalIndex}`;
+        facts.push({ id, scope, text: fact.text, path: file.path });
+      }
     }
-    return facts.slice(0, 60);
+    return facts;
   }
 
   // --- F3 Phase 3: project knowledge -----------------------------------------
