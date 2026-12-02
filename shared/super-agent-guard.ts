@@ -48,6 +48,9 @@ export interface ChildShellGuardContext {
   /**
    * `cwd/node_modules` 当前是否为链接（Windows junction 也算）。
    * 由宿主用 `lstatSync(...).isSymbolicLink()` 取；缺省按「不是链接」处理。
+   *
+   * 字段名保留历史兼容；其余依赖目录（.venv / venv / vendor）链接到主仓
+   * 由命令文本里的目录名匹配兜底（见 `mentionsDependencyDir`）。
    */
   nodeModulesIsLink?: boolean;
   /**
@@ -123,13 +126,31 @@ export interface ChildShellGuardResult {
 // 规则表
 // ---------------------------------------------------------------------------
 
-/** 包管理器 → 安装类子命令（小写）。 */
+/** 包管理器 / 工具链 → 安装类子命令（小写）。 */
 const INSTALL_SUBCOMMANDS: Readonly<Record<string, readonly string[]>> = {
   npm: ["ci", "install", "i", "add", "isntall"],
   pnpm: ["install", "i", "add"],
   yarn: ["install", "add", "i"],
   bun: ["install", "i", "add"],
+  pip: ["install"],
+  pip3: ["install"],
+  uv: ["pip", "install", "sync", "add"],
+  poetry: ["install", "add"],
 };
+
+/**
+ * 会「链接到主工作区就炸」的依赖目录名（小写 basename）。
+ *
+ * 与 worktree 预置的白名单保持一致：Node 的 node_modules、Python 的
+ * .venv / venv、PHP / Go 的 vendor。链接这些目录到主仓后，下一次安装或
+ * 删除会顺着链接改写用户的依赖树。
+ */
+const DEPENDENCY_DIR_NAMES: ReadonlySet<string> = new Set([
+  "node_modules",
+  ".venv",
+  "venv",
+  "vendor",
+]);
 
 /** 显式删除命令（小写、去扩展名后的 basename）。 */
 const DELETE_COMMANDS: ReadonlySet<string> = new Set([
@@ -208,7 +229,7 @@ const NODE_EVAL_FLAGS: ReadonlySet<string> = new Set(["-e", "--eval", "-p", "--p
  * 但不许跨行 —— 跨行的两个词多半不是同一个调用。
  */
 const INSTALL_CALL_IN_SCRIPT =
-  /\b(npm|pnpm|yarn|bun)\b[^\n]{0,40}?\b(ci|install|i|add)\b/i;
+  /\b(npm|pnpm|yarn|bun|pip|pip3|uv|poetry)\b[^\n]{0,40}?\b(ci|install|i|add|sync)\b/i;
 
 /** 脚本里「创建链接」的 API 调用形态。 */
 const LINK_CALL_IN_SCRIPT = /symlinksync|symlink\s*\(|fs\.symlink|junction|mklink|hardlink/i;
@@ -279,22 +300,22 @@ const PROTECTED_PATH_REASON =
   "Blocked by the host guard: this child session runs in the MAIN repository workspace and must not write to protected repository metadata (.git/) or the host's Super Agent metadata (.iflow/super/). Edit only the files that belong to your task and let git manage its own metadata.";
 
 const LINK_REASON =
-  "Blocked by the host guard: creating a link (mklink / junction / symlink) that points at node_modules is not allowed. A child session must not share the main workspace's dependencies — deleting a linked node_modules (e.g. `npm ci`) destroys the real dependency tree. Install dependencies inside your own working directory instead.";
+  "Blocked by the host guard: creating a link (mklink / junction / symlink / ln -s) that points at a dependency directory (node_modules / .venv / venv / vendor) is not allowed. A child session must not share the main workspace's dependencies — deleting a linked dependency directory (e.g. `npm ci`, `pip install`) destroys the real dependency tree. Install dependencies inside your own working directory instead.";
 
 const LINK_INSTALL_REASON =
-  "Blocked by the host guard: this working directory's node_modules is a link to another location, so install/delete commands would destroy the real dependency tree (possibly the user's main workspace). Delete the link and install dependencies inside your own working directory.";
+  "Blocked by the host guard: this working directory's dependency directory is a link to another location (node_modules / .venv / venv / vendor), so install/delete commands would destroy the real dependency tree (possibly the user's main workspace). Delete the link and install dependencies inside your own working directory.";
 
 const MAIN_WORKSPACE_INSTALL_REASON =
-  "Blocked by the host guard: this install/delete command targets the main workspace, which would rewrite the user's own node_modules. Install dependencies inside your own working directory instead.";
+  "Blocked by the host guard: this install/delete command targets the main workspace, which would rewrite the user's own dependency tree (node_modules / .venv / venv / vendor). Install dependencies inside your own working directory instead.";
 
 const MAIN_WORKSPACE_DELETE_REASON =
-  "Blocked by the host guard: this command deletes a node_modules dependency tree. Removing dependencies is not allowed for child sessions.";
+  "Blocked by the host guard: this command deletes a dependency directory (node_modules / .venv / venv / vendor). Removing dependencies is not allowed for child sessions.";
 
 const SCRIPT_INSTALL_REASON =
-  "Blocked by the host guard: this command runs a dependency install from inside a Node script (child_process + npm/pnpm/yarn/bun install). The host cannot see which directory the script installs into, so it cannot rule out that it rewrites the main workspace's node_modules. Run the install directly in your own working directory instead — that is allowed as long as your node_modules is not a link.";
+  "Blocked by the host guard: this command runs a dependency install from inside a Node script (child_process + npm/pnpm/yarn/bun/pip/uv/poetry install). The host cannot see which directory the script installs into, so it cannot rule out that it rewrites the main workspace's dependency tree. Run the install directly in your own working directory instead — that is allowed as long as your dependency directories are not links.";
 
 const SCRIPT_LINK_REASON =
-  "Blocked by the host guard: this command creates a link that points at node_modules from inside a Node script. A linked node_modules turns the next `npm ci` into a deletion of the real dependency tree (possibly the user's main workspace). Install dependencies inside your own working directory instead.";
+  "Blocked by the host guard: this command creates a link that points at a dependency directory (node_modules / .venv / venv / vendor) from inside a Node script. A linked dependency directory turns the next install into a deletion of the real dependency tree (possibly the user's main workspace). Install dependencies inside your own working directory instead.";
 
 /**
  * 判定一条子会话 shell 命令是否放行。
@@ -340,9 +361,10 @@ function classifyText(
     classifyDestructiveGit(segments, ctx) ?? classifyMergeBoundaryGit(segments, ctx);
   if (gitVerdict) return gitVerdict;
 
-  // ② 创建指向 node_modules 的链接（mklink / New-Item -ItemType Junction /
-  //    ln -s / os.symlink / junction.exe ...）。
-  if (mentionsNodeModules(text) && createsLink(lower)) {
+  // ② 创建指向依赖目录的链接（mklink / New-Item -ItemType Junction /
+  //    ln -s / os.symlink / junction.exe ...）。node_modules / .venv / venv /
+  //    vendor 一视同仁——链接任何一个都可能让下一次安装删到主工作区。
+  if (mentionsDependencyDir(text) && createsLink(lower)) {
     return { decision: "deny", reason: LINK_REASON, severity: linkSeverity(segments) };
   }
 
@@ -357,8 +379,8 @@ function classifyText(
     if (reason) return { decision: "deny", reason, severity: "session" };
   }
 
-  // ⑤ 显式删除依赖树（同一段里既有删除动词又提到 node_modules）。
-  if (deletesNodeModules(segments)) {
+  // ⑤ 显式删除依赖树（同一段里既有删除动词又提到任一依赖目录）。
+  if (deletesDependencyDir(segments)) {
     return {
       decision: "deny",
       reason: MAIN_WORKSPACE_DELETE_REASON,
@@ -618,9 +640,9 @@ function commandName(token: string): string {
   return base.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, "");
 }
 
-/** 文本里是否真的提到 node_modules（避免 `node_modules_backup` 这类误伤）。 */
-function mentionsNodeModules(text: string): boolean {
-  return /(^|[\\\/"'\s=])node_modules([\\\/"'\s]|$)/i.test(text);
+/** 文本里是否真的提到某个依赖目录（避免 `node_modules_backup` 这类误伤）。 */
+function mentionsDependencyDir(text: string): boolean {
+  return /(^|[\\\/"'\s=])(node_modules|\.venv|venv|vendor)([\\\/"'\s]|$)/i.test(text);
 }
 
 /** 是否是创建链接的命令形态。 */
@@ -958,23 +980,23 @@ function linkDestination(tokens: string[]): string | null {
   return null;
 }
 
-/** 被创建的路径是不是 node_modules 本身。 */
-function isNodeModulesPath(value: string): boolean {
+/** 被创建的路径是不是某个依赖目录本身（不是「在依赖目录里面」）。 */
+function isDependencyDirPath(value: string): boolean {
   const base = value.replace(/\\/g, "/").split("/").pop() ?? "";
-  return base.toLowerCase() === "node_modules";
+  return DEPENDENCY_DIR_NAMES.has(base.toLowerCase());
 }
 
 /**
  * 链接命中的处置档位。
  *
- * `session` 档只给「被创建的路径就是 node_modules」—— 那是事故的第一步，
- * 必须当场终止。链接建在 node_modules 里面之类（爆炸半径有限）只按 `tool` 档
+ * `session` 档只给「被创建的路径就是依赖目录本身」—— 那是事故的第一步，
+ * 必须当场终止。链接建在依赖目录里面之类（爆炸半径有限）只按 `tool` 档
  * 拒掉这一次调用，不因此杀掉整个子会话。
  */
 function linkSeverity(segments: string[][]): ChildShellSeverity {
   for (const tokens of segments) {
     const destination = linkDestination(tokens);
-    if (destination && isNodeModulesPath(destination)) return "session";
+    if (destination && isDependencyDirPath(destination)) return "session";
   }
   return "tool";
 }
@@ -1046,7 +1068,7 @@ function classifyDangerousScript(
   script: string,
   ctx: ChildShellGuardContext,
 ): ChildShellGuardResult | null {
-  if (mentionsNodeModules(script) && LINK_CALL_IN_SCRIPT.test(script)) {
+  if (mentionsDependencyDir(script) && LINK_CALL_IN_SCRIPT.test(script)) {
     return { decision: "deny", reason: SCRIPT_LINK_REASON, severity: "session" };
   }
   if (!/child_process/.test(script)) return null;
@@ -1136,6 +1158,8 @@ const VALUE_TAKING_MANAGER_OPTIONS: ReadonlySet<string> = new Set([
   "--prefix",
   "--dir",
   "--cwd",
+  "--target",
+  "--directory",
   "-c",
 ]);
 
@@ -1199,10 +1223,10 @@ function installDenyReason(
   return null;
 }
 
-/** 同一命令段里既有删除动词、又提到 node_modules。 */
-function deletesNodeModules(segments: string[][]): boolean {
+/** 同一命令段里既有删除动词、又提到任一依赖目录。 */
+function deletesDependencyDir(segments: string[][]): boolean {
   for (const tokens of segments) {
-    if (!tokens.some((token) => mentionsNodeModules(token))) continue;
+    if (!tokens.some((token) => mentionsDependencyDir(token))) continue;
     if (tokens.some((token) => DELETE_COMMANDS.has(commandName(token)))) return true;
   }
   return false;
