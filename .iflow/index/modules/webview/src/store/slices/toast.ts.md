@@ -1,11 +1,11 @@
 ## Responsibility
-Zustand slice providing WebView-local toast notices (`toasts`, `notify`, `dismissToast`) on the shared ChatStore surface.
+Provides the Zustand toast slice for WebView-local notices.
 
 ## Coupled files
-`webview/src/store/types.ts`, `webview/src/store/runtime.ts`, `webview/src/store/slices/host.ts`
+`webview/src/store/types.ts`; `../runtime`; `zustand`.
 
 ## Contract
-Exports `ToastSlice` interface and `createToastSlice: StateCreator<ChatStore, [], [], ToastSlice>`. `notify(message, level = "info")` appends a `ToastItem` with a monotonic id from `rt.toastSeq`.
+Exports `ToastSlice` and `createToastSlice`. State: `toasts`, `dismissToast`, `notify`.
 
 ## Invariants
-Local toasts share the host toast stack and id sequence so `dismissToast` works for both. Auto-dismiss fires after `LOCAL_TOAST_MS` via `setTimeout`.
+`notify` assigns a sequence id and auto-dismisses via `LOCAL_TOAST_MS`. Local notices share the host toast id sequence.

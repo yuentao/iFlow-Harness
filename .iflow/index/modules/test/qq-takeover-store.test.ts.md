@@ -1,11 +1,8 @@
 ## Responsibility
-验证 webview store 对 host `qqTakeoverState` 消息的远程接续内存态同步。
-
+真实 webview store 的 jsdom 测试：校验 `qqTakeoverState` 消息只翻转内存态 `remoteTakeover`，无 mock。
 ## Coupled files
-`webview/src/store.ts`
-
+`../webview/src/store`；依赖 vitest。
 ## Contract
-`applyHostMessage` 处理 `qqTakeoverState` 时，仅改内存态 `remoteTakeover`。连续 start/stop 回推正确翻转。
-
+调用 `useChat.setState`、`useChat.getState().applyHostMessage`，发送 `{ type: 'qqTakeoverState', active }`。
 ## Invariants
-`remoteTakeover` 不进快照、不持久化。测试用真实 store，无 mock。
+`active: true/false` 对应 `remoteTakeover` 为 true/false；该状态不进快照、不持久化。

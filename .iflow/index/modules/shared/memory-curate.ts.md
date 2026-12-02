@@ -1,11 +1,11 @@
 ## Responsibility
-Pure curation engine for the `## iFlow Added Memories` section: parse, dedupe, archive and budget facts without VSCode or Node dependencies.
+记忆整理引擎：解析 `## iFlow Added Memories` 托管区，按指纹去重并在 token 预算内合并、归档。
 
 ## Coupled files
-`shared/memory-format.ts` provides `normalizeFact`, fence tracking and `ARCHIVED_MARKER`. `src/memory/extract.ts` and host memory services consume the plan output.
+`shared/memory-format.ts` 提供 normalizeFact、createFenceState 与 advanceFence。
 
 ## Contract
-Exports `ManagedFact`, `CurationAction`, `CurationPlan`, `CurateOptions`, `ScheduleState`, `normalizeFactText`, `factFingerprint`, `parseManagedFacts`, `estimateMarkdownTokens`, `planCuration`, `applyCurationPlan`, `shouldRunCuration`, `computeNextPlanAt`.
+导出 ManagedFact、CurationAction、CurationPlan、parseManagedFacts、estimateMarkdownTokens、planCuration、applyCurationPlan、shouldRunCuration、computeNextPlanAt、factFingerprint、normalizeFactText。
 
 ## Invariants
-Markdown parsing is fence-aware. Fingerprints are FNV-1a 64-bit. Text normalization is for duplicate detection only and never written to disk.
+围栏内的 `-` 行不算事实；托管区之外的文本不改动；applyCurationPlan 只按 plan 的行号与动作重写。

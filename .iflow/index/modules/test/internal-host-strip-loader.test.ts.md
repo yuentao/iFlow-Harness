@@ -1,11 +1,8 @@
 ## Responsibility
-Regression locks for the internal-host-strip MOD loader. Verifies anchors, patch round-trip and hard-coded iFlow host guards.
-
+Regression locks for the internal-host-strip loader and its vendored bundle.
 ## Coupled files
-- `scripts/vendor-cli.mjs`
-
+`vendor/iflow-fork/bundle/internal-host-strip-loader.cjs`, `vendor/iflow-fork/bundle/iflow.js`
 ## Contract
-Imports `loader` via `createRequire`. Asserts `PATCHES` ids/anchors are unique. Exercises `strip`, `allowWebTools`, `filterWebTools`, `scrubDefaultBaseUrl`, `requireBaseUrl` and the `ENV_SWITCH` kill switch.
-
+Checks patch anchors/sentinels, cloud-host guards, base URL scrubbing, web-tool filtering and kill switch.
 ## Invariants
-Committed bundle snapshot stays un-patched. Each patch has one sentinel. Kill switch `IFLOW_INTERNAL_HOST_STRIP=0|false` restores upstream behaviour.
+Committed bundle stays unpatched; patches round-trip; env switch 0 or false restores upstream behavior.

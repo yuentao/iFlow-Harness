@@ -1,8 +1,11 @@
 ## Responsibility
-VS Code `MemoryService`: discovers memory files, appends/deletes facts, rewrites/archives managed sections, extracts facts, drives UI state.
+Owns workspace memory discovery, read/write, fact append/delete, managed-section rewrites, archives, and backup reads.
+
 ## Coupled files
-`src/memory/files.ts`, `src/memory/knowledge.ts`, `src/memory/extract.ts`
+No in-repo imports are shown in the excerpt; uses node:fs/promises and node:path.
+
 ## Contract
-Exports `MemoryServiceOptions`, `MemoryWriteResult`, `MemoryConflictError`, `RewriteFactsResult`, `ArchiveFactsResult`, `MemoryService`.
+Exports MemoryService, MemoryConflictError, MemoryServiceOptions, and result interfaces.
+
 ## Invariants
-Writes go through `writeAtomic` with hash preconditions. Read-only files outside workspace reject edits. Project memory uses `# 项目记忆` template.
+Managed edits stay inside MEMORY_MARKER; empty facts are rejected; workspace-external files reject writes.

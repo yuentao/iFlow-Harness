@@ -1,16 +1,11 @@
-# test/profile-switch-card.test.tsx
-
 ## Responsibility
-React/jsdom 测试 `ProfileSwitchCard` 的三种响应：取消切换、停留当前会话、开启新会话。
+Tests ProfileSwitchCard actions for cancel, stay on current session, and start new session.
 
 ## Coupled files
-`webview/src/components/ProfileSwitchCard.tsx`
-`webview/src/store`
-`webview/src/i18n`
-`test/helpers/store-mock.ts`
+Uses ProfileSwitchCard, the shared store mock, and the i18n mock.
 
 ## Contract
-mock 掉 `store` 与 `i18n`。断言 `send({ type: "respondProfileSwitch", id, keepSession })` 与 `clearPending` 调用次数。
+Renders a pending profile switch and asserts send and clearPending calls.
 
 ## Invariants
-取消切换调用 `clearPending` 一次且 `keepSession: null`。停留当前会话传 `true`。开启新会话传 `false`。
+Cancel clears the optimistic lock; stay and new session keep it.

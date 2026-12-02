@@ -1,13 +1,11 @@
-# test/qq-access.test.ts
-
 ## Responsibility
-测试 `shared/qq-access` 的 openid 脱敏、白名单条目归一化与序列化。
+Tests QQ access helpers for masking open IDs and normalizing allow-list entries.
 
 ## Coupled files
-`shared/qq-access.ts`
+Imports qq-access helpers for validation, masking, normalization, and serialization.
 
 ## Contract
-导入 `maskQqOpenId`、`normalizeQqAllowEntry`、`normalizeQqAllowEntries`、`serializeQqAllowEntries`、`isValidQqId`。
+Asserts fixed eight-star masking, safe empty handling, and trimmed allow-entry normalization.
 
 ## Invariants
-脱敏星号恒为 8 个，不随原文长度变化。长度不超过 8 的异常值整体覆盖。空值安全返回空串。非法结构返回 `null`。
+Invalid structures return null and masked values never expose short raw IDs.

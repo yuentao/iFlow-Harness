@@ -1,11 +1,8 @@
 ## Responsibility
-F4 host-side manager for user-level CLI assets: custom slash commands, subagent definitions and skills. Scans directories and answers webview asset messages.
-
+Host-side manager for user-level commands, subagents and skills.
 ## Coupled files
-`shared/asset-toml.js` for `parseCommandToml`. `shared/skill-scan.js` for frontmatter, skill roots and visibility. `src/memory/files.js` for `readIfExists`, `sha256`, `writeAtomic`. `shared/messages.js` for `AssetKind`, `AssetScope`, `AssetUi`, `AssetsStateUi`.
-
+Imports vscode, node fs/path, shared asset-toml, messages, skill-scan and memory/files helpers.
 ## Contract
-Exports `AssetsServiceOptions` and class `AssetsService`. Handles message types `assetsState`, `assetContent`, `assetSaved`, `assetDeleted`. Writes are serialized through `writeChain`.
-
+Exports AssetsServiceOptions and AssetsService; handles scan, read, save and delete asset messages.
 ## Invariants
-Asset names must match `^[A-Za-z0-9][A-Za-z0-9_-]*$`. Command scan caps at 200 items and depth 8. Saves are guarded by a content hash from `sha256`.
+Writes are serialized by writeChain; asset names match ASSET_NAME_RE; command scan caps 200 files and depth 8.

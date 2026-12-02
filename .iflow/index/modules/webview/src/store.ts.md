@@ -1,13 +1,11 @@
 ## Responsibility
-Zustand chat store: exports `useChat` and `setupHostListener`; bundles a mock host harness for standalone webview development.
+Defines the Zustand chat store, host-message listener, webview types, and a mock host.
 
 ## Coupled files
-`webview/src/store/types.ts`
-`shared/messages`
-`webview/src/store/handlers/index.ts`
+Consumed by `webview/src/main.tsx`; handler domains live under `webview/src/store/handlers/`.
 
 ## Contract
-`useChat` is created with `create<ChatStore>()((set, get, api) => ...)`. `setupHostListener(): () => void` returns a disposer for the single host-message listener and audio unlock listeners.
+`useChat` holds session, settings, QQ, memory, super and UI state; `setupHostListener` returns a disposer.
 
 ## Invariants
-Re-exports `PendingOpKind` and `ToastItem` from `./store/types`. Mock host broadcasts snapshots and `blockPatch` messages with monotonically increasing block versions.
+Host messages update store state; mock host mirrors snapshots, patches, toasts, settings, memory, queue and auth.

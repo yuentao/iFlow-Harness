@@ -1,13 +1,11 @@
-# test/qq-settings-ui.test.tsx
-
 ## Responsibility
-QQ 设置面板 React 组件交互测试。覆盖开关、数字输入、策略下拉、允许用户/群表格增删改、确认对话框与键盘操作。
+验证 Webview QQ 设置面板：启用开关、并发/速率输入、策略菜单、访问名单编辑与确认弹窗。
 
 ## Coupled files
-`webview/src/components/Composer.tsx`, `shared/messages.ts`, `test/qq-settings-host.test.ts`
+使用 `QqSettingsIo`、`QqSettingsValue`、`QqSettingsPatch` 类型；操作 React DOM。
 
 ## Contract
-jsdom 环境渲染 Harness。通过 aria-label 定位控件。MemoryIo 作为 QqSettingsIo。
+通过 aria-label 操作开关、数字输入、菜单、访问表与确认弹窗，并断言补丁回调。
 
 ## Invariants
-openid 以掩码形式展示。空备注表示拒绝该来源任务。
+访问表支持编辑/删除备注；删除需确认；输入变更触发补丁。

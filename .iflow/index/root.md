@@ -1,14 +1,14 @@
-# 项目索引
+# Project Index
 
-- 模块数: 566
-- 分组数: 12
-- 中心性枢纽: 16
+- Module count: 568
+- Group count: 12
+- Hubs: 16
 
-> 根索引超出 token 预算，已保留高中心性模块引用，其余按顶层目录分组；所有模块引用可达。
+> Root index exceeded the token budget: high-centrality module pointers are kept and the rest are grouped by top-level directory; all module pointers remain reachable.
 
-## 中心性枢纽
+## Hubs
 
-- shared/messages.ts — 104 symbols
+- shared/messages.ts — 106 symbols
 `modules/shared/messages.ts.md`
 
 - shared/super-agent.ts — 124 symbols
@@ -32,11 +32,11 @@
 - webview/src/store.ts — 2 symbols
 `modules/webview/src/store.ts.md`
 
+- src/panel/super-agent.ts — 46 symbols
+`modules/src/panel/super-agent.ts.md`
+
 - shared/session-state.ts — 76 symbols
 `modules/shared/session-state.ts.md`
-
-- src/panel/super-agent.ts — 45 symbols
-`modules/src/panel/super-agent.ts.md`
 
 - shared/qq-task.ts — 45 symbols
 `modules/shared/qq-task.ts.md`
@@ -50,46 +50,46 @@
 - src/qq/service.ts — 55 symbols
 `modules/src/qq/service.ts.md`
 
-- src/panel/worktree.ts — 81 symbols
+- prompts/index.ts — 8 symbols
+`modules/prompts/index.ts.md`
+
+- src/panel/worktree.ts — 82 symbols
 `modules/src/panel/worktree.ts.md`
 
-- test/helpers/store-mock.ts — 12 symbols
-`modules/test/helpers/store-mock.ts.md`
+## Groups
 
-## 分组
-
-- (root) — 16 个模块
+- (root) — 16 modules
 `groups/(root).md`
 
-- .github — 2 个模块
+- .github — 2 modules
 `groups/.github.md`
 
-- .vscode — 2 个模块
+- .vscode — 2 modules
 `groups/.vscode.md`
 
-- docs — 1 个模块
+- docs — 1 modules
 `groups/docs.md`
 
-- l10n — 2 个模块
+- l10n — 2 modules
 `groups/l10n.md`
 
-- media — 2 个模块
+- media — 2 modules
 `groups/media.md`
 
-- prompts — 23 个模块
+- prompts — 23 modules
 `groups/prompts.md`
 
-- scripts — 12 个模块
+- scripts — 12 modules
 `groups/scripts.md`
 
-- shared — 45 个模块
+- shared — 46 modules
 `groups/shared.md`
 
-- src — 60 个模块
+- src — 60 modules
 `groups/src.md`
 
-- test — 317 个模块
+- test — 318 modules
 `groups/test.md`
 
-- webview — 68 个模块
+- webview — 68 modules
 `groups/webview.md`

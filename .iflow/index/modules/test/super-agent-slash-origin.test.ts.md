@@ -1,10 +1,11 @@
 ## Responsibility
-验证 slash 回合来源标记只能由宿主置位，模型载荷中的同名字段被丢弃。
+验证 slash 回合来源标记由宿主唯一决定，模型载荷同名字段被丢弃。
 
 ## Coupled files
+`src/panel/super-agent-host.js`。
 
 ## Contract
-构造 SuperAgentHost，设置 currentTurnOriginSlashCommand 后调用 prepareSuperSpec 并断言 spec.originSlashCommand。
+调用 SuperAgentHost.prepareSuperSpec，断言 originSlashCommand 随 currentTurnOriginSlashCommand 置位。
 
 ## Invariants
-宿主回调以最小对象覆写：currentMainSessionId、isDisposed、getServices、log。
+currentTurnOriginSlashCommand 是可信来源；普通任务不得伪造 originSlashCommand。

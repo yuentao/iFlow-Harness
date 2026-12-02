@@ -1,11 +1,8 @@
 ## Responsibility
-U1 用量来源标注的运行时契约测试：来源枚举、`emptySessionUsage` 向后兼容、完整标注快照往返。
-
+Locks usage provenance vocabulary and backward-compatible `SessionUsageUi` field shapes in `shared/messages`.
 ## Coupled files
-- `shared/messages.ts`
-
+Imports `shared/messages` and `vitest`; uses `emptySessionUsage`, `SessionUsageUi`, and source types.
 ## Contract
-以 `UsageNumberSource`、`ModelMetadataSource` 数组字面量断言枚举全集；对 `SessionUsageUi` 使用 `toMatchObject`/属性断言。
-
+Asserts three usage-number sources, four metadata sources, provenance-free empty usage, and annotated snapshot values.
 ## Invariants
-`emptySessionUsage()` 不含 `sources`/`capturedAt`/`sourceUrl`；旧布尔字段 `estimated`、`usageAuthoritative` 形状不变；数值字段往返无损。
+Legacy booleans remain unchanged; new fields are optional and never replace numeric fields.

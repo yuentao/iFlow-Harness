@@ -1,12 +1,11 @@
 ## Responsibility
-回归锁定效率档位与定期整理记忆两个设置写入落盘到用户设置且不走失败分支。
+回归锁住面板写入 `iflow.efficiencyMode` 与 `iflow.memoryMaintenanceEnabled` 两个设置。
 
 ## Coupled files
-- `src/panel/panel.ts`
-- `package.json`
+`src/panel/panel.ts`、`package.json`、`test/vscode-stub.js`
 
 ## Contract
-从 package.json 读取 configuration.properties 作为 schema，用与 VSCode 一致的假配置驱动面板的 setHostSettings 消息。
+假配置的 `update()` 拒绝未在 package.json 声明的键；断言写入落到 Global 且不走失败 toast 分支。
 
 ## Invariants
-面板写出的每个键都必须在 package.json 声明；未注册键一律拒绝写入；写入落到 Global 目标。
+面板写出的每个键都必须在 package.json 声明；未注册键不调用 `update()`。

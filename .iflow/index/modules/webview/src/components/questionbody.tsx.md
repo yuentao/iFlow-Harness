@@ -1,16 +1,11 @@
-# webview/src/components/QuestionBody.tsx
-
 ## Responsibility
-题目与选项渲染：主会话提问卡与子会话看板共用的唯一实现。
+渲染提问卡的题目与选项，支持单选、多选、自由文本作答与倒计时提示，供主会话卡片和子会话看板共用。
 
 ## Coupled files
-- `webview/src/components/ui.tsx`
-- `shared/messages.ts`
-- `webview/src/i18n.ts`
+`shared/messages`（UserQuestion 类型）、`./ui`（Button、OptionCard、OptionGroup、TextInput）、`../i18n`、`lucide-react`。
 
 ## Contract
-- 导出 `QuestionBody({ questions, disabled, onAnswersChange, onSubmit })` 与 `QuestionAnswerMap`。
-- 答案表按 `header` 索引，可选值为字符串或字符串数组。
-- 每次作答变化通过 `onAnswersChange` 回调上报。
+导出 `QuestionBody` 组件与 `QuestionAnswerMap` 类型；props 为 `questions`、`disabled`、`onAnswersChange`、`onSubmit`；答案表按 `header` 索引。
 
 ## Invariants
+自由文本优先于勾选；`header` 是 wire 取值键；选项副文案超过 30 字符时改为单列全宽；答案变化经回调上报，不用 effect。

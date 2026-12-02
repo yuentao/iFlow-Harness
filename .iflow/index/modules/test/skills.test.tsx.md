@@ -1,11 +1,8 @@
 ## Responsibility
-Tests skill invocation syntax, `buildSkillPrompt` payload, session skill state, and `Composer` slash-command skill popup in jsdom.
-
+Tests /skill invocation parsing, prompt construction, session skill state, and Composer slash-menu rendering.
 ## Coupled files
-`shared/skills.ts`, `shared/session-state.ts`, `shared/messages.ts`, `src/skills/service.ts`, `webview/src/components/Composer.tsx`, `webview/src/components/ui`.
-
+Imports shared/skills, session-state, messages, src/skills/service, Composer, React/ReactDOM, and vitest under jsdom.
 ## Contract
-`parseSkillInvocation` handles `/skill <name>` with optional args and rejects `/skill`, `/skills`, `/compress`. Prompt carries base directory, note that project paths resolve against cwd, skill body verbatim, and instruction. Composer lists `/skill pdf` entry.
-
+Covers /skill name with optional args, prompt base directory/body/instruction, session skills meta, and Composer entries.
 ## Invariants
-Skill body transported verbatim, never rewritten by host. Base directory locates skill-bundled files only. jsdom needs `scrollIntoView` shim.
+Skill bodies are transported verbatim; base directory locates bundled files only; project paths use cwd.

@@ -1,11 +1,8 @@
 ## Responsibility
-Maps an `InitializingReason` to a localized busy label for the shared `initializing` lock.
-
+Maps initializing reasons to localized busy labels.
 ## Coupled files
-`webview/src/i18n.ts`, `webview/src/initializing-label.ts`
-
+Imports `../../shared/messages` and `./i18n`.
 ## Contract
-Exports `initializingLabel(reason: InitializingReason | null | undefined): string`.
-
+Exports `initializingLabel`.
 ## Invariants
-Each reason (`deleteSession`, `deleteMessage`, `rollback`, `restore`) gets its own label; default is 「正在创建新会话…」.
+Known reasons map to specific `t()` keys; the default is new-session text.

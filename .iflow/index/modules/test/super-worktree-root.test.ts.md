@@ -1,13 +1,11 @@
-# test/super-worktree-root.test.ts
-
 ## Responsibility
-验证 super worktree 根目录移出主仓目录树的选址、安全探测、slug 截断与回退规则。
+Tests super worktree root placement, ancestor safety probes, and slug sanitization.
 
 ## Coupled files
-- `src/panel/worktree.ts`
+Imports `src/panel/worktree.js`.
 
 ## Contract
-覆盖 `externalSuperWorktreeRoot`、`homeSuperWorktreeRoot`、`isSuperWorktreeRootSafe`、`resolveSuperWorktreeRoot`、`sanitizeWorktreeName`；fs 探测以命中路径集合注入。
+Verifies sibling root, unsafe ancestor markers, safe fallback to global dir, and 24-char slug cap.
 
 ## Invariants
-新根为主仓兄弟目录；祖先链命中 `AGENTS.md`/`IFLOW.md`/`.git` 即判不安全；slug 截断到 24 字符；空标题回退 `task`；不安全时回退 CLI 全局目录。
+New root stays outside repoRoot; unsafe ancestor chains fall back to global directory; empty slug becomes `task`.

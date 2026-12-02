@@ -1,11 +1,11 @@
 ## Responsibility
-Tests `classifyErrorAdvice` bucket classification and the settings tab each bucket opens.
+Tests `classifyErrorAdvice` routing of CLI, auth, model, network, rate-limit, and overflow errors.
 
 ## Coupled files
-`shared/error-advice.ts`
+`shared/error-advice`, `vitest`.
 
 ## Contract
-Asserts cli→runtime, auth→api, model→api, network (no tab), rateLimit above model, overflow, and `null` for unrecognized messages.
+Asserts advice kind/tab for CLI-missing, ENOENT, 401/403, key/balance, delisted model, transport, 429, and overflow.
 
 ## Invariants
-Never returns a wrong guess; empty string yields `null`. rateLimit and overflow rank above generic buckets.
+Rate limit/overflow rank above generic buckets; network has no settings tab; unknown messages return null.

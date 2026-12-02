@@ -1,14 +1,8 @@
 ## Responsibility
-Pins the session-title language chain: locale → prompt constraint → generation validation → single retry/fallback, replacing char/word inference from the request text.
-
+验证会话标题语言跟随 locale，覆盖提示词约束、生成后校验、一次重试与回退。
 ## Coupled files
-`shared/turn-followup.ts`
-`shared/session-state.ts`
-`prompts/index.ts`
-`test/vscode-stub.ts`
-
+覆盖标题模板、会话标签与 turn-followup 生成/重试/回退链路。
 ## Contract
-Vitest suite over `buildFollowupPrompt`, `buildTitleRetryPrompt`, `resolveFollowupTitle`, `clampSessionLabel`, `loadPrompt`, `renderPrompt`. Uses `vi.fn` generators.
-
+断言 zh-cn/zh-tw 固定中文与字数规则；其它 locale 固定语言；校验失败后重试一次并回退。
 ## Invariants
-zh-cn/zh-tw pin Chinese with the 8 to 20 character rule; non-CJK locales use 6 to 10 words; en never mentions Simplified Chinese.
+标题语言只由 locale 决定；不再从请求文本推断语言；回退使用 `clampSessionLabel`；无效生成触发一次重试。

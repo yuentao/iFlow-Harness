@@ -1,11 +1,11 @@
 ## Responsibility
-宿主侧会话存储：持有 `SessionState`，应用协议事件，节流推送快照到 WebView。
-
+Owns host-side SessionState, applies protocol events through shared reducers, and pushes throttled snapshots.
 ## Coupled files
-`src/panel/snapshot-builder.ts`、`shared/session-state.ts`、`shared/messages.ts`、`src/acp/protocol.ts`、`shared/error-advice.js`
-
+- src/panel/snapshot-builder.ts
+- shared/session-state.ts
+- shared/messages.ts
+- src/acp/protocol.ts
 ## Contract
-导出 `SessionStore`；状态变更经 `shared/session-state.js` reducer，快照经 `buildSnapshotMessage` 生成。
-
+Exports SessionStore; delegates snapshot construction to `buildSnapshotMessage`; exposes prompt, approval, tool and session mutations.
 ## Invariants
-状态初始自 `initialSessionState()`；toast 带自增 id；快照推送节流。
+Keeps one SessionState; uses shared reducer functions; throttles snapshot pushes and tracks toast ids.

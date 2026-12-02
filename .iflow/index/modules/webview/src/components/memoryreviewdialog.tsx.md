@@ -1,12 +1,15 @@
 ## Responsibility
-自动提取的记忆候选复核对话框：用户保存前不写入，每行可取消勾选或改作用域。
+
+Review dialog for auto-extracted memory candidates before applying them.
 
 ## Coupled files
-- `webview/src/components/ui.tsx`
-- `shared/messages.ts`
+
+Imports `../../../shared/messages`, `../store`, `../i18n`, `./ui`, `lucide-react`, and `react`.
 
 ## Contract
-- 导出 `MemoryReviewDialog({ sessionId, candidates, onClose })`。
-- 保存发 `applyMemoryCandidates`；未保存关闭发 `dismissMemoryCandidates`。
+
+Exports `MemoryReviewDialog`; takes `sessionId`, `candidates`, and `onClose`; sends apply and dismiss messages.
 
 ## Invariants
+
+Nothing is written until save; each row can be unchecked or re-scoped; dismiss only when not applied.

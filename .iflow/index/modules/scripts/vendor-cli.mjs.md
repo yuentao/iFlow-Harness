@@ -1,10 +1,11 @@
 ## Responsibility
-把 iFlow CLI（`@yuentao/iflow-cli`）从 npm 或本地 fork 复制到 `vendor/iflow-cli`，并裁剪无关目录、应用加载器补丁。
+Vendors @yuentao/iflow-cli into vendor/iflow-cli and prunes and patches the bundled CLI for packaging.
 
 ## Coupled files
-- `CHANGELOG.md`
+package.json; src/acp/cli-locator.ts; vendor/iflow-cli; scripts/iflow-defaults; vendor/iflow-defaults.
 
 ## Contract
-CLI 参数：`--version`、`--from`、`--from-dir`、`--force`；环境变量 `IFLOW_VENDOR_FORK_DIR`、`IFLOW_HOME`。同步 `scripts/iflow-defaults` 到 `vendor/iflow-defaults`，裁剪 `scripts`、`reverse` 等目录，chmod ripgrep 二进制。
+Flags: --version, --from, --from-dir, --force; installs via npm and applies loader patches.
 
 ## Invariants
+Runtime resolves vendor/iflow-cli/bundle/entry.js; pruning was verified against CLI 0.5.19; no external fallback.

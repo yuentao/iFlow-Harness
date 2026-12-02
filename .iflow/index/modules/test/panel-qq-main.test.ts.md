@@ -1,14 +1,13 @@
 # test/panel-qq-main.test.ts
 
 ## Responsibility
-Covers QQ main-session injection: `injectQqMainTurn`, turn-start hooks, question forwarding, report capture and super-report prompt overrides.
+Vitest suite for QQ main-session turns. Covers injectQqMainTurn, userQuestionsFromAgent routing, captureQqReportTurnText and buildSuperReportPrompt.
 
 ## Coupled files
-`src/panel/panel.ts` — ChatPanel under test (`injectQqMainTurn`, `userQuestionsFromAgent`, `captureQqReportTurnText`).
-`test/vscode-stub.ts` — config and workspace stubs.
+`src/panel/panel.js` (ChatPanel). `test/vscode-stub.js` (setConfigOverrides). QqTask, SuperSessionUi, SuperReport and SuperReportPrompt fixtures are used here.
 
 ## Contract
-Stub `sendPrompt` records `InjectCall`s; `fakeSendPrompt` simulates start/reject; helpers `seedAnchor`, `child`, `streamChunk` build fixtures; `buildSuperReportPrompt` is exercised.
+No exports; suite registers via describe/it. Helpers fakeSendPrompt and InjectCall shape sendPrompt stubs with start/reject behaviour. Reaches internals through a PanelInternals cast.
 
 ## Invariants
-Temp storage dirs live under `os.tmpdir()`; assertions read `p.store.getState().blocks`, `p.pendingSuperReportPrompts` and `complete` mock calls.
+Injected sendPrompt never hits the network. pendingSuperReportPrompts entries are matched by mainSessionId. Question forwarding goes to forwardMain or forwardChild depending on scope.

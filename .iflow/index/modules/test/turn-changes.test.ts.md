@@ -1,12 +1,8 @@
 ## Responsibility
-`shared/turn-changes.js` 的纯函数单测：`collectTurnChanges`、`collectTurnToolBlocks`、`canReviewTurn`、`isLatestTurn`、`turnsWithChanges`。
-
+Tests shared turn-change collection: nested records, repeated files, chained diffs, basename splitting, and turn boundaries.
 ## Coupled files
-- `shared/turn-changes.ts`
-- `shared/messages.ts`
-
+Imports `shared/turn-changes`, `shared/messages`, and `vitest`.
 ## Contract
-构造 `ToolBlock` 序列，断言嵌套 subagent 记录顺序、下一顶层 user 截止、链式 diff 合并与去向路径拆分。
-
+Covers `collectTurnChanges`, `collectTurnToolBlocks`, `canReviewTurn`, `isLatestTurn`, and `turnsWithChanges`.
 ## Invariants
-同文件链式编辑聚合为一条记录并保留 `canUndo`；同名 basename 依赖 `locations` 区分；`reverted`/`partiallyReverted`/`status` 原样透传。
+Repeated same-path edits aggregate with net additions/deletions and retain safe undo eligibility.

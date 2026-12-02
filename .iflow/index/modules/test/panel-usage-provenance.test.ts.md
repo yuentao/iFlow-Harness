@@ -1,17 +1,11 @@
 ## Responsibility
-T-8/T-9 接线回归：面板解析器产出的窗口/成本来源标签须随数值进入 `SessionUsageUi.sources`，且不扰动 T-5 标签。
+覆盖用量来源标签接线：面板解析出的窗口/成本 provenance 与数值一同进入 `SessionUsageUi.sources`。
 
 ## Coupled files
-- `src/panel/panel.ts`
-- `src/acp/cli-tokens-limit.ts`
-- `shared/session-state.ts`
-- `shared/messages.ts`
-- `shared/model-metadata.ts`
-- `test/vscode-stub.ts`
-- `test/mock-acp-agent.mjs`
+`src/panel/panel.js`、`src/acp/cli-tokens-limit.js`、`shared/session-state.js`、`shared/model-metadata.js`、`test/vscode-stub.js`。
 
 ## Contract
-真实 `ChatPanel` 与 `resolveUsageContext` 配 `refreshSessionUsage` reducer；通过 `setConfigOverrides` 注入配置与模型元数据。
+调用真实 `ChatPanel` 的 `resolveUsageContext` 与 `refreshSessionUsage` 规约器，经 `setConfigOverrides` 注入配置。
 
 ## Invariants
-仅 AI 元数据缺失时来源标签可追溯；`invalidateKernelTokensLimitsCache` 在每例前重置缓存。
+下游 contextUsed/split 标签不受扰动；`IFLOW_HOME` 环境变量在用例后恢复。

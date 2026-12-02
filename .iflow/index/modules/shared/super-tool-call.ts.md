@@ -1,11 +1,13 @@
+# shared/super-tool-call.ts
+
 ## Responsibility
-结构化工具调用式派发/管理的宿主兜底：识别工具名与参数、重包成围栏文本再交给协议解析器校验。
+把 super-agent / super-agent-actions 工具调用帧载荷重新包成围栏文本，再交给既有协议解析器的纯逻辑。
 
 ## Coupled files
-`shared/super-agent.ts`
+依赖 extractSuperDirectives、extractSuperActions、parseSuperDelegationPayload 与 SuperAction、SuperTaskSpec 类型。
 
 ## Contract
-导出 `SuperToolCallKind`、`classifySuperToolName`、`classifySuperToolTitle`、`SuperToolCallKindResolution`、`resolveSuperToolCallKind`、`classifySuperToolArgs`、`synthesizeSuperToolCallBlock`、`SuperToolCallPayload`、`SuperToolCallFailure`、`SuperToolCallResult`、`parseSuperToolCall`、`parseSuperDelegationTasks`。
+导出分类、合成、解析函数与 SuperToolCallKind / SuperToolCallResult 等类型；函数按名称、标题、参数判定 kind。
 
 ## Invariants
-不复制任何校验逻辑：合法性、结构与上限沿用 `extractSuperDirectives` / `extractSuperActions`。零 VSCode / Node / 文件系统依赖。
+不复制校验逻辑：载荷合法性、任务与动作结构、占位符过滤、上限截断全部沿用协议解析器。

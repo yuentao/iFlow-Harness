@@ -1,11 +1,11 @@
 ## Responsibility
-Git worktree lifecycle for panel sub-sessions: path naming, super-isolation root resolution, dependency presetting, create/commit/inspect/remove.
+Super Agent worktree isolation: name/branch derivation, root resolution and safety checks, git probes, dependency presets, create/commit/state inspection.
 
 ## Coupled files
-`src/panel/super-agent.ts`
+Outline shows no import edges; exports are consumed by panel worktree flows.
 
 ## Contract
-Exports `createWorktree`, `commitWorktree`, `inspectWorktreeState`, `discardFailedWorktree`, `resolveSuperWorktreeRoot`, `superBranchName`, `probeGitRepo`, `presetWorktreeDependencies` and related types/constants.
+Exports `WORKTREE_CREATE_TIMEOUT_MS`, `SUPER_BRANCH_PREFIX`, `sanitizeWorktreeName`, `superBranchName`, `superIsolationDir`, `resolveSuperWorktreeRoot`, `createWorktree`, `commitWorktree`, `inspectWorktreeState`, `presetWorktreeDependencies`.
 
 ## Invariants
-`WORKTREE_CREATE_TIMEOUT_MS` bounds creation; `SUPER_BRANCH_PREFIX` prefixes super branches; test-only root override via `setSuperWorktreeRootForTests`.
+Create timeout is 120000 ms. Super branches use the `iflow/super/` prefix. Candidate roots pass a safety probe before use.

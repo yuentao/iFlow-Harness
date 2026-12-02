@@ -1,12 +1,8 @@
 ## Responsibility
-单元测试 `src/memory/extract.js` 的对话摘录构建与候选事实解析校验。
-
+Vitest coverage for memory extraction conversation excerpts and candidate parsing.
 ## Coupled files
-`src/memory/extract.js`
-`shared/messages.js`
-
+`src/memory/extract.js` supplies conversation, candidate and normalization helpers; `shared/messages.js` types blocks.
 ## Contract
-覆盖 `buildExtractionConversation`、`parseCandidates`、`normalizeFact`。断言工具块与系统提示被跳过，超长块按预算截尾。
-
+Asserts tool/system filtering, tail clipping, JSON-fence parsing, field validation and duplicate rejection.
 ## Invariants
-解析丢弃过短、过长、低置信度与重复候选。纯工具对话摘录返回空串。
+Empty prose yields an empty conversation; short, long, low-confidence and duplicate candidates are dropped.

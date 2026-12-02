@@ -1,11 +1,8 @@
 ## Responsibility
-Discovers memory files across global home, ancestor directories and recursive workspace scan, classifying each by scope and role.
-
+Discovers global, ancestor and recursive memory files for curation.
 ## Coupled files
-`src/memory/files.js` for `displayPathFor`, `isWithin`, `memoryHome`, `resolveContextFileNames`. `shared/messages.js` for `MemoryScope` and `MemoryFileRole`.
-
+Imports node:fs/promises, node:path, ../../shared/messages.js and ./files.js helpers.
 ## Contract
-Exports `MemoryDiscoveryOptions`, `DiscoveredMemoryFile`, `discoverMemoryFiles`. Options accept `contextFileName`, `home`, `maxRecursiveFiles` (default 200) and `maxDirectories` (default 2000).
-
+Exports MemoryDiscoveryOptions, DiscoveredMemoryFile and discoverMemoryFiles.
 ## Invariants
-Scan skips `node_modules`, `.git`, `dist`, `build`, `out`, `coverage`, `vendor`, `.next`, `target`, `__pycache__`, `.venv`, `venv`. Paths are de-duplicated by resolved key, lower-cased on win32. Recursive scan stops at the project root boundary.
+De-duplicates resolved paths; ignores listed build/vendor dirs; defaults cap 200 files and 2,000 directories.

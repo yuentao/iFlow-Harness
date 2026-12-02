@@ -1,11 +1,11 @@
 ## Responsibility
-Declarative request overrides applied to Kimi models, setting sampling defaults and forcing a reasoning effort.
+Defines versioned request overrides for Kimi model patterns.
 
 ## Coupled files
-`scripts/harness.mjs`
+No coupled files confirmed in the provided outline.
 
 ## Contract
-Top-level keys `version` and `requestOverrides`. Each entry has `pattern` (regex), `set`, `delete` and `setIfMissing` maps.
+`version` and `requestOverrides`. Kimi pattern sets sampling values, deletes `thinking`, sets `reasoning_effort` to `max`.
 
 ## Invariants
-Pattern `^kimi-k3(?:$|[-.:])` targets kimi-k3 family ids. `set` pins `temperature` 1, `top_p` 0.95, both penalties 0. `delete` removes `thinking`; `setIfMissing` defaults `reasoning_effort` to `max`.
+`requestOverrides` entries pair a `pattern` with `set`, `delete`, and `setIfMissing` fields.

@@ -1,11 +1,11 @@
 ## Responsibility
-Tests `shared/context-window.js`: model id normalization, override parsing, curated-table resolution, cost resolution and estimation.
+Tests shared context-window model normalization, override parsing, window/cost resolution, and cost estimation.
 
 ## Coupled files
-`shared/context-window.js`
+`shared/context-window.js`, `vitest`.
 
 ## Contract
-Covers `normalizeModelId`, `parseContextWindowOverrides`, `resolveContextWindow`, `resolveContextWindowWithSource`, `resolveCost`, `estimateCost` and `DEFAULT_CONTEXT_WINDOW`.
+Covers `normalizeModelId`, `parseContextWindowOverrides`, window/cost resolvers, source variants, and `estimateCost`.
 
 ## Invariants
-Overrides win over the curated table. Malformed or non-positive override entries are dropped without breaking the rest.
+Provider prefixes/case stripped; overrides floor to integers; malformed entries dropped; curated hits not marked estimated.

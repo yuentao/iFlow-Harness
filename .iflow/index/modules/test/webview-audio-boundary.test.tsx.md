@@ -1,11 +1,13 @@
+# test/webview-audio-boundary.test.tsx
+
 ## Responsibility
-Front-end stability regression: notification audio context lifetime, ErrorBoundary self-heal throttling, snapshot/blockPatch normalization.
+Frontend stability regression for notification-audio context, error-boundary self-heal throttling and inbound block normalisation.
 
 ## Coupled files
-`webview/src/App.tsx`, `webview/src/components/ErrorBoundary.tsx`, `webview/src/store.ts`, `shared/messages.ts`
+Imports `webview/src/App`, `webview/src/components/ErrorBoundary`, `webview/src/store` and `shared/messages`; jsdom environment.
 
 ## Contract
-Provides fake `AudioContext`, `ResizeObserver` and `IntersectionObserver`; renders `App` and `ErrorBoundary` under `act` with JSDOM.
+Fake AudioContext, Gain and Oscillator classes, a rejecting variant, a ResizeObserver stub and a console.error spy wrap every render.
 
 ## Invariants
-Mocks `webview/src/i18n`. Unhandled promise rejections and `console.error` render errors are captured per case; timers and stubs reset in `afterEach`.
+Asserts render-error throttling, no unhandled audio rejections, and normalised snapshot/blockPatch blocks.

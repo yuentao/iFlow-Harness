@@ -1,13 +1,11 @@
-# webview/src/components/Composer.tsx
-
 ## Responsibility
-Main prompt composer: text input, image and file attachments, slash-command and @-mention handling, model/thinking selectors, stop/compress controls, history recall and enhance hooks.
+Composer input surface. Handles text, images, attachments, slash commands, history, enhancement, and send/stop controls.
 
 ## Coupled files
-`webview/src/components/ComposerAttachments.tsx`, `webview/src/components/ComposerEnhance.tsx`, `webview/src/components/ComposerHistory.tsx`, `webview/src/store.ts`, `webview/src/i18n.ts`, `shared/messages.ts`.
+Re-exports `ImageAttachment` from `./ComposerAttachments`.
 
 ## Contract
-Exports `Composer()`, `MEMORY_CURATE_COMMAND`, `isMemoryCurateCommand`, `isMemoryCurateInvocation`, and re-exports `ImageAttachment`. Sends `sendPrompt`, `cancel`, `compress` and related host messages through `useChat`.
+Exports `Composer`, `MEMORY_CURATE_COMMAND`, two memory-curate predicates, and type `ImageAttachment`.
 
 ## Invariants
-Attachment size/count limits constant (`MAX_IMAGES=4`, `MAX_IMAGE_BYTES=5MiB`, `MAX_FILE_BYTES=50MiB`). Stop is disabled while replaying, initializing or during remote takeover. `cancelEnhance` is sent before re-enhancing.
+Image limit is 4; image size limit is 5 MB. File size limit is 50 MB. Timeouts guard mention, context, stage, stop.

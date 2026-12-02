@@ -1,11 +1,11 @@
 ## Responsibility
-Reference fragment documenting the JSON key shapes for session title, next-step candidates and memory facts.
+Declares JSON output shapes for follow-up generation: session title, next-step candidates and long-term memory facts.
 
 ## Coupled files
-Schemas apply to outputs of `prompts/followup-title.md`, `prompts/followup-next-steps.md` and `prompts/followup-memory.md`.
+Key shapes used by `prompts/followup-title.md`, `prompts/followup-next-steps.md` and `prompts/followup-memory.md`.
 
 ## Contract
-Descriptive lines only: `"title"` string, `"nextSteps"` string array, `"facts"` array of objects with `text`, `scope`, `category`, `confidence`.
+`title` is a string, `nextSteps` a string array, `facts` items carry `text`, `scope`, `category`, `confidence`, `action`, `targetId`.
 
 ## Invariants
-`scope` is `global|project`; `category` is `preference|convention|decision|gotcha|other`; `confidence` is a number from 0.0.
+`action` omitted or `add` for new facts. `update` requires complete replacement `text` and the existing entry's `targetId`.

@@ -1,11 +1,13 @@
+# test/usage-source-ui.test.tsx
+
 ## Responsibility
-Front-end acceptance tests for usage-source display in `SessionUsageChip`: estimate vs. exact labels on context bar, cost and token split.
+Acceptance test for usage source display in the Composer usage chip; renders SessionUsageChip with a mocked store.
 
 ## Coupled files
-`shared/messages.ts`, `webview/src/components/Composer.tsx`, `webview/src/store.ts`, `webview/src/i18n.ts`
+Imports `webview/src/components/Composer`, `webview/src/store`, `webview/src/i18n` and `shared/messages`.
 
 ## Contract
-Renders the chip via `createRoot`; asserts prefix characters (`≈`, `≥`, `?`) and tooltip source/link/time lines.
+jsdom environment; vi.mock replaces the useChat selector and i18n t(); usage()/withSources() build SessionUsageUi fixtures.
 
 ## Invariants
-Mocks `webview/src/store` and `webview/src/i18n`. JSDOM environment. Missing data must render as unknown, never authoritative.
+Asserts bar, cost and split prefixes; tooltip lists sources, time and links; missing data never shown as authoritative.

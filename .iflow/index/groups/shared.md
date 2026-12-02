@@ -1,8 +1,8 @@
-# 分组 shared
+# Group shared
 
-- 模块数: 45
+- Module count: 46
 
-## 模块
+## Modules
 
 - shared/asset-gen.ts
 `../modules/shared/asset-gen.ts.md`
@@ -108,6 +108,9 @@
 
 - shared/super-board.ts
 `../modules/shared/super-board.ts.md`
+
+- shared/super-git-identity.ts
+`../modules/shared/super-git-identity.ts.md`
 
 - shared/super-profile.ts
 `../modules/shared/super-profile.ts.md`

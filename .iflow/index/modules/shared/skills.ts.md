@@ -1,13 +1,11 @@
-# shared/skills.ts
-
 ## Responsibility
-Builds the agent-facing text for a skill invocation and re-exports skill invocation parsing from `shared/skill-scan.ts`.
+Skill prompt construction for host and WebView. Re-exports parser and command from `shared/skill-scan.ts`.
 
 ## Coupled files
-- `shared/skill-scan.ts` (imports and re-exports).
+`shared/skill-scan.ts` is the source of truth for invocation parsing and scan/visibility semantics.
 
 ## Contract
-Exports `buildSkillPrompt({ baseDirectory, content, args })` and re-exports `SKILL_COMMAND`, `parseSkillInvocation`, type `SkillInvocation`.
+`buildSkillPrompt({ baseDirectory, content, args })` joins base-directory note, skill body, and user instruction.
 
 ## Invariants
-Prompt part order: base-directory note, skill body, user instruction; empty parts dropped. Skill body is passed through verbatim, never rewritten.
+Skill body is transported verbatim and never rewritten. Project-relative paths resolve against current working directory.

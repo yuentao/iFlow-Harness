@@ -1,11 +1,11 @@
 ## Responsibility
-联网搜索配置模板。声明可用搜索引擎、结果条数与超时。
+Defines web search engine settings and limits.
 
 ## Coupled files
-- `scripts/vendor-cli.mjs`
+No coupled files confirmed in the provided outline.
 
 ## Contract
-JSON 字段：`engines`、`num`（15）、`timeoutMs`（15000）、`bingHosts`。
+Lists engines `iflow`, `bing`, `ddg`; sets `num` 15, `timeoutMs` 15000, and Bing hosts.
 
 ## Invariants
-- 实际生效副本由 `scripts/vendor-cli.mjs` 同步到 vendor 默认目录。
+`bingHosts` includes `www.bing.com` and `cn.bing.com`.

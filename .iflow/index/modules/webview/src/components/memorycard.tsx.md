@@ -1,12 +1,15 @@
 ## Responsibility
-设置页记忆分区：展示全局/项目记忆文件、事实列表、编辑保存、整理与知识生成触发。
+
+Settings memory section for files, facts, editing, knowledge docs, and curation feedback.
 
 ## Coupled files
-- `webview/src/components/ui.tsx`
-- `shared/messages.ts`
+
+Bounded outline omits import paths; uses `useChat`, `useSettingsHeader`, and shared memory UI and message types.
 
 ## Contract
-- 导出 `MemorySection({ onHeader })`；通过 `saveMemoryFile` 等消息写回宿主。
-- 事实折叠阈值 `FACT_COLLAPSE_THRESHOLD = 3`。
+
+Exports `MemorySection`; manages memory file edit/save, fact append, knowledge generation/toggle, and curation.
 
 ## Invariants
+
+Tracks write and edit requests by refs; preserves conflict and save errors; scopes files by global/project and role.

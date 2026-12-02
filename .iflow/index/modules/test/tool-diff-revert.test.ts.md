@@ -1,16 +1,11 @@
-# test/tool-diff-revert.test.ts
-
 ## Responsibility
-以磁盘写入为证据，覆盖工具级单文件回退、回合文件回退与 hunk 选择性应用三条恢复路径。
+Disk-level regression tests for tool diff revert, turn-file revert, and hunk selection writes.
 
 ## Coupled files
-- `src/panel/tool-diff-service.ts`
-- `shared/hunks.ts`
-- `shared/turn-changes.ts`
-- `shared/messages.ts`
+Imports `src/panel/tool-diff-service.js`, `shared/hunks.js`, `shared/turn-changes.js`, and `shared/messages.js`.
 
 ## Contract
-驱动真实 `ToolDiffService`，仅桩 `vscode.workspace.fs.writeFile` 与文档接口，断言写入调用与落盘字节；使用 `computeHunks`/`replayHunks` 校验选择性恢复。
+Asserts revert paths call `vscode.workspace.fs.writeFile`, produce expected bytes, and skip protected writes.
 
 ## Invariants
-回退通过 `vscode.workspace.fs.writeFile` 写入；受保护路径不无条件写盘；新建文件（oldText 为 null）回退后不残留新内容。
+Reverts write through host file service; hunk replay keeps selected changes; protected writes are conditional.

@@ -1,12 +1,11 @@
 ## Responsibility
-jsdom 可访问性契约：看板提问区与主会话提问卡共用题目渲染（radiogroup/checkbox/description/自由文本/倒计时），子会话免确认常驻可见，状态颜色+文案+形状三重编码。
+jsdom 可访问性契约：看板待回答提问与六种状态语义。
 
 ## Coupled files
-`webview/src/components/SuperAgentBoard.tsx`
-`shared/super-agent.ts`
+依赖 `shared/super-agent` 与 `webview/src/components/SuperAgentBoard`；mock store 与 i18n。
 
 ## Contract
-mock store/i18n 后渲染 SuperAgentBoard；断言 role=radiogroup/group/radio、自定义回答入口、aria-live 与禁用原因可读。
+校验单选 radiogroup、多选 checkbox、选项描述、自定义回答、倒计时与状态编码。
 
 ## Invariants
-「准备中」与「等待你处理」不得靠颜色区分；合并按钮置灰时原因可由 aria-label/title 读到。
+子会话免确认常驻可见；合并禁用原因可读；六种状态不依赖颜色或 hover。

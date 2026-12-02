@@ -1,10 +1,8 @@
 ## Responsibility
-Regression tests for inbound reply write failure fallback and frame limits in the ACP JSON-RPC layer.
-
+Regression suite for JsonRpcPeer inbound tracking and NdjsonParser framing.
 ## Coupled files
-
+`src/acp/jsonrpc.js`
 ## Contract
-Uses `JsonRpcPeer` and `NdjsonParser` with an 8 MiB `FRAME_LIMIT`. Covers inbound tracking, write-throw rejection of pending outbound, oversized frames and multibyte payloads. Closes timeouts.
-
+Covers async inbound handlers, reply-write failures, frame limits, large payloads and prompt timeouts.
 ## Invariants
-Inbound tracking clears after a successful reply. A throwing write leaves no dangling inbound request. Oversized frames emit errors without crashing the parser.
+Successful replies clear inbound state; write failures reject pending outbound work without dangling requests.

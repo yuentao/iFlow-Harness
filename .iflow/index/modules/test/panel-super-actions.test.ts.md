@@ -1,19 +1,11 @@
 ## Responsibility
-
-宿主侧回归测试：钉住子会话管理动作 `super-agent-actions` 的可观测性与回执行为。
+宿主侧测试：子会话管理动作失败可观测，动作结果以 hidden prompt 回执主会话。
 
 ## Coupled files
-
-`src/panel/panel.ts`
-`src/panel/super-agent.ts`
-`shared/super-agent.ts`
-`shared/messages.ts`
-`test/vscode-stub.ts`
+导入 ../src/panel/panel.js、../src/panel/super-agent.js、../shared/super-agent.js、./vscode-stub.js。
 
 ## Contract
-
-构造 `ChatPanel` 与 `PanelServices` 假实现。断言回合收尾复核留下 warn 日志、动作结果以一次 hidden prompt 回注主会话。
+覆盖 cancel 动作、动作回执、静默失败告警、hidden prompt 投递。
 
 ## Invariants
-
-动作块未执行时必须留痕，不得零日志零 toast。回执每轮只注入一次，防止主会话重复发同一动作。
+断言动作失败留日志/ toast，成功动作只回执主会话一次。

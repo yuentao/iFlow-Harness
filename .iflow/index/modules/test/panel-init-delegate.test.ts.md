@@ -1,16 +1,11 @@
-# test/panel-init-delegate.test.ts
-
 ## Responsibility
-Covers `/init` index delegation: progress events, skip timer, re-entry guard, dirty-memory handling and injected AGENTS.md writes.
+覆盖 ChatPanel 的 /init 索引委托，验证进度事件、跳过计时器与重复入口。
 
 ## Coupled files
-`src/panel/panel.ts` — ChatPanel under test.
-`src/memory/init-index.ts` — `runIndexGeneration` (mocked via `vi.hoisted`).
-`test/vscode-stub.ts` — `setConfigOverrides`, `setWorkspaceFolders`, `resetWorkspaceFoldersStub`.
-`test/rm-temp-dir.ts` — temp dir cleanup.
+`src/panel/panel.ts`、`src/memory/init-index.ts`、`test/vscode-stub.ts`、`test/rm-temp-dir.ts`
 
 ## Contract
-Mocks `runIndexGeneration`, captures posted `initIndexProgress` messages, and drives `handleWebviewMessage` with `/init`; `nodeIndexFs`, `emittingIndex`, `git` helpers build fixtures.
+用 runIndexGeneration mock 驱动分批进度、成功与失败；断言 initIndexProgress 的 active、canSkip、skipped 状态。
 
 ## Invariants
-Temp repos are created with `fs.mkdtempSync` under `os.tmpdir()`; assertions read `p.initIndexRunId`, `p.initIndexSkipTimer` and AGENTS.md contents.
+initIndexRunId 关联同一轮进度；initIndexSkipTimer 控制跳过窗口；AGENTS.md 注入在重复执行后保持一致。

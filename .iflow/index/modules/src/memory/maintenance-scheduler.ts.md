@@ -1,8 +1,13 @@
+# src/memory/maintenance-scheduler.ts
+
 ## Responsibility
-Schedules memory curation by interval or token-budget capacity, with cooldown, failure cap, and cross-process lock.
+Runs memory maintenance on periodic or capacity triggers; tracks state, failures, cooldown, and timers.
+
 ## Coupled files
-`src/memory/maintenance.ts`, `src/memory/files.ts`, `shared/memory-curate.ts`
+Imports `./files.js`, `./maintenance.js`, `../../shared/memory-curate.js`.
+
 ## Contract
-Exports `MAX_CONSECUTIVE_FAILURES`, `DEFAULT_TICK_MINUTES`, `DEFAULT_TOTAL_TOKEN_BUDGET`, `MIN_CAPACITY_COOLDOWN_MS`, `capacityCooldownMs`, `SchedulerState`, `MaintenanceSchedulerOptions`, `loadState`, `saveState`, `MaintenanceScheduler`.
+Exports limit constants, `capacityCooldownMs`, state/options types, `loadState`, `saveState`, and `MaintenanceScheduler`.
+
 ## Invariants
-Interval timers are `unref()`-ed. `start()` is idempotent. Capacity cooldown is `max(6h, intervalDays/4)`. `runNow("manual")` bypasses gates.
+`start()` is idempotent. Capacity runs cool down for max(6h, intervalDays/4); 3 failures disable.

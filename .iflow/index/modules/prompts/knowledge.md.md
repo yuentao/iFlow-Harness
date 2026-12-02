@@ -1,11 +1,8 @@
 ## Responsibility
-Model-facing prompt for generating the project knowledge index from a repository digest.
-
+Prompt for generating a project knowledge index so a coding assistant understands the project quickly later.
 ## Coupled files
-`prompts/index.ts`, `prompts/knowledge-incremental.md`
-
+`prompts/index.ts` loads it. `prompts/knowledge-incremental.md` refreshes it from changes.
 ## Contract
-Text imported as a string; rendered with a `digest` variable. Output is Markdown with fixed headings.
-
+Placeholder `{{digest}}`. Fixed headings from `# Project Knowledge Index` through `## Common Commands`.
 ## Invariants
-Body language follows the user's language. Unknown facts use `not confirmed from files`.
+Target 1500-2500 tokens. No whole-document code fence. Unconfirmed facts marked "not confirmed from files".

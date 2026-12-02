@@ -1,14 +1,11 @@
 ## Responsibility
-验证 `SuperAgentManager` 停滞看门狗：进程存活但无事件时判失败、心跳时误杀不触发、失联分支与清理。
+覆盖 `SuperAgentManager` 卡死看门狗：进程存活但无 session/update 的子会话被判失败，有心跳时免误杀。
 
 ## Coupled files
-- `src/panel/super-agent.ts`
-- `src/acp/client.ts`
-- `src/acp/protocol.ts`
-- `shared/super-agent.ts`
+`src/panel/super-agent.js`、`src/acp/client.js`、`src/acp/protocol.js`、`shared/super-agent.js`。
 
 ## Contract
-`WatchdogFakeClient` 实现 `AcpClientCallbacks` 表面；用 `stallMs`、`SUPER_STALL_WATCHDOG_RUNNING_MS`、`spawn` 与 `waitFor` 断言状态。
+WatchdogFakeClient 只实现管理器用到的最小客户端表面；用 `spawn` 与 `waitFor` 断言终态与队列放行。
 
 ## Invariants
-非 git 仓库走目录隔离；心跳活跃时不判卡死；排队会话在槽位释放后继续。
+`SUPER_STALL_WATCHDOG_RUNNING_MS` 是判定窗口；存活探测为假走进程失联分支；失败后释放并发槽位。

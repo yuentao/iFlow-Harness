@@ -1,11 +1,8 @@
 ## Responsibility
-Single reader of every `prompts/*.md` template. Imports them as text and fills `{{placeholders}}`.
-
+Single reader for every model-facing prompt. Loads `prompts/*.md` text and fills `{{placeholder}}` values.
 ## Coupled files
-`prompts/followup.md`, `prompts/init-index.md`, `prompts/init-index-incremental.md`, `prompts/knowledge.md`, `prompts/knowledge-incremental.md`, `prompts/memory-curate.md`, `prompts/md.d.ts`
-
+`prompts/*.md` templates via text imports, `prompts/md.d.ts` types, esbuild and `vitest.config.ts` loaders.
 ## Contract
-Exports `loadPrompt`, `renderPrompt`, `loadPromptKeys`, `promptKey`, `USER_VISIBLE_PROMPT_TEMPLATES`, `USER_VISIBLE_LANGUAGE_RULE`, `EFFICIENCY_TURBO_PROMPT`, `EFFICIENCY_STEADY_PROMPT`.
-
+Exports loadPrompt, renderPrompt, loadPromptKeys, promptKey, USER_VISIBLE_* constants and EFFICIENCY_TURBO/STEADY_PROMPT.
 ## Invariants
-Templates are English; output language is declared inside each template. `.md` files are inlined at build time.
+Templates are inlined into `dist/extension.cjs` at build time, so an installed extension ships no prompt files.

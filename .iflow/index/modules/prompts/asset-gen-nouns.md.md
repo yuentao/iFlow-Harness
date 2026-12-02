@@ -1,11 +1,15 @@
 ## Responsibility
-Glossary mapping asset kinds (command, agent, skill) to their one-line definitions for asset generation.
+
+Noun mapping for generated prompt asset types: command, agent, and skill.
 
 ## Coupled files
-`prompts/asset-gen-contracts.md`
+
+Supports prompt asset generation alongside `prompts/asset-gen-contracts.md`.
 
 ## Contract
-Bullet list of `kind: definition` pairs consumed as prompt text.
+
+Maps `command` to custom slash command, `agent` to subagent definition, and `skill` to skill.
 
 ## Invariants
-Kind names must match those in `prompts/asset-gen-contracts.md`.
+
+Only the three asset type labels are listed in the excerpt.

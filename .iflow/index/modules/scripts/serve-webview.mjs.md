@@ -1,9 +1,11 @@
 ## Responsibility
-本地静态服务器，用于调试 mock webview 构建产物。
+Serves built webview static assets over local HTTP for UI debugging.
 
 ## Coupled files
+Imports `node:http`, `node:fs`, `node:path`; serves `webview/dist` by default.
 
 ## Contract
-用法 `node scripts/serve-webview.mjs [port] [dir]`；默认端口 8791、默认目录 `webview/dist`；`/` 映射到 `index.html`；响应头 `no-store`。
+Accepts optional port and directory args; defaults to 8791 and `webview/dist`; maps MIME types.
 
 ## Invariants
+Read-only local server; no auth or directory traversal protection; responses use no-store.

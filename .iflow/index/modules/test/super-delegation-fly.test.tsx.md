@@ -1,11 +1,8 @@
 ## Responsibility
-回归测试：委派成功后 SuperDelegationFly 飞入看板的动效契约。
-
+回归测试委派成功后飞入看板动效，覆盖触发、合批、起点终点、reduced-motion 与清理。
 ## Coupled files
-- `test/super-delegation-fly.test.tsx`
-- `webview/src/styles.css`
-
+依赖 react、react-dom/client、vitest、shared/super-agent、webview/src/components/SuperAgentBoard、webview/src/components/SuperDelegationFly 与 webview/src/styles.css。
 ## Contract
-jsdom 环境。mock `webview/src/store` 与 `webview/src/i18n`。断言新增非 restored id 触发、N 个合成一个飞入体、起点 DELEGATION_ORIGIN_ATTR、reduced-motion 跳过、卸载清理定时器。
-
+无导出；通过 jsdom 渲染 SuperAgentBoard，查询飞入体与看板按钮。
 ## Invariants
+每批新增非 restored id 只生成一个飞入体；飞行中不叠加；抵达高亮定时器在卸载时清理。

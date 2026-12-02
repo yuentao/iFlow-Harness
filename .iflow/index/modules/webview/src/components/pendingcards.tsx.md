@@ -1,18 +1,11 @@
-# webview/src/components/PendingCards.tsx
-
 ## Responsibility
-待处理动作浮层：单卡沿用原底部锚定渲染，两张及以上堆叠时仅最新卡完整可见，其余以 8px 边露出并可展开为列表。
+Renders bottom-anchored pending approval/question overlays. Handles stacked edges, counter expand, and full list mode.
 
 ## Coupled files
-- `webview/src/components/ApprovalCard.tsx`
-- `webview/src/components/QuestionCard.tsx`
-- `webview/src/components/ui.tsx`
-- `shared/messages.ts`
-- `webview/src/i18n.ts`
+Imports `./ApprovalCard`, `./QuestionCard`, `./ui`, `../i18n`, `../../../shared/messages`, `lucide-react`.
 
 ## Contract
-- 导出 `PendingCards({ ... })`。
-- 输入来源 `PendingApprovalUi` / `PendingQuestionsUi`。
-- 内部 `PendingKind = "approval" | "questions"`，`PendingEntry` 聚合两类待处理项。
+Exports `PendingCards`. Consumes `pendingApproval` and `pendingQuestions`. Keeps one stable wrapper per kind.
 
 ## Invariants
+Shows at most three stacked edges. Covered cards stay mounted. Stack order uses flex `order`, not DOM reordering.

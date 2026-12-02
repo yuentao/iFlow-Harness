@@ -1,13 +1,11 @@
-# shared/super-board.ts
-
 ## Responsibility
-Aggregates super-agent sessions into board groups, waves, counts, usage, diagnostic summaries and timelines.
+Pure super-session board aggregation. Exports counts, usage, diagnostics, wave/group aggregation, and aggregate builder.
 
 ## Coupled files
-- `shared/super-agent.ts` supplies `SuperSessionUi` and helpers used by this module.
+Extends `SuperSessionUi` from `shared/super-agent.ts`; uses super-session summaries and usage.
 
 ## Contract
-Exports `SUPER_BOARD_DEFAULT_RUN_ID` (`"default"`), `SUPER_BOARD_DEFAULT_WAVE` (0), `isSuperBoardRunning`, `isSuperBoardRetrying`, `isSuperBoardBlocked`, `superBoardFailureKind`, `superBoardStartAt`, `countSuperBoardSessions`, `sumSuperBoardUsage`, `summarizeSuperBoardDiagnostics`, `collectSuperBoardDiagnosticTimeline`, `collectSuperSessionDiagnostics`, `aggregateSuperBoardWaves`, `groupSuperBoardSessions`, `buildSuperBoardAggregate`.
+Exports counts, usage, diagnostics, wave/group aggregation, and `buildSuperBoardAggregate`.
 
 ## Invariants
-Failure kinds are `retryable` | `terminal` | `blocked` | `interrupted`. Counts extend `summarizeSuperSessions`; usage extends `sumSuperUsage`.
+Default run id is `default` and default wave is `0`. Running/retrying/blocked predicates derive from session state.

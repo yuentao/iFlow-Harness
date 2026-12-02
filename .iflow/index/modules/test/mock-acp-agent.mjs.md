@@ -1,11 +1,13 @@
+# test/mock-acp-agent.mjs
+
 ## Responsibility
-集成测试用的最小 mock ACP agent，在 stdio 上讲 NDJSON JSON-RPC。
+Mock ACP agent for integration tests; speaks NDJSON JSON-RPC on stdio and scripts updates/failures.
 
 ## Coupled files
-`test/`（仅被集成测试作为子进程启动）
+Imports `node:fs`; dumps env/session/argv/auth via `ACP_MOCK_*` environment variables.
 
 ## Contract
-应答 initialize/session/new，prompt 时流式发 `session/update`，可发 `session/request_permission`。
+Handles initialize, session/new, prompt, permission, sandbox escape, MCP status, think config.
 
 ## Invariants
-`ACP_MOCK_MODE` 注入 `timeout_prompt`/`hang_initialize`/`error_initialize`/`sandbox_escape`。`ACP_MOCK_ENV_DUMP`、`ACP_MOCK_ARGV_DUMP`、`ACP_MOCK_SESSION_DUMP`、`ACP_MOCK_AUTH_DUMP` 仅作诊断输出。
+Dumps are best effort; session/auth dumps append JSONL; sandbox escape asks client to write outside session.

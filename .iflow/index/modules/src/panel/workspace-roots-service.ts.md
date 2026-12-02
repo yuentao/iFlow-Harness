@@ -1,11 +1,11 @@
 ## Responsibility
-面板侧多根工作区管理：根列表投影、会话级根子集持久化与 `settings.add_dirs` 计算。
+Manages panel-side multi-root workspace root selection and session add-dir inputs.
 
 ## Coupled files
-`src/panel/workspace-roots.ts`, `src/panel/panel.ts`, `shared/messages.ts`
+Uses shared message types and `workspace-roots` helper functions.
 
 ## Contract
-导出 `WorkspaceRootsService`、`WorkspaceRootsServiceDeps`、`WorkspaceRootsWorkspace`、`WorkspaceRootsState`；依赖 `buildAddDirs`/`buildWorkspaceRootsUi`/`normalizeSelection`。
+Exports `WorkspaceRootsService` and workspace-root state/deps interfaces.
 
 ## Invariants
-禁止 import `panel.ts`；`roots[0]` 恒为 VSCode 首个目录不被重排；`add_dirs` 沿用 ensureClient 的同一 cwd。
+`roots[0]` stays the first VS Code folder; add-dir cwd matches `ensureClient`.

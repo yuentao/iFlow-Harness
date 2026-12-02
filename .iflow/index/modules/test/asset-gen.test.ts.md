@@ -1,11 +1,11 @@
 ## Responsibility
-Tests `buildAssetGenPrompt` and `normalizeGeneratedAsset` from `shared/asset-gen` for kind-specific prompt contracts and output normalization.
+Vitest suite for buildAssetGenPrompt and normalizeGeneratedAsset.
 
 ## Coupled files
-- `shared/asset-gen.ts`
+Coupled to shared/asset-gen and vitest.
 
 ## Contract
-Exercises prompt text for agent/skill/command kinds. Verifies frontmatter injection, fence stripping and name key handling.
+Checks kind-specific prompts, language rules, fence stripping, and frontmatter normalization.
 
 ## Invariants
-Prompt must contain structural names verbatim. Bare prose gets kind frontmatter prepended. Missing agent/skill name key is injected.
+Agent and skill outputs must include a name key; generated assets exclude markdown fences.

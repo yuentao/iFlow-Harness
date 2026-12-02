@@ -1,13 +1,8 @@
 ## Responsibility
-Session slice: main session state, prompt sequence counter, and optimistic switch lock.
-
+Session transcript/state slice with prompt sequence and optimistic switch locks.
 ## Coupled files
-`webview/src/store/runtime.ts`
-`webview/src/store/types.ts`
-`shared/messages`
-
+Types from `shared/messages`; uses `webview/src/store/runtime.ts` and `webview/src/store/types.ts`.
 ## Contract
-Exports `SessionSlice` and `createSessionSlice`. Fields `state`, `promptSeq`, `pending`; actions `beginPending`, `clearPending`.
-
+Exports `SessionSlice` and `createSessionSlice`; provides `state`, `promptSeq`, `pending`, `beginPending`, `clearPending`.
 ## Invariants
-`beginPending` arms a `PENDING_TIMEOUT_MS` timer via `rt.pendingTimer` that auto-clears the lock. `clearPending` clears that timer.
+`beginPending` sets a pending op and auto-clears after `PENDING_TIMEOUT_MS`. `promptSeq` marks outgoing sends.

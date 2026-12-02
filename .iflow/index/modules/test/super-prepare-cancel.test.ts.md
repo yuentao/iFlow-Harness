@@ -1,10 +1,8 @@
 ## Responsibility
-回归测试：超流体准备期取消不留下孤儿 worktree 隔离记录。
-
+回归测试 SuperAgentManager 准备期取消，确保不留下孤儿隔离记录。
 ## Coupled files
-- `test/super-prepare-cancel.test.ts`
-
+导入 node:fs、node:os、node:path、vitest、shared/super-agent.js、src/panel/super-agent.js，并 mock src/panel/worktree.js。
 ## Contract
-vi.mock `src/panel/worktree.js` 让 createWorktree 挂在门闩上，其余工具保持真实实现。断言取消发生在 worktree 建好、isolation 未写回前的窗口。
-
+无导出；用门闩挂起 createWorktree，构造 worktree 已建好但 isolation 未写回的窗口。
 ## Invariants
+取消后 isolation 在终态守卫之前写回记录；不创建 client；测试结束清理临时根目录。

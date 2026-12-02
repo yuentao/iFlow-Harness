@@ -1,12 +1,11 @@
 ## Responsibility
-jsdom 按波次/诊断视图回归：运行组与组级汇总 chip、波次分层、跨子会话诊断事件、行上波次标记/尝试次数/失败分类；旧数据不崩溃。
+jsdom 回归：看板「按波次」与「诊断」视图，含运行组与组级汇总。
 
 ## Coupled files
-`webview/src/components/SuperAgentBoard.tsx`
-`shared/super-board.ts`
+依赖 `shared/super-board` 与 `webview/src/components/SuperAgentBoard`；mock store 与 i18n。
 
 ## Contract
-render/expand 工具函数；面板与浮层 portal 到 document.body，断言限定在 #super-board-panel 内。
+校验波次标签页、组展开、诊断条目、波次标记、尝试次数与失败分类文案。
 
 ## Invariants
-旧数据无 runId/wave/attempts 时不得出现 undefined/NaN/「第 0 波」/「尝试 1/1」。
+旧会话缺 runId/wave/attempts/lastError/diagnostics 时不出现 undefined、NaN 或非法文案。

@@ -1,9 +1,11 @@
 ## Responsibility
-验证 webview resync 节流补发：`ready` 在 1s 窗口内不丢弃，窗口边界补发一次，整窗突发只补一次。
+验证 webview resync 节流补发：1s 窗口内 unanchorable `blockPatch` 的 `ready` 不丢失。
 
 ## Coupled files
+`webview/src/store`、`shared/messages`。
 
 ## Contract
-`@vitest-environment jsdom`。只 mock `acquireVsCodeApi`；`vi.resetModules()` 重置模块级 `lastResyncAt`/`resyncTimer`；用假定时器。
+mock `acquireVsCodeApi` 的 `postMessage`，用 fake timers 统计 `ready` 消息。
 
 ## Invariants
+首次失配立即触发；窗口内第二次失配在边界补发一次；整窗突发只补一次。

@@ -1,14 +1,11 @@
 ## Responsibility
-Handles the session/transcript domain (`snapshot` and `blockPatch`), including payload eviction, super-transcript pruning and pending-switch confirmation.
+Handles session snapshot and blockPatch messages, transcript sanitization, payload eviction and super-transcript pruning.
 
 ## Coupled files
-`shared/messages`
-`shared/super-agent`
-`webview/src/i18n`
-`webview/src/store/handlers/context.ts`
+Uses `webview/src/store/handlers/context.ts`; imports shared message helpers and `../../i18n`.
 
 ## Contract
-`handleSessionMessage: HostMessageHandler` applies `sanitizeTranscriptBlocks` and `evictBlockPayloads` with `EVICT_KEEP_BLOCKS`. `pruneSuperTranscripts` keeps only transcripts of existing child sessions.
+`handleSessionMessage` evicts payloads, prunes super transcripts, applies patches, and updates pending switch state.
 
 ## Invariants
-`evictMemo` WeakMap caches evicted arrays per input array; passes are idempotent and identity-stable. Pending-switch timer is cleared on confirming snapshot/blockPatch.
+Eviction memo is keyed by blocks array; super transcripts keep only existing child sessions.

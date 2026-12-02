@@ -1,11 +1,8 @@
 ## Responsibility
-Tests the memory backup module: creating stamped snapshots, listing backups per file, pruning old ones and reading them back.
-
+Vitest coverage for memory backup creation, listing, pruning and reading.
 ## Coupled files
-`src/memory/backup.ts`
-
+`src/memory/backup.js` supplies backup create/list/prune/read helpers.
 ## Contract
-Imports `backupDir`, `createBackup`, `listBackups`, `pruneBackups`, `readBackup` from `src/memory/backup.js`. Uses temp home dirs from `mkdtempSync`, cleans up in `afterAll` with `rmSync`.
-
+Asserts timestamped backup ids, on-demand directory creation, newest-first listing, pruning and missing-directory handling.
 ## Invariants
-Backup ids follow `<ISO stamp with dashes>-<basename>` and land under `memory-backups/`. The backup directory is created on demand. `listBackups` returns one file's entries newest first with `at` and `size`. A missing source file still produces a snapshot.
+Backup content round-trips; listing filters by basename; prune keeps the requested newest count.

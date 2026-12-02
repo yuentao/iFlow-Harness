@@ -1,11 +1,11 @@
 ## Responsibility
-端到端解析测试：委派载荷解析后由 `planSuperWaves` 按依赖链/批次分波，悬空依赖返回块级错误。
+End-to-end tests parsing super delegation payloads and planning waves.
 
 ## Coupled files
-`shared/super-agent.ts`
+Uses `shared/super-agent.js` and `vitest`.
 
 ## Contract
-导入 `parseSuperDelegationPayload`、`planSuperWaves`；vitest describe/it/expect。
+Covers dependency chains, batch fields, and dangling dependency errors.
 
 ## Invariants
-依赖链解析后分两波，`taskWave` 逐任务映射。`batch` 字段经解析后按批次分波。悬空依赖时 `parsed.ok` 为 false 且不产出可派发任务。
+Dangling dependencies return block-level errors with no dispatchable tasks.

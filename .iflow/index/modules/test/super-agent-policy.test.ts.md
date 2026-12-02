@@ -1,11 +1,11 @@
 ## Responsibility
-校验 super-agent 的 spawn 策略、权限决策与合并子代理工具禁用策略。
+验证 Super Agent 的 spawn 策略、权限响应、退出计划模式与合并子策略。
 
 ## Coupled files
-- `src/panel/super-agent.ts`
+`src/panel/super-agent.js`、`src/acp/client.js`、`src/acp/protocol.js`、`shared/super-agent.js`。
 
 ## Contract
-导入 resolveSpawnPolicy、resolvePermissionResponse、toSuperPermissionRequest、superMergeChildPolicy 等并断言返回值。
+对 resolveSpawnPolicy、resolvePermissionResponse 等导出做定点断言，并用 FakeClient 触达回调。
 
 ## Invariants
-FakeClient 的 prompt 永不 settle，仅让子会话进入 running 以触达策略回调。
+非法策略回退；权限请求只接受允许选项；FakeClient.prompt 不结束。

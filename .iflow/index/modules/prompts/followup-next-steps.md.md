@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt template predicting the three operations the user is most likely to do next after a reply.
+Predicts the three most likely next user operations from the conversation and emits short instructions the user can send as-is.
 
 ## Coupled files
-Candidate output consumed per `prompts/followup-keys.md`; no import edges confirmed from inputs.
+Uses `{{user}}`, `{{assistant}}` and `{{tools}}` placeholders. Key shape described in `prompts/followup-keys.md`.
 
 ## Contract
-Interpolates `{{user}}`, `{{assistant}}`, `{{tools}}`. Output is three short sendable instructions of at most 20 characters.
+Each candidate is at most 20 characters, in the conversation language, specific and inferable from the conversation.
 
 ## Invariants
-Same language as the conversation; inferable and specific; never suggest deleting data or dangerous commands.
+Candidates never suggest deleting data or running dangerous commands. Generic candidates are not allowed.

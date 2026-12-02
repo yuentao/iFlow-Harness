@@ -1,12 +1,11 @@
 ## Responsibility
-jsdom 回归：子会话卡片显示委派时的一句话短描述，而非 progress 长文本；卡片可展开查看完整任务。
+jsdom 回归：子会话卡片显示委派短描述，而非实时 progress 长文本。
 
 ## Coupled files
-`webview/src/components/SuperAgentBoard.tsx`
-`shared/super-agent.ts`
+依赖 `shared/super-agent` 与 `webview/src/components/SuperAgentBoard`；测试 `shortSuperSessionDescription`。
 
 ## Contract
-mock store/i18n；直接调用导出的 shortSuperSessionDescription 断言截断，DOM 断言行文本不含 progress 长串。
+校验卡片用 `shortSuperSessionDescription(task)` 生成文案，并为长任务提供展开控件。
 
 ## Invariants
-短描述长度受控；展开按钮与收起按钮成对出现。
+长 progress 不平铺进卡片正文；长任务或多行任务的短描述保持稳定。

@@ -1,13 +1,11 @@
-# test/composer-workspace-roots.test.tsx
-
 ## Responsibility
-多根工作区 Composer 根选择器测试：多根才出现、ToggleChip 多选、写回 `setSessionRoots`、至少保留一个根、`pendingChange` 提示新会话生效。
+覆盖多仓库协作的 Composer 根选择器：多选 chip 与写回。
 
 ## Coupled files
-`webview/src/components/Composer.tsx`、`shared/messages.ts`、`test/helpers/store-mock.ts`
+`webview/src/components/Composer`, `webview/src/store`, `webview/src/i18n`, `test/helpers/store-mock`, `shared/messages`。
 
 ## Contract
-`stateWithRoots(patch)` 在 `initialSessionState` 上叠加 `workspaceRoots`；通过 `button[aria-pressed]` 断言选中态。
+stateWithRoots 注入 workspaceRoots（ROOT_A/ROOT_B）；按 aria-pressed 与 chip 标签定位。
 
 ## Invariants
-缺失时补 `ResizeObserver`、`scrollIntoView`、`IS_REACT_ACT_ENVIRONMENT`。
+多根时才出现；点击写回 setSessionRoots；至少保留一个根；pendingChange 提示「新会话生效」。

@@ -1,11 +1,11 @@
 ## Responsibility
-Persists QQ task records, an `index.json` catalogue, event logs and bindings on disk for the QQ channel, with atomic writes.
+Atomic on-disk QQ task store: per-task JSON files, versioned `index.json`, event log, bindings, prune and rebuild.
 
 ## Coupled files
-`src/qq/wiring.ts`, `shared/super-status.js`, `src/qq/config.ts`
+Uses `node:crypto` (`createHash`, `randomBytes`); other module paths are not present in the outline.
 
 ## Contract
-Exports `QqTaskStore` plus interfaces `QqTaskRecord`, `QqTaskIndexEntry`, `QqTaskListOptions`, `QqTaskEvent`, `QqBindings`, `QqRebuildIndexResult`, `QqPruneResult`. Exports `qqTaskFileName` and `DEFAULT_TERMINAL_STATUSES`.
+Exports `QqTaskStore`, `qqTaskFileName`, `DEFAULT_TERMINAL_STATUSES`, and types `QqTaskRecord`, `QqTaskIndexEntry`.
 
 ## Invariants
-Index version constant is 1 in `INDEX_FILE`. Writes go through temporaries and per-key / per-index promise chains. Task ids are sanitised and hash-suffixed by `qqTaskFileName`.
+Writes go through temp-file rename; per-key and index operations are serialized by promise chains.

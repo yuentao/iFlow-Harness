@@ -1,11 +1,15 @@
 ## Responsibility
-VS Code extension manifest for `iflow-harness` 3.14.0: contributes chat participant, commands, configuration, activation.
+
+VS Code extension manifest for iflow-harness; declares version 3.14.1 and main bundle ./dist/extension.cjs.
 
 ## Coupled files
-`package-lock.json`, `package.nls.json`, `package.nls.zh-cn.json`, `esbuild.mjs`, `media/icon.png`, `media/iflow.svg`
+
+References localization files `package.nls.json` and `package.nls.zh-cn.json`, and bundles to `./dist/extension.cjs`.
 
 ## Contract
-Entry `./dist/extension.cjs`, l10n at `./l10n`, engines vscode ^1.90.0, activation `onStartupFinished`. Localized strings use `%key%` placeholders resolved from nls files.
+
+Declares VS Code engine ^1.90.0, activation onStartupFinished, chat participant iflow.agent, and iflow commands.
 
 ## Invariants
-`type` is `module`. Version must match `package-lock.json`. Every `%key%` must exist in both nls files.
+
+Package name is iflow-harness; version is 3.14.1; main entry is ./dist/extension.cjs.

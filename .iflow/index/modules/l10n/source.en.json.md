@@ -1,13 +1,8 @@
-# l10n/source.en.json
-
 ## Responsibility
-英文源本地化表：键为中文原文，值为英文译文；宿主与 webview 文案不同时用 `{host, webview}` 对象。
-
+English localization source bundle preserving Chinese keys and supporting host/webview-specific variants.
 ## Coupled files
-`l10n/bundle.l10n.en.json`
-
+`l10n/bundle.l10n.en.json`.
 ## Contract
-值类型为字符串或含 `host`、`webview` 字段的对象。保留 `{0}`、`{1}` 等占位符。
-
+Maps each source key to English text or a `{ host, webview }` object.
 ## Invariants
-`bundle.l10n.en.json` 由本文件扁平化生成，键集合与本文件一致。
+Placeholders such as `{0}` remain intact; variants distinguish host and webview strings.

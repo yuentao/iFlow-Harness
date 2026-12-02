@@ -1,12 +1,11 @@
-# mcp-servers.ts
-
 ## Responsibility
-MCP 服务器字典与可编辑行列表之间的纯转换与结构相等比较。
+MCP 服务器字典与可编辑行之间的纯转换与结构比较工具。
 
 ## Coupled files
+无外部导入；供设置页 MCP 服务器卡片使用。
 
 ## Contract
-导出 `McpEntry`、`serversToEntries`、`entriesToServers`、`sameMcpServers`。`entriesToServers` 对空名或重名抛 `Error(name)`。
+导出 `McpEntry`、`serversToEntries`、`entriesToServers`、`sameMcpServers`。
 
 ## Invariants
-只取 own keys，允许 `__proto__` / `constructor` 等合法名。`sameMcpServers` 先规范化（数组递归、对象按 key 排序）再比较 JSON。
+只取自有键（允许 __proto__、constructor 等合法名）；空名或重名抛 Error(name)；sameMcpServers 递归规范化并排序键后比较。

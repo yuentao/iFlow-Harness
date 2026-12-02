@@ -1,11 +1,8 @@
 ## Responsibility
-VS Code extension entry point: registers the chat panel, chat participant, terminal recorder, commands and settings warning on activation.
-
+VS Code extension entry point. Activates ChatPanel, terminal recording, commands and warm-start hooks.
 ## Coupled files
-`src/panel/panel.js` for `ChatPanel`. `src/panel/terminal.js` for `getTerminalRecorder` and `disposeTerminalRecording`. `src/acp/jsonrpc.js` for `errorMessage`.
-
+Imports ./panel/panel.js, ./panel/terminal.js and ./acp/jsonrpc.js.
 ## Contract
-Exports `activate(context)` and `deactivate()`. Registers commands `iflow.openPanel`, `iflow.restartCli`, `iflow.newSession`, `iflow.askSelection`, `iflow.addSelectionToContext`.
-
+Exports activate and deactivate; registers iflow commands and chat participant.
 ## Invariants
-`deactivate` awaits CLI teardown via the module-level `panel` reference. Warm start, workspace prefetch and stale-attachment sweep run at activation. `iflow.autoOpenPanel` controls auto-opening the tab.
+Module-level panel supports deactivate; warm start follows iflow.warmStart; recorder attaches at activation.

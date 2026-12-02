@@ -1,16 +1,11 @@
 ## Responsibility
-
-宿主侧回归测试：批量清理回执，覆盖看板「清理已结束」的汇总 toast。
+宿主侧测试：批量清理回执、串行清理、整批只发一条汇总 toast。
 
 ## Coupled files
-
-`src/panel/panel.ts`
-`test/vscode-stub.ts`
+导入 ../src/panel/panel.js、./vscode-stub.js。
 
 ## Contract
-
-构造 `ChatPanel` 与假 `PanelServices`。断言 `cleanupBatch` 串行清理、整批只发一条汇总 toast、单个 `cleanup` 回执保持原样。
+覆盖 cleanupBatch、单个 cleanup、toast 聚合与失败上报。
 
 ## Invariants
-
-汇总 toast 按真实聚合结果措辞：全部成功 / 部分失败 / 分支保留。失败绝不谎报成功。
+断言串行清理、单条汇总 toast、部分失败措辞真实、单个 cleanup 回执不变。

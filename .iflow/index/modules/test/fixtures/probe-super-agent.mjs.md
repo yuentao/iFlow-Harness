@@ -1,12 +1,11 @@
 ## Responsibility
-End-to-end smoke probe for the super-agent pipeline: main ACP turn emits super directives, sub-agents spawn in temp git worktrees, then digest/report are validated.
+End-to-end smoke probe for SuperAgent delegation, worktrees, integration and digest reporting.
 
 ## Coupled files
-`test/fixtures/repro-approval-timeout.mjs`
-`test/fixtures/vscode-stub-loader.mjs`
+`dist/src/acp/client.js`, `dist/src/acp/cli-locator.js`, `dist/src/acp/complete.js`, `dist/src/panel/super-agent.js`.
 
 ## Contract
-Loads `dist/src/acp/client.js`, `cli-locator.js`, `complete.js`, `panel/super-agent.js` and super helpers. Reads `~/.iflow/settings.json` apiProfiles. Flags `--keep` and `--stage1 <n>`. Exit code nonzero when any check fails.
+Run `node test/fixtures/probe-super-agent.mjs`; `--keep` preserves temp repo and `--stage1` bounds stages.
 
 ## Invariants
-Each spawned sub-agent must reach a terminal status; completed ones must have `integration` set. Mutating tools are tracked via `FILE_MUTATING_TOOLS`.
+Temporary git repo; main prompt must emit super directives; tasks must reach terminal states and integrate.

@@ -1,13 +1,11 @@
 ## Responsibility
-jsdom React tests for `AssetSection` covering list, create form, AI generation, TOML view and delete flows.
+Vitest/jsdom suite for webview AssetSection asset-card behavior.
 
 ## Coupled files
-- `webview/src/components/AssetCard.tsx`
-- `webview/src/store.ts`
-- `webview/src/i18n.ts`
+Coupled to webview/src/components/AssetCard, store, i18n, and shared messages.
 
 ## Contract
-Mocks store (`send`, `notify`) and i18n. Drives `assetsState`, `assetContent`, `assetSaved`, `assetDeleted` and `assetGenerated` messages.
+Covers asset generation, copy actions, create and refresh flows, and state/content replies.
 
 ## Invariants
-Asset body textarea is the mono one. Requirement textarea is non-mono. Copy button uses aria-label `复制原始 TOML`.
+Mocks store send and notify; uses React createRoot and act for UI updates.

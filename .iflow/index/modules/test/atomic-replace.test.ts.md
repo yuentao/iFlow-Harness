@@ -1,12 +1,11 @@
 ## Responsibility
-Tests `writeAtomic` from `src/memory/files` for atomic replacement, Windows EPERM retries and temp-file cleanup.
+Vitest suite for writeAtomic and atomic replacement retry delays.
 
 ## Coupled files
-- `src/memory/files.ts`
-- `src/acp/models-query.ts`
+Coupled to src/memory/files, src/acp/models-query, node:fs, and node:child_process.
 
 ## Contract
-Mocks `node:fs/promises` to observe temp paths. Spawns a child process to hold a file open. Uses `ATOMIC_REPLACE_RETRY_DELAYS_MS`.
+Checks atomic replacement, temp-file naming, retry behavior, and concurrent writes.
 
 ## Invariants
-Temp names contain `iflow-harness-tmp`. Concurrent writes use pid+seq unique temp names. Failure paths remove temp files.
+Uses a child process to hold files open on Windows; mocks node:fs/promises writeFile.

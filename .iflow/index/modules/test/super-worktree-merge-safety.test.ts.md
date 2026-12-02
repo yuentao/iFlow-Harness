@@ -1,11 +1,11 @@
 ## Responsibility
-真实 git 集成测试：合并安全、中间态检测、worktree 创建与 node_modules 链接写穿透防护。
+Tests worktree merge safety, in-progress detection, and dependency-link isolation.
 
 ## Coupled files
-`src/panel/worktree.ts`
+Uses `src/panel/worktree.js` plus `node:fs`, `node:child_process`, `node:os`, and `node:path`.
 
 ## Contract
-导入 `createWorktree`、`detectInProgress`、`ensureSuperIsolationIgnored`、`mergeBranch`、`previewMerge`、`probeGitRepo`、`superBranchName`；文件级放宽超时 60000ms。
+Covers mergeBranch, previewMerge, detectInProgress, createWorktree, probeGitRepo, and ensureSuperIsolationIgnored.
 
 ## Invariants
-不存在的分支合并返回失败。中间态（如 REVERT_HEAD）被 `detectInProgress` 识别。worktree 的 node_modules 链接不写穿透到外部目标。
+Fixtures require package.json for dependency probes; external links stay excluded.

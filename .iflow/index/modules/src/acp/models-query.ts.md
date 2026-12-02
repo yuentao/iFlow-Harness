@@ -1,11 +1,11 @@
-# 模块 src/acp/models-query.ts
+# Module src/acp/models-query.ts
 
-- 路径: src/acp/models-query.ts
-- 符号数: 27
+- Path: src/acp/models-query.ts
+- Symbol count: 27
 
 ## Responsibility
 
-- 由源文件 `src/acp/models-query.ts` 静态提取生成；语义摘要待 LLM 补全。
+- Statically extracted from source file `src/acp/models-query.ts`; semantic summary pending LLM enrichment.
 
 ## Coupled files
 
@@ -21,7 +21,7 @@
 
 ## Contract
 
-### 关键导出
+### Key Exports
 
 - ATOMIC_REPLACE_RETRY_DELAYS_MS | const | export const ATOMIC_REPLACE_RETRY_DELAYS_MS: readonly number[] = [20, 60, 150, 300, 600];
 - ActiveEndpoint | interface | export interface ActiveEndpoint {
@@ -51,7 +51,7 @@
 - thinkingRulesFilePath | function | export function thinkingRulesFilePath(): string {
 - updateCliSettings | function | export function updateCliSettings(
 
-### 显著依赖
+### Notable Dependencies
 
 - ../../shared/messages.js | src/acp/models-query.ts:9
 - ../../shared/url.js | src/acp/models-query.ts:8
@@ -65,8 +65,8 @@
 
 ## Invariants
 
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/acp/models-query.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.
+- Module ID for `src/acp/models-query.ts` is derived from the repo-relative path; line numbers are not considered.
 
 `../../../symbols.md`
 `../../../deps.md`

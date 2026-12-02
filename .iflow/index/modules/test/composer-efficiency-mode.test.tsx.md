@@ -1,11 +1,11 @@
 ## Responsibility
-锁定 Composer 提示词档位分段控件：默认「平稳」选中、无模型时仍可见、点「速推」经 updateHostSetting 提交 turbo。
+覆盖 Composer 提示词档位（效率开关）分段控件的渲染与取值。
 
 ## Coupled files
-`webview/src/components/Composer.tsx`、`shared/messages.ts`、`test/helpers/store-mock.ts`
+`webview/src/components/Composer`, `webview/src/store`, `webview/src/i18n`, `test/helpers/store-mock`, `shared/messages`。
 
 ## Contract
-jsdom 环境；mock ../webview/src/store 与 ../webview/src/i18n；按 role=radiogroup aria-label「提示词档位」与 role=radio 查找控件。
+用 radiogroup「提示词档位」与 tooltip「档位说明」定位控件；mock store 的 updateHostSetting 断言调用。
 
 ## Invariants
-平稳档不触发额外 prompt 注入；注入由 host 按档位变化决定。
+默认档位「平稳」选中且 models 为空时控件可见；点「速推」发送 efficiencyMode: "turbo"；「平稳」不注入额外 prompt。

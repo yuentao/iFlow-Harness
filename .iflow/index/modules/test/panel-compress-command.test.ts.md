@@ -1,11 +1,11 @@
 ## Responsibility
-验证压缩命令触发 prompt 结构与压缩期间 busy/超时行为。
+Tests the `/compress` command path through `ChatPanel`: prompt block contents, `historySyncBusy` and compress flags, cancel handling and the follow-up turn.
 
 ## Coupled files
-`src/panel/panel.ts`, `shared/messages.ts`, `test/vscode-stub.ts`
+`src/panel/panel.ts`, `shared/messages.ts` (`ContextRefUi`), `test/vscode-stub.ts`.
 
 ## Contract
-通过 `promptWithRetry` 捕获 prompt 块；`ContextRefUi` 断言上下文引用块位置。
+`promptWithRetry` receives the compress prompt blocks; a `ContextRefUi` is attached; cancel state and per-call timeouts are recorded for assertions.
 
 ## Invariants
-压缩中标志被观察到；超时参数按调用传入。
+`ensureClient` and `ensureSuperAgentForDispatch` are stubbed; the real `promptWithRetry` is saved and restored around each case.

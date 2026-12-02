@@ -1,16 +1,11 @@
-# test/super-worktree-recycle.test.ts
-
 ## Responsibility
-端到端覆盖 Super Agent 子会话 worktree 的终态回收、脏目录闸门、maxKeep 保留上限与失败/取消不回收。
+Real-git regression tests for Super Agent worktree terminal recycling and stale sweep.
 
 ## Coupled files
-- `src/panel/super-agent.ts`
-- `shared/super-agent.ts`
-- `src/acp/client.ts`
-- `src/acp/protocol.ts`
+Imports `src/panel/super-agent.js` and `shared/super-agent.js`.
 
 ## Contract
-使用真实 git 建仓与 worktree，驱动 `SuperAgentManager.spawn`、`releaseIsolation`、`sweepStaleWorktrees` 与 `get`；`vi.setConfig` 将超时放宽到 60000。
+Covers default recycle, keepWorktree retention, dirty-worktree guard, maxKeep sweep, and failed/cancelled skip.
 
 ## Invariants
-`keepWorktree=false` 时删目录但保留分支并标记 released/recycled；脏工作区不删目录；failed/cancelled 不触发回收。
+Branch survives directory recycle; only clean unmerged worktrees are swept; newest maxKeep directories remain.

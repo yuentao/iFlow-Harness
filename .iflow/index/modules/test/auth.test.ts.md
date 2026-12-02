@@ -1,12 +1,11 @@
 ## Responsibility
-Tests credential storage and profile helpers in `src/acp/auth` plus `validateAuthForm` from `shared/messages`.
+Vitest suite for credential storage and profile helpers.
 
 ## Coupled files
-- `src/acp/auth.ts`
-- `shared/messages.ts`
+Coupled to src/acp/auth, shared/messages, and vitest.
 
 ## Contract
-Uses an in-memory `SecretStore`. Covers `loadCredentials`, `saveCredentials`, `clearCredentials`, `validateCredentials`, `loadProfiles`, `saveProfiles`, `getActiveProfileName`, `setActiveProfileName`, `maskKey`.
+Covers credential save/load/clear, validation, and profile loading; imports maskKey.
 
 ## Invariants
-Malformed payloads yield null. `validateCredentials` trims values and strips trailing slashes from baseUrl.
+Credential values are trimmed; malformed stored payloads load as null.

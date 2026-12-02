@@ -1,11 +1,8 @@
 ## Responsibility
-Model-facing template for followup plain-text analysis. Defines output object keys and sections with `{{keys}}` and `{{sections}}` placeholders.
-
+Plain-text follow-up analysis task template. Defines the exact-key JSON output contract for the model.
 ## Coupled files
-`prompts/index.ts`
-
+`prompts/index.ts` imports it as text through `prompts/md.d.ts`.
 ## Contract
-Text imported as a string; rendered via `renderPrompt` with `keys` and `sections` variables.
-
+Placeholders `{{keys}}` and `{{sections}}`. Model returns one JSON object with exactly the listed keys.
 ## Invariants
-Demands a single JSON object reply with no fences and no tool calls.
+No tool calls, file reads or conversation continuation. Output carries no markdown fences or numbering.

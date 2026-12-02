@@ -1,11 +1,13 @@
+# test/vendor-telemetry-strip-loader.test.ts
+
 ## Responsibility
-Regression locks for the telemetry-strip MOD loader: anchor uniqueness, patch round-trip and kill-switch semantics.
+Regression locks for the telemetry-strip MOD loader that scripts/vendor-cli.mjs injects into the vendored bundle.
 
 ## Coupled files
-`vendor/iflow-fork/bundle/telemetry-strip-loader.cjs`, `vendor/iflow-fork/bundle/iflow.js`, `scripts/vendor-cli.mjs`
+Requires `vendor/iflow-fork/bundle/telemetry-strip-loader.cjs`; reads `vendor/iflow-fork/bundle/iflow.js` through node:fs.
 
 ## Contract
-Loads the loader via `createRequire`; each `PATCHES` anchor must occur exactly once in the un-patched bundle with sentinel absent.
+Pins PATCHES: anchors unique, snapshot un-patched, round-trip yields one sentinel each; guards six telemetry sinks.
 
 ## Invariants
-Six telemetry sinks are guarded. `IFLOW_TELEMETRY_STRIP=0|false` turns the guard off.
+Kill switch `IFLOW_TELEMETRY_STRIP=0|false` turns the guard off.

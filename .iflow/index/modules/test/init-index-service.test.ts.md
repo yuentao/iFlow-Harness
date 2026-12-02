@@ -1,8 +1,11 @@
 ## Responsibility
-Service-level tests for `runIndexGeneration`: card writes, manifest persistence, incremental runs, envelope parsing, card sanitising and managed AGENTS.md block edits.
+Exercises `runIndexGeneration` full and incremental flows, envelope parsing, card writes, and memory block updates.
+
 ## Coupled files
-`src/memory/init-index.js`, `shared/init-index.js`
+Uses `src/memory/init-index.js`, `shared/init-index.js`, `AGENTS.md`, and index manifest/state files.
+
 ## Contract
-Fake `IndexFs` records writes and prompts; deps supply `IndexCompletion`, `Tokenizer`, `IndexSourceFile` and `EnrichmentBatchProgress`.
+Covers generation modes, manifest/card writes, `AGENTS.md` managed block, symbols/deps output, and envelope validation.
+
 ## Invariants
-Uses `makeModuleId`, `parseIndexEnvelope`, `setManagedIndexBlock` and `INDEX_POINTER`; symbols file is host-written, not model output.
+Incremental reruns avoid rewriting unchanged cards; malformed or drifted cards are replaced; memory pointer block stays stable.

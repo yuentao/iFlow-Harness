@@ -1,12 +1,8 @@
 ## Responsibility
-覆盖 QQ Bot 扫码绑定会话的 QR 渲染、回调、失败重试与取消。
-
+`QqBotBindSession` 扫码绑定测试：覆盖二维码渲染、TTL、成功凭据归一、失败回调、取消与并发渲染。
 ## Coupled files
-`src/qq/qqbot/bind.ts`
-`shared/messages.ts`
-
+`../src/qq/qqbot/bind.js`、`../shared/messages.js`；依赖 vitest。
 ## Contract
-`QqBotBindSession.start` 校验 dataUrl 前缀并下发过期时间；`onSuccess` 得归一凭据；失败回调多次可重试。
-
+通过 `QqBotBindDeps.startQrConnect` 注入回调与选项，验证 `onQr`、`onProgress`、`onSuccess`、`onFailure`。
 ## Invariants
-`displayQrCodeToConsole` 为 false。QR data URL 校验 base64 长度与填充。
+仅接受合法 PNG data URL；`displayQrCodeToConsole` 为 false；`source` 透传；过期时间由 `now`/`ttlMs` 决定。

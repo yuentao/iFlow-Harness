@@ -1,11 +1,11 @@
 ## Responsibility
-端到端验证 ChatPanel 附件流程：user turn 写入 prompt、附件块头与图片说明进入 store/历史。
+End-to-end test of the `ChatPanel` attachment flow: stages local files, sends a prompt, then inspects recorded prompt blocks and a regenerate message.
 
 ## Coupled files
-`src/panel/panel.ts`, `shared/messages.ts`, `test/vscode-stub.ts`
+`src/panel/panel.ts`, `test/vscode-stub.ts`, `shared/messages.ts`.
 
 ## Contract
-使用 `ChatPanel` 与 `PanelServices` 假上下文；依赖 `AGENT_ATTACHMENT_HEADER` 与 `hasAgentAttachmentBlock` 断言。
+A fake `ExtensionContext` with in-memory `globalState`/`workspaceState` and watcher doubles is passed through `PanelServices`; headers come from `AGENT_ATTACHMENT_HEADER`.
 
 ## Invariants
-spawn 被 mock 返回固定 id；`regenerate` 消息复用既有 turn 文本。
+`hasAgentAttachmentBlock` must agree with the header the panel writes; temp storage dirs live under `node:os` and are removed after each case.

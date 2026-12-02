@@ -1,30 +1,11 @@
-# 模块 license
-
-- 路径: LICENSE
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `LICENSE` 静态提取生成；语义摘要待 LLM 补全。
+MIT License 文本，授予使用、复制、修改、合并、发布、分发、再许可和销售权利。
 
 ## Coupled files
-
-- LICENSE
+输入未标明关联文件。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+须在所有副本或实质性部分中保留版权声明与许可声明。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `LICENSE` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../symbols.md`
-`../deps.md`
+版权归 2026 Pandora Studio；软件按“原样”提供，不附带担保。

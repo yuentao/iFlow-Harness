@@ -1,13 +1,11 @@
-# shared/checkpoints.ts
-
 ## Responsibility
-M3 P0-1 轮级检查点的纯 reducer 与 JSON 索引读写：每个用户轮次一个检查点。
+Pure reducers and index helpers for turn-level checkpoints anchored to user block ids.
 
 ## Coupled files
+shared/messages.ts.
 
 ## Contract
-- `upsertCheckpoint` / `pruneCheckpointsForBlocks` / `reanchorCheckpoints` / `planCheckpointRetention`: 不可变数组操作，按 `userBlockId` 锚定。
-- `serializeCheckpointIndex` / `parseCheckpointIndex`: 索引文件读写，序列化带 schema 版本。
-- `checkpointLabelFromText`: 取提示词首行，超 30 字符截断加省略号。
+Exports label, upsert, prune, reanchor, serialize, parse, retention helpers, and CheckpointIndexFile.
 
 ## Invariants
+Checkpoints are idempotent per userBlockId; reducers return new arrays; index uses temp-write plus rename.

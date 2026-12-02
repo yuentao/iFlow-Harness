@@ -1,10 +1,8 @@
 ## Responsibility
-回归测试：超流体模型下拉专用通道的 store 侧请求/回包配对语义。
-
+回归测试超流体模型下拉 store 侧通道，校验请求/回包配对与指针失效。
 ## Coupled files
-- `test/super-profile-models-store.test.ts`
-
+导入 shared/messages、webview/src/store；用 jsdom 与 vi 装桩 acquireVsCodeApi。
 ## Contract
-jsdom 环境。vi.hoisted 安装 acquireVsCodeApi 桩以捕获 webview→host 消息。覆盖自增 requestId 配对、迟到旧回包丢弃、Profile 指针变更作废旧列表、dev 预览 mock host 语义。
-
+无导出；覆盖 refreshSuperProfileModels 与 superProfileModels 的 requestId 配对、迟到回包丢弃、dev mock host 回包。
 ## Invariants
+回包仅在 id 等于最近一次请求时入库；指针变化立即作废旧列表；空串回包可解析活动 Profile。

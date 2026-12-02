@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt template that extracts long-term, reusable facts about preferences, conventions, decisions and gotchas from a conversation.
+Instructs extraction of stable long-term memory facts from a conversation and comparison against the existing entries.
 
 ## Coupled files
-Fact shape follows `prompts/followup-keys.md`; none confirmed beyond that.
+Uses `{{existing}}` and `{{conversation}}` placeholders. Fact shape described in `prompts/followup-keys.md`.
 
 ## Contract
-Interpolates `{{existing}}` and `{{conversation}}`. Returns a facts array, empty when nothing is worth remembering.
+Returns a `facts` array, empty when nothing is worth remembering. Each fact is written in the conversation language.
 
 ## Invariants
-Excludes one-off task details, code bodies, secrets, temporary paths and unconfirmed guesses; each fact written in the conversation's language.
+No duplicate adds of existing facts. Outdated or merged entries become one `update` carrying the existing `[id]` in `targetId`.

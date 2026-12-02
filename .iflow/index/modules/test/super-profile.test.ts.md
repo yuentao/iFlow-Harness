@@ -1,11 +1,8 @@
 ## Responsibility
-回归测试：shared/super-profile 的端点、模型与 API spec 优先级链与持久化往返。
-
+单元测试超流体端点/模型/API 规格解析与持久化会话往返。
 ## Coupled files
-- `test/super-profile.test.ts`
-- `shared/super-profile.ts`
-
+导入 vitest、node:fs、shared/super-profile.js、shared/super-agent.js。
 ## Contract
-覆盖 resolveSuperEndpoint、resolveSuperModel、resolveSuperApiSpec 的各级指针与兜底；toPersistedSuperSession/fromPersistedSuperSession 往返与旧格式兼容。
-
+无导出；覆盖 resolveSuperEndpoint、resolveSuperModel、resolveSuperApiSpec、toPersistedSuperSession、fromPersistedSuperSession。
 ## Invariants
+端点按任务级 profileId、超流体指针、主模型等优先级解析；非法配置不误命中；持久化往返保留字段。

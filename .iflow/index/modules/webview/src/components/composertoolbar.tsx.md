@@ -1,11 +1,11 @@
 ## Responsibility
-Composer toolbar: model/think-level menu with search, efficiency mode, attachments, enhance and send/stop controls for the chat composer.
+Composer toolbar controls models, thinking level, efficiency, attach, send/stop, enhance, and takeover.
 
 ## Coupled files
-`webview/src/components/ComposerUsageChip.tsx`, `webview/src/components/ui.tsx`, `webview/src/i18n.ts`, `shared/messages.ts`
+Imports `react`, `lucide-react`, `../../../shared/messages`, `../i18n`, `./ui`, `./ComposerUsageChip`.
 
 ## Contract
-Exports `ComposerToolbar` and `ComposerToolbarProps`. Props carry models, current model id, think state, lock/pending flags and `send`/`updateHostSetting` callbacks.
+Exports `ComposerToolbarProps`, `ComposerToolbar`; constants `MODEL_SEARCH_MIN` and `THINK_LEVELS`.
 
 ## Invariants
-Model search row appears only past `MODEL_SEARCH_MIN` models. Blocked think level renders a locked state. Disabled state follows `controlsLocked` and `sendBlocked`. Never emits an unsupported command.
+Model search appears past 8 models; `THINK_LEVELS` are auto/fast/balanced/deep; unsupported thinking blocks non-auto levels.

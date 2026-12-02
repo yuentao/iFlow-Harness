@@ -1,14 +1,11 @@
 ## Responsibility
-Panel entry: mounts `<App />` inside a page-level `ErrorBoundary` via `createRoot`. Installs the host listener once and adds overlay scrollbar and select-all guards.
+Boots the webview root, installs host listeners, and wraps the app in a page-level `ErrorBoundary`.
 
 ## Coupled files
-`webview/src/App.tsx`
-`webview/src/components/ErrorBoundary.tsx`
-`webview/src/store.ts`
-`webview/src/styles.css`
+Couples to `webview/src/store.ts`; imports `./App`, `./components/ErrorBoundary`, `./styles.css`.
 
 ## Contract
-Calls `setupHostListener()` at module load and ignores its disposer. Subscribes to `useChat((s) => s.state)` and passes it as `resetKey` to the page boundary.
+Calls `setupHostListener()` once, registers scroll and Ctrl/Cmd+A guards, mounts `RootBoundary`.
 
 ## Invariants
-Scrollbar class `scrolling` toggles via a 700ms debounced capture-phase `scroll` listener. Ctrl/Cmd+A is prevented except in inputs and editable elements.
+Listener installs once; Ctrl/Cmd+A is blocked outside editable fields; page boundary resets on store state.

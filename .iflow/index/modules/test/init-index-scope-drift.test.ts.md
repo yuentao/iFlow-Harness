@@ -1,8 +1,11 @@
 ## Responsibility
-Drift and scope-config tests for `runIndexGeneration` using a fake in-memory `IndexFs`.
+Verifies index generation scope drift, manifest updates, and drift-report output.
+
 ## Coupled files
-`src/memory/init-index.js`, `shared/init-index.js`
+Uses `src/memory/init-index.js`, `shared/init-index.js`, and Node `fs`, `os`, `path` modules.
+
 ## Contract
-Imports `INDEX_DIR`, `INDEX_DRIFT_REPORT`, `INDEX_MANIFEST`, `INDEX_SCOPE_CONFIG`, `runIndexGeneration`, `INIT_INDEX_SCHEMA_VERSION`, `hashContent`, `parseManifest`, `serializeManifest`.
+Runs full and incremental generation with `FakeIndexFs`; checks manifest modules, hashes, schema versions, and drift report.
+
 ## Invariants
-Uses `mkdtempSync` temp workspace roots cleaned in `afterAll`; covers old and future schema versions plus drift-report writes.
+Changed modules update manifest hashes; unaffected modules stay stable; schema-version seeds are tested.

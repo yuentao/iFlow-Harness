@@ -1,13 +1,11 @@
 ## Responsibility
-Defines the narrow store surface shared by host-message handlers: `HandlerCtx` and `HostMessageHandler`.
+Defines the narrow handler context and host-message handler type for store dispatch handlers.
 
 ## Coupled files
-`shared/messages`
-`webview/src/store/types.ts`
-`webview/src/store/handlers/index.ts`
+Imported by `webview/src/store/handlers/qq.ts`, `session.ts`, `settings.ts`, `super.ts`, and `index.ts`.
 
 ## Contract
-`HandlerCtx` exposes `get`, `set`, `clearPendingTimer`, `requestResync`. `HostMessageHandler = (ctx, msg) => boolean`, returning `true` when the message is claimed, including claimed-but-rejected cases.
+`HandlerCtx` exposes `get`, `set`, `clearPendingTimer`, `requestResync`; handlers return true when they claim a message.
 
 ## Invariants
-Handlers are pure dispatch targets; `applyHostMessage` stays a dispatcher only.
+Handlers are pure dispatch targets; `applyHostMessage` remains the dispatcher.

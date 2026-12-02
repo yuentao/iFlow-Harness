@@ -1,11 +1,8 @@
 ## Responsibility
-Shared webview UI kit: buttons, inputs, modals, dropdowns, settings rows and miscellaneous widgets.
-
+Shared webview UI primitives: modals, buttons, inputs, selects, settings rows, chips, dialogs.
 ## Coupled files
-`webview/src/components/settings-types.ts`
-
+Imports are not enumerated in the outline.
 ## Contract
-Exports `ModalShell`, `Button`, `IconButton`, `TextInput`, `CommitTextInput`, `TextArea`, `Select`, `SearchInput`, `Switch`, `Checkbox`, `Dropdown`, `ConfirmDialog`, `ImageLightbox`, `getFocusable`, `useCountdown`, `CountdownBar`, `fuzzyScore`, `Chip`, `HelpTip`, `FileRef` and shared class constants.
-
+Exports UI components, button style constants, and helpers getFocusable, useCountdown, fuzzyScore.
 ## Invariants
-Class constants are exported strings so styling stays consistent. Settings section headers follow the `SectionHeader` contract from `settings-types.ts`.
+No behavioral invariants are confirmed from the bounded outline.

@@ -1,11 +1,11 @@
 ## Responsibility
-验证 `src/panel/super-store.ts` 归档写入路径（临时文件→rename、内容去重、LRU 记账），用内存 fs 层压低盘 IO。
+契约测试 `src/panel/super-store.ts` 的归档写入追踪：内存文件层、内容去重与有界 LRU。
 
 ## Coupled files
-`src/panel/super-store.ts`
+`src/panel/super-store.ts`；mock `node:fs`、`node:fs/promises`；使用 `tmpdir` 与 `readdir`。
 
 ## Contract
-对 `node:fs` 与 `node:fs/promises` 加默认完全透传的 `vi.mock`，仅 LRU 用例开内存模式。调用 `writeSuperSessionArchive`、`writeSuperTranscriptSnapshot`、`superStoreWriteTrackingSizes`、`superSessionsDir`、`superSessionFileName`。
+覆盖归档/快照写入、`superStoreWriteTrackingSizes`、`superSessionsDir`、`superSessionFileName`。
 
 ## Invariants
-内存模式仍走同一条真实代码路径，`lastWritten` 有界与淘汰语义断言保持真实。磁盘写入次数仅在命中缓存时跳过。
+命中缓存跳过写；有界追踪按 LRU 淘汰；写仍走真实代码路径，仅文件系统替换为内存 Map。

@@ -1,13 +1,11 @@
-# webview/src/components/ComposerHistory.tsx
-
 ## Responsibility
-`useComposerHistory` hook providing shell-style ↑/↓ prompt-history recall for the composer textarea, including draft preservation.
+Prompt-history hook for composer textarea. Implements shell-style up and down recall.
 
 ## Coupled files
-`webview/src/components/Composer.tsx`.
+Imports `react`.
 
 ## Contract
-Exports `ComposerHistoryParams`, `ComposerHistoryState`, `useComposerHistory`. Returns `histIndex`, `histDraft`, `histEntryRef`, `editedRecall`, `recallHistory(dir)`.
+Exports `ComposerHistoryParams`, `ComposerHistoryState`, and `useComposerHistory`.
 
 ## Invariants
-History read imperatively via `getUserHistory` to avoid re-rendering on block patches. History resets on session change. Recall writes the textarea directly after closing the @-mention popup.
+History buffer resets on session change. Index -1 means not browsing; draft restores past newest.

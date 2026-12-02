@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt template instructing the model to emit a complete iFlow CLI {{noun}} file (YAML frontmatter plus body) with no preamble or code fences.
+Prompt template for writing an iFlow CLI {{noun}} file: YAML frontmatter block plus instruction body, complete file only.
 
 ## Coupled files
-None confirmed from inputs.
+Fills the `{{contract}}`, `{{nameLine}}` and `{{requirement}}` placeholders supplied by the caller.
 
 ## Contract
-Interpolates `{{contract}}`, `{{nameLine}}`, `{{requirement}}`. Output must start with `---` and contain only the file content.
+Output starts with `---`, holds YAML frontmatter with `name`, and contains no explanation or markdown code fences.
 
 ## Invariants
-Body and descriptive fields use the requirement's language; frontmatter keys, `name`, tool names, command names, paths and identifiers stay verbatim.
+Body language follows the requirement language. Frontmatter keys, tool and command names, paths and identifiers stay verbatim.

@@ -1,11 +1,11 @@
 ## Responsibility
-QQ 主会话路由行为锚点：入站回「已排队（第 N 位）」、忙时 FIFO 排队注入、来源包裹正文与结果只回自己那一轮。
+钉住 QQ 消息固定走主会话的纯编排行为，覆盖排队、FIFO 注入、来源包裹与结果回传。
 
 ## Coupled files
-`src/qq/service.js`、`src/qq/store.js`、`shared/qq-task.js`、`src/qq/config.js`、`src/qq/adapter/types.js`
+`src/qq/service.js`、`src/qq/store.js`、`src/qq/config.js`、`src/qq/adapter/types.js`、`shared/qq-task.js`。
 
 ## Contract
-使用 `QqService`、`buildQqMainPrompt`、`QQ_EMPTY_SUMMARY_NOTICE`、`QQ_MAIN_FINAL_EMPTY_NOTICE` 与假注入宿主。
+用假 `QqServiceHost` 与内存存储驱动 `QqService`，断言 `buildQqMainPrompt`、`QQ_EMPTY_SUMMARY_NOTICE`、`QQ_MAIN_FINAL_EMPTY_NOTICE` 行为。
 
 ## Invariants
-主会话忙时排队、空闲后按 FIFO 逐条注入，不并发。停止后不再二次回包；重启后未执行的排队项告知「请重发」。
+入站即回「已排队（第 N 位）」；忙时排队空闲后 FIFO 逐条注入；发送方 id 脱敏；停止后不二次回包；重启未执行项提示「请重发」。

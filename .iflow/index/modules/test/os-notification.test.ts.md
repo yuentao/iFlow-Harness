@@ -1,11 +1,11 @@
 ## Responsibility
-End-to-end panel test for OS notification delivery: native toast vs. in-IDE `showInformationMessage` fallback.
+Exercises ChatPanel OS notification delivery, the in-IDE fallback, permission requests and sound posting.
 
 ## Coupled files
-`src/panel/panel.js` supplies `ChatPanel` and `PanelServices`. `src/acp/protocol.js` supplies `RequestPermissionRequest`. `test/vscode-stub.js` supplies `setConfigOverrides`.
+`../src/panel/panel.js`, `../src/acp/protocol.js`, `./vscode-stub.js`.
 
 ## Contract
-Uses a `PanelServices.osNotify` hook to make the native transport fire or not. Permission requests trigger notifications. Calls `requestPermissionFromUser`, `openEditorTab`, `postSound`.
+Helpers `makeContext`, `makeWatchers`, `flushToastDelivery`, `toolUpdate`; `setConfigOverrides` from the vscode stub; `osNotify` hook toggles the native toast transport.
 
 ## Invariants
-Fallback path uses `showInformationMessage`. Notification fires on agent-blocking cards. Native flag false exercises the fallback.
+A non-firing native transport falls back to `showInformationMessage`; pending approvals expire after `APPROVAL_TIMEOUT_MS` of 5 minutes.

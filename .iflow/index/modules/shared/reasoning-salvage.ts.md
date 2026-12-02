@@ -1,11 +1,11 @@
 ## Responsibility
-当供应商把答案写进 reasoning 字段而 content 为空时的纯字符串抢救工具：去思维块、抽 JSON 候选。
+Pure string utilities that salvage model answers from reasoning fields and strip thinking blocks.
 
 ## Coupled files
-`shared/reasoning-salvage.ts`
+No local imports in the outline; safe for host and webview bundles.
 
 ## Contract
-导出 `stripThinkingBlocks`、`extractJsonCandidate`、`normalizeModelOutput`。
+Exports `stripThinkingBlocks`, `extractJsonCandidate`, and `normalizeModelOutput`.
 
 ## Invariants
-无 VSCode/Node/运行时依赖，宿主与 webview 均可打包。未闭合思维块从开口处丢弃到文末，避免推理泄漏。
+Unclosed thinking blocks are dropped to EOF. JSON extraction ignores braces inside strings.

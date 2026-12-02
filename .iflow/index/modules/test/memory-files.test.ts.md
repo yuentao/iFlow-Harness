@@ -1,11 +1,8 @@
 ## Responsibility
-单元测试 `src/memory/files.js` 的事实追加、解析、删除、原子写入与路径判定。
-
+Vitest coverage for CLI-compatible memory file formatting, parsing and safe writes.
 ## Coupled files
-`src/memory/files.js`
-
+`src/memory/files.js` supplies append/parse/delete/write/containment/hash helpers.
 ## Contract
-覆盖 `appendFact`、`parseFacts`、`deleteFacts`、`isWithin`、`displayPathFor`、`resolveContextFileNames`、`sha256`、`writeAtomic`、`MEMORY_MARKER`。
-
+Asserts marker creation, bullet normalization, section-scoped parsing/deletion, path containment and atomic writes.
 ## Invariants
-空事实被忽略。新 marker 与既有内容之间空一行。符号链接越界由 `isWithin` 拒绝。
+Empty facts leave content unchanged; symlink and outside-root paths must be rejected by containment checks.

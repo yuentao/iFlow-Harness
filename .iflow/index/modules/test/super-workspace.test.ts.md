@@ -1,11 +1,11 @@
 ## Responsibility
-验证 Super Agent 默认工作区解析：配置无效时回退、预热缓存、并发解析复用等。
+Tests `SuperAgentManager` workspace resolution, prefetch, and dispatch fallback behavior.
 
 ## Coupled files
-`src/panel/super-agent.ts`
+Uses `src/panel/super-agent.js` and `shared/super-agent.js`.
 
 ## Contract
-使用真实临时目录与 `SuperAgentManager`/host harness；`fakeEnsure` 模拟 `SuperWorkspaceEnsure` 结果；断言 toast 级别与消息文本。
+Covers configured and builtin workspaces, invalid settings warnings, prefetch concurrency, and restore.
 
 ## Invariants
-配置无效时回退到内建工作区并出 warning toast。文件路径不当作工作区目录。**预热失败的并发派发仍需可用工作区。**
+Invalid default workspace falls back with warning; real mkdir failures surface to the user.

@@ -1,11 +1,11 @@
 ## Responsibility
-E2E probe for the mcp-status-refactor Mod: verifies `_iflow/mcp/status` answers `{available:true, discoveryState, servers}` and that `IFLOW_MCP_STATUS=0` answers `{available:false, reason:"disabled"}`.
+E2E probe that the patched vendored CLI answers _iflow/mcp/status with {available:true, discoveryState, servers} and honours IFLOW_MCP_STATUS=0.
 
 ## Coupled files
-`vendor/iflow-cli/bundle/entry.js`
+Spawns vendor/iflow-cli/bundle/entry.js with IFLOW_HARNESS=1 via node:child_process and node:readline.
 
 ## Contract
-Spawns ACP entry with `--experimental-acp --stream`, sends `initialize`, `session/new`, `_iflow/mcp/status`. No prompt, no token spend.
+Sends initialize, session/new and _iflow/mcp/status. Sends no prompt, so no tokens or credentials are needed.
 
 ## Invariants
-Imports `node:child_process`, `node:readline`. Hardcodes `/Users/yuantao/dev/iFlow-Harness` paths. Sets `IFLOW_HARNESS=1`. Hard 60s timeout.
+Default env must report available:true. IFLOW_MCP_STATUS=0 must answer {available:false, reason:"disabled"}. Hard timeout is 60s.

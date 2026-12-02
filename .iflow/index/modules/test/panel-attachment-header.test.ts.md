@@ -1,11 +1,11 @@
 ## Responsibility
-锁定附件块头生产者与消费者的协议契约：`findCliHistoryCut` 必须识别当前与旧版附件头。
+Producer/consumer contract test that `findCliHistoryCut` recognises the agent attachment header the panel appends, plus legacy zh/en header variants.
 
 ## Coupled files
-`shared/session-state.ts`, `shared/messages.ts`, `prompts/index.ts`
+`shared/session-state.ts`, `shared/messages.ts`, `prompts/index.ts` (`EFFICIENCY_TURBO_PROMPT`, `EFFICIENCY_STEADY_PROMPT`).
 
 ## Contract
-断言 `findCliHistoryCut(history, texts, 0)` 返回 `truncate` 与 index；前缀或空文件列表不算附件块。
+A current `AGENT_ATTACHMENT_HEADER` block returns `{ kind: "truncate", index: 0 }`; legacy Chinese/English headers still match; a bare prefix or bare header returns `{ kind: "skip" }`.
 
 ## Invariants
-头与文件列表缺一不可；旧版中英文头仍可定位 turn。
+Producer (`src/panel/panel.ts`) and consumer (`findCliHistoryCut`) must share the header literal; drift degrades deletion to transcript-only.

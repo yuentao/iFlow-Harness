@@ -1,11 +1,11 @@
 ## Responsibility
-测试 QqService 审批桥：验证码放行、审批回执首行展示标题、`/qq approve|deny` 命令参数保留短 id。
+Vitest suite for QqService approval bridge, code verification, task actions and approval receipt formatting.
 
 ## Coupled files
-`test/qq-service.fixtures.ts`, `src/panel/super-agent.ts`, `shared/qq-task.ts`
+test/qq-service.fixtures.js, src/panel/super-agent.js, shared/qq-task.js
 
 ## Contract
-依赖 `makeService`、`inbound`、`waitFor`、`lastTask`、`APPROVAL_CODE_PATTERN` 与会话 `onPermission` 回调。
+No exports; uses makeService, inbound, waitFor, lastTask and APPROVAL_CODE_PATTERN to drive commands and handleTaskAction.
 
 ## Invariants
-正确验证码返回 `allow_once` 且任务收尾成功。回执首行为任务标题展示位。命令参数仍使用短任务 id。
+Correct code allows once; wrong code rejected; approval first line shows task title while command keeps short id.

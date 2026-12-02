@@ -1,11 +1,11 @@
 ## Responsibility
-Tests P-1 incremental snapshots: `SessionStore` pushes a full snapshot anchor or an incremental tail `blockPatch`, and the shared `applyBlockPatch` merge helper.
+Pins `SessionStore` snapshot/tail pushes and `applyBlockPatch` webview merge behavior.
 
 ## Coupled files
-`src/panel/store.ts`, `shared/messages.ts`, `shared/session-state.ts`, `src/acp/protocol.ts`
+`test/store-snapshot.test.ts`, `../src/panel/store.js`, `../shared/messages.js`, `../shared/session-state.js`.
 
 ## Contract
-`makeStore()` captures every wire message with `flushIntervalMs: 5`. Also covers `toolReverted`, `sendToast`, `deleteUserMessage`, `withoutPlanModes` and JSON round-trip of patches.
+Covers snapshots, block patches, tool reverts, toasts, mode filtering, user-message deletion, and restart carry-over.
 
 ## Invariants
-Patches are classified by tail fingerprints. `applyBlockPatch` is pure and shared between host and webview.
+Merged state follows version anchors and tail fingerprints; notifications keep expected wire order and state.

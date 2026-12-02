@@ -1,11 +1,11 @@
 ## Responsibility
-Pins text sanitising and platform-specific notifier argv construction in `src/acp/os-notify.js`.
+Unit tests for OS notification helpers: `sanitizeNotifyText`, `buildTerminalNotifierArgs`, `buildSnoreToastArgs`, path resolvers and `MAX_NOTIFY_CHARS`.
 
 ## Coupled files
-`src/acp/os-notify.js` — the only module under test. `node:path` supplies `join`.
+`src/acp/os-notify.ts`. Uses `node:path` and the arch-derived `snoretoast-x64.exe` / `snoretoast-x86.exe` names.
 
 ## Contract
-Covers `sanitizeNotifyText`, `buildTerminalNotifierArgs`, `buildSnoreToastArgs`, `buildOsascriptNotificationScript`, `darwinTerminalNotifierPath`, `windowsSnoreToastPath`, `MAX_NOTIFY_CHARS`.
+ANSI stripped, newlines collapsed; body capped at `MAX_NOTIFY_CHARS` with `…`; whitespace-only input returns the empty string.
 
 ## Invariants
-ANSI escapes are stripped. Body caps at `MAX_NOTIFY_CHARS` with an ellipsis. terminal-notifier argv ends with the branded click-through URL.
+terminal-notifier: `-group iflow-harness` + `vscode://` open URL. SnoreToast: short flags, branded appID, `-silent`; icon only when provided.

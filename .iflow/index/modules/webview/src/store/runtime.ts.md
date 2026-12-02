@@ -1,11 +1,8 @@
 ## Responsibility
-WebView store runtime: UI scale application, default host settings, timing constants, shared `rt` object, and audio cue helpers.
-
+Shared webview runtime constants, default host settings, UI scale application, audio cues, and mutable `rt` state.
 ## Coupled files
-`shared/messages`
-
+Types from `shared/messages`; imported by store handlers and slices.
 ## Contract
-Exports `applyUiScale`, `DEFAULT_HOST_SETTINGS`, `SEND_DEBOUNCE_MS`, `PENDING_TIMEOUT_MS`, `RESYNC_THROTTLE_MS`, `LOCAL_TOAST_MS`, `rt`, `superProfilePointerCleared`, `unlockAudio`, `playCue`.
-
+Exports `applyUiScale`, `DEFAULT_HOST_SETTINGS`, timing constants, `rt`, `superProfilePointerCleared`, `unlockAudio`, `playCue`.
 ## Invariants
-`applyUiScale` sets `--ui-font-scale` and `--ui-density` on `document.documentElement`. Unknown values fall back to `standard`.
+UI font and density scales write CSS variables. `rt` holds timers/sequences used across store slices.

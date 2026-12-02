@@ -1,11 +1,11 @@
 ## Responsibility
-Pins OS notification gating in `shared/notifications.js`: policy tiers, user-watching checks and the throttle/cooldown gate.
+Tests the OS notification policy gate, watching check, throttle/cooldown and duplicate blocking.
 
 ## Coupled files
-`shared/notifications.js` — the only module under test.
+`../shared/notifications.js`.
 
 ## Contract
-Covers `osNotifyAllowed`, `isUserWatching`, `gateOsNotification`, `initOsNotifyGate`, `isDuplicateNotificationBlock`, `OS_NOTIFY_THROTTLE_MS`, `OS_NOTIFY_CONTENT_COOLDOWN_MS`.
+Imports `osNotifyAllowed`, `isUserWatching`, `gateOsNotification`, `initOsNotifyGate`, `isDuplicateNotificationBlock`, `OS_NOTIFY_THROTTLE_MS`, `OS_NOTIFY_CONTENT_COOLDOWN_MS`.
 
 ## Invariants
-`approvals` tier covers blocking card events only. Unknown setting values fail closed. Visible and focused panel never fires.
+Unknown setting values fail closed; `approvals` covers only `approval` and `question`; `turnDone`, `childDone` and `superReport` are `all`-tier only.

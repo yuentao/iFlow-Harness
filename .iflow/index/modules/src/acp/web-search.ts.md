@@ -1,11 +1,8 @@
 ## Responsibility
-Host-side web search and page fetch for the 「联网补充模型数据」 flow. Renders search-engine HTML into `WebSearchHit` and decodes page text.
-
+Host-side web search for the 联网补充模型数据 flow. Exports search, fetch and Bing/DDG parsers.
 ## Coupled files
-`shared/context-source.js` for `decodeResponseText` and `extractHtmlText`. `src/acp/complete.ts` is the intended model caller per file comments.
-
+Imports node:http and node:https. Imports ../../shared/context-source.js for decodeResponseText and extractHtmlText.
 ## Contract
-Exports `WebSearchHit`, `WebSearchOptions`, `decodeHtmlEntities`, `parseBingResults`, `parseDdgResults`, `fetchPageText`, `searchWeb`. Both parsers default to limit 4 and snippet 320 chars.
-
+Exports WebSearchHit, WebSearchOptions, decodeHtmlEntities, parseBingResults, parseDdgResults, fetchPageText, searchWeb.
 ## Invariants
-Timeouts default to 8000 ms, redirects to 3, pages to 2 MB. `searchWeb` tries engines in order and returns the first non-empty hit list.
+Defaults: 8s timeout, 4 hits, 320-char snippets, 3 redirects, 2 MB page cap.

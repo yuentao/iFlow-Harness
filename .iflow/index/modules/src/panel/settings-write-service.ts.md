@@ -1,11 +1,8 @@
 ## Responsibility
-面板自有 `iflow.*` 配置读写与未注册键的待写入暂存、窗口重载后重放。
-
+Owns `iflow.*` settings reads/writes and the pending-write stash with toast reporting.
 ## Coupled files
-`src/acp/jsonrpc.js`、`src/panel/panel.ts`
-
+No repo-local file coupling is shown in the excerpt.
 ## Contract
-导出 `SettingsWriteService` 与 `SettingsWriteServiceDeps`；写入使用 `getConfiguration("iflow").update(key, value, ConfigurationTarget.Global)`。
-
+Exports SettingsWriteService and SettingsWriteServiceDeps.
 ## Invariants
-单键合并写入，无整文件读写；失败提示携带真实 reject 原因；暂存存于 globalState 而非磁盘；不导入 `panel.ts`。
+Writes single keys with Global target; stashes unregistered keys in globalState; reports real rejection reasons.

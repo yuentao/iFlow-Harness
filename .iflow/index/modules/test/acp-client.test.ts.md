@@ -1,11 +1,11 @@
 ## Responsibility
-Integration tests for `AcpClient` against `mock-acp-agent.mjs`, covering connect, sessions, prompts, MCP status and command building.
+Vitest integration suite for `AcpClient` against a mock ACP agent: connect, sessions, MCP status, command building.
 
 ## Coupled files
-`src/acp/client.js`, `src/acp/cli-locator.js`, `src/acp/protocol.js`, `test/mock-acp-agent.mjs`
+Imports `../src/acp/client.js`, `../src/acp/cli-locator.js`, `../src/acp/protocol.js`; spawns the sibling mock agent.
 
 ## Contract
-Exercises `buildAcpCommand`, `MCP_SERVER_ALLOWLIST_FLAG` and `MCP_SERVER_ALLOWLIST_SENTINEL`. Uses `ACP_MOCK_MODE`, `ACP_MOCK_MCP_STATUS` and `ACP_MOCK_SESSION_DUMP` env switches. Disposes clients in `afterEach` with a 20s timeout.
+Test-only: `createClient` helper, `afterEach` dispose, assertions on session updates and `buildAcpCommand` args.
 
 ## Invariants
-All created clients are tracked in `clients` and disposed after each test. Sandbox-escape and allowlist cases are asserted through session update notifications.
+Suite timeout is 20000 ms; every created client is disposed; env flags select mock modes and session dump paths.

@@ -1,13 +1,11 @@
-# test/composer-history.test.tsx
-
 ## Responsibility
-Composer 历史提示导航的 jsdom 测试：以 `blocks` 中 user 文本构造历史，按键上下翻阅。
+覆盖 Composer 输入框的提示词历史上下键翻页。
 
 ## Coupled files
-`webview/src/components/Composer.tsx`、`webview/src/components/ui.tsx`、`webview/src/store.ts`、`shared/messages.ts`、`test/helpers/store-mock.ts`
+`webview/src/components/Composer`, `webview/src/store`, `webview/src/i18n`, `webview/src/components/ui`, `test/helpers/store-mock`, `shared/messages`。
 
 ## Contract
-`makeState(activeSessionId, prompts)` 生成含 user block 的会话；`change`/`key` 驱动 textarea 并断言取值。
+makeState 由 blocks 的 user 文本构造历史；key() 派发 keydown；断言 textarea 值。
 
 ## Invariants
-`vi.mock` 覆写 store、i18n、ui；需 `// @vitest-environment jsdom`。
+历史按 activeSessionId 隔离；翻页后输入框取到对应提示词。

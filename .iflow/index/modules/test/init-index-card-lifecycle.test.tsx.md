@@ -1,8 +1,11 @@
 ## Responsibility
-`InitIndexCard` lifecycle test: asserts the card persists in completed and failed states, is not auto-dismissed, and resets per session.
+Verifies `InitIndexCard` lifecycle: completed and failed states persist, and new sessions or init runs reset normally.
+
 ## Coupled files
-`webview/src/components/InitIndexCard.tsx`, `test/helpers/store-mock.ts`
+Imports `webview/src/components/InitIndexCard` and `test/helpers/store-mock`.
+
 ## Contract
-Uses jsdom; `vi.mock` of `webview/src/store` via hoisted store mock; renders with `react-dom/client` `createRoot`.
+Renders `InitIndexCard`, dispatches `initIndexProgress` messages, and asserts persistent completed and failed card states.
+
 ## Invariants
-Dispatches `initIndexProgress` messages through `window` `MessageEvent`; clears `blocks` and sets `sessionId` in `beforeEach`.
+Completed and failed cards stay visible; new session state clears them; a new init run appears normally.

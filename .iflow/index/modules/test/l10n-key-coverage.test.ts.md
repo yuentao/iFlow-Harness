@@ -1,11 +1,11 @@
 ## Responsibility
-Key reconciliation: every literal key in `t()` / `l10n.t()` calls must exist in the single source, and no dead keys remain.
+Verifies literal `t()` and `l10n.t()` keys exist in `l10n/source.en.json` and reports unreferenced keys.
 
 ## Coupled files
-- `scripts/gen-l10n.mjs`
+`scripts/gen-l10n.mjs`, `l10n/source.en.json`, `src`, `webview/src`, `shared`, `webview/src/i18n.ts`.
 
 ## Contract
-Uses a small lexer that skips comments and regex literals and recurses into template `${...}`. Scans `src`, `webview/src`, `shared`. Ignores dynamic keys for missing detection. Skips `webview/src/i18n.ts` as a reference point.
+Tokenizes source to skip comments and regex; recursively scans template expressions; ignores dynamic keys for missing checks.
 
 ## Invariants
-Called keys are registered in `l10n/source.en.json`. No fully unreferenced keys remain in the source. Any literal appearance counts as a reference for the dead-key check.
+Missing literal keys fail. Dead-key detection is conservative. Generated `webview/src/i18n.ts` is excluded from scanning.

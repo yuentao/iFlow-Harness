@@ -1,11 +1,13 @@
+# test/web-search-timeout.test.ts
+
 ## Responsibility
-Timeout behaviour tests for `fetchPageText` and `searchWeb`: pending requests must reject once and not leak promise resolutions.
+Timeout regression test for `fetchPageText` and `searchWeb`, driven by a fake node:http/node:https request.
 
 ## Coupled files
-`src/acp/web-search.ts`
+Imports `src/acp/web-search.js`; mocks `node:http` request and captures the setTimeout callback.
 
 ## Contract
-Mocks `node:http` / `node:https` with fake sockets whose `end()` is a no-op; fires the captured `setTimeout` callback manually.
+Fake request keeps a fetch pending until the captured timer fires; destroy() may emit or omit an 'error' event.
 
 ## Invariants
-Covers the bug case where `destroy()` emits no `error`. `withResolveCounts` asserts a bounded number of promise resolutions.
+withResolveCounts wraps Promise to count resolutions, so tests observe how many times pending fetches settle.

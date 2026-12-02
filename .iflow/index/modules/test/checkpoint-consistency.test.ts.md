@@ -1,15 +1,11 @@
 ## Responsibility
-Regression tests for checkpoint index and transcript persistence ordering, serialization and temp-file uniqueness.
+Tests checkpoint index and transcript persistence: write ordering, gc skipping, serialization, and rejected promises.
 
 ## Coupled files
-- `src/panel/checkpoint-service.ts`
-- `src/panel/session-persistence.ts`
-- `src/panel/checkpoints.ts`
-- `shared/checkpoints.ts`
-- `shared/messages.ts`
+`src/panel/checkpoint-service.ts`, `src/panel/session-persistence.ts`, `src/panel/checkpoints.ts`, `shared/messages.ts`
 
 ## Contract
-Uses `CheckpointService`, `SessionPersistenceService`, `TranscriptWriteFailureTracker`. Spies on `CheckpointManager.prototype.gcSession`. Reads `parseCheckpointIndex`.
+Exercises `enforceCheckpointRetention`, `persistCheckpointIndex`, `gcSession`, and `serializeTranscript`.
 
 ## Invariants
-Index write failure skips gc. New index is written before gc. All index writes share one serial chain. Concurrent writes to one target use pid+seq unique temp names. Fire-and-forget calls leave no unhandled rejection.
+Index write failure skips gc; success writes index before gc; writes share a serial chain; temp names use pid+seq.

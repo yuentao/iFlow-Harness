@@ -1,8 +1,13 @@
+# src/memory/files.ts
+
 ## Responsibility
-File-system helpers for memory: marker constants, memory home resolution, atomic writes, sha256 hashing, fact append/parse/delete.
+Memory file utilities: marker insertion/parsing, hashing, safe reads/stat, atomic writes, path containment, display paths.
+
 ## Coupled files
-`src/memory/maintenance-meta.ts`, `src/memory/service.ts`, `src/memory/maintenance.ts`
+Used by `src/memory/extract.ts`, `src/memory/maintenance-meta.ts`, `src/memory/maintenance-scheduler.ts`.
+
 ## Contract
-Exports `MEMORY_MARKER`, `DEFAULT_CONTEXT_FILES`, `memoryHome`, `resolveContextFileNames`, `sha256`, `appendFact`, `parseFacts`, `deleteFacts`, `readIfExists`, `statIfExists`, `writeAtomic`, `isWithin`, `displayPathFor`.
+Exports memory marker/context constants, fact append/parse/delete, `sha256`, safe I/O, and path-containment helpers.
+
 ## Invariants
-Memory files stay byte-compatible with CLI `save_memory` output. Path checks use `isWithin` with realpath caching.
+Facts live under `MEMORY_MARKER`; parsing skips fenced code. Writes are atomic; `isWithin` resolves real paths.

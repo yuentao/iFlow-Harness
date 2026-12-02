@@ -1,11 +1,15 @@
 ## Responsibility
-Prompt template for the ask-selection flow, embedding selected code with file path and range.
+
+Prompt template asks the model to explain or work on a selected code range with path, range, and code placeholders.
 
 ## Coupled files
-`src`, `prompts`
+
+Consumed by the extension prompt-loading flow; no specific caller is confirmed in the excerpt.
 
 ## Contract
-Uses `{{path}}`, `{{range}}` and `{{code}}` placeholders substituted at runtime.
+
+Uses `{{path}}`, `{{range}}`, and `{{code}}` placeholders inside a fenced code block.
 
 ## Invariants
-Fenced code block wraps `{{code}}`. Placeholder names are fixed.
+
+The template remains Markdown with the path/range header and code fence.

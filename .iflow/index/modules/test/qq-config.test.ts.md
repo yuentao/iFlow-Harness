@@ -1,11 +1,11 @@
 ## Responsibility
-`normalizeQqConfig`/`validateQqConfig`/`checkQqStartupGate`/`isWorkspaceCompatible` 与 `QQ_SECRET_KEYS` 的单元测试，锁住默认值、键忽略、数值规整与启动门禁。
+覆盖 `src/qq/config.js` 的配置归一化、校验与启动门禁，锁定默认值与白名单行为。
 
 ## Coupled files
-`src/qq/config.js`
+`src/qq/config.js`、`node:path`、`vitest`。
 
 ## Contract
-导入 `QQ_SECRET_KEYS`、`checkQqStartupGate`、`isWorkspaceCompatible`、`normalizeQqConfig`、`validateQqConfig` 及类型 `QqConfig`、`QqConfigIssue`。
+断言 `normalizeQqConfig` 返回 `{ config, warnings }`；`validateQqConfig` 与 `checkQqStartupGate` 返回 issue 列表；检查 `QQ_SECRET_KEYS`。
 
 ## Invariants
-`DEFAULTS` 独立抄写一份，实现悄悄改默认值即失败。已移除的 `adapter`/`endpoint`/`bridgePort` 键被忽略且不产生 warning。
+空对象回退 `DEFAULTS`；已移除键被忽略；数值取整/截断；工作区需在允许根内；启用需白名单。

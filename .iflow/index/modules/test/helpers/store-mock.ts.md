@@ -1,11 +1,8 @@
 ## Responsibility
-共享的 webview store mock 工厂：按 `ChatStore` 完整表面（全部 action + 视图）生成默认 mock，供 `vi.mock("../webview/src/store")` 动态 import 使用。
-
+提供共享 webview store mock 工厂，按真实 `ChatStore` 的完整 action 与视图表面生成默认 mock。
 ## Coupled files
-`webview/src/store`（真实 store 类型来源）、`test/init-index-card-in-flow.test.tsx`（使用方）、`shared/messages`（`SessionState`）。
-
+依赖真实 `useChat` store 类型、`initialSessionState` 与 `HostSettingsUi` 类型。
 ## Contract
-导出 `createStoreMock(overrides?)`、`DEFAULT_HOST_SETTINGS`、类型 `StoreMock`/`StoreMockState`/`UseChatMock` 等；返回对象含 `useChat`、`getState`、`store`、`actions`。
-
+导出 `createStoreMock`、`DEFAULT_HOST_SETTINGS` 与相关类型；默认 action 为 `vi.fn()`，视图取首帧值。
 ## Invariants
-全部 action 为 `vi.fn()`。视图取真实 store 首帧值。`hostSettings`/`state` 做一层深合并。类型从真实 store 纯类型推导，新增成员不同步会在 typecheck 报错。
+`overrides` 顶层合并；`hostSettings`/`state` 深合并；`ChatStore` 新增成员会在 typecheck 报错；调用方须在 `vi.mock` 工厂内动态 import。

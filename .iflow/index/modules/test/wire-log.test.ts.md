@@ -1,11 +1,13 @@
+# test/wire-log.test.ts
+
 ## Responsibility
-Tests for wire-log redaction, frame formatting and ring-buffer dump ordering.
+Tests for wire-log redaction, NDJSON frame formatting and the bounded ring buffer.
 
 ## Coupled files
-`src/panel/wire-log.ts`
+Imports `WireRingBuffer`, `redactWireValue` and `wireFrameLine` from `src/panel/wire-log.js`.
 
 ## Contract
-Covers `redactWireValue` (credential keys at any depth, value-shaped secrets, no in-place mutation), `wireFrameLine` (parsed and unparseable payloads), `WireRingBuffer` (size cap, line cap, oldest-first NDJSON, clear).
+Covers nested credential keys, value-shaped secrets, wireFrameLine JSON and string fallback, and ring-buffer size caps.
 
 ## Invariants
-Credential keys render as `«redacted»`. Plain numbers/strings/arrays untouched. Dump is oldest-first.
+Redaction does not mutate the source object; the placeholder is `«redacted»`; dumps are oldest-first redacted NDJSON.

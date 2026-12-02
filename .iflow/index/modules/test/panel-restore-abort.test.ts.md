@@ -1,14 +1,11 @@
 ## Responsibility
-回归锁定恢复进行中点「新会话」的打断与排队意图行为，以及正常恢复路径不回归。
+锁住恢复历史会话期间点「新会话」的两条路径：写 store 前打断即放弃恢复，写 store 后排队并在 settle 后自动新建。
 
 ## Coupled files
-- `src/panel/panel.ts`
-- `shared/messages.ts`
-- `shared/panel-constants.ts`
-- `test/vscode-stub.ts`
+`src/panel/panel.ts`、`shared/messages.js`、`shared/panel-constants.js`、`test/vscode-stub.js`
 
 ## Contract
-构造 FakeClient 与 ChatPanel 内部句柄，断言 restoreSession、startNewSession、handleWebviewMessage 的调用序列与状态。
+以 `RESTORE_SETTLE_TIMEOUT_MS` 驱动 settle 断言；监视 recordSession、restoreSuperSessions、replaceTranscript。
 
 ## Invariants
-恢复可打断点前放弃恢复时不 sessionStarted、不写转录、不 restoreSuperSessions；来不及打断时意图排队并且只发一次 `session/new`。
+打断成功时不发「已恢复会话」提示；排队路径只发一次 `session/new`；正常恢复不回归。

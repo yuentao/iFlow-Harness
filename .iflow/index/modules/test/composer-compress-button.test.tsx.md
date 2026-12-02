@@ -1,11 +1,11 @@
 ## Responsibility
-锁定底部「压缩上下文」按钮：单次点击只发一条 compressNow，禁用态覆盖未就绪、生成中、停止中、压缩中与无内容。
+Locks composer compress-context button behavior: single message per click, debounce, disabled states, and icon.
 
 ## Coupled files
-`webview/src/components/Composer.tsx`、`webview/src/components/ui.tsx`、`shared/messages.ts`、`test/helpers/store-mock.ts`
+`webview/src/components/Composer`, `webview/src/components/ui`, `shared/messages`, `test/helpers/store-mock`
 
 ## Contract
-jsdom 环境；mock ../webview/src/store、../webview/src/i18n 与 ../webview/src/components/ui；断言 aria-label 查按钮与发送消息列表。
+Renders `Composer`; checks one `compressNow` send, compress label, and `lucide-chevrons-down-up` icon.
 
 ## Invariants
-真守卫在宿主 compressNowFromComposer 与 runCompressTurn；本文件只锁 UI 契约。
+Single button; click sends one message; disabled for not-ready, generating, stopping, compressing, or no-content states.

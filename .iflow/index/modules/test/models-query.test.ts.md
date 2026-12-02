@@ -1,11 +1,11 @@
 ## Responsibility
-Exercises settings-file writes, atomic replace retries and kernel API-profile migration in `shared/models-query`-style helpers.
+Tests for CLI settings writes, atomic replace retries, thinking rules and kernel/OAuth profile migration.
 
 ## Coupled files
-`src/acp/protocol.js` is not touched; tests spawn child processes and use `vi`.
+Source paths are not shown in the excerpt; the file reads the CLI settings source and spawns child processes.
 
 ## Contract
-Covers `updateCliSettings`, `renameWithRetrySync`, `ATOMIC_REPLACE_RETRY_DELAYS_MS`, `applyThinkingRules`, `migrateKernelApiProfiles`, `retireStaleOAuthCreds` and `mergeThinkingRulesIntoFile`.
+Uses `updateCliSettings`, `renameWithRetrySync`, `ATOMIC_REPLACE_RETRY_DELAYS_MS`, `applyThinkingRules`, `mergeThinkingRulesIntoFile`, `migrateKernelApiProfiles`, `retireStaleOAuthCreds`.
 
 ## Invariants
-Writers retry inside the delay budget. Kernel profiles migrate once. Stale OAuth creds are archived, not dropped.
+Retry delay budget equals the sum of `ATOMIC_REPLACE_RETRY_DELAYS_MS`; Windows-only cases are skipped via `it.skipIf`.

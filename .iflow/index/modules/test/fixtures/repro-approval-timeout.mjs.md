@@ -1,12 +1,11 @@
 ## Responsibility
-Reproduces the approval-timeout path: mirrors panel `requestPermissionFromUser` by answering `{outcome:cancelled}` after a delay, checking whether the in-flight `session/prompt` ever settles.
+Repro for approval timeout when a permission response is delayed and cancelled.
 
 ## Coupled files
-`test/fixtures/repro-internal-prompt.mjs`
-`test/vscode-stub.ts`
+`dist/src/acp/client.js`, `dist/src/acp/cli-locator.js`; uses `node:path` and `node:url`.
 
 ## Contract
-Resolves CLI via `IFLOW_CLI_ENTRY` or `resolveVendoredEntry(repoRoot)`. Env `REPRO_DELAY_MS` (default 8000) and `REPRO_WATCHDOG_MS` (default 120000). Exits 2 when vendored CLI missing.
+Run after build; `REPRO_DELAY_MS` sets response delay and `REPRO_WATCHDOG_MS` bounds the wait.
 
 ## Invariants
-`promptTimeoutMs: 0` disables the internal prompt timeout. Watchdog reports idle time since last update after the cancelled permission response.
+Permission handler returns cancelled after delay; watchdog reports whether `session/prompt` settles.

@@ -1,11 +1,8 @@
 ## Responsibility
-Parses super-task message text into inline and block structures for preview rendering.
-
+Parses Super Task text into inline and block structures and builds preview blocks.
 ## Coupled files
-`webview/src/components/super-task-text.ts`
-
+No imports are shown in the outline.
 ## Contract
-Exports `splitSuperTaskInlines(text): SuperTaskInline[]`, `parseSuperTaskText(text): SuperTaskBlock[]`, `previewSuperTaskBlocks(...)`, and the `SuperTaskInline`, `SuperTaskBlock`, `SuperTaskPreview` types.
-
+Exports splitSuperTaskInlines, parseSuperTaskText, previewSuperTaskBlocks and related types.
 ## Invariants
-Sticky regexes detect URLs, backticks, code paths, calls and bold. Fenced code blocks and headings are matched per line before inline splitting.
+Parses bullet, ordered, quote, heading, section, and fenced-code blocks.

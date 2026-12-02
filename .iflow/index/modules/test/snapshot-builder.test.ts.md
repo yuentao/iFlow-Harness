@@ -1,11 +1,11 @@
 ## Responsibility
-Pins the exact wire shape of `buildSnapshotMessage` for full snapshots and tail patches after extraction from `SessionStore.pushSnapshot()`.
+Pins `buildSnapshotMessage` wire shapes for full snapshots and incremental tails.
 
 ## Coupled files
-`src/panel/snapshot-builder.ts`, `shared/messages.ts`, `shared/super-agent.ts`
+`test/snapshot-builder.test.ts`, `../src/panel/snapshot-builder.js`, `../shared/messages.js`, `../shared/super-agent.js`.
 
 ## Contract
-Uses `initialSessionState()` and `stamped()` helpers. Asserts `message.state` is a shallow shell copy with `blocks` by reference. Covers empty session, streaming blocks, super sessions, queued prompts and pending approval.
+Covers empty sessions, streaming tails, super-session UI, prompts, approvals, and version stamps.
 
 ## Invariants
-`blockVersion` is stamped like `SessionStore.pushSnapshot()`. Assertions must stay byte-for-byte equivalent through host/store refactors.
+State is a shallow shell copy; `blocks` keep reference; version, status, locale, and anchors match.

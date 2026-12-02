@@ -1,12 +1,11 @@
 ## Responsibility
-Node-side `vscode` module stand-in that also acts as an ESM resolve hook, redirecting the bare specifier "vscode" to itself and exporting `l10n`.
+Node ESM resolve hook and `vscode` module stub for scripts importing `shared/session-state.ts`.
 
 ## Coupled files
-`test/vscode-stub.ts`
-`test/fixtures/probe-super-agent.mjs`
+`test/vscode-stub.ts`; mirrors its `l10n` identity translation.
 
 ## Contract
-Exports `resolve(specifier, context, nextResolve)` and `l10n.t(message, ...args)`. Register via `node:module` `register(new URL("./vscode-stub-loader.mjs", import.meta.url).href)`.
+Register with `node:module` `register`; resolves the bare `vscode` specifier to this file.
 
 ## Invariants
-`l10n.t` is identity when no args; otherwise replaces `{N}` placeholders by index, leaving unknown indices literal.
+`l10n.t` returns the message unchanged without args; replaces `{n}` placeholders with args.

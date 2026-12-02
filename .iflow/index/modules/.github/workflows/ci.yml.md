@@ -1,11 +1,11 @@
-# 模块 .github/workflows/ci.yml
+# Module .github/workflows/ci.yml
 
-- 路径: .github/workflows/ci.yml
-- 符号数: 0
+- Path: .github/workflows/ci.yml
+- Symbol count: 0
 
 ## Responsibility
 
-- 由源文件 `.github/workflows/ci.yml` 静态提取生成；语义摘要待 LLM 补全。
+- Statically extracted from source file `.github/workflows/ci.yml`; semantic summary pending LLM enrichment.
 
 ## Coupled files
 
@@ -13,18 +13,18 @@
 
 ## Contract
 
-### 关键导出
+### Key Exports
 
 - (none)
 
-### 显著依赖
+### Notable Dependencies
 
 - (none)
 
 ## Invariants
 
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `.github/workflows/ci.yml` 的模块 ID 由仓库相对路径确定，行号不参与。
+- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.
+- Module ID for `.github/workflows/ci.yml` is derived from the repo-relative path; line numbers are not considered.
 
 `../../../symbols.md`
 `../../../deps.md`

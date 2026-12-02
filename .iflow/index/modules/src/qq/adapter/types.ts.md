@@ -1,11 +1,11 @@
 ## Responsibility
-Platform-neutral port contract for the QQ channel: inbound/outbound message shapes, attachment frames, send results and health.
+Platform-neutral ports for the QQ channel: transport-only types with no `vscode` import, fixing the contract the bridge/service layers program against.
 
 ## Coupled files
-`src/qq/adapter/`
+No imports in the outline; the `src/qq/adapter/` layer converts wire payloads into these shapes and back.
 
 ## Contract
 Exports `ChatType`, `InboundAttachment`, `InboundMessage`, `OutboundMessage`, `SendResult`, `ChannelHealth`, `ChannelAdapter`.
 
 ## Invariants
-Transport-only module; never imports `vscode`; adapters convert wire payloads into these shapes and back.
+Attachment `url` and `fileId` are optional. `chatId` is always a decimal string. Timestamps are epoch milliseconds normalized on ingest.

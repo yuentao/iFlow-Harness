@@ -1,11 +1,8 @@
 ## Responsibility
-Declares the editor-state header override contract (`SectionHeader`, `SectionHeaderSetter`) shared by the settings shell and its child sections.
-
+Defines the settings shell header override contract: back callback and title.
 ## Coupled files
-`webview/src/components/ui.tsx`, `webview/src/components/settings-types.ts`
-
+No imports are shown in the outline.
 ## Contract
-Exports `SectionHeader` with `back: () => void` and `title: string`; exports `SectionHeaderSetter = (header: SectionHeader | null) => void`.
-
+Exports `SectionHeader` and `SectionHeaderSetter`.
 ## Invariants
-A section publishes its header or clears it with `null`. No child imports the parent shell; this module exists to break that reverse type import.
+Sections publish `{ back, title }` or clear with `null`.

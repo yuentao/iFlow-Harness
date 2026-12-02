@@ -1,13 +1,11 @@
 ## Responsibility
-Main-session system prompt for iFlow Harness (心流·驭光), covering core mandates, task management and software engineering workflows.
+Main iFlow Harness system prompt defining conventions, task management, workflows, verification and honest reporting.
 
 ## Coupled files
-`prompts/system-prompt-child.md`
-`prompts/super-agent-task.md`
-`prompts/model-metadata.md`
+No repository paths named; paired with tool instructions and repository guidance.
 
 ## Contract
-Enforces parallel `todo_write`/`in_progress` batching, path construction from project root, and verification of tests, build, lint and typecheck before reporting done.
+Agent plans with `todo_write`, uses project commands, verifies tests/build/lint, and reports faithfully.
 
 ## Invariants
-Report failures faithfully; never claim passing tests when output shows failures. Never weaken a failing check to produce a green result. Do not take significant actions beyond the request scope without confirmation.
+Follow existing conventions; confirm scope expansion; never suppress failing checks or claim unverified success.

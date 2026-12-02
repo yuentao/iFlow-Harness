@@ -1,13 +1,8 @@
 ## Responsibility
-验证远端接管态下 webview 顶栏控件冻结与非接管态恢复可用。
-
+webview 顶栏接管态冻结的 jsdom 测试：远端接管时禁用会话/配置/视图变更控件，保留状态 chip。
 ## Coupled files
-`webview/src/App.tsx`
-`shared/messages.ts`
-`shared/super-agent.ts`
-
+`../webview/src/App`、`../shared/messages`、`../webview/src/store`；mock `../webview/src/i18n`。
 ## Contract
-接管态禁用会话切换、Focus、新会话、设置、子会话看板控件。纯展示状态 chip 保留可见。非接管态控件照常可用。
-
+渲染 `App` 并定位「超流体看板」等按钮；验证会话切换、Focus、新会话、设置、子会话看板在接管态禁用。
 ## Invariants
-mock `webview/src/store` 与 `webview/src/i18n`。jsdom 环境。
+非接管态控件照常可用；接管态纯展示状态 chip 仍可见；冻结控件位于锁定祖先内。

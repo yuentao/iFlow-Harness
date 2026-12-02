@@ -1,15 +1,13 @@
+# test/panel-qqbot.test.ts
+
 ## Responsibility
-QQBot 官方路线在面板侧的行为锚点（M3-C）：钉住扫码成功后启动官方 service、stop 收干净的编排顺序。
+Panel-side behaviour anchors for the QQBot official route. Pins orchestration order: QR push, service start after scan success, clean stop.
 
 ## Coupled files
-`src/panel/panel.ts` — 被测 ChatPanel。
-`src/panel/qqbot-host.ts` — 凭据 secret key 常量。
-`src/qq/qqbot/bind.ts` — QqBotQrProtocolLike、QqBotCredentials。
-`src/qq/adapter/types.ts` — OutboundMessage。
-`shared/messages.ts` — HostToWebview、QR_DATA_URL_PREFIX。
+`src/panel/panel.js`. `src/panel/qqbot-host.js` (QQBOT_APP_ID_SECRET_KEY, QQBOT_USER_OPENID_SECRET_KEY). `src/qq/qqbot/bind.js` (QqBotQrProtocolLike, QqBotCredentials). `src/qq/config.js`. `src/qq/settings-host.js`. `shared/messages.js`. `src/qq/adapter/types.js`.
 
 ## Contract
-协议不联网、adapter 不建连、QR 用固定 PNG 帧。断言 qqLoginQr 消息顺序与凭据写入。
+No exports; suite registers via describe/it. Protocol callbacks are captured into protocolCbs; makeIo returns settings, secrets map and writes. QR frame is a fixed base64 PNG.
 
 ## Invariants
-扫码成功前先收到二维码消息。错误与日志通过 posted 消息断言。
+No network and adapter is not connected. qqLoginQr is posted before the login confirmation. qqGeneration guards against stale connect attempts; stop releases resources.

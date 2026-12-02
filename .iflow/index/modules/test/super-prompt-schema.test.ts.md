@@ -1,11 +1,11 @@
 ## Responsibility
-断言 `prompts/system-prompt.md` 与 `prompts/super-agent-task.md` 中的示例与占位符和 shared 层解析器保持逐字一致。
+校验 prompts/system-prompt.md 的 Super Agent 示例、super-agent-task 模板占位符、宿主解析器三处文本一致。
 
 ## Coupled files
-`prompts/system-prompt.md`、`prompts/super-agent-task.md`、`prompts/index.ts`、`shared/super-agent.ts`。
+`prompts/system-prompt.md`、`prompts/super-agent-task.md`、`prompts/index.ts`、`shared/super-agent.ts`
 
 ## Contract
-`TASK_TEMPLATE_PLACEHOLDERS` 列出任务书模板允许的占位符；`TASK_TEMPLATE_VARS` 提供渲染变量。读取文件后统一做 EOL 归一化。
+用 renderPrompt 渲染 super-agent-task；用 parseSuperDelegationPayload、extractSuperDirectives 解析内联示例与围栏示例。
 
 ## Invariants
-`DEPENDENCY_EXAMPLE` 与 `BATCH_EXAMPLE` 必须逐字出现在 system-prompt 中。`renderPrompt` 渲染结果不得残留未替换占位符。
+读文件后先把 CRLF/CR 归一化为 LF；示例串与解析器共用同一份文本；占位符清单与宿主渲染变量同源。

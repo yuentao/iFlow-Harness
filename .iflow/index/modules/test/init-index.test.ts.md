@@ -1,8 +1,8 @@
 ## Responsibility
-Unit tests for `shared/init-index.js` helpers: ids, aliases, hashing, diffing, pointers, references, budgets, grouping, centrality and sanitising.
+Vitest suite for shared/init-index helpers and their index bookkeeping.
 ## Coupled files
 `shared/init-index.js`
 ## Contract
-Covers `makeModuleId`, `makeSymbolId`, alias map/register/resolve functions, `diffIndexEntries`, `checkIndexReferences`, `evaluateCardOutputBudget`, `rankPathsByCentrality`, `sanitizeCardPathRefs`, `parseIndexScopeConfig`, `computeIndexDrift`.
+Covers manifest versioning, aliases, hashing, diffs, pointer checks, token budgets, grouping and centrality.
 ## Invariants
-Reads `INIT_INDEX_SCHEMA_VERSION`, `CARD_SECTION_TITLES` and `INDEX_TOKEN_BUDGETS`; manifest fixtures are parsed and serialised round-trip.
+Manifests round-trip; future versions reject; ids stay stable; budgets and pointer refs are enforced.

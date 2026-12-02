@@ -1,11 +1,8 @@
 ## Responsibility
-Direct tests for `SettingsWriteService` plus thin ChatPanel delegation wiring, with injected narrow deps (config, globalState, toast, log).
-
+Directly tests SettingsWriteService plus ChatPanel's thin delegation wiring.
 ## Coupled files
-`src/panel/settings-write-service.ts`, `src/panel/panel.ts`, `vscode`.
-
+Imports src/panel/panel.js, src/panel/settings-write-service.js, vscode, Node fs/path/os/url, and vitest.
 ## Contract
-Asserts writes go only through `getConfiguration("iflow").update(key, value, Global)` — never whole-file writes. Failure toast must carry the real VSCode rejection reason. Panel delegates `writeUserSetting`, `readUserSetting`, `applyPendingSettings`.
-
+Injects narrow config, globalState, toast and log deps; checks single-key Global update and error toast detail.
 ## Invariants
-`attempts` records only key/value/target (no file write surface). Pending writes stash keyed by `iflow.pendingSettingsWrites`.
+Writes only through getConfiguration("iflow").update(key, value, Global); failure toast preserves real VSCode reason.

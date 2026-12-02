@@ -1,11 +1,11 @@
 ## Responsibility
-Direct gateway SSE probe bypassing the CLI: prints every SSE event's delta keys, finish_reason and `[DONE]` for the enhance template.
+Direct gateway SSE probe that bypasses the CLI. POSTs the enhance template to the profile's /chat/completions and prints each SSE event's delta keys.
 
 ## Coupled files
-`~/.iflow/settings.json`
+Reads apiProfiles from ~/.iflow/settings.json. Uses node:http, node:https, node:fs, node:os and node:path.
 
 ## Contract
-Reads current API profile from `~/.iflow/settings.json`. POSTs `/chat/completions` with `stream:true`. Accepts `--profile=` and `--draft=`; `--plain` selects a default draft. API key is never printed.
+Flags --profile=<name>, --draft=<text> and --plain. Defaults to currentApiProfile and the feature-roadmap M2 draft.
 
 ## Invariants
-Imports `node:fs`, `node:os`, `node:http`, `node:https`, `node:path`. Uses `profile.baseUrl`, `profile.modelName`, `profile.apiKey`.
+The API key is never printed. Model and baseUrl come from the resolved profile.

@@ -1,13 +1,11 @@
-# webview/src/App.tsx
-
 ## Responsibility
-Top-level webview React component assembling header, session list, composer and settings panels from the chat store state.
+Main webview application shell. Connects chat store state to top-level UI and session controls.
 
 ## Coupled files
-`webview/src/store.ts`, `webview/src/components/Composer.tsx`, `webview/src/components/ui.tsx`, `webview/src/i18n.ts`, `shared/messages.ts`.
+Not confirmed from bounded outline.
 
 ## Contract
-Exports `App()` plus internal helpers (`statusChip`, `formatSessionTime`, `ErrorBanner`) reading `useChat` selectors for status, sessions, approvals and settings.
+Exports `App`. Reads `useChat` selectors for state, settings, and pending actions.
 
 ## Invariants
-Subscribes to store via selector hooks only. Theme/status derived from `useChat` state; no direct host messaging in this file.
+Theme follows host setting and editor theme. Header scroll and session lists are store-driven.

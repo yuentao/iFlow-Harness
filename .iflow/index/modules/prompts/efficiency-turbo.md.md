@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt declaring turbo mode active and giving seven rules for faster, lower-overhead task execution.
+Turbo mode instructions: prefer fast runnable results with minimal exploration, batched evidence gathering and light verification.
 
 ## Coupled files
-Pairs conceptually with `prompts/efficiency-steady.md`; no import edges confirmed from inputs.
+Companion of `prompts/efficiency-steady.md`.
 
 ## Contract
-No interpolation placeholders. Bracketed activation line then numbered rules 1–7 plus unchanged constraints.
+Seven numbered rules covering search limits, assumptions, verification scope, change scope, brief explanations and stopping.
 
 ## Invariants
-Must still report verification results faithfully and never claim an unrun check passed; destructive or out-of-scope writes require confirmation.
+Verification results are reported faithfully. Unrun checks are never claimed passed. Destructive or out-of-scope writes need confirmation.

@@ -1,11 +1,11 @@
 ## Responsibility
-Stability regressions for the host-side MCP broker: handshake failures, dangling timers and runaway buffers, with all transports driven by mocked `node:http`, `node:https` and `node:child_process`.
+Provides stability regressions for `McpBroker` transports using mocked `node:http`, `node:https`, and `node:child_process`.
 
 ## Coupled files
-`src/acp/mcp-broker.ts`
+`src/acp/mcp-broker.js`.
 
 ## Contract
-Imports `McpBroker` from `src/acp/mcp-broker.js`. Exercises `McpBroker.start`, `prewarm`, `dispose`, `statuses` and a `servers` config with `stdio`, `sse` and remote URLs. Mocks fake servers, child `spawn` and `execFile`; asserts `destroy`/`kill` counts.
+Forces handshake failures, SSE floods, dispose calls, and status updates deterministically.
 
 ## Invariants
-`dispose()` is idempotent across repeated calls. SSE buffering must be bounded (5 MB flood case is pinned). Unauthorized and non-200 responses surface as errors without leaving timers or sockets behind.
+`dispose()` is idempotent. Child processes and timers are cleaned up. Oversized upstream buffers are bounded.

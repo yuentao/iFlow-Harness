@@ -1,13 +1,11 @@
-# test/composer-image-read-error.test.tsx
-
 ## Responsibility
-图片读取失败的兜底测试：`FileReader.onerror` 必须撤掉空占位槽并提示，不得残留空 data 图片。
+覆盖图片读取失败兜底：FileReader.onerror 撤掉空占位槽并提示。
 
 ## Coupled files
-`webview/src/components/Composer.tsx`、`webview/src/components/ui.tsx`、`webview/src/store.ts`、`shared/messages.ts`、`test/helpers/store-mock.ts`
+`webview/src/components/Composer`, `webview/src/store`, `webview/src/i18n`, `webview/src/components/ui`, `test/helpers/store-mock`, `shared/messages`。
 
 ## Contract
-用 `FakeFileReader` 替换 `FileReader`，粘贴 files 触发错误路径；断言 chip 撤销与提示。
+用 FakeFileReader 替换 globalThis.FileReader 触发 onerror；paste 事件注入图片文件。
 
 ## Invariants
-使用 `initialSessionState` 构造会话；需 jsdom 与 act 环境。
+输入区不残留 data 为空的破图；失败经 notify 提示。

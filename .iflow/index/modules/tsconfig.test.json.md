@@ -1,11 +1,11 @@
 ## Responsibility
-Test-only TypeScript config. Extends the base config with test-friendly module resolution and DOM libs.
+Test TypeScript config extending the base with noEmit and DOM/JSX support.
 
 ## Coupled files
-Extends `tsconfig.json`. Includes `src`, `test`, `scripts` and `prompts`.
+Extends `./tsconfig.json`; includes `src`, `test`, `scripts`, `prompts`.
 
 ## Contract
-Sets `noEmit`, `module` ESNext, `moduleResolution` Bundler. Adds `DOM`, `DOM.Iterable` libs and `jsx` `react-jsx`. Types are `vite/client` and `node`.
+Sets `noEmit`, ESNext module, Bundler resolution, `react-jsx`, and vite/client plus node types.
 
 ## Invariants
-`outDir` is null. This config is type-check only, never an emit target.
+rootDir is `.`; outDir is null; test config emits no files.

@@ -1,15 +1,11 @@
-# test/panel-edit-resend.test.ts
-
 ## Responsibility
-Exercises ChatPanel edit/regenerate flow: edit-and-resend backfills prior turn text and `regenerate` rebuilds a prompt from stored blocks.
+覆盖 ChatPanel 的编辑后重发与 regenerate 流程，验证 checkpoint 恢复和 prompt 回填。
 
 ## Coupled files
-`src/panel/panel.ts` — ChatPanel under test.
-`shared/messages.ts` — Block, CheckpointUi, AGENT_ATTACHMENT_HEADER.
-`test/vscode-stub.ts` — `setConfigOverrides`.
+`src/panel/panel.ts`、`shared/messages.ts`、`test/vscode-stub.ts`
 
 ## Contract
-Builds a fake `ExtensionContext` and watchers, spies `confirmAndRestoreCheckpointFiles`, stubs `promptWithRetry`, and drives `handleWebviewMessage` with `sendPrompt` / `regenerate`.
+发送两轮消息后编辑首条用户消息并触发 regenerate；断言 prompt 调用、AGENT_ATTACHMENT_HEADER 与 confirmAndRestoreCheckpointFiles。
 
 ## Invariants
-Temporary storage dirs are created under `os.tmpdir()`; assertions inspect `calls[].prompt` and `p.store.getState().blocks`.
+第二次 sendPrompt 分派为子会话；backfill 出现在第二次 prompt；confirmAndRestoreCheckpointFiles 被 spy。

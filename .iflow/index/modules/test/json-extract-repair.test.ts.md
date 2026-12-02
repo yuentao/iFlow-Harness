@@ -1,10 +1,8 @@
 ## Responsibility
-Pins every repair shape `digObjectDetailed` must salvage from malformed LLM replies.
-
+Regression suite for repairing malformed internal-LLM JSON envelopes.
 ## Coupled files
-
+`shared/json-extract.js`
 ## Contract
-Calls `digObjectDetailed` and `digObject` on truncated, fenced, prose-wrapped and single-quoted inputs. Asserts `ok`, `value` and `repairs` tags such as `truncation-closed`, `fence-stripped`, `prose-trimmed`, `trailing-comma-removed`, `single-quotes-normalized`.
-
+Covers truncated strings, open values, Markdown fences, prose, trailing commas and single quotes.
 ## Invariants
-Truncation mid-string is repaired. Trailing commas outside strings are removed. `digObject` agrees with `digObjectDetailed.value`.
+Repairs are reported in order; digObject returns the same recovered value as digObjectDetailed.

@@ -1,11 +1,15 @@
 ## Responsibility
-Simplified Chinese localization bundle resolving `%key%` placeholders used in `package.json`.
+
+Simplified Chinese localization strings for iFlow Harness commands and configuration descriptions.
 
 ## Coupled files
-`package.json`, `package.nls.json`
+
+Used by `package.json` through the `%...%` localization placeholders.
 
 ## Contract
-Flat JSON map of key to Chinese display string. Keys must mirror `package.nls.json`.
+
+Provides Chinese values for keys including iflow.displayName, command.openPanel.title, and iflow.configuration.*.
 
 ## Invariants
-No nested objects. Key set stays aligned with the English bundle.
+
+Values are Chinese UI text; key names mirror the English localization file.

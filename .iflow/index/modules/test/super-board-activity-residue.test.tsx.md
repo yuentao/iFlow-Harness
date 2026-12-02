@@ -1,13 +1,11 @@
 ## Responsibility
-jsdom 回归：看板「最近活动」取 max(updatedAt, diagnostics.at) 节流刷新；残留分支清单走 requestSuperResidueList ↔ superResidueList 协议；多选批量合并/丢弃经 ConfirmDialog 发 superResidueHandle。
+jsdom 回归：看板「最近活动」与「残留分支清单」的请求、渲染、多选、确认与刷新。
 
 ## Coupled files
-`webview/src/components/SuperAgentBoard.tsx`
-`shared/super-board.ts`
-`shared/messages.ts`
+依赖 `shared/super-board`、`shared/messages`、`webview/src/components/SuperAgentBoard`；mock store 与 i18n。
 
 ## Contract
-渲染 SuperAgentBoard 于 jsdom，mock store/i18n；断言面板、清单、确认框与发出的消息载荷。
+校验残留清单请求/回包、`superResidueHandle` 的 `sessionIds` 与 `confirmToken`，以及无 console error。
 
 ## Invariants
-残留分支不得从 superSessions 本地聚合；批量与单条动作均携带 sessionIds 与一次性 confirmToken；无 console error、无越界固定宽度行。
+批量与单条合并/丢弃复用同一通道；先确认后发包；面板无横向溢出。

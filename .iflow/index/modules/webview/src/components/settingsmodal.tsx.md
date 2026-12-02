@@ -1,15 +1,11 @@
-# webview/src/components/SettingsModal.tsx
-
 ## Responsibility
-设置模态：按分组标签页渲染 API、聊天、外观、MCP、记忆、资源、Super Agent、QQ 与运行时配置。
+Settings modal with grouped tabs: api, chat, appearance, mcp, memory, assets, super, qq, runtime; hosts per-section rows.
 
 ## Coupled files
-- `webview/src/store.ts`
-- `shared/messages.ts`
+`webview/src/store` for `send`, `hostSettings`, `updateHostSetting`; `shared/messages` UI types.
 
 ## Contract
-- 导出 `SettingsModal({ ... })` 与 `SettingsTab`。
-- `SettingsTab` 取 `api`、`chat`、`appearance`、`mcp`、`memory`、`assets`、`super`、`qq`、`runtime`。
-- 通过 `useChat` 读写宿主设置与会话状态。
+Exports `SettingsModal` and `SettingsTab`. Tab groups live in `TAB_GROUPS` with refs for keyboard focus.
 
 ## Invariants
+One row primitive per input species. Rows write through `updateHostSetting` patches.

@@ -1,11 +1,11 @@
 ## Responsibility
-Super 会话归档与子代理 transcript 快照的磁盘读写、指纹校验、恢复分类。
+Persists super-session archives and transcript snapshots under a base directory. Classifies archive damage and recovery state.
 
 ## Coupled files
-`src/panel/super-agent.ts`
+No repo-internal paths are confirmable from the provided outline. Imports `node:crypto` `createHash`.
 
 ## Contract
-导出 `readSuperSessionArchive`、`writeSuperSessionArchive`、`classifySuperRecovery`、`superSessionsDir`、`superSessionFileName`，以及 transcript 快照读写函数。
+Exports archive/transcript read, write, delete and list helpers plus classifySuperRecovery and fingerprint helpers.
 
 ## Invariants
-写路径经 tmp 文件原子替换；诊断条目上限 `MAX_SUPER_ARCHIVE_DIAGNOSTICS`；`ARCHIVE_VERSION = 1` 控制兼容。
+Filenames sanitize session ids and append a sha256 prefix. Diagnostics are capped by MAX constants.

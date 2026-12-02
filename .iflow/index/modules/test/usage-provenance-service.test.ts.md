@@ -1,13 +1,8 @@
 ## Responsibility
-`UsageProvenanceService` 的直接单测，不使用 ChatPanel、VSCode 或磁盘。
-
+Unit-tests `UsageProvenanceService`: metadata stamps, settings cache invalidation, and read-only dependency surface.
 ## Coupled files
-- `src/panel/usage-provenance-service.ts`
-- `shared/model-metadata.ts`
-- `src/acp/cli-tokens-limit.ts`
-
+Imports `src/panel/usage-provenance-service`, `shared/model-metadata`, `src/acp/cli-tokens-limit`, and `vitest`.
 ## Contract
-`harness` 提供仅含读回调的 `UsageProvenanceServiceDeps`，并统计 `settingReads`/`kernelReads`/`modelReads` 读取次数。
-
+Builds fake deps and asserts `resolveUsageContext`, shared `aiMetadataStamp`, and explicit cache invalidation.
 ## Invariants
-AI stamp map 在 `recordAiMetadataStamp` 与 `resolveUsageContext` 间共享；设置缓存仅显式失效；deps 无写入面。
+Deps expose only read callbacks; service never writes settings; no ChatPanel, VSCode, or disk.

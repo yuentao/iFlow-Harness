@@ -1,11 +1,8 @@
 ## Responsibility
-验证 `host-message-bus` 订阅者异常隔离：抛错订阅者不阻塞后续订阅者、记录 console.error、退订后不再调用。
-
+验证 webview host message bus 的订阅者隔离、错误日志与退订行为。
 ## Coupled files
-`webview/src/host-message-bus`、`shared/messages`（`HostToWebview`）。
-
+依赖 `HostToWebview` 消息类型与 `host-message-bus` 模块；每个用例通过 `vi.resetModules` 获取新实例。
 ## Contract
-jsdom 环境；每个用例 `vi.resetModules()` 后动态 import 总线模块；`disposers` 在 `afterEach` 统一释放。
-
+断言抛错订阅者不阻断后续订阅者；同一消息按顺序投递；`console.error` 记录失败类型与错误；退订后不再调用。
 ## Invariants
-不得残留 window 监听器。订阅顺序与消息投递顺序一致。失败消息类型与错误经 `console.error` 输出。
+模块级订阅表与单一 window listener 在用例间隔离；`afterEach` 执行 disposer 并恢复 mock；`jsdom` 环境运行。

@@ -1,11 +1,13 @@
+# src/memory/extract.ts
+
 ## Responsibility
-Builds the transcript excerpt for memory extraction and parses the model's JSON into validated `MemoryCandidateUi` facts. Pure data builder plus validator.
+Builds a clipped transcript excerpt and parses model JSON into deduplicated memory candidates.
 
 ## Coupled files
-`shared/messages.js` for `Block`, `MemoryCandidateUi`, `MemoryCategory`, `MemoryScope`. `shared/memory-format.js` for `normalizeFact`, re-exported here. `src/memory/files.js` for `sha256`.
+Imports `./files.js`, `../../shared/memory-format.js`, `../../shared/messages.js`, `shared/turn-followup.ts`.
 
 ## Contract
-Exports `ExtractLimits`, `buildExtractionConversation`, `ParseCandidateOptions`, `parseCandidates`. Defaults: `maxInputChars` 6000, `maxFacts` 5, `minConfidence` 0.6.
+Exports `ExtractLimits`, `buildExtractionConversation`, `ParseCandidateOptions`, `parseCandidates`, and `normalizeFact`.
 
 ## Invariants
-Excerpt takes newest blocks until the input budget is used. Parse failures degrade to `[]` and never guess a fact. Duplicate facts are dropped by normalized text, and candidates below 0.6 confidence are dropped. Allowed categories: preference, convention, decision, gotcha, other.
+Transcript clips newest blocks to 6000 chars. Parsing enforces `maxFacts` 5, `minConfidence` 0.6, dedupe, categories.

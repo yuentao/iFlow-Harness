@@ -1,11 +1,8 @@
 ## Responsibility
-回归测试：超流体链路的独立 API 配置与模型，协议与数据通道端到端。
-
+回归测试超流体独立 API 配置的模型查询通道，覆盖本地假 HTTP 端点与设置写入。
 ## Coupled files
-- `test/super-profile-models.test.ts`
-- `src/panel/panel.ts`
-
+导入 src/panel/panel.js、shared/messages.js、src/acp/auth.js、src/acp/models-query.js、test/vscode-stub.js，使用 node:http 假端点。
 ## Contract
-用本地假 HTTP server 拉取 Profile baseUrl 的模型列表，不连外网。断言端点不可达返回空列表、不抛错、不回退内建目录；设置写入与应用回声。
-
+无导出；调用 querySuperProfileModelIds/resolveSuperProfileTarget，监听 refreshSuperProfileModels 与 hostSettings 消息。
 ## Invariants
+端点不可达返回空列表且不回退内建目录；设置写入失败发 toast；空串解析活动 Profile 并与主链路一致。

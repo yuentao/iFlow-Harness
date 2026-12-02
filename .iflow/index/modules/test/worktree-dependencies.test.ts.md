@@ -1,11 +1,11 @@
 ## Responsibility
-Integration tests for worktree dependency preset and removal. Runs real git (init / worktree / deps install) in temp dirs. Uses `vi.setConfig` to raise timeouts to 60000 ms for this file only.
+Integration tests for git worktree dependency probing, presetting, and cleanup using real git and temp dirs.
 
 ## Coupled files
-Imports `createWorktree`, `presetWorktreeDependencies`, `probeGitRepo`, `removeWorktree`, `superBranchName` from `src/panel/worktree.ts`.
+Imports `../src/panel/worktree.js`, `../src/panel/super-agent.js`, node:fs, node:path, and vitest.
 
 ## Contract
-Covers node_modules copy fidelity via bigint `statSync` inode/stat comparison. Covers preset idempotency via marker mtime. Covers empty, outside, symlinked and EXDEV worktree targets.
+Exercises `detectDependencyDirs`, `presetWorktreeDependencies`, `createWorktree`, and `removeWorktree`.
 
 ## Invariants
-Source repo node_modules inode is unchanged after removal. Per-file timeout override does not change global `testTimeout`. Created repos use `core.autocrlf false`.
+Real git repos; 60s file timeout; dependency preset is idempotent; linked node_modules, venv, vendor dirs are detected.

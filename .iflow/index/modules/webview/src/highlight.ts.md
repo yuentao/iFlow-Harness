@@ -1,11 +1,8 @@
 ## Responsibility
-Markdown fenced-code rendering with highlight.js `common` subset and HTML escaping.
-
+Escapes HTML and renders fenced code blocks with highlight.js.
 ## Coupled files
-`webview/src/highlight.ts`
-
+Imports `highlight.js/lib/common`.
 ## Contract
-Exports `escapeHtml(s): string` and `renderCodeBlock(text, lang): string | false` as a marked `renderer.code` implementation.
-
+Exports `escapeHtml` and `renderCodeBlock`.
 ## Invariants
-Unknown languages render escaped with the `language-xxx` class. Returns `false` only on a highlighter throw so marked falls back. Token colors come from `--syn-*` CSS variables, no hljs theme CSS.
+Unknown languages render escaped with a language class; highlighter errors return false.

@@ -1,12 +1,11 @@
 ## Responsibility
-钉住 `shared/super-timeline.ts` 的阶段轨映射：只画真实发生过的阶段，不套固定模板。
+子会话阶段轨契约测试：仅由真实发生阶段派生节点，并校验几何、聚焦与提示。
 
 ## Coupled files
-`shared/super-timeline.ts`
-`shared/super-agent.js`
+`shared/super-timeline.ts`、`shared/super-agent.ts`。
 
 ## Contract
-导入 `deriveSuperTimeline`、`describeSuperTimelineFacts`、`estimateSuperTimelineGeometry`、`computeSuperTimelineTranslateX`、`computeSuperTimelineEdgeHints`、`layoutSuperTimelineFocus`、`isCriticalTimelineNode`、`summarizeSuperTimelineProgress`、`superTimelineTrackPadding` 与 `SUPER_TIMELINE_*`、`SUPER_TODO_DETAIL_SEP` 常量。
+覆盖 `deriveSuperTimeline`、进度摘要、几何换算、边缘提示、聚焦布局与 `isCriticalTimelineNode`。
 
 ## Invariants
-节点序列只含真实阶段。失败/取消/完成节点与 `endedAt`、`error` 对应。几何居中与边缘提示随视口与 fade 比例计算。
+不生成固定模板阶段；空 todos 不产生虚假进度；失败/取消/完成按状态与时间生成；节点常量参与布局。

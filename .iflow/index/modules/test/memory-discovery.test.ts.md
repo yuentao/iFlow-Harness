@@ -1,11 +1,8 @@
 ## Responsibility
-单元测试 `src/memory/discovery.js` 的记忆文件发现顺序、作用域、角色与注入标记。
-
+Vitest coverage for memory-file discovery across global, workspace and nested scopes.
 ## Coupled files
-`src/memory/discovery.js`
-
+`src/memory/discovery.js` supplies `discoverMemoryFiles`; tests use temporary home and workspace roots.
 ## Contract
-覆盖 `discoverMemoryFiles`：global、项目祖先、递归匹配与 legacy 的排序。断言 role 为 primary/additional/legacy/hierarchy 与 injected、editable 标志。
-
+Asserts ordering, scope/role metadata, injection/editability flags, recursive matches, worktree and hidden handling.
 ## Invariants
-每个用例建临时目录并在 afterEach 清理。路径断言用 `/` 分隔符。
+Global `AGENTS.md`, `IFLOW.md` and legacy `memory.md` are classified; project ancestors precede recursive matches.

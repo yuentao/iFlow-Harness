@@ -1,8 +1,13 @@
+# src/memory/maintenance-meta.ts
+
 ## Responsibility
-Sidecar metadata for memory maintenance: per-fact first/last seen timestamps and use counts at `<memoryHome>/memory-maintenance/meta.json`.
+Sidecar metadata for memory maintenance: fact first/last seen times and usage counters under memory home.
+
 ## Coupled files
-`src/memory/files.ts`, `src/memory/extract.ts`, `src/memory/maintenance.ts`
+Imports `node:path`, `./extract.js`, `./files.js`; stores `memory-maintenance/meta.json`.
+
 ## Contract
-Exports `MAINTENANCE_DIR`, `MAINTENANCE_META_FILE`, `FactMeta`, `MemoryMaintenanceMeta`, `emptyMeta`, `maintenanceDir`, `maintenanceMetaPath`, `factFingerprint`, `loadMeta`, `saveMeta`, `touchFact`, `pruneMeta`.
+Exports maintenance path constants, meta types, `emptyMeta`, `factFingerprint`, and load/save/touch/prune functions.
+
 ## Invariants
-Fact identity is `sha256(normalizeFact(text))`. Memory files themselves stay byte-identical; metadata lives only in the sidecar.
+Sidecar path is `<memoryHome>/memory-maintenance/meta.json`. Keys are sha256 of normalized text; malformed entries drop.

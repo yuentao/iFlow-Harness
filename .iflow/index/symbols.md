@@ -1,7 +1,7 @@
-# 符号索引
+# Symbol Index
 
 - ACTIVE_PROFILE_KEY | const | src/acp/auth.ts#active_profile_key:const | export const ACTIVE_PROFILE_KEY = "iflow.active-profile"; | src/acp/auth.ts:75
-- AGENT_ATTACHMENT_HEADER | const | shared/messages.ts#agent_attachment_header:const | export const AGENT_ATTACHMENT_HEADER = | shared/messages.ts:3141
+- AGENT_ATTACHMENT_HEADER | const | shared/messages.ts#agent_attachment_header:const | export const AGENT_ATTACHMENT_HEADER = | shared/messages.ts:3163
 - APPROVAL_TIMEOUT_MS | const | shared/panel-constants.ts#approval_timeout_ms:const | export const APPROVAL_TIMEOUT_MS = 5 * 60_000; | shared/panel-constants.ts:9
 - ARCHIVED_MARKER | const | shared/memory-format.ts#archived_marker:const | export const ARCHIVED_MARKER = "## Archived Memories"; | shared/memory-format.ts:8
 - ATOMIC_REPLACE_RETRY_DELAYS_MS | const | src/acp/models-query.ts#atomic_replace_retry_delays_ms:const | export const ATOMIC_REPLACE_RETRY_DELAYS_MS: readonly number[] = [20, 60, 150, 300, 600]; | src/acp/models-query.ts:259
@@ -23,7 +23,7 @@
 - AliasMap | type | shared/init-index.ts#aliasmap:type | export type AliasMap = Record<string, string>; | shared/init-index.ts:259
 - App | function | webview/src/app.tsx#app:function | export function App() { | webview/src/App.tsx:251
 - ApprovalCard | function | webview/src/components/approvalcard.tsx#approvalcard:function | export function ApprovalCard({ | webview/src/components/ApprovalCard.tsx:64
-- ArchiveFactsResult | interface | src/memory/service.ts#archivefactsresult:interface | export interface ArchiveFactsResult { | src/memory/service.ts:126
+- ArchiveFactsResult | interface | src/memory/service.ts#archivefactsresult:interface | export interface ArchiveFactsResult { | src/memory/service.ts:127
 - AssertManagedSetupOnWebview | type | test/qq-login-messages.test.ts#assertmanagedsetuponwebview:type | export type AssertManagedSetupOnWebview = Expect< | test/qq-login-messages.test.ts:112
 - AssertManagedStatusOnHost | type | test/qq-login-messages.test.ts#assertmanagedstatusonhost:type | export type AssertManagedStatusOnHost = Expect< | test/qq-login-messages.test.ts:91
 - AssertQrActionsOnWebview | type | test/qq-login-messages.test.ts#assertqractionsonwebview:type | export type AssertQrActionsOnWebview = Expect< | test/qq-login-messages.test.ts:115
@@ -31,14 +31,14 @@
 - AssertQrNotOnWebview | type | test/qq-login-messages.test.ts#assertqrnotonwebview:type | export type AssertQrNotOnWebview = Expect<Equal<Member<WebviewToHost, "qqLoginQr">, never>>; | test/qq-login-messages.test.ts:123
 - AssertSetupNotOnHost | type | test/qq-login-messages.test.ts#assertsetupnotonhost:type | export type AssertSetupNotOnHost = Expect<Equal<Member<HostToWebview, "qqManagedSetup">, never>>; | test/qq-login-messages.test.ts:125
 - AssertStatusNotOnWebview | type | test/qq-login-messages.test.ts#assertstatusnotonwebview:type | export type AssertStatusNotOnWebview = Expect<Equal<Member<WebviewToHost, "qqManagedStatus">, never>>; | test/qq-login-messages.test.ts:124
-- AssetContentFields | interface | shared/messages.ts#assetcontentfields:interface | export interface AssetContentFields { | shared/messages.ts:1863
-- AssetKind | type | shared/messages.ts#assetkind:type | export type AssetKind = "command" | "agent" | "skill"; | shared/messages.ts:1854
-- AssetScope | type | shared/messages.ts#assetscope:type | export type AssetScope = "global" | "project"; | shared/messages.ts:1855
+- AssetContentFields | interface | shared/messages.ts#assetcontentfields:interface | export interface AssetContentFields { | shared/messages.ts:1885
+- AssetKind | type | shared/messages.ts#assetkind:type | export type AssetKind = "command" | "agent" | "skill"; | shared/messages.ts:1876
+- AssetScope | type | shared/messages.ts#assetscope:type | export type AssetScope = "global" | "project"; | shared/messages.ts:1877
 - AssetSection | function | webview/src/components/assetcard.tsx#assetsection:function | export function AssetSection({ busy: _, onHeader }: { busy: boolean; onHeader?: SectionHeaderSetter }) { | webview/src/components/AssetCard.tsx:155
-- AssetUi | interface | shared/messages.ts#assetui:interface | export interface AssetUi { | shared/messages.ts:1868
+- AssetUi | interface | shared/messages.ts#assetui:interface | export interface AssetUi { | shared/messages.ts:1890
 - AssetsService | class | src/assets/service.ts#assetsservice:class | export class AssetsService { | src/assets/service.ts:88
 - AssetsServiceOptions | interface | src/assets/service.ts#assetsserviceoptions:interface | export interface AssetsServiceOptions { | src/assets/service.ts:48
-- AssetsStateUi | interface | shared/messages.ts#assetsstateui:interface | export interface AssetsStateUi { | shared/messages.ts:1890
+- AssetsStateUi | interface | shared/messages.ts#assetsstateui:interface | export interface AssetsStateUi { | shared/messages.ts:1912
 - AssistantText | function | webview/src/components/superdirectivecard.tsx#assistanttext:function | export function AssistantText({ text, streamCaret = false }: { text: string; streamCaret?: boolean }) { | webview/src/components/SuperDirectiveCard.tsx:1186
 - AuthMethod | interface | src/acp/protocol.ts#authmethod:interface | export interface AuthMethod { | src/acp/protocol.ts:58
 - AuthProfileUi | interface | shared/messages.ts#authprofileui:interface | export interface AuthProfileUi { | shared/messages.ts:1308
@@ -98,10 +98,10 @@
 - CheckpointService | class | src/panel/checkpoint-service.ts#checkpointservice:class | export class CheckpointService { | src/panel/checkpoint-service.ts:76
 - CheckpointServiceDeps | interface | src/panel/checkpoint-service.ts#checkpointservicedeps:interface | export interface CheckpointServiceDeps { | src/panel/checkpoint-service.ts:44
 - CheckpointUi | interface | shared/messages.ts#checkpointui:interface | export interface CheckpointUi { | shared/messages.ts:712
-- ChildShellDecision | type | shared/super-agent-guard.ts#childshelldecision:type | export type ChildShellDecision = "allow" | "deny"; | shared/super-agent-guard.ts:92
+- ChildShellDecision | type | shared/super-agent-guard.ts#childshelldecision:type | export type ChildShellDecision = "allow" | "deny"; | shared/super-agent-guard.ts:97
 - ChildShellGuardContext | interface | shared/super-agent-guard.ts#childshellguardcontext:interface | export interface ChildShellGuardContext { | shared/super-agent-guard.ts:40
-- ChildShellGuardResult | interface | shared/super-agent-guard.ts#childshellguardresult:interface | export interface ChildShellGuardResult { | shared/super-agent-guard.ts:108
-- ChildShellSeverity | type | shared/super-agent-guard.ts#childshellseverity:type | export type ChildShellSeverity = "tool" | "session"; | shared/super-agent-guard.ts:106
+- ChildShellGuardResult | interface | shared/super-agent-guard.ts#childshellguardresult:interface | export interface ChildShellGuardResult { | shared/super-agent-guard.ts:113
+- ChildShellSeverity | type | shared/super-agent-guard.ts#childshellseverity:type | export type ChildShellSeverity = "tool" | "session"; | shared/super-agent-guard.ts:111
 - Chip | function | webview/src/components/ui.tsx#chip:function | export function Chip({ | webview/src/components/ui.tsx:356
 - CliHistoryCut | type | shared/session-state.ts#clihistorycut:type | export type CliHistoryCut = | shared/session-state.ts:3404
 - CliSettingsShape | interface | src/acp/models-query.ts#clisettingsshape:interface | export interface CliSettingsShape { | src/acp/models-query.ts:181
@@ -147,7 +147,7 @@
 - ContextWindowAuthoritySource | type | shared/context-window.ts#contextwindowauthoritysource:type | export type ContextWindowAuthoritySource = "user" | "profile" | "settings" | "builtin-table"; | shared/context-window.ts:315
 - ContextWindowDraftError | type | shared/context-window-overrides.ts#contextwindowdrafterror:type | export type ContextWindowDraftError = "model" | "window"; | shared/context-window-overrides.ts:31
 - ContextWindowOverridesHost | interface | src/panel/context-window-overrides.ts#contextwindowoverrideshost:interface | export interface ContextWindowOverridesHost { | src/panel/context-window-overrides.ts:28
-- ContextWindowOverridesUi | interface | shared/messages.ts#contextwindowoverridesui:interface | export interface ContextWindowOverridesUi { | shared/messages.ts:2115
+- ContextWindowOverridesUi | interface | shared/messages.ts#contextwindowoverridesui:interface | export interface ContextWindowOverridesUi { | shared/messages.ts:2137
 - ContextWindowResolution | interface | shared/context-window.ts#contextwindowresolution:interface | export interface ContextWindowResolution { | shared/context-window.ts:262
 - ContextWindowRow | interface | shared/context-window-overrides.ts#contextwindowrow:interface | export interface ContextWindowRow { | shared/context-window-overrides.ts:21
 - CostResolution | interface | shared/context-window.ts#costresolution:interface | export interface CostResolution { | shared/context-window.ts:388
@@ -192,28 +192,29 @@
 - DEFAULT_TICK_MINUTES | const | src/memory/maintenance-scheduler.ts#default_tick_minutes:const | export const DEFAULT_TICK_MINUTES = 1; | src/memory/maintenance-scheduler.ts:45
 - DEFAULT_TOTAL_TOKEN_BUDGET | const | src/memory/maintenance-scheduler.ts#default_total_token_budget:const | export const DEFAULT_TOTAL_TOKEN_BUDGET = 12_000; | src/memory/maintenance-scheduler.ts:47
 - DELEGATION_ORIGIN_ATTR | const | webview/src/components/superdelegationfly.tsx#delegation_origin_attr:const | export const DELEGATION_ORIGIN_ATTR = "data-super-delegation-origin"; | webview/src/components/SuperDelegationFly.tsx:37
-- DEPENDENCIES_DIR | const | src/panel/worktree.ts#dependencies_dir:const | export const DEPENDENCIES_DIR = "node_modules"; | src/panel/worktree.ts:513
+- DEPENDENCIES_DIR | const | src/panel/worktree.ts#dependencies_dir:const | export const DEPENDENCIES_DIR = "node_modules"; | src/panel/worktree.ts:517
+- DEPENDENCY_DIR_NAMES | const | shared/super-agent-guard.ts#dependency_dir_names:const | export const DEPENDENCY_DIR_NAMES: ReadonlySet<string> = new Set([ | shared/super-agent-guard.ts:150
 - DISABLE_THINKING_EXTRA_BODY | const | src/acp/internal-completion.ts#disable_thinking_extra_body:const | export const DISABLE_THINKING_EXTRA_BODY: Record<string, unknown> = { | src/acp/internal-completion.ts:35
-- DependencyPresetFs | interface | src/panel/worktree.ts#dependencypresetfs:interface | export interface DependencyPresetFs { | src/panel/worktree.ts:524
-- DependencyPresetResult | interface | src/panel/worktree.ts#dependencypresetresult:interface | export interface DependencyPresetResult { | src/panel/worktree.ts:557
-- DependencyPresetSkip | type | src/panel/worktree.ts#dependencypresetskip:type | export type DependencyPresetSkip = "no-source" | "already-present" | "not-ignored"; | src/panel/worktree.ts:555
+- DependencyPresetFs | interface | src/panel/worktree.ts#dependencypresetfs:interface | export interface DependencyPresetFs { | src/panel/worktree.ts:528
+- DependencyPresetResult | interface | src/panel/worktree.ts#dependencypresetresult:interface | export interface DependencyPresetResult { | src/panel/worktree.ts:616
+- DependencyPresetSkip | type | src/panel/worktree.ts#dependencypresetskip:type | export type DependencyPresetSkip = "no-source" | "already-present" | "not-ignored"; | src/panel/worktree.ts:614
 - DiagnosticLineUi | interface | shared/context-source.ts#diagnosticlineui:interface | export interface DiagnosticLineUi { | shared/context-source.ts:133
 - DiagnosticSeverity | enum | test/vscode-stub.ts#diagnosticseverity:enum | export enum DiagnosticSeverity { | test/vscode-stub.ts:347
 - DiffHunkUi | interface | shared/messages.ts#diffhunkui:interface | export interface DiffHunkUi { | shared/messages.ts:55
 - DiffOp | interface | shared/hunks.ts#diffop:interface | export interface DiffOp { | shared/hunks.ts:29
 - DiffView | function | webview/src/components/diffview.tsx#diffview:function | export function DiffView({ | webview/src/components/DiffView.tsx:180
 - DigObjectResult | type | shared/json-extract.ts#digobjectresult:type | export type DigObjectResult = | shared/json-extract.ts:24
-- DirtyBackupMergeDeps | interface | src/panel/worktree.ts#dirtybackupmergedeps:interface | export interface DirtyBackupMergeDeps extends ManagedBlockMergeDeps { | src/panel/worktree.ts:1960
-- DirtyBackupMergeFailure | interface | src/panel/worktree.ts#dirtybackupmergefailure:interface | export interface DirtyBackupMergeFailure { | src/panel/worktree.ts:1982
-- DirtyBackupMergeResult | type | src/panel/worktree.ts#dirtybackupmergeresult:type | export type DirtyBackupMergeResult = DirtyBackupMergeSuccess | DirtyBackupMergeFailure; | src/panel/worktree.ts:1990
-- DirtyBackupMergeSuccess | interface | src/panel/worktree.ts#dirtybackupmergesuccess:interface | export interface DirtyBackupMergeSuccess { | src/panel/worktree.ts:1973
+- DirtyBackupMergeDeps | interface | src/panel/worktree.ts#dirtybackupmergedeps:interface | export interface DirtyBackupMergeDeps extends ManagedBlockMergeDeps { | src/panel/worktree.ts:2052
+- DirtyBackupMergeFailure | interface | src/panel/worktree.ts#dirtybackupmergefailure:interface | export interface DirtyBackupMergeFailure { | src/panel/worktree.ts:2074
+- DirtyBackupMergeResult | type | src/panel/worktree.ts#dirtybackupmergeresult:type | export type DirtyBackupMergeResult = DirtyBackupMergeSuccess | DirtyBackupMergeFailure; | src/panel/worktree.ts:2082
+- DirtyBackupMergeSuccess | interface | src/panel/worktree.ts#dirtybackupmergesuccess:interface | export interface DirtyBackupMergeSuccess { | src/panel/worktree.ts:2065
 - DisclosureButton | function | webview/src/components/ui.tsx#disclosurebutton:function | export function DisclosureButton({ | webview/src/components/ui.tsx:1654
 - DiscoveredMemoryFile | interface | src/memory/discovery.ts#discoveredmemoryfile:interface | export interface DiscoveredMemoryFile { | src/memory/discovery.ts:24
 - Disposable | class | test/vscode-stub.ts#disposable:class | export class Disposable { | test/vscode-stub.ts:24
 - DisposedError | class | src/panel/panel.ts#disposederror:class | export class DisposedError extends Error { | src/panel/panel.ts:847
 - Dropdown | function | webview/src/components/ui.tsx#dropdown:function | export function Dropdown({ | webview/src/components/ui.tsx:1021
-- EFFICIENCY_STEADY_PROMPT | const | prompts/index.ts#efficiency_steady_prompt:const | export const EFFICIENCY_STEADY_PROMPT = templates["efficiency-steady"]!; | prompts/index.ts:136
-- EFFICIENCY_TURBO_PROMPT | const | prompts/index.ts#efficiency_turbo_prompt:const | export const EFFICIENCY_TURBO_PROMPT = templates["efficiency-turbo"]!; | prompts/index.ts:135
+- EFFICIENCY_STEADY_PROMPT | const | prompts/index.ts#efficiency_steady_prompt:const | export const EFFICIENCY_STEADY_PROMPT = templates["efficiency-steady"]!; | prompts/index.ts:141
+- EFFICIENCY_TURBO_PROMPT | const | prompts/index.ts#efficiency_turbo_prompt:const | export const EFFICIENCY_TURBO_PROMPT = templates["efficiency-turbo"]!; | prompts/index.ts:140
 - ENRICHMENT_TIME_BUDGET_MS | const | src/memory/init-index.ts#enrichment_time_budget_ms:const | export const ENRICHMENT_TIME_BUDGET_MS = Number.POSITIVE_INFINITY; | src/memory/init-index.ts:157
 - ENRICH_BATCH_MAX_CHARS | const | src/memory/init-index.ts#enrich_batch_max_chars:const | export const ENRICH_BATCH_MAX_CHARS = 48_000; | src/memory/init-index.ts:123
 - ENRICH_BATCH_MAX_FILES | const | src/memory/init-index.ts#enrich_batch_max_files:const | export const ENRICH_BATCH_MAX_FILES = 8; | src/memory/init-index.ts:124
@@ -235,7 +236,7 @@
 - ExistingMetadata | interface | shared/model-metadata.ts#existingmetadata:interface | export interface ExistingMetadata { | shared/model-metadata.ts:349
 - ExitPlanModeRequest | interface | src/acp/protocol.ts#exitplanmoderequest:interface | export interface ExitPlanModeRequest { | src/acp/protocol.ts:424
 - ExitPlanModeResponse | interface | src/acp/protocol.ts#exitplanmoderesponse:interface | export interface ExitPlanModeResponse { | src/acp/protocol.ts:429
-- ExtractLimits | interface | src/memory/extract.ts#extractlimits:interface | export interface ExtractLimits { | src/memory/extract.ts:7
+- ExtractLimits | interface | src/memory/extract.ts#extractlimits:interface | export interface ExtractLimits { | src/memory/extract.ts:14
 - FENCE_LINE | const | shared/memory-format.ts#fence_line:const | export const FENCE_LINE = /^\s*(`{3,}|~{3,})/; | shared/memory-format.ts:11
 - FOLDER_LISTING_MAX | const | shared/context-source.ts#folder_listing_max:const | export const FOLDER_LISTING_MAX = 200; | shared/context-source.ts:74
 - FactMeta | interface | src/memory/maintenance-meta.ts#factmeta:interface | export interface FactMeta { | src/memory/maintenance-meta.ts:23
@@ -248,30 +249,33 @@
 - FloatChip | function | webview/src/components/ui.tsx#floatchip:function | export function FloatChip({ | webview/src/components/ui.tsx:2696
 - FloatPill | function | webview/src/components/ui.tsx#floatpill:function | export function FloatPill({ | webview/src/components/ui.tsx:2672
 - FloatTone | type | webview/src/components/ui.tsx#floattone:type | export type FloatTone = "neutral" | "primary" | "warning" | "danger" | "decision"; | webview/src/components/ui.tsx:2662
-- FollowupInput | interface | shared/turn-followup.ts#followupinput:interface | export interface FollowupInput { | shared/turn-followup.ts:149
-- FollowupMemoryInput | interface | shared/turn-followup.ts#followupmemoryinput:interface | export interface FollowupMemoryInput { | shared/turn-followup.ts:143
-- FollowupNextStepsInput | interface | shared/turn-followup.ts#followupnextstepsinput:interface | export interface FollowupNextStepsInput { | shared/turn-followup.ts:137
-- FollowupPromptOptions | interface | shared/turn-followup.ts#followuppromptoptions:interface | export interface FollowupPromptOptions { | shared/turn-followup.ts:163
-- FollowupResult | interface | shared/turn-followup.ts#followupresult:interface | export interface FollowupResult { | shared/turn-followup.ts:155
-- FollowupTaskKind | type | shared/turn-followup.ts#followuptaskkind:type | export type FollowupTaskKind = "title" | "nextSteps" | "memory"; | shared/turn-followup.ts:128
-- FollowupTitleInput | interface | shared/turn-followup.ts#followuptitleinput:interface | export interface FollowupTitleInput { | shared/turn-followup.ts:130
-- FollowupTitleResolution | interface | shared/turn-followup.ts#followuptitleresolution:interface | export interface FollowupTitleResolution { | shared/turn-followup.ts:239
+- FollowupInput | interface | shared/turn-followup.ts#followupinput:interface | export interface FollowupInput { | shared/turn-followup.ts:153
+- FollowupMemoryInput | interface | shared/turn-followup.ts#followupmemoryinput:interface | export interface FollowupMemoryInput { | shared/turn-followup.ts:144
+- FollowupNextStepsInput | interface | shared/turn-followup.ts#followupnextstepsinput:interface | export interface FollowupNextStepsInput { | shared/turn-followup.ts:138
+- FollowupPromptOptions | interface | shared/turn-followup.ts#followuppromptoptions:interface | export interface FollowupPromptOptions { | shared/turn-followup.ts:167
+- FollowupResult | interface | shared/turn-followup.ts#followupresult:interface | export interface FollowupResult { | shared/turn-followup.ts:159
+- FollowupTaskKind | type | shared/turn-followup.ts#followuptaskkind:type | export type FollowupTaskKind = "title" | "nextSteps" | "memory"; | shared/turn-followup.ts:129
+- FollowupTitleInput | interface | shared/turn-followup.ts#followuptitleinput:interface | export interface FollowupTitleInput { | shared/turn-followup.ts:131
+- FollowupTitleResolution | interface | shared/turn-followup.ts#followuptitleresolution:interface | export interface FollowupTitleResolution { | shared/turn-followup.ts:253
 - GHOST_BTN | const | webview/src/components/ui.tsx#ghost_btn:const | export const GHOST_BTN = | webview/src/components/ui.tsx:573
-- GH_PROBE_FAILURE_TTL_MS | const | src/panel/worktree.ts#gh_probe_failure_ttl_ms:const | export const GH_PROBE_FAILURE_TTL_MS = 60_000; | src/panel/worktree.ts:2524
-- GhProbeDeps | interface | src/panel/worktree.ts#ghprobedeps:interface | export interface GhProbeDeps { | src/panel/worktree.ts:2527
-- GitRepoProbe | interface | src/panel/worktree.ts#gitrepoprobe:interface | export interface GitRepoProbe { | src/panel/worktree.ts:477
+- GH_PROBE_FAILURE_TTL_MS | const | src/panel/worktree.ts#gh_probe_failure_ttl_ms:const | export const GH_PROBE_FAILURE_TTL_MS = 60_000; | src/panel/worktree.ts:2616
+- GhProbeDeps | interface | src/panel/worktree.ts#ghprobedeps:interface | export interface GhProbeDeps { | src/panel/worktree.ts:2619
+- GitRepoProbe | interface | src/panel/worktree.ts#gitrepoprobe:interface | export interface GitRepoProbe { | src/panel/worktree.ts:479
 - HUNK_MAX | const | shared/hunks.ts#hunk_max:const | export const HUNK_MAX = 200; | shared/hunks.ts:26
 - HandlerCtx | interface | webview/src/store/handlers/context.ts#handlerctx:interface | export interface HandlerCtx { | webview/src/store/handlers/context.ts:10
 - HelpTip | function | webview/src/components/ui.tsx#helptip:function | export function HelpTip({ | webview/src/components/ui.tsx:402
 - Hint | function | webview/src/components/ui.tsx#hint:function | export function Hint({ children, className = "" }: { children: ReactNode; className?: string }) { | webview/src/components/ui.tsx:590
 - HostMessageHandler | type | webview/src/host-message-bus.ts#hostmessagehandler:type | export type HostMessageHandler = (msg: HostToWebview) => void; | webview/src/host-message-bus.ts:4
 - HostMessageHandler | type | webview/src/store/handlers/context.ts#hostmessagehandler:type | export type HostMessageHandler = (ctx: HandlerCtx, msg: HostToWebview) => boolean; | webview/src/store/handlers/context.ts:19
-- HostSettingsUi | interface | shared/messages.ts#hostsettingsui:interface | export interface HostSettingsUi { | shared/messages.ts:1952
+- HostSettingsUi | interface | shared/messages.ts#hostsettingsui:interface | export interface HostSettingsUi { | shared/messages.ts:1974
 - HostSlice | interface | webview/src/store/slices/host.ts#hostslice:interface | export interface HostSlice { | webview/src/store/slices/host.ts:10
-- HostToWebview | type | shared/messages.ts#hosttowebview:type | export type HostToWebview = | shared/messages.ts:2308
+- HostToWebview | type | shared/messages.ts#hosttowebview:type | export type HostToWebview = | shared/messages.ts:2330
 - ICON_DISPLAY | const | webview/src/components/ui.tsx#icon_display:const | export const ICON_DISPLAY = "size-5"; | webview/src/components/ui.tsx:578
 - ICON_INLINE | const | webview/src/components/ui.tsx#icon_inline:const | export const ICON_INLINE = "size-3.5"; | webview/src/components/ui.tsx:576
 - ICON_TOOLBAR | const | webview/src/components/ui.tsx#icon_toolbar:const | export const ICON_TOOLBAR = "size-4"; | webview/src/components/ui.tsx:577
+- IFLOW_GIT_AUTHOR_EMAIL | const | shared/super-git-identity.ts#iflow_git_author_email:const | export const IFLOW_GIT_AUTHOR_EMAIL = "iflow-harness[bot]@users.noreply.github.com"; | shared/super-git-identity.ts:19
+- IFLOW_GIT_AUTHOR_NAME | const | shared/super-git-identity.ts#iflow_git_author_name:const | export const IFLOW_GIT_AUTHOR_NAME = "iFlow Harness"; | shared/super-git-identity.ts:16
+- IFLOW_GIT_IDENTITY_ENV | const | shared/super-git-identity.ts#iflow_git_identity_env:const | export const IFLOW_GIT_IDENTITY_ENV = { | shared/super-git-identity.ts:22
 - INDEX_DIR | const | src/memory/init-index.ts#index_dir:const | export const INDEX_DIR = ".iflow/index"; | src/memory/init-index.ts:70
 - INDEX_DRIFT_REPORT | const | src/memory/init-index.ts#index_drift_report:const | export const INDEX_DRIFT_REPORT = `${INDEX_DIR}/drift.md`; | src/memory/init-index.ts:73
 - INDEX_MANAGED_END | const | src/memory/init-index.ts#index_managed_end:const | export const INDEX_MANAGED_END = "<!-- iflow-harness:init-index:end -->"; | src/memory/init-index.ts:77
@@ -337,14 +341,14 @@
 - KNOWLEDGE_PROMPT_TIMEOUT_MS | const | shared/panel-constants.ts#knowledge_prompt_timeout_ms:const | export const KNOWLEDGE_PROMPT_TIMEOUT_MS = 180_000; | shared/panel-constants.ts:38
 - KernelTokensLimits | interface | src/acp/cli-tokens-limit.ts#kerneltokenslimits:interface | export interface KernelTokensLimits { | src/acp/cli-tokens-limit.ts:101
 - KnowledgeChange | interface | src/memory/knowledge.ts#knowledgechange:interface | export interface KnowledgeChange { | src/memory/knowledge.ts:33
-- KnowledgeDocUi | interface | shared/messages.ts#knowledgedocui:interface | export interface KnowledgeDocUi { | shared/messages.ts:1786
+- KnowledgeDocUi | interface | shared/messages.ts#knowledgedocui:interface | export interface KnowledgeDocUi { | shared/messages.ts:1808
 - KnowledgeManifest | interface | src/memory/knowledge.ts#knowledgemanifest:interface | export interface KnowledgeManifest { | src/memory/knowledge.ts:45
 - KnowledgeManifestDoc | interface | src/memory/knowledge.ts#knowledgemanifestdoc:interface | export interface KnowledgeManifestDoc { | src/memory/knowledge.ts:39
 - KnowledgeSource | interface | src/memory/knowledge.ts#knowledgesource:interface | export interface KnowledgeSource { | src/memory/knowledge.ts:27
-- KnowledgeStateUi | interface | shared/messages.ts#knowledgestateui:interface | export interface KnowledgeStateUi { | shared/messages.ts:1798
+- KnowledgeStateUi | interface | shared/messages.ts#knowledgestateui:interface | export interface KnowledgeStateUi { | shared/messages.ts:1820
 - LOCAL_TOAST_MS | const | webview/src/store/runtime.ts#local_toast_ms:const | export const LOCAL_TOAST_MS = 4000; | webview/src/store/runtime.ts:81
 - LinesCommitTextArea | function | webview/src/components/ui.tsx#linescommittextarea:function | export function LinesCommitTextArea({ | webview/src/components/ui.tsx:2020
-- LinkTreeStats | interface | src/panel/worktree.ts#linktreestats:interface | export interface LinkTreeStats { | src/panel/worktree.ts:573
+- LinkTreeStats | interface | src/panel/worktree.ts#linktreestats:interface | export interface LinkTreeStats { | src/panel/worktree.ts:632
 - Locale | type | scripts/gen-l10n.mjs#locale:type | export type Locale = string | undefined; | scripts/gen-l10n.mjs:40
 - Locale | type | webview/src/i18n.ts#locale:type | export type Locale = string | undefined; | webview/src/i18n.ts:12
 - LocatorPaths | interface | src/acp/cli-locator.ts#locatorpaths:interface | export interface LocatorPaths { | src/acp/cli-locator.ts:32
@@ -360,8 +364,8 @@
 - MANAGED_START | const | src/memory/knowledge.ts#managed_start:const | export const MANAGED_START = "<!-- iflow-harness:knowledge:start -->"; | src/memory/knowledge.ts:8
 - MAX_CONCURRENT_SUPER_SESSIONS | const | shared/super-agent.ts#max_concurrent_super_sessions:const | export const MAX_CONCURRENT_SUPER_SESSIONS = 20; | shared/super-agent.ts:31
 - MAX_CONSECUTIVE_FAILURES | const | src/memory/maintenance-scheduler.ts#max_consecutive_failures:const | export const MAX_CONSECUTIVE_FAILURES = 3; | src/memory/maintenance-scheduler.ts:43
-- MAX_INLINE_IMAGE_BYTES | const | src/panel/super-agent.ts#max_inline_image_bytes:const | export const MAX_INLINE_IMAGE_BYTES = 5 * 1024 * 1024; | src/panel/super-agent.ts:590
-- MAX_MERGE_BACKUPS | const | src/panel/worktree.ts#max_merge_backups:const | export const MAX_MERGE_BACKUPS = 10; | src/panel/worktree.ts:1955
+- MAX_INLINE_IMAGE_BYTES | const | src/panel/super-agent.ts#max_inline_image_bytes:const | export const MAX_INLINE_IMAGE_BYTES = 5 * 1024 * 1024; | src/panel/super-agent.ts:591
+- MAX_MERGE_BACKUPS | const | src/panel/worktree.ts#max_merge_backups:const | export const MAX_MERGE_BACKUPS = 10; | src/panel/worktree.ts:2047
 - MAX_MERGE_FACTS | const | src/memory/curate-llm.ts#max_merge_facts:const | export const MAX_MERGE_FACTS = 40; | src/memory/curate-llm.ts:47
 - MAX_NOTIFY_CHARS | const | src/acp/os-notify.ts#max_notify_chars:const | export const MAX_NOTIFY_CHARS = 180; | src/acp/os-notify.ts:47
 - MAX_PENDING_BODY_CHARS | const | shared/super-agent.ts#max_pending_body_chars:const | export const MAX_PENDING_BODY_CHARS = 400; | shared/super-agent.ts:4497
@@ -384,7 +388,7 @@
 - MCP_SERVER_ALLOWLIST_FLAG | const | src/acp/cli-locator.ts#mcp_server_allowlist_flag:const | export const MCP_SERVER_ALLOWLIST_FLAG = "--allowed-mcp-server-names"; | src/acp/cli-locator.ts:114
 - MCP_SERVER_ALLOWLIST_SENTINEL | const | src/acp/cli-locator.ts#mcp_server_allowlist_sentinel:const | export const MCP_SERVER_ALLOWLIST_SENTINEL = "__iflow_harness_no_mcp__"; | src/acp/cli-locator.ts:123
 - MEMORY_CURATE_COMMAND | const | webview/src/components/composer.tsx#memory_curate_command:const | export const MEMORY_CURATE_COMMAND = "memory-curate"; | webview/src/components/Composer.tsx:94
-- MEMORY_CURATE_COMPOSER_ID_BASE | const | shared/messages.ts#memory_curate_composer_id_base:const | export const MEMORY_CURATE_COMPOSER_ID_BASE = 1_000_000; | shared/messages.ts:2292
+- MEMORY_CURATE_COMPOSER_ID_BASE | const | shared/messages.ts#memory_curate_composer_id_base:const | export const MEMORY_CURATE_COMPOSER_ID_BASE = 1_000_000; | shared/messages.ts:2314
 - MEMORY_EXTRACT_TIMEOUT_MS | const | shared/panel-constants.ts#memory_extract_timeout_ms:const | export const MEMORY_EXTRACT_TIMEOUT_MS = 90_000; | shared/panel-constants.ts:34
 - MEMORY_MAINTENANCE_LOCK_KEY | const | src/panel/panel.ts#memory_maintenance_lock_key:const | export const MEMORY_MAINTENANCE_LOCK_KEY = "iflow.memoryMaintenance.lock"; | src/panel/panel.ts:863
 - MEMORY_MAINTENANCE_LOCK_TTL_MS | const | src/panel/panel.ts#memory_maintenance_lock_ttl_ms:const | export const MEMORY_MAINTENANCE_LOCK_TTL_MS = 30 * 60_000; | src/panel/panel.ts:865
@@ -408,8 +412,8 @@
 - MaintenanceReport | interface | src/memory/maintenance.ts#maintenancereport:interface | export interface MaintenanceReport { | src/memory/maintenance.ts:162
 - MaintenanceScheduler | class | src/memory/maintenance-scheduler.ts#maintenancescheduler:class | export class MaintenanceScheduler { | src/memory/maintenance-scheduler.ts:147
 - MaintenanceSchedulerOptions | interface | src/memory/maintenance-scheduler.ts#maintenancescheduleroptions:interface | export interface MaintenanceSchedulerOptions { | src/memory/maintenance-scheduler.ts:70
-- ManagedBlockMergeDeps | interface | src/panel/worktree.ts#managedblockmergedeps:interface | export interface ManagedBlockMergeDeps extends WorktreeMergeDeps { | src/panel/worktree.ts:1728
-- ManagedBlockMergeSuccess | interface | src/panel/worktree.ts#managedblockmergesuccess:interface | export interface ManagedBlockMergeSuccess { | src/panel/worktree.ts:1819
+- ManagedBlockMergeDeps | interface | src/panel/worktree.ts#managedblockmergedeps:interface | export interface ManagedBlockMergeDeps extends WorktreeMergeDeps { | src/panel/worktree.ts:1820
+- ManagedBlockMergeSuccess | interface | src/panel/worktree.ts#managedblockmergesuccess:interface | export interface ManagedBlockMergeSuccess { | src/panel/worktree.ts:1911
 - ManagedFact | interface | shared/memory-curate.ts#managedfact:interface | export interface ManagedFact { | shared/memory-curate.ts:37
 - ManagedStatusMessage | type | src/panel/qqbot-host.ts#managedstatusmessage:type | export type ManagedStatusMessage = Extract<HostToWebview, { type: "qqManagedStatus" }>; | src/panel/qqbot-host.ts:49
 - ManifestParseFailure | type | shared/init-index.ts#manifestparsefailure:type | export type ManifestParseFailure = "empty" | "invalid-json" | "invalid-shape" | "unknown-version"; | shared/init-index.ts:1024
@@ -439,13 +443,15 @@
 - McpToolView | interface | src/acp/protocol.ts#mcptoolview:interface | export interface McpToolView { | src/acp/protocol.ts:473
 - McpUpstreamReply | type | src/acp/mcp-broker.ts#mcpupstreamreply:type | export type McpUpstreamReply = | src/acp/mcp-broker.ts:114
 - McpUpstreamRequest | interface | src/acp/mcp-broker.ts#mcpupstreamrequest:interface | export interface McpUpstreamRequest { | src/acp/mcp-broker.ts:106
-- MemoryCandidateUi | interface | shared/messages.ts#memorycandidateui:interface | export interface MemoryCandidateUi { | shared/messages.ts:1758
+- MemoryCandidateAction | type | shared/messages.ts#memorycandidateaction:type | export type MemoryCandidateAction = "add" | "update"; | shared/messages.ts:1757
+- MemoryCandidateUi | interface | shared/messages.ts#memorycandidateui:interface | export interface MemoryCandidateUi { | shared/messages.ts:1772
 - MemoryCategory | type | shared/messages.ts#memorycategory:type | export type MemoryCategory = "preference" | "convention" | "decision" | "gotcha" | "other"; | shared/messages.ts:1754
-- MemoryConflictError | class | src/memory/service.ts#memoryconflicterror:class | export class MemoryConflictError extends Error { | src/memory/service.ts:111
+- MemoryConflictError | class | src/memory/service.ts#memoryconflicterror:class | export class MemoryConflictError extends Error { | src/memory/service.ts:112
 - MemoryDiscoveryOptions | interface | src/memory/discovery.ts#memorydiscoveryoptions:interface | export interface MemoryDiscoveryOptions { | src/memory/discovery.ts:11
+- MemoryExistingFact | interface | shared/messages.ts#memoryexistingfact:interface | export interface MemoryExistingFact { | shared/messages.ts:1761
 - MemoryFactUi | interface | shared/messages.ts#memoryfactui:interface | export interface MemoryFactUi { | shared/messages.ts:1748
 - MemoryFileRole | type | shared/messages.ts#memoryfilerole:type | export type MemoryFileRole = "primary" | "additional" | "hierarchy" | "legacy"; | shared/messages.ts:1746
-- MemoryFileUi | interface | shared/messages.ts#memoryfileui:interface | export interface MemoryFileUi { | shared/messages.ts:1767
+- MemoryFileUi | interface | shared/messages.ts#memoryfileui:interface | export interface MemoryFileUi { | shared/messages.ts:1789
 - MemoryMaintenanceDepsOptions | interface | src/panel/panel.ts#memorymaintenancedepsoptions:interface | export interface MemoryMaintenanceDepsOptions { | src/panel/panel.ts:951
 - MemoryMaintenanceIdleInput | interface | src/panel/panel.ts#memorymaintenanceidleinput:interface | export interface MemoryMaintenanceIdleInput { | src/panel/panel.ts:917
 - MemoryMaintenanceLock | interface | src/panel/panel.ts#memorymaintenancelock:interface | export interface MemoryMaintenanceLock { | src/panel/panel.ts:867
@@ -454,16 +460,16 @@
 - MemoryReviewDialog | function | webview/src/components/memoryreviewdialog.tsx#memoryreviewdialog:function | export function MemoryReviewDialog({ | webview/src/components/MemoryReviewDialog.tsx:25
 - MemoryScope | type | shared/messages.ts#memoryscope:type | export type MemoryScope = "global" | "project"; | shared/messages.ts:1745
 - MemorySection | function | webview/src/components/memorycard.tsx#memorysection:function | export function MemorySection({ | webview/src/components/MemoryCard.tsx:214
-- MemoryService | class | src/memory/service.ts#memoryservice:class | export class MemoryService { | src/memory/service.ts:265
-- MemoryServiceOptions | interface | src/memory/service.ts#memoryserviceoptions:interface | export interface MemoryServiceOptions { | src/memory/service.ts:56
-- MemoryStateUi | interface | shared/messages.ts#memorystateui:interface | export interface MemoryStateUi { | shared/messages.ts:1817
-- MemoryWriteResult | interface | src/memory/service.ts#memorywriteresult:interface | export interface MemoryWriteResult { | src/memory/service.ts:97
+- MemoryService | class | src/memory/service.ts#memoryservice:class | export class MemoryService { | src/memory/service.ts:266
+- MemoryServiceOptions | interface | src/memory/service.ts#memoryserviceoptions:interface | export interface MemoryServiceOptions { | src/memory/service.ts:57
+- MemoryStateUi | interface | shared/messages.ts#memorystateui:interface | export interface MemoryStateUi { | shared/messages.ts:1839
+- MemoryWriteResult | interface | src/memory/service.ts#memorywriteresult:interface | export interface MemoryWriteResult { | src/memory/service.ts:98
 - MentionSourceAction | interface | webview/src/components/composermentionmenu.tsx#mentionsourceaction:interface | export interface MentionSourceAction { | webview/src/components/ComposerMentionMenu.tsx:6
 - MenuItem | function | webview/src/components/ui.tsx#menuitem:function | export function MenuItem({ | webview/src/components/ui.tsx:2064
-- MergeBackupRootTestOverride | type | src/panel/worktree.ts#mergebackuproottestoverride:type | export type MergeBackupRootTestOverride = (repoRoot: string) => string; | src/panel/worktree.ts:1928
-- MergeInProgress | type | src/panel/worktree.ts#mergeinprogress:type | export type MergeInProgress = "merge" | "rebase" | "cherry-pick" | "revert" | "sequencer"; | src/panel/worktree.ts:2407
+- MergeBackupRootTestOverride | type | src/panel/worktree.ts#mergebackuproottestoverride:type | export type MergeBackupRootTestOverride = (repoRoot: string) => string; | src/panel/worktree.ts:2020
+- MergeInProgress | type | src/panel/worktree.ts#mergeinprogress:type | export type MergeInProgress = "merge" | "rebase" | "cherry-pick" | "revert" | "sequencer"; | src/panel/worktree.ts:2499
 - MergeParseResult | interface | src/memory/curate-llm.ts#mergeparseresult:interface | export interface MergeParseResult { | src/memory/curate-llm.ts:41
-- MergePreview | interface | src/panel/worktree.ts#mergepreview:interface | export interface MergePreview { | src/panel/worktree.ts:2305
+- MergePreview | interface | src/panel/worktree.ts#mergepreview:interface | export interface MergePreview { | src/panel/worktree.ts:2397
 - MergeSuggestion | interface | src/memory/curate-llm.ts#mergesuggestion:interface | export interface MergeSuggestion { | src/memory/curate-llm.ts:24
 - MessageList | function | webview/src/components/messagelist.tsx#messagelist:function | export function MessageList() { | webview/src/components/MessageList.tsx:2593
 - MetadataAdditions | interface | shared/model-metadata.ts#metadataadditions:interface | export interface MetadataAdditions { | shared/model-metadata.ts:355
@@ -473,7 +479,7 @@
 - ModelInfoUi | interface | shared/messages.ts#modelinfoui:interface | export interface ModelInfoUi { | shared/messages.ts:572
 - ModelMetadataEntry | interface | shared/model-metadata.ts#modelmetadataentry:interface | export interface ModelMetadataEntry { | shared/model-metadata.ts:21
 - ModelMetadataSource | type | shared/messages.ts#modelmetadatasource:type | export type ModelMetadataSource = | shared/messages.ts:783
-- ModelMetadataStateUi | interface | shared/messages.ts#modelmetadatastateui:interface | export interface ModelMetadataStateUi { | shared/messages.ts:1942
+- ModelMetadataStateUi | interface | shared/messages.ts#modelmetadatastateui:interface | export interface ModelMetadataStateUi { | shared/messages.ts:1964
 - NdjsonParser | class | src/acp/jsonrpc.ts#ndjsonparser:class | export class NdjsonParser { | src/acp/jsonrpc.ts:282
 - NewSessionMeta | interface | src/acp/protocol.ts#newsessionmeta:interface | export interface NewSessionMeta { | src/acp/protocol.ts:200
 - NewSessionPhase | type | shared/messages.ts#newsessionphase:type | export type NewSessionPhase = "starting" | "waiting"; | shared/messages.ts:982
@@ -503,7 +509,7 @@
 - PROFILES_SECRET_KEY | const | src/acp/auth.ts#profiles_secret_key:const | export const PROFILES_SECRET_KEY = "iflow.profiles"; | src/acp/auth.ts:74
 - PROVIDER_PRESETS | const | shared/provider-presets.ts#provider_presets:const | export const PROVIDER_PRESETS: readonly ProviderPreset[] = [ | shared/provider-presets.ts:28
 - PanelServices | interface | src/panel/panel.ts#panelservices:interface | export interface PanelServices { | src/panel/panel.ts:812
-- ParseCandidateOptions | interface | src/memory/extract.ts#parsecandidateoptions:interface | export interface ParseCandidateOptions extends ExtractLimits { | src/memory/extract.ts:51
+- ParseCandidateOptions | interface | src/memory/extract.ts#parsecandidateoptions:interface | export interface ParseCandidateOptions extends ExtractLimits { | src/memory/extract.ts:68
 - ParsedEditArgs | interface | shared/session-state.ts#parsededitargs:interface | export interface ParsedEditArgs { | shared/session-state.ts:1354
 - ParsedFrontmatter | interface | shared/skill-scan.ts#parsedfrontmatter:interface | export interface ParsedFrontmatter { | shared/skill-scan.ts:94
 - ParsedIndexEnvelope | interface | src/memory/init-index.ts#parsedindexenvelope:interface | export interface ParsedIndexEnvelope { | src/memory/init-index.ts:1497
@@ -564,9 +570,9 @@
 - QQ_ID_MIN_LENGTH | const | shared/qq-access.ts#qq_id_min_length:const | export const QQ_ID_MIN_LENGTH = 4; | shared/qq-access.ts:28
 - QQ_LEASE_HEARTBEAT_MS | const | shared/qq-lease.ts#qq_lease_heartbeat_ms:const | export const QQ_LEASE_HEARTBEAT_MS = 5_000; | shared/qq-lease.ts:26
 - QQ_LEASE_KEY | const | shared/qq-lease.ts#qq_lease_key:const | export const QQ_LEASE_KEY = "iflow.qq.activeLease"; | shared/qq-lease.ts:20
-- QQ_LEASE_TAKEOVER_ACTION | const | shared/messages.ts#qq_lease_takeover_action:const | export const QQ_LEASE_TAKEOVER_ACTION = "qq-lease-takeover"; | shared/messages.ts:2306
+- QQ_LEASE_TAKEOVER_ACTION | const | shared/messages.ts#qq_lease_takeover_action:const | export const QQ_LEASE_TAKEOVER_ACTION = "qq-lease-takeover"; | shared/messages.ts:2328
 - QQ_LEASE_TTL_MS | const | shared/qq-lease.ts#qq_lease_ttl_ms:const | export const QQ_LEASE_TTL_MS = 15_000; | shared/qq-lease.ts:23
-- QQ_LEASE_WAIT_ACTION | const | shared/messages.ts#qq_lease_wait_action:const | export const QQ_LEASE_WAIT_ACTION = "qq-lease-wait"; | shared/messages.ts:2305
+- QQ_LEASE_WAIT_ACTION | const | shared/messages.ts#qq_lease_wait_action:const | export const QQ_LEASE_WAIT_ACTION = "qq-lease-wait"; | shared/messages.ts:2327
 - QQ_MAIN_FINAL_EMPTY_NOTICE | const | src/qq/service.ts#qq_main_final_empty_notice:const | export const QQ_MAIN_FINAL_EMPTY_NOTICE = "超流体任务已完成，但未产生可转发的正文摘要。"; | src/qq/service.ts:474
 - QQ_MAIN_INJECT_TIMEOUT_MS | const | src/qq/service.ts#qq_main_inject_timeout_ms:const | export const QQ_MAIN_INJECT_TIMEOUT_MS = 2 * 60 * 60_000; | src/qq/service.ts:622
 - QQ_MAIN_TURN_TEXT_BRANCH | const | src/qq/service.ts#qq_main_turn_text_branch:const | export const QQ_MAIN_TURN_TEXT_BRANCH = "main-turn-text"; | src/qq/service.ts:479
@@ -600,7 +606,7 @@
 - QQ_TASK_PROJECTION_LIMIT | const | src/panel/qq-host.ts#qq_task_projection_limit:const | export const QQ_TASK_PROJECTION_LIMIT = 100; | src/panel/qq-host.ts:136
 - QQ_TASK_TITLE_MAX_CHARS | const | shared/qq-task.ts#qq_task_title_max_chars:const | export const QQ_TASK_TITLE_MAX_CHARS = 24; | shared/qq-task.ts:391
 - QQ_UNBIND_CONFIRM_TIMEOUT_MS | const | src/qq/service.ts#qq_unbind_confirm_timeout_ms:const | export const QQ_UNBIND_CONFIRM_TIMEOUT_MS = 5 * 60_000; | src/qq/service.ts:450
-- QR_DATA_URL_PREFIX | const | shared/messages.ts#qr_data_url_prefix:const | export const QR_DATA_URL_PREFIX = "data:image/png;base64,"; | shared/messages.ts:3093
+- QR_DATA_URL_PREFIX | const | shared/messages.ts#qr_data_url_prefix:const | export const QR_DATA_URL_PREFIX = "data:image/png;base64,"; | shared/messages.ts:3115
 - QUEUE_MAX | const | shared/queue.ts#queue_max:const | export const QUEUE_MAX = 10; | shared/queue.ts:18
 - QqAllowEntry | interface | shared/qq-access.ts#qqallowentry:interface | export interface QqAllowEntry { | shared/qq-access.ts:59
 - QqAllowEntryInput | type | shared/qq-access.ts#qqallowentryinput:type | export type QqAllowEntryInput = string | QqAllowEntry; | shared/qq-access.ts:67
@@ -671,7 +677,7 @@
 - QqPendingUserInput | interface | src/qq/pending-users.ts#qqpendinguserinput:interface | export interface QqPendingUserInput { | src/qq/pending-users.ts:70
 - QqPendingUserStore | class | src/qq/pending-users.ts#qqpendinguserstore:class | export class QqPendingUserStore { | src/qq/pending-users.ts:220
 - QqPendingUserStoreOptions | interface | src/qq/pending-users.ts#qqpendinguserstoreoptions:interface | export interface QqPendingUserStoreOptions { | src/qq/pending-users.ts:79
-- QqPendingUserUi | interface | shared/messages.ts#qqpendinguserui:interface | export interface QqPendingUserUi { | shared/messages.ts:2174
+- QqPendingUserUi | interface | shared/messages.ts#qqpendinguserui:interface | export interface QqPendingUserUi { | shared/messages.ts:2196
 - QqPidProbe | type | shared/qq-lease.ts#qqpidprobe:type | export type QqPidProbe = (pid: number) => boolean; | shared/qq-lease.ts:47
 - QqPruneResult | interface | src/qq/store.ts#qqpruneresult:interface | export interface QqPruneResult { | src/qq/store.ts:80
 - QqRebuildIndexResult | interface | src/qq/store.ts#qqrebuildindexresult:interface | export interface QqRebuildIndexResult { | src/qq/store.ts:74
@@ -694,10 +700,10 @@
 - QqSettingScopes | interface | src/qq/settings-host.ts#qqsettingscopes:interface | export interface QqSettingScopes { | src/qq/settings-host.ts:63
 - QqSettings | function | webview/src/components/qqsettings.tsx#qqsettings:function | export function QqSettings({ | webview/src/components/QqSettings.tsx:596
 - QqSettingsIo | interface | src/qq/settings-host.ts#qqsettingsio:interface | export interface QqSettingsIo { | src/qq/settings-host.ts:85
-- QqSettingsPatch | type | shared/messages.ts#qqsettingspatch:type | export type QqSettingsPatch = Partial<Omit<QqSettingsUi, "allowedUsers" | "allowedGroups">> & { | shared/messages.ts:2159
+- QqSettingsPatch | type | shared/messages.ts#qqsettingspatch:type | export type QqSettingsPatch = Partial<Omit<QqSettingsUi, "allowedUsers" | "allowedGroups">> & { | shared/messages.ts:2181
 - QqSettingsPatchResult | interface | src/qq/settings-host.ts#qqsettingspatchresult:interface | export interface QqSettingsPatchResult { | src/qq/settings-host.ts:341
 - QqSettingsProps | interface | webview/src/components/qqsettings.tsx#qqsettingsprops:interface | export interface QqSettingsProps { | webview/src/components/QqSettings.tsx:77
-- QqSettingsUi | interface | shared/messages.ts#qqsettingsui:interface | export interface QqSettingsUi { | shared/messages.ts:2134
+- QqSettingsUi | interface | shared/messages.ts#qqsettingsui:interface | export interface QqSettingsUi { | shared/messages.ts:2156
 - QqSettingsValue | type | webview/src/components/qqsettings.tsx#qqsettingsvalue:type | export type QqSettingsValue = QqSettingsUi; | webview/src/components/QqSettings.tsx:75
 - QqSettleTimeoutError | class | src/qq/panel-host.ts#qqsettletimeouterror:class | export class QqSettleTimeoutError extends Error { | src/qq/panel-host.ts:180
 - QqSlice | interface | webview/src/store/slices/qq.ts#qqslice:interface | export interface QqSlice { | webview/src/store/slices/qq.ts:9
@@ -755,7 +761,7 @@
 - RequestPermissionRequest | interface | src/acp/protocol.ts#requestpermissionrequest:interface | export interface RequestPermissionRequest { | src/acp/protocol.ts:360
 - RequestPermissionResponse | type | src/acp/protocol.ts#requestpermissionresponse:type | export type RequestPermissionResponse = { | src/acp/protocol.ts:366
 - ResolveCliTokensLimitOptions | interface | src/acp/cli-tokens-limit.ts#resolveclitokenslimitoptions:interface | export interface ResolveCliTokensLimitOptions extends TokensLimitLookupKeyOptions { | src/acp/cli-tokens-limit.ts:93
-- ResolvedSuperSpawnPolicy | interface | src/panel/super-agent.ts#resolvedsuperspawnpolicy:interface | export interface ResolvedSuperSpawnPolicy { | src/panel/super-agent.ts:332
+- ResolvedSuperSpawnPolicy | interface | src/panel/super-agent.ts#resolvedsuperspawnpolicy:interface | export interface ResolvedSuperSpawnPolicy { | src/panel/super-agent.ts:333
 - RestoreEvent | type | shared/restore-machine.ts#restoreevent:type | export type RestoreEvent = | shared/restore-machine.ts:60
 - RestoreMachineState | interface | shared/restore-machine.ts#restoremachinestate:interface | export interface RestoreMachineState { | shared/restore-machine.ts:72
 - RestoreNext | type | shared/restore-machine.ts#restorenext:type | export type RestoreNext = | shared/restore-machine.ts:43
@@ -763,7 +769,7 @@
 - RestorePhase | type | shared/restore-machine.ts#restorephase:type | export type RestorePhase = | shared/restore-machine.ts:29
 - RestoreStep | interface | shared/restore-machine.ts#restorestep:interface | export interface RestoreStep { | shared/restore-machine.ts:78
 - RestoredIsolationDiskFacts | interface | shared/super-agent.ts#restoredisolationdiskfacts:interface | export interface RestoredIsolationDiskFacts { | shared/super-agent.ts:1282
-- RewriteFactsResult | interface | src/memory/service.ts#rewritefactsresult:interface | export interface RewriteFactsResult { | src/memory/service.ts:119
+- RewriteFactsResult | interface | src/memory/service.ts#rewritefactsresult:interface | export interface RewriteFactsResult { | src/memory/service.ts:120
 - SAVE_BTN | const | webview/src/components/ui.tsx#save_btn:const | export const SAVE_BTN = | webview/src/components/ui.tsx:532
 - SAVE_BTN_SM | const | webview/src/components/ui.tsx#save_btn_sm:const | export const SAVE_BTN_SM = | webview/src/components/ui.tsx:1507
 - SECRET_RE | const | shared/redact.ts#secret_re:const | export const SECRET_RE = /\b(sk-(?:ant-)?[A-Za-z0-9_-]{16,})\b/g; | shared/redact.ts:7
@@ -771,35 +777,35 @@
 - SESSION_LABEL_MAX | const | shared/session-state.ts#session_label_max:const | export const SESSION_LABEL_MAX = 48; | shared/session-state.ts:2613
 - SKILL_COMMAND | const | shared/skill-scan.ts#skill_command:const | export const SKILL_COMMAND = "skill"; | shared/skill-scan.ts:216
 - SKILL_ROOTS | const | shared/skill-scan.ts#skill_roots:const | export const SKILL_ROOTS: ReadonlyArray<{ scope: SkillScope; segments: readonly string[] }> = [ | shared/skill-scan.ts:41
-- SUPER_ACTIVITY_DIAG_THROTTLE_MS | const | src/panel/super-agent.ts#super_activity_diag_throttle_ms:const | export const SUPER_ACTIVITY_DIAG_THROTTLE_MS = 5_000; | src/panel/super-agent.ts:214
+- SUPER_ACTIVITY_DIAG_THROTTLE_MS | const | src/panel/super-agent.ts#super_activity_diag_throttle_ms:const | export const SUPER_ACTIVITY_DIAG_THROTTLE_MS = 5_000; | src/panel/super-agent.ts:215
 - SUPER_ARCHIVE_THROTTLE_MS | const | shared/panel-constants.ts#super_archive_throttle_ms:const | export const SUPER_ARCHIVE_THROTTLE_MS = 800; | shared/panel-constants.ts:53
-- SUPER_ATTACHMENT_MAX_AGE_MS | const | src/panel/super-agent.ts#super_attachment_max_age_ms:const | export const SUPER_ATTACHMENT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; | src/panel/super-agent.ts:242
-- SUPER_AUTO_RETRY_BACKOFF_MS | const | src/panel/super-agent.ts#super_auto_retry_backoff_ms:const | export const SUPER_AUTO_RETRY_BACKOFF_MS = 200; | src/panel/super-agent.ts:221
+- SUPER_ATTACHMENT_MAX_AGE_MS | const | src/panel/super-agent.ts#super_attachment_max_age_ms:const | export const SUPER_ATTACHMENT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; | src/panel/super-agent.ts:243
+- SUPER_AUTO_RETRY_BACKOFF_MS | const | src/panel/super-agent.ts#super_auto_retry_backoff_ms:const | export const SUPER_AUTO_RETRY_BACKOFF_MS = 200; | src/panel/super-agent.ts:222
 - SUPER_BOARD_DEFAULT_RUN_ID | const | shared/super-board.ts#super_board_default_run_id:const | export const SUPER_BOARD_DEFAULT_RUN_ID = "default"; | shared/super-board.ts:51
 - SUPER_BOARD_DEFAULT_WAVE | const | shared/super-board.ts#super_board_default_wave:const | export const SUPER_BOARD_DEFAULT_WAVE = 0; | shared/super-board.ts:54
 - SUPER_BOARD_DIAGNOSTICS_MAX_EVENTS | const | shared/super-agent.ts#super_board_diagnostics_max_events:const | export const SUPER_BOARD_DIAGNOSTICS_MAX_EVENTS = 20; | shared/super-agent.ts:4309
 - SUPER_BOARD_SUMMARY_MAX_CHARS | const | shared/super-agent.ts#super_board_summary_max_chars:const | export const SUPER_BOARD_SUMMARY_MAX_CHARS = 480; | shared/super-agent.ts:4152
 - SUPER_BOARD_TASK_PREVIEW_MAX_CHARS | const | shared/super-agent.ts#super_board_task_preview_max_chars:const | export const SUPER_BOARD_TASK_PREVIEW_MAX_CHARS = 200; | shared/super-agent.ts:4299
-- SUPER_BRANCH_PREFIX | const | src/panel/worktree.ts#super_branch_prefix:const | export const SUPER_BRANCH_PREFIX = "iflow/super/"; | src/panel/worktree.ts:95
-- SUPER_DEPENDENCY_BLOCK_REASON | const | src/panel/super-agent.ts#super_dependency_block_reason:const | export const SUPER_DEPENDENCY_BLOCK_REASON = "上游任务失败，已跳过本任务"; | src/panel/super-agent.ts:227
+- SUPER_BRANCH_PREFIX | const | src/panel/worktree.ts#super_branch_prefix:const | export const SUPER_BRANCH_PREFIX = "iflow/super/"; | src/panel/worktree.ts:97
+- SUPER_DEPENDENCY_BLOCK_REASON | const | src/panel/super-agent.ts#super_dependency_block_reason:const | export const SUPER_DEPENDENCY_BLOCK_REASON = "上游任务失败，已跳过本任务"; | src/panel/super-agent.ts:228
 - SUPER_DIAGNOSTICS_MAX_EVENTS | const | shared/super-agent.ts#super_diagnostics_max_events:const | export const SUPER_DIAGNOSTICS_MAX_EVENTS = 200; | shared/super-agent.ts:994
 - SUPER_DIGEST_MAX_CHARS | const | shared/super-agent.ts#super_digest_max_chars:const | export const SUPER_DIGEST_MAX_CHARS = 4000; | shared/super-agent.ts:4145
-- SUPER_DIR_MAX_AGE_MS | const | src/panel/super-agent.ts#super_dir_max_age_ms:const | export const SUPER_DIR_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; | src/panel/super-agent.ts:250
+- SUPER_DIR_MAX_AGE_MS | const | src/panel/super-agent.ts#super_dir_max_age_ms:const | export const SUPER_DIR_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; | src/panel/super-agent.ts:251
 - SUPER_HEARTBEAT_MS | const | shared/panel-constants.ts#super_heartbeat_ms:const | export const SUPER_HEARTBEAT_MS = 1_500; | shared/panel-constants.ts:56
-- SUPER_MCP_READY_POLL_MS | const | src/panel/super-agent.ts#super_mcp_ready_poll_ms:const | export const SUPER_MCP_READY_POLL_MS = 120; | src/panel/super-agent.ts:182
-- SUPER_MCP_READY_TIMEOUT_MS | const | src/panel/super-agent.ts#super_mcp_ready_timeout_ms:const | export const SUPER_MCP_READY_TIMEOUT_MS = 4_000; | src/panel/super-agent.ts:179
-- SUPER_MERGE_CHILD_DISALLOWED_TOOLS | const | src/panel/super-agent.ts#super_merge_child_disallowed_tools:const | export const SUPER_MERGE_CHILD_DISALLOWED_TOOLS: readonly string[] = Object.freeze([ | src/panel/super-agent.ts:396
-- SUPER_PENDING_TIMEOUT_MS | const | src/panel/super-agent.ts#super_pending_timeout_ms:const | export const SUPER_PENDING_TIMEOUT_MS = 5 * 60_000; | src/panel/super-agent.ts:164
-- SUPER_PERMISSION_TIMEOUT_MS | const | src/panel/super-agent.ts#super_permission_timeout_ms:const | export const SUPER_PERMISSION_TIMEOUT_MS = 4 * 60_000; | src/panel/super-agent.ts:310
-- SUPER_PROGRESS_MAX_CHARS | const | src/panel/super-agent.ts#super_progress_max_chars:const | export const SUPER_PROGRESS_MAX_CHARS = 4_000; | src/panel/super-agent.ts:563
+- SUPER_MCP_READY_POLL_MS | const | src/panel/super-agent.ts#super_mcp_ready_poll_ms:const | export const SUPER_MCP_READY_POLL_MS = 120; | src/panel/super-agent.ts:183
+- SUPER_MCP_READY_TIMEOUT_MS | const | src/panel/super-agent.ts#super_mcp_ready_timeout_ms:const | export const SUPER_MCP_READY_TIMEOUT_MS = 4_000; | src/panel/super-agent.ts:180
+- SUPER_MERGE_CHILD_DISALLOWED_TOOLS | const | src/panel/super-agent.ts#super_merge_child_disallowed_tools:const | export const SUPER_MERGE_CHILD_DISALLOWED_TOOLS: readonly string[] = Object.freeze([ | src/panel/super-agent.ts:397
+- SUPER_PENDING_TIMEOUT_MS | const | src/panel/super-agent.ts#super_pending_timeout_ms:const | export const SUPER_PENDING_TIMEOUT_MS = 5 * 60_000; | src/panel/super-agent.ts:165
+- SUPER_PERMISSION_TIMEOUT_MS | const | src/panel/super-agent.ts#super_permission_timeout_ms:const | export const SUPER_PERMISSION_TIMEOUT_MS = 4 * 60_000; | src/panel/super-agent.ts:311
+- SUPER_PROGRESS_MAX_CHARS | const | src/panel/super-agent.ts#super_progress_max_chars:const | export const SUPER_PROGRESS_MAX_CHARS = 4_000; | src/panel/super-agent.ts:564
 - SUPER_PROGRESS_TAIL_MAX_CHARS | const | shared/super-agent.ts#super_progress_tail_max_chars:const | export const SUPER_PROGRESS_TAIL_MAX_CHARS = 2000; | shared/super-agent.ts:1094
-- SUPER_PROGRESS_THROTTLE_MS | const | src/panel/super-agent.ts#super_progress_throttle_ms:const | export const SUPER_PROGRESS_THROTTLE_MS = 700; | src/panel/super-agent.ts:566
+- SUPER_PROGRESS_THROTTLE_MS | const | src/panel/super-agent.ts#super_progress_throttle_ms:const | export const SUPER_PROGRESS_THROTTLE_MS = 700; | src/panel/super-agent.ts:567
 - SUPER_REPORT_SUMMARY_MAX_CHARS | const | shared/super-agent.ts#super_report_summary_max_chars:const | export const SUPER_REPORT_SUMMARY_MAX_CHARS = 5_000; | shared/super-agent.ts:4154
-- SUPER_STALL_WATCHDOG_PREPARE_MS | const | src/panel/super-agent.ts#super_stall_watchdog_prepare_ms:const | export const SUPER_STALL_WATCHDOG_PREPARE_MS = 5 * 60_000; | src/panel/super-agent.ts:204
-- SUPER_STALL_WATCHDOG_RUNNING_MS | const | src/panel/super-agent.ts#super_stall_watchdog_running_ms:const | export const SUPER_STALL_WATCHDOG_RUNNING_MS = 30 * 60_000; | src/panel/super-agent.ts:205
+- SUPER_STALL_WATCHDOG_PREPARE_MS | const | src/panel/super-agent.ts#super_stall_watchdog_prepare_ms:const | export const SUPER_STALL_WATCHDOG_PREPARE_MS = 5 * 60_000; | src/panel/super-agent.ts:205
+- SUPER_STALL_WATCHDOG_RUNNING_MS | const | src/panel/super-agent.ts#super_stall_watchdog_running_ms:const | export const SUPER_STALL_WATCHDOG_RUNNING_MS = 30 * 60_000; | src/panel/super-agent.ts:206
 - SUPER_STATUS_ALIASES | const | shared/super-status.ts#super_status_aliases:const | export const SUPER_STATUS_ALIASES: Readonly<Record<string, SuperStatus>> = { | shared/super-status.ts:49
 - SUPER_TERMINAL_STATUSES | const | shared/super-status.ts#super_terminal_statuses:const | export const SUPER_TERMINAL_STATUSES: readonly SuperStatus[] = [ | shared/super-status.ts:38
-- SUPER_TEXT_MAX_CHARS | const | src/panel/super-agent.ts#super_text_max_chars:const | export const SUPER_TEXT_MAX_CHARS = 120_000; | src/panel/super-agent.ts:579
+- SUPER_TEXT_MAX_CHARS | const | src/panel/super-agent.ts#super_text_max_chars:const | export const SUPER_TEXT_MAX_CHARS = 120_000; | src/panel/super-agent.ts:580
 - SUPER_TIMELINE_FADE_RATIO | const | shared/super-timeline.ts#super_timeline_fade_ratio:const | export const SUPER_TIMELINE_FADE_RATIO = 0.15; | shared/super-timeline.ts:476
 - SUPER_TIMELINE_NODE_PITCH | const | shared/super-timeline.ts#super_timeline_node_pitch:const | export const SUPER_TIMELINE_NODE_PITCH = 88; | shared/super-timeline.ts:364
 - SUPER_TIMELINE_NODE_SIZE | const | shared/super-timeline.ts#super_timeline_node_size:const | export const SUPER_TIMELINE_NODE_SIZE = 22; | shared/super-timeline.ts:354
@@ -858,7 +864,7 @@
 - Slider | function | webview/src/components/ui.tsx#slider:function | export function Slider({ | webview/src/components/ui.tsx:2524
 - SnapshotBuilderInput | interface | src/panel/snapshot-builder.ts#snapshotbuilderinput:interface | export interface SnapshotBuilderInput { | src/panel/snapshot-builder.ts:21
 - SnapshotBuilderResult | interface | src/panel/snapshot-builder.ts#snapshotbuilderresult:interface | export interface SnapshotBuilderResult { | src/panel/snapshot-builder.ts:39
-- StagedSuperAttachments | interface | src/panel/super-agent.ts#stagedsuperattachments:interface | export interface StagedSuperAttachments { | src/panel/super-agent.ts:5243
+- StagedSuperAttachments | interface | src/panel/super-agent.ts#stagedsuperattachments:interface | export interface StagedSuperAttachments { | src/panel/super-agent.ts:5250
 - StatusBarAlignment | enum | test/vscode-stub.ts#statusbaralignment:enum | export enum StatusBarAlignment { | test/vscode-stub.ts:56
 - StatusBarItem | class | test/vscode-stub.ts#statusbaritem:class | export class StatusBarItem { | test/vscode-stub.ts:105
 - StatusPresenter | class | src/panel/status-presenter.ts#statuspresenter:class | export class StatusPresenter { | src/panel/status-presenter.ts:21
@@ -882,15 +888,15 @@
 - SuperActionsToolCallCard | function | webview/src/components/superdirectivecard.tsx#superactionstoolcallcard:function | export function SuperActionsToolCallCard({ block }: { block: ToolBlock }) { | webview/src/components/SuperDirectiveCard.tsx:1088
 - SuperActivityDetail | interface | shared/super-agent.ts#superactivitydetail:interface | export interface SuperActivityDetail { | shared/super-agent.ts:924
 - SuperAgentBoard | function | webview/src/components/superagentboard.tsx#superagentboard:function | export function SuperAgentBoard({ | webview/src/components/SuperAgentBoard.tsx:1115
-- SuperAgentDeps | interface | src/panel/super-agent.ts#superagentdeps:interface | export interface SuperAgentDeps { | src/panel/super-agent.ts:734
-- SuperAgentHost | class | src/panel/super-agent-host.ts#superagenthost:class | export class SuperAgentHost { | src/panel/super-agent-host.ts:337
-- SuperAgentHostCallbacks | interface | src/panel/super-agent-host.ts#superagenthostcallbacks:interface | export interface SuperAgentHostCallbacks { | src/panel/super-agent-host.ts:239
-- SuperAgentManager | class | src/panel/super-agent.ts#superagentmanager:class | export class SuperAgentManager { | src/panel/super-agent.ts:962
-- SuperAnswer | interface | src/panel/super-agent.ts#superanswer:interface | export interface SuperAnswer { | src/panel/super-agent.ts:5238
+- SuperAgentDeps | interface | src/panel/super-agent.ts#superagentdeps:interface | export interface SuperAgentDeps { | src/panel/super-agent.ts:735
+- SuperAgentHost | class | src/panel/super-agent-host.ts#superagenthost:class | export class SuperAgentHost { | src/panel/super-agent-host.ts:340
+- SuperAgentHostCallbacks | interface | src/panel/super-agent-host.ts#superagenthostcallbacks:interface | export interface SuperAgentHostCallbacks { | src/panel/super-agent-host.ts:240
+- SuperAgentManager | class | src/panel/super-agent.ts#superagentmanager:class | export class SuperAgentManager { | src/panel/super-agent.ts:963
+- SuperAnswer | interface | src/panel/super-agent.ts#superanswer:interface | export interface SuperAnswer { | src/panel/super-agent.ts:5245
 - SuperApiProfile | interface | shared/super-profile.ts#superapiprofile:interface | export interface SuperApiProfile { | shared/super-profile.ts:79
 - SuperApiSpec | interface | shared/super-profile.ts#superapispec:interface | export interface SuperApiSpec { | shared/super-profile.ts:411
 - SuperApiSpecInput | interface | shared/super-profile.ts#superapispecinput:interface | export interface SuperApiSpecInput extends SuperEndpointInput, SuperModelInput {} | shared/super-profile.ts:419
-- SuperApprovalMode | type | src/panel/super-agent.ts#superapprovalmode:type | export type SuperApprovalMode = "auto" | "supervised" | "deny"; | src/panel/super-agent.ts:271
+- SuperApprovalMode | type | src/panel/super-agent.ts#superapprovalmode:type | export type SuperApprovalMode = "auto" | "supervised" | "deny"; | src/panel/super-agent.ts:272
 - SuperArchiveDamage | type | src/panel/super-store.ts#superarchivedamage:type | export type SuperArchiveDamage = | src/panel/super-store.ts:52
 - SuperArchiveDiagnosticEvent | interface | src/panel/super-store.ts#superarchivediagnosticevent:interface | export interface SuperArchiveDiagnosticEvent { | src/panel/super-store.ts:426
 - SuperArchiveDiagnosticKind | type | src/panel/super-store.ts#superarchivediagnostickind:type | export type SuperArchiveDiagnosticKind = | src/panel/super-store.ts:393
@@ -913,9 +919,9 @@
 - SuperBoardSession | type | shared/super-board.ts#superboardsession:type | export type SuperBoardSession = SuperSessionUi & { | shared/super-board.ts:38
 - SuperBoardUsage | interface | shared/super-board.ts#superboardusage:interface | export interface SuperBoardUsage { | shared/super-board.ts:71
 - SuperBoardWave | interface | shared/super-board.ts#superboardwave:interface | export interface SuperBoardWave { | shared/super-board.ts:78
-- SuperCancelAllOptions | interface | src/panel/super-agent.ts#supercancelalloptions:interface | export interface SuperCancelAllOptions { | src/panel/super-agent.ts:685
-- SuperCancelOutcome | type | src/panel/super-agent.ts#supercanceloutcome:type | export type SuperCancelOutcome = | src/panel/super-agent.ts:679
-- SuperClientFactory | type | src/panel/super-agent.ts#superclientfactory:type | export type SuperClientFactory = (params: { | src/panel/super-agent.ts:714
+- SuperCancelAllOptions | interface | src/panel/super-agent.ts#supercancelalloptions:interface | export interface SuperCancelAllOptions { | src/panel/super-agent.ts:686
+- SuperCancelOutcome | type | src/panel/super-agent.ts#supercanceloutcome:type | export type SuperCancelOutcome = | src/panel/super-agent.ts:680
+- SuperClientFactory | type | src/panel/super-agent.ts#superclientfactory:type | export type SuperClientFactory = (params: { | src/panel/super-agent.ts:715
 - SuperDelegatedTaskUi | interface | shared/messages.ts#superdelegatedtaskui:interface | export interface SuperDelegatedTaskUi { | shared/messages.ts:167
 - SuperDelegationFly | function | webview/src/components/superdelegationfly.tsx#superdelegationfly:function | export function SuperDelegationFly({ | webview/src/components/SuperDelegationFly.tsx:66
 - SuperDelegationPayloadParse | type | shared/super-agent.ts#superdelegationpayloadparse:type | export type SuperDelegationPayloadParse = DirectiveParse; | shared/super-agent.ts:2890
@@ -933,7 +939,7 @@
 - SuperDirectiveScanner | class | shared/super-agent.ts#superdirectivescanner:class | export class SuperDirectiveScanner { | shared/super-agent.ts:2381
 - SuperDirectiveSegment | type | shared/super-agent.ts#superdirectivesegment:type | export type SuperDirectiveSegment = | shared/super-agent.ts:5229
 - SuperDirectiveTask | interface | shared/super-agent.ts#superdirectivetask:interface | export interface SuperDirectiveTask { | shared/super-agent.ts:5165
-- SuperDispatchResult | interface | src/panel/super-agent-host.ts#superdispatchresult:interface | export interface SuperDispatchResult { | src/panel/super-agent-host.ts:218
+- SuperDispatchResult | interface | src/panel/super-agent-host.ts#superdispatchresult:interface | export interface SuperDispatchResult { | src/panel/super-agent-host.ts:219
 - SuperEndpoint | interface | shared/super-profile.ts#superendpoint:interface | export interface SuperEndpoint { | shared/super-profile.ts:156
 - SuperEndpointInput | interface | shared/super-profile.ts#superendpointinput:interface | export interface SuperEndpointInput { | shared/super-profile.ts:106
 - SuperEndpointSource | type | shared/super-profile.ts#superendpointsource:type | export type SuperEndpointSource = | shared/super-profile.ts:87
@@ -948,7 +954,7 @@
 - SuperIsolation | interface | shared/super-agent.ts#superisolation:interface | export interface SuperIsolation { | shared/super-agent.ts:229
 - SuperIsolationKind | type | shared/super-agent.ts#superisolationkind:type | export type SuperIsolationKind = | shared/super-agent.ts:214
 - SuperMergeDispatchResult | type | src/panel/qq-host.ts#supermergedispatchresult:type | export type SuperMergeDispatchResult = | src/panel/qq-host.ts:392
-- SuperMergeDispatchResult | type | src/panel/super-agent-host.ts#supermergedispatchresult:type | export type SuperMergeDispatchResult = | src/panel/super-agent-host.ts:213
+- SuperMergeDispatchResult | type | src/panel/super-agent-host.ts#supermergedispatchresult:type | export type SuperMergeDispatchResult = | src/panel/super-agent-host.ts:214
 - SuperModelInput | interface | shared/super-profile.ts#supermodelinput:interface | export interface SuperModelInput { | shared/super-profile.ts:311
 - SuperModelResolution | interface | shared/super-profile.ts#supermodelresolution:interface | export interface SuperModelResolution { | shared/super-profile.ts:338
 - SuperModelSource | type | shared/super-profile.ts#supermodelsource:type | export type SuperModelSource = | shared/super-profile.ts:298
@@ -957,9 +963,9 @@
 - SuperPending | interface | shared/super-agent.ts#superpending:interface | export interface SuperPending { | shared/super-agent.ts:193
 - SuperPendingFence | interface | shared/super-agent.ts#superpendingfence:interface | export interface SuperPendingFence { | shared/super-agent.ts:1877
 - SuperPendingKind | type | shared/super-agent.ts#superpendingkind:type | export type SuperPendingKind = "question"; | shared/super-agent.ts:182
-- SuperPermissionDecision | type | src/panel/super-agent.ts#superpermissiondecision:type | export type SuperPermissionDecision = "allow_once" | "allow_always" | "deny" | "cancel"; | src/panel/super-agent.ts:300
-- SuperPermissionRequest | interface | src/panel/super-agent.ts#superpermissionrequest:interface | export interface SuperPermissionRequest { | src/panel/super-agent.ts:280
-- SuperProfileModelsUi | interface | shared/messages.ts#superprofilemodelsui:interface | export interface SuperProfileModelsUi { | shared/messages.ts:2058
+- SuperPermissionDecision | type | src/panel/super-agent.ts#superpermissiondecision:type | export type SuperPermissionDecision = "allow_once" | "allow_always" | "deny" | "cancel"; | src/panel/super-agent.ts:301
+- SuperPermissionRequest | interface | src/panel/super-agent.ts#superpermissionrequest:interface | export interface SuperPermissionRequest { | src/panel/super-agent.ts:281
+- SuperProfileModelsUi | interface | shared/messages.ts#superprofilemodelsui:interface | export interface SuperProfileModelsUi { | shared/messages.ts:2080
 - SuperProgressTail | interface | shared/super-agent.ts#superprogresstail:interface | export interface SuperProgressTail { | shared/super-agent.ts:1097
 - SuperProtocolRegion | interface | shared/super-agent.ts#superprotocolregion:interface | export interface SuperProtocolRegion { | shared/super-agent.ts:1961
 - SuperRecoveryClassification | interface | src/panel/super-store.ts#superrecoveryclassification:interface | export interface SuperRecoveryClassification { | src/panel/super-store.ts:662
@@ -971,17 +977,17 @@
 - SuperReportState | type | shared/super-agent.ts#superreportstate:type | export type SuperReportState = | shared/super-agent.ts:154
 - SuperResidueBranchUi | interface | shared/messages.ts#superresiduebranchui:interface | export interface SuperResidueBranchUi { | shared/messages.ts:182
 - SuperResidueConfirmDialog | function | webview/src/components/superresidueconfirmdialog.tsx#superresidueconfirmdialog:function | export function SuperResidueConfirmDialog() { | webview/src/components/SuperResidueConfirmDialog.tsx:15
-- SuperResidueCount | interface | src/panel/super-agent.ts#superresiduecount:interface | export interface SuperResidueCount { | src/panel/super-agent.ts:625
-- SuperResidueItem | interface | src/panel/super-agent.ts#superresidueitem:interface | export interface SuperResidueItem { | src/panel/super-agent.ts:648
-- SuperResiduePurgeResult | interface | src/panel/super-agent.ts#superresiduepurgeresult:interface | export interface SuperResiduePurgeResult { | src/panel/super-agent.ts:633
+- SuperResidueCount | interface | src/panel/super-agent.ts#superresiduecount:interface | export interface SuperResidueCount { | src/panel/super-agent.ts:626
+- SuperResidueItem | interface | src/panel/super-agent.ts#superresidueitem:interface | export interface SuperResidueItem { | src/panel/super-agent.ts:649
+- SuperResiduePurgeResult | interface | src/panel/super-agent.ts#superresiduepurgeresult:interface | export interface SuperResiduePurgeResult { | src/panel/super-agent.ts:634
 - SuperRestoreReason | type | shared/super-agent.ts#superrestorereason:type | export type SuperRestoreReason = "recorded" | "restart"; | shared/super-agent.ts:577
-- SuperRetryContext | interface | src/panel/super-agent.ts#superretrycontext:interface | export interface SuperRetryContext { | src/panel/super-agent.ts:5349
+- SuperRetryContext | interface | src/panel/super-agent.ts#superretrycontext:interface | export interface SuperRetryContext { | src/panel/super-agent.ts:5356
 - SuperSessionArchiveRead | interface | src/panel/super-store.ts#supersessionarchiveread:interface | export interface SuperSessionArchiveRead { | src/panel/super-store.ts:61
 - SuperSessionUi | interface | shared/super-agent.ts#supersessionui:interface | export interface SuperSessionUi { | shared/super-agent.ts:579
 - SuperSlice | interface | webview/src/store/slices/super.ts#superslice:interface | export interface SuperSlice { | webview/src/store/slices/super.ts:7
-- SuperSpawnPolicy | interface | src/panel/super-agent.ts#superspawnpolicy:interface | export interface SuperSpawnPolicy { | src/panel/super-agent.ts:317
+- SuperSpawnPolicy | interface | src/panel/super-agent.ts#superspawnpolicy:interface | export interface SuperSpawnPolicy { | src/panel/super-agent.ts:318
 - SuperStatus | type | shared/super-status.ts#superstatus:type | export type SuperStatus = | shared/super-status.ts:23
-- SuperSweepResult | interface | src/panel/super-agent.ts#supersweepresult:interface | export interface SuperSweepResult { | src/panel/super-agent.ts:615
+- SuperSweepResult | interface | src/panel/super-agent.ts#supersweepresult:interface | export interface SuperSweepResult { | src/panel/super-agent.ts:616
 - SuperTaskBlock | type | webview/src/components/super-task-text.ts#supertaskblock:type | export type SuperTaskBlock = | webview/src/components/super-task-text.ts:26
 - SuperTaskInline | type | webview/src/components/super-task-text.ts#supertaskinline:type | export type SuperTaskInline = | webview/src/components/super-task-text.ts:20
 - SuperTaskMode | type | shared/super-agent.ts#supertaskmode:type | export type SuperTaskMode = "flat" | "dependency" | "batch"; | shared/super-agent.ts:1509
@@ -1005,7 +1011,7 @@
 - SuperToolCallKindResolution | type | shared/super-tool-call.ts#supertoolcallkindresolution:type | export type SuperToolCallKindResolution = SuperToolCallKind | "conflict"; | shared/super-tool-call.ts:133
 - SuperToolCallPayload | interface | shared/super-tool-call.ts#supertoolcallpayload:interface | export interface SuperToolCallPayload { | shared/super-tool-call.ts:240
 - SuperToolCallResult | type | shared/super-tool-call.ts#supertoolcallresult:type | export type SuperToolCallResult = ({ ok: true } & SuperToolCallPayload) | SuperToolCallFailure; | shared/super-tool-call.ts:265
-- SuperWatchdogPhase | type | src/panel/super-agent.ts#superwatchdogphase:type | export type SuperWatchdogPhase = "prepare" | "running"; | src/panel/super-agent.ts:208
+- SuperWatchdogPhase | type | src/panel/super-agent.ts#superwatchdogphase:type | export type SuperWatchdogPhase = "prepare" | "running"; | src/panel/super-agent.ts:209
 - SuperWavePlan | interface | shared/super-agent.ts#superwaveplan:interface | export interface SuperWavePlan { | shared/super-agent.ts:1589
 - SuperWorkspaceCandidate | interface | shared/super-workspace.ts#superworkspacecandidate:interface | export interface SuperWorkspaceCandidate { | shared/super-workspace.ts:88
 - SuperWorkspaceEnsure | type | shared/super-workspace.ts#superworkspaceensure:type | export type SuperWorkspaceEnsure = ( | shared/super-workspace.ts:83
@@ -1015,11 +1021,11 @@
 - SuperWorkspaceOrigin | type | shared/super-workspace.ts#superworkspaceorigin:type | export type SuperWorkspaceOrigin = "configured" | "builtin"; | shared/super-workspace.ts:24
 - SuperWorkspacePlan | type | shared/super-workspace.ts#superworkspaceplan:type | export type SuperWorkspacePlan = | shared/super-workspace.ts:96
 - SuperWorkspaceResolution | type | shared/super-workspace.ts#superworkspaceresolution:type | export type SuperWorkspaceResolution = | shared/super-workspace.ts:59
-- SuperWorktreeRootOptions | interface | src/panel/worktree.ts#superworktreerootoptions:interface | export interface SuperWorktreeRootOptions extends SuperWorktreeRootSafetyOptions { | src/panel/worktree.ts:290
-- SuperWorktreeRootProbe | interface | src/panel/worktree.ts#superworktreerootprobe:interface | export interface SuperWorktreeRootProbe { | src/panel/worktree.ts:204
-- SuperWorktreeRootResolution | interface | src/panel/worktree.ts#superworktreerootresolution:interface | export interface SuperWorktreeRootResolution { | src/panel/worktree.ts:277
-- SuperWorktreeRootSafetyOptions | interface | src/panel/worktree.ts#superworktreerootsafetyoptions:interface | export interface SuperWorktreeRootSafetyOptions { | src/panel/worktree.ts:213
-- SuperWorktreeRootTestOverride | type | src/panel/worktree.ts#superworktreeroottestoverride:type | export type SuperWorktreeRootTestOverride = (repoRoot: string) => string; | src/panel/worktree.ts:340
+- SuperWorktreeRootOptions | interface | src/panel/worktree.ts#superworktreerootoptions:interface | export interface SuperWorktreeRootOptions extends SuperWorktreeRootSafetyOptions { | src/panel/worktree.ts:292
+- SuperWorktreeRootProbe | interface | src/panel/worktree.ts#superworktreerootprobe:interface | export interface SuperWorktreeRootProbe { | src/panel/worktree.ts:206
+- SuperWorktreeRootResolution | interface | src/panel/worktree.ts#superworktreerootresolution:interface | export interface SuperWorktreeRootResolution { | src/panel/worktree.ts:279
+- SuperWorktreeRootSafetyOptions | interface | src/panel/worktree.ts#superworktreerootsafetyoptions:interface | export interface SuperWorktreeRootSafetyOptions { | src/panel/worktree.ts:215
+- SuperWorktreeRootTestOverride | type | src/panel/worktree.ts#superworktreeroottestoverride:type | export type SuperWorktreeRootTestOverride = (repoRoot: string) => string; | src/panel/worktree.ts:342
 - SwallowLogger | interface | shared/swallow.ts#swallowlogger:interface | export interface SwallowLogger { | shared/swallow.ts:2
 - Switch | function | webview/src/components/ui.tsx#switch:function | export function Switch({ | webview/src/components/ui.tsx:2302
 - TERMINAL_OUTPUT_MAX_CHARS | const | src/panel/terminal.ts#terminal_output_max_chars:const | export const TERMINAL_OUTPUT_MAX_CHARS = 65_536; | src/panel/terminal.ts:50
@@ -1039,13 +1045,13 @@
 - ThemeColor | class | test/vscode-stub.ts#themecolor:class | export class ThemeColor { | test/vscode-stub.ts:61
 - ThinkLevel | type | shared/messages.ts#thinklevel:type | export type ThinkLevel = "auto" | "fast" | "balanced" | "deep"; | shared/messages.ts:579
 - ThinkingMode | type | src/acp/complete.ts#thinkingmode:type | export type ThinkingMode = "thinking-disabled" | "chat-template" | "none"; | src/acp/complete.ts:9
-- ThinkingModelRuleUi | interface | shared/messages.ts#thinkingmodelruleui:interface | export interface ThinkingModelRuleUi { | shared/messages.ts:1931
+- ThinkingModelRuleUi | interface | shared/messages.ts#thinkingmodelruleui:interface | export interface ThinkingModelRuleUi { | shared/messages.ts:1953
 - ThinkingRuleEntry | interface | src/acp/models-query.ts#thinkingruleentry:interface | export interface ThinkingRuleEntry { | src/acp/models-query.ts:570
 - ThoughtBlock | interface | shared/messages.ts#thoughtblock:interface | export interface ThoughtBlock extends BlockBase { | shared/messages.ts:123
 - ThoughtText | function | webview/src/components/superdirectivecard.tsx#thoughttext:function | export function ThoughtText({ text }: { text: string }) { | webview/src/components/SuperDirectiveCard.tsx:1219
-- TitleLanguageOutcome | type | shared/turn-followup.ts#titlelanguageoutcome:type | export type TitleLanguageOutcome = "accept" | "retry-accepted" | "fallback"; | shared/turn-followup.ts:237
-- TitleLocale | type | shared/turn-followup.ts#titlelocale:type | export type TitleLocale = "zh-cn" | "zh-tw" | "ja" | "ko" | "ru" | "ar" | "en"; | shared/turn-followup.ts:13
-- ToastAction | interface | shared/messages.ts#toastaction:interface | export interface ToastAction { | shared/messages.ts:2297
+- TitleLanguageOutcome | type | shared/turn-followup.ts#titlelanguageoutcome:type | export type TitleLanguageOutcome = "accept" | "retry-accepted" | "fallback"; | shared/turn-followup.ts:251
+- TitleLocale | type | shared/turn-followup.ts#titlelocale:type | export type TitleLocale = "zh-cn" | "zh-tw" | "ja" | "ko" | "ru" | "ar" | "en"; | shared/turn-followup.ts:14
+- ToastAction | interface | shared/messages.ts#toastaction:interface | export interface ToastAction { | shared/messages.ts:2319
 - ToastItem | interface | webview/src/store/types.ts#toastitem:interface | export interface ToastItem { | webview/src/store/types.ts:25
 - ToastSlice | interface | webview/src/store/slices/toast.ts#toastslice:interface | export interface ToastSlice { | webview/src/store/slices/toast.ts:5
 - ToastStack | function | webview/src/components/ui.tsx#toaststack:function | export function ToastStack({ | webview/src/components/ui.tsx:2965
@@ -1064,18 +1070,18 @@
 - ToolbarRow | function | webview/src/components/ui.tsx#toolbarrow:function | export function ToolbarRow({ children, className = "" }: { children: ReactNode; className?: string }) { | webview/src/components/ui.tsx:604
 - TranscriptWriteFailureSink | interface | src/panel/session-persistence.ts#transcriptwritefailuresink:interface | export interface TranscriptWriteFailureSink { | src/panel/session-persistence.ts:94
 - TranscriptWriteFailureTracker | class | src/panel/session-persistence.ts#transcriptwritefailuretracker:class | export class TranscriptWriteFailureTracker { | src/panel/session-persistence.ts:103
-- TurnChangeUi | type | shared/messages.ts#turnchangeui:type | export type TurnChangeUi = Pick<ToolBlock, "toolCallId" | "title" | "status" | "reverted" | "partiallyReverted"> & { | shared/messages.ts:1902
+- TurnChangeUi | type | shared/messages.ts#turnchangeui:type | export type TurnChangeUi = Pick<ToolBlock, "toolCallId" | "title" | "status" | "reverted" | "partiallyReverted"> & { | shared/messages.ts:1924
 - TurnChanges | const | webview/src/components/turnchanges.tsx#turnchanges:const | export const TurnChanges = memo(TurnChangesInner); | webview/src/components/TurnChanges.tsx:222
 - TurnUsageReport | interface | src/acp/protocol.ts#turnusagereport:interface | export interface TurnUsageReport { | src/acp/protocol.ts:272
 - TurnUsageState | interface | shared/messages.ts#turnusagestate:interface | export interface TurnUsageState { | shared/messages.ts:942
-- USER_VISIBLE_LANGUAGE_RULE | const | prompts/index.ts#user_visible_language_rule:const | export const USER_VISIBLE_LANGUAGE_RULE = | prompts/index.ts:117
-- USER_VISIBLE_PROMPT_TEMPLATES | const | prompts/index.ts#user_visible_prompt_templates:const | export const USER_VISIBLE_PROMPT_TEMPLATES: readonly string[] = [ | prompts/index.ts:101
-- UiCliLanguage | type | shared/messages.ts#uiclilanguage:type | export type UiCliLanguage = "" | "zh-CN" | "en-US"; | shared/messages.ts:1928
-- UiDensity | type | shared/messages.ts#uidensity:type | export type UiDensity = "compact" | "standard" | "comfortable"; | shared/messages.ts:1919
-- UiFontSize | type | shared/messages.ts#uifontsize:type | export type UiFontSize = "compact" | "standard" | "large"; | shared/messages.ts:1916
-- UiOsNotifications | type | shared/messages.ts#uiosnotifications:type | export type UiOsNotifications = "off" | "approvals" | "all"; | shared/messages.ts:1925
+- USER_VISIBLE_LANGUAGE_RULE | const | prompts/index.ts#user_visible_language_rule:const | export const USER_VISIBLE_LANGUAGE_RULE = | prompts/index.ts:122
+- USER_VISIBLE_PROMPT_TEMPLATES | const | prompts/index.ts#user_visible_prompt_templates:const | export const USER_VISIBLE_PROMPT_TEMPLATES: readonly string[] = [ | prompts/index.ts:106
+- UiCliLanguage | type | shared/messages.ts#uiclilanguage:type | export type UiCliLanguage = "" | "zh-CN" | "en-US"; | shared/messages.ts:1950
+- UiDensity | type | shared/messages.ts#uidensity:type | export type UiDensity = "compact" | "standard" | "comfortable"; | shared/messages.ts:1941
+- UiFontSize | type | shared/messages.ts#uifontsize:type | export type UiFontSize = "compact" | "standard" | "large"; | shared/messages.ts:1938
+- UiOsNotifications | type | shared/messages.ts#uiosnotifications:type | export type UiOsNotifications = "off" | "approvals" | "all"; | shared/messages.ts:1947
 - UiSlice | interface | webview/src/store/slices/ui.ts#uislice:interface | export interface UiSlice { | webview/src/store/slices/ui.ts:4
-- UiThemeMode | type | shared/messages.ts#uithememode:type | export type UiThemeMode = "auto" | "light" | "dark"; | shared/messages.ts:1922
+- UiThemeMode | type | shared/messages.ts#uithememode:type | export type UiThemeMode = "auto" | "light" | "dark"; | shared/messages.ts:1944
 - Uri | class | test/vscode-stub.ts#uri:class | export class Uri { | test/vscode-stub.ts:29
 - UsageBreakdownUi | interface | shared/messages.ts#usagebreakdownui:interface | export interface UsageBreakdownUi { | shared/messages.ts:914
 - UsageContext | interface | shared/session-state.ts#usagecontext:interface | export interface UsageContext { | shared/session-state.ts:2423
@@ -1096,16 +1102,16 @@
 - WARNING_SOFT_SM | const | webview/src/components/ui.tsx#warning_soft_sm:const | export const WARNING_SOFT_SM = | webview/src/components/ui.tsx:564
 - WEBVIEW_ROUTES | const | src/panel/panel-routes.ts#webview_routes:const | export const WEBVIEW_ROUTES = { | src/panel/panel-routes.ts:49
 - WEBVIEW_ROUTE_TYPES | const | src/panel/panel-routes.ts#webview_route_types:const | export const WEBVIEW_ROUTE_TYPES = Object.keys(WEBVIEW_ROUTES) as WebviewToHost["type"][]; | src/panel/panel-routes.ts:150
-- WORKTREE_CREATE_TIMEOUT_MS | const | src/panel/worktree.ts#worktree_create_timeout_ms:const | export const WORKTREE_CREATE_TIMEOUT_MS = 120_000; | src/panel/worktree.ts:81
+- WORKTREE_CREATE_TIMEOUT_MS | const | src/panel/worktree.ts#worktree_create_timeout_ms:const | export const WORKTREE_CREATE_TIMEOUT_MS = 120_000; | src/panel/worktree.ts:83
 - WebSearchHit | interface | src/acp/web-search.ts#websearchhit:interface | export interface WebSearchHit { | src/acp/web-search.ts:28
 - WebSearchOptions | interface | src/acp/web-search.ts#websearchoptions:interface | export interface WebSearchOptions { | src/acp/web-search.ts:34
 - WebviewRouteCtx | interface | src/panel/panel-routes.ts#webviewroutectx:interface | export interface WebviewRouteCtx { | src/panel/panel-routes.ts:19
 - WebviewRouteHandler | type | src/panel/panel-routes.ts#webviewroutehandler:type | export type WebviewRouteHandler = ( | src/panel/panel-routes.ts:28
-- WebviewToHost | type | shared/messages.ts#webviewtohost:type | export type WebviewToHost = | shared/messages.ts:2622
+- WebviewToHost | type | shared/messages.ts#webviewtohost:type | export type WebviewToHost = | shared/messages.ts:2644
 - WireFrame | interface | src/panel/wire-log.ts#wireframe:interface | export interface WireFrame { | src/panel/wire-log.ts:19
 - WireRingBuffer | class | src/panel/wire-log.ts#wireringbuffer:class | export class WireRingBuffer { | src/panel/wire-log.ts:91
 - WireTap | type | src/acp/jsonrpc.ts#wiretap:type | export type WireTap = (direction: "out" | "in", message: Record<string, unknown>) => void; | src/acp/jsonrpc.ts:415
-- WorkingTreeState | interface | src/panel/worktree.ts#workingtreestate:interface | export interface WorkingTreeState { | src/panel/worktree.ts:2409
+- WorkingTreeState | interface | src/panel/worktree.ts#workingtreestate:interface | export interface WorkingTreeState { | src/panel/worktree.ts:2501
 - WorkspaceFile | interface | src/memory/knowledge.ts#workspacefile:interface | export interface WorkspaceFile { | src/memory/knowledge.ts:15
 - WorkspaceRootUi | interface | shared/messages.ts#workspacerootui:interface | export interface WorkspaceRootUi { | shared/messages.ts:665
 - WorkspaceRootsService | class | src/panel/workspace-roots-service.ts#workspacerootsservice:class | export class WorkspaceRootsService { | src/panel/workspace-roots-service.ts:69
@@ -1113,14 +1119,14 @@
 - WorkspaceRootsState | interface | src/panel/workspace-roots-service.ts#workspacerootsstate:interface | export interface WorkspaceRootsState { | src/panel/workspace-roots-service.ts:51
 - WorkspaceRootsWorkspace | interface | src/panel/workspace-roots-service.ts#workspacerootsworkspace:interface | export interface WorkspaceRootsWorkspace { | src/panel/workspace-roots-service.ts:46
 - WorkspaceScan | interface | src/memory/knowledge.ts#workspacescan:interface | export interface WorkspaceScan { | src/memory/knowledge.ts:56
-- WorktreeCommitResult | interface | src/panel/worktree.ts#worktreecommitresult:interface | export interface WorktreeCommitResult { | src/panel/worktree.ts:1193
-- WorktreeCreateDeps | interface | src/panel/worktree.ts#worktreecreatedeps:interface | export interface WorktreeCreateDeps { | src/panel/worktree.ts:932
-- WorktreeCreateResult | interface | src/panel/worktree.ts#worktreecreateresult:interface | export interface WorktreeCreateResult { | src/panel/worktree.ts:843
-- WorktreeGitRunner | type | src/panel/worktree.ts#worktreegitrunner:type | export type WorktreeGitRunner = ( | src/panel/worktree.ts:854
-- WorktreeMergeDeps | interface | src/panel/worktree.ts#worktreemergedeps:interface | export interface WorktreeMergeDeps { | src/panel/worktree.ts:870
-- WorktreeRemoveOptions | interface | src/panel/worktree.ts#worktreeremoveoptions:interface | export interface WorktreeRemoveOptions { | src/panel/worktree.ts:1488
-- WorktreeRemoveResult | interface | src/panel/worktree.ts#worktreeremoveresult:interface | export interface WorktreeRemoveResult { | src/panel/worktree.ts:1511
-- WorktreeState | interface | src/panel/worktree.ts#worktreestate:interface | export interface WorktreeState { | src/panel/worktree.ts:1249
+- WorktreeCommitResult | interface | src/panel/worktree.ts#worktreecommitresult:interface | export interface WorktreeCommitResult { | src/panel/worktree.ts:1288
+- WorktreeCreateDeps | interface | src/panel/worktree.ts#worktreecreatedeps:interface | export interface WorktreeCreateDeps { | src/panel/worktree.ts:1026
+- WorktreeCreateResult | interface | src/panel/worktree.ts#worktreecreateresult:interface | export interface WorktreeCreateResult { | src/panel/worktree.ts:935
+- WorktreeGitRunner | type | src/panel/worktree.ts#worktreegitrunner:type | export type WorktreeGitRunner = ( | src/panel/worktree.ts:946
+- WorktreeMergeDeps | interface | src/panel/worktree.ts#worktreemergedeps:interface | export interface WorktreeMergeDeps { | src/panel/worktree.ts:964
+- WorktreeRemoveOptions | interface | src/panel/worktree.ts#worktreeremoveoptions:interface | export interface WorktreeRemoveOptions { | src/panel/worktree.ts:1578
+- WorktreeRemoveResult | interface | src/panel/worktree.ts#worktreeremoveresult:interface | export interface WorktreeRemoveResult { | src/panel/worktree.ts:1601
+- WorktreeState | interface | src/panel/worktree.ts#worktreestate:interface | export interface WorktreeState { | src/panel/worktree.ts:1339
 - WriteTextFileRequest | interface | src/acp/protocol.ts#writetextfilerequest:interface | export interface WriteTextFileRequest { | src/acp/protocol.ts:381
 - acpSessionFilePath | function | src/acp/models-query.ts#acpsessionfilepath:function | export function acpSessionFilePath(sessionId: string): string { | src/acp/models-query.ts:114
 - activate | function | src/extension.ts#activate:function | export function activate(context: vscode.ExtensionContext): void { | src/extension.ts:10
@@ -1150,7 +1156,7 @@
 - attachSuperActionResult | function | shared/session-state.ts#attachsuperactionresult:function | export function attachSuperActionResult( | shared/session-state.ts:1534
 - attachSynthesizedDiff | function | shared/session-state.ts#attachsynthesizeddiff:function | export function attachSynthesizedDiff(state: SessionState, toolCallId: string, diff: ToolDiffUi): number | null { | shared/session-state.ts:1517
 - attachmentSessionDir | function | src/panel/attachments.ts#attachmentsessiondir:function | export function attachmentSessionDir(sessionId: string): string { | src/panel/attachments.ts:52
-- awaitSuperPermissionDecision | function | src/panel/super-agent.ts#awaitsuperpermissiondecision:function | export async function awaitSuperPermissionDecision( | src/panel/super-agent.ts:420
+- awaitSuperPermissionDecision | function | src/panel/super-agent.ts#awaitsuperpermissiondecision:function | export async function awaitSuperPermissionDecision( | src/panel/super-agent.ts:421
 - awaitSuperSessionArchiveWrite | function | src/panel/super-store.ts#awaitsupersessionarchivewrite:function | export async function awaitSuperSessionArchiveWrite( | src/panel/super-store.ts:320
 - backfillBlockIds | function | shared/session-state.ts#backfillblockids:function | export function backfillBlockIds(blocks: Block[]): void { | shared/session-state.ts:2836
 - backupDir | function | src/memory/backup.ts#backupdir:function | export function backupDir(home: string): string { | src/memory/backup.ts:35
@@ -1159,7 +1165,7 @@
 - beginHiddenTurn | function | shared/session-state.ts#beginhiddenturn:function | export function beginHiddenTurn(state: SessionState): void { | shared/session-state.ts:2808
 - beginReplay | function | shared/session-state.ts#beginreplay:function | export function beginReplay(state: SessionState): void { | shared/session-state.ts:2755
 - beginUserPrompt | function | shared/session-state.ts#beginuserprompt:function | export function beginUserPrompt( | shared/session-state.ts:1690
-- branchHasUnmergedCommits | function | src/panel/worktree.ts#branchhasunmergedcommits:function | export async function branchHasUnmergedCommits(options: { | src/panel/worktree.ts:1154
+- branchHasUnmergedCommits | function | src/panel/worktree.ts#branchhasunmergedcommits:function | export async function branchHasUnmergedCommits(options: { | src/panel/worktree.ts:1249
 - buildAccessTokenRequest | function | src/qq/qqbot/protocol.ts#buildaccesstokenrequest:function | export function buildAccessTokenRequest(appId: string, secret: string): QqBotRequestSpec { | src/qq/qqbot/protocol.ts:223
 - buildAcpCommand | function | src/acp/cli-locator.ts#buildacpcommand:function | export function buildAcpCommand( | src/acp/cli-locator.ts:148
 - buildAddDirs | function | src/panel/workspace-roots.ts#buildadddirs:function | export function buildAddDirs( | src/panel/workspace-roots.ts:143
@@ -1175,9 +1181,9 @@
 - buildConnectUrl | function | src/qq/qqbot/protocol-client.ts#buildconnecturl:function | export function buildConnectUrl(taskId: string, source: string = DEFAULT_QQBOT_SOURCE): string { | src/qq/qqbot/protocol-client.ts:320
 - buildDelegatedUserTurnPrompt | function | shared/super-agent.ts#builddelegateduserturnprompt:function | export function buildDelegatedUserTurnPrompt(input: { | shared/super-agent.ts:4890
 - buildEnrichmentOutline | function | src/memory/init-index.ts#buildenrichmentoutline:function | export function buildEnrichmentOutline( | src/memory/init-index.ts:1335
-- buildExtractionConversation | function | src/memory/extract.ts#buildextractionconversation:function | export function buildExtractionConversation( | src/memory/extract.ts:27
+- buildExtractionConversation | function | src/memory/extract.ts#buildextractionconversation:function | export function buildExtractionConversation( | src/memory/extract.ts:34
 - buildFolderListing | function | shared/context-source.ts#buildfolderlisting:function | export function buildFolderListing(rels: readonly string[], folderRel: string): string { | shared/context-source.ts:98
-- buildFollowupPrompt | function | shared/turn-followup.ts#buildfollowupprompt:function | export function buildFollowupPrompt(input: FollowupInput, options: FollowupPromptOptions = {}): string { | shared/turn-followup.ts:180
+- buildFollowupPrompt | function | shared/turn-followup.ts#buildfollowupprompt:function | export function buildFollowupPrompt(input: FollowupInput, options: FollowupPromptOptions = {}): string { | shared/turn-followup.ts:184
 - buildGitReport | function | shared/context-source.ts#buildgitreport:function | export function buildGitReport(statusPorcelain: string, diff: string, truncated: boolean): string { | shared/context-source.ts:211
 - buildIncrementalKnowledgePrompt | function | src/memory/knowledge.ts#buildincrementalknowledgeprompt:function | export function buildIncrementalKnowledgePrompt( | src/memory/knowledge.ts:321
 - buildKnowledgePrompt | function | src/memory/knowledge.ts#buildknowledgeprompt:function | export function buildKnowledgePrompt(digest: string): string { | src/memory/knowledge.ts:286
@@ -1202,10 +1208,10 @@
 - buildSuperDigest | function | shared/super-agent.ts#buildsuperdigest:function | export function buildSuperDigest(sessions: readonly SuperSessionUi[]): string { | shared/super-agent.ts:4351
 - buildSuperMergeRequestPrompt | function | shared/super-agent.ts#buildsupermergerequestprompt:function | export function buildSuperMergeRequestPrompt( | shared/super-agent.ts:5064
 - buildSuperReportPrompt | function | shared/super-agent.ts#buildsuperreportprompt:function | export function buildSuperReportPrompt( | shared/super-agent.ts:4766
-- buildTaskPrompt | function | src/panel/super-agent.ts#buildtaskprompt:function | export function buildTaskPrompt( | src/panel/super-agent.ts:5369
+- buildTaskPrompt | function | src/panel/super-agent.ts#buildtaskprompt:function | export function buildTaskPrompt( | src/panel/super-agent.ts:5376
 - buildTerminalNotifierArgs | function | src/acp/os-notify.ts#buildterminalnotifierargs:function | export function buildTerminalNotifierArgs(title: string, message: string, openUrl = OS_NOTIFY_OPEN_URI): string[] { | src/acp/os-notify.ts:95
 - buildTerminalReport | function | shared/context-source.ts#buildterminalreport:function | export function buildTerminalReport(entries: readonly TerminalCommandEntryUi[]): string { | shared/context-source.ts:180
-- buildTitleRetryPrompt | function | shared/turn-followup.ts#buildtitleretryprompt:function | export function buildTitleRetryPrompt(request: string, locale: TitleLocale): string { | shared/turn-followup.ts:233
+- buildTitleRetryPrompt | function | shared/turn-followup.ts#buildtitleretryprompt:function | export function buildTitleRetryPrompt(request: string, locale: TitleLocale): string { | shared/turn-followup.ts:247
 - buildUploadRequest | function | src/qq/qqbot/protocol.ts#builduploadrequest:function | export function buildUploadRequest( | src/qq/qqbot/protocol.ts:398
 - buildWorkspaceDigest | function | src/memory/knowledge.ts#buildworkspacedigest:function | export async function buildWorkspaceDigest( | src/memory/knowledge.ts:241
 - buildWorkspaceRootsUi | function | src/panel/workspace-roots.ts#buildworkspacerootsui:function | export function buildWorkspaceRootsUi( | src/panel/workspace-roots.ts:259
@@ -1216,7 +1222,7 @@
 - canStopSubAgent | function | shared/session-state.ts#canstopsubagent:function | export function canStopSubAgent(state: SessionState, sessionId: string, agentId: string): boolean { | shared/session-state.ts:2333
 - capQqTaskProjection | function | src/panel/qq-host.ts#capqqtaskprojection:function | export function capQqTaskProjection( | src/panel/qq-host.ts:178
 - capReportTail | function | shared/super-agent.ts#capreporttail:function | export function capReportTail( | shared/super-agent.ts:4167
-- capTail | function | src/panel/super-agent.ts#captail:function | export function capTail(text: string, max: number): string { | src/panel/super-agent.ts:5215
+- capTail | function | src/panel/super-agent.ts#captail:function | export function capTail(text: string, max: number): string { | src/panel/super-agent.ts:5216
 - capacityCooldownMs | function | src/memory/maintenance-scheduler.ts#capacitycooldownms:function | export function capacityCooldownMs(intervalDays: number): number { | src/memory/maintenance-scheduler.ts:55
 - cardIndexPath | function | src/memory/init-index.ts#cardindexpath:function | export function cardIndexPath(moduleId: string): string { | src/memory/init-index.ts:1059
 - cardSectionTitles | function | shared/init-index.ts#cardsectiontitles:function | export function cardSectionTitles(content: string): Set<string> { | shared/init-index.ts:394
@@ -1234,11 +1240,11 @@
 - clampMaxSuperWorktrees | function | shared/super-agent.ts#clampmaxsuperworktrees:function | export function clampMaxSuperWorktrees(value: number): number { | shared/super-agent.ts:96
 - clampSessionLabel | function | shared/session-state.ts#clampsessionlabel:function | export function clampSessionLabel(text: string): string { | shared/session-state.ts:2616
 - clampSuperMaxAttempts | function | shared/super-agent.ts#clampsupermaxattempts:function | export function clampSuperMaxAttempts(value: number): number { | shared/super-agent.ts:76
-- classifyChildFileWrite | function | shared/super-agent-guard.ts#classifychildfilewrite:function | export function classifyChildFileWrite( | shared/super-agent-guard.ts:423
-- classifyChildShellCommand | function | shared/super-agent-guard.ts#classifychildshellcommand:function | export function classifyChildShellCommand( | shared/super-agent-guard.ts:305
-- classifyChildToolCall | function | shared/super-agent-guard.ts#classifychildtoolcall:function | export function classifyChildToolCall( | shared/super-agent-guard.ts:387
+- classifyChildFileWrite | function | shared/super-agent-guard.ts#classifychildfilewrite:function | export function classifyChildFileWrite( | shared/super-agent-guard.ts:447
+- classifyChildShellCommand | function | shared/super-agent-guard.ts#classifychildshellcommand:function | export function classifyChildShellCommand( | shared/super-agent-guard.ts:328
+- classifyChildToolCall | function | shared/super-agent-guard.ts#classifychildtoolcall:function | export function classifyChildToolCall( | shared/super-agent-guard.ts:411
 - classifyErrorAdvice | function | shared/error-advice.ts#classifyerroradvice:function | export function classifyErrorAdvice(message: string): ErrorAdviceUi | null { | shared/error-advice.ts:91
-- classifySuperFailureKind | function | src/panel/super-agent.ts#classifysuperfailurekind:function | export function classifySuperFailureKind(error: string): SuperFailureKind { | src/panel/super-agent.ts:5162
+- classifySuperFailureKind | function | src/panel/super-agent.ts#classifysuperfailurekind:function | export function classifySuperFailureKind(error: string): SuperFailureKind { | src/panel/super-agent.ts:5163
 - classifySuperRecovery | function | src/panel/super-store.ts#classifysuperrecovery:function | export function classifySuperRecovery( | src/panel/super-store.ts:691
 - classifySuperToolArgs | function | shared/super-tool-call.ts#classifysupertoolargs:function | export function classifySuperToolArgs(args: unknown): SuperToolCallKind | null { | shared/super-tool-call.ts:188
 - classifySuperToolName | function | shared/super-tool-call.ts#classifysupertoolname:function | export function classifySuperToolName(name: string): SuperToolCallKind | null { | shared/super-tool-call.ts:48
@@ -1257,13 +1263,13 @@
 - collectSuperSessionDiagnostics | function | shared/super-board.ts#collectsupersessiondiagnostics:function | export function collectSuperSessionDiagnostics( | shared/super-board.ts:312
 - collectTurnChanges | function | shared/turn-changes.ts#collectturnchanges:function | export function collectTurnChanges(blocks: readonly Block[], userBlockId: string): TurnChangeUi[] { | shared/turn-changes.ts:95
 - collectTurnToolBlocks | function | shared/turn-changes.ts#collectturntoolblocks:function | export function collectTurnToolBlocks(blocks: readonly Block[], userBlockId: string): ToolBlock[] { | shared/turn-changes.ts:72
-- collectUserPromptTexts | function | shared/messages.ts#collectuserprompttexts:function | export function collectUserPromptTexts(blocks: readonly Block[]): string[] { | shared/messages.ts:3198
+- collectUserPromptTexts | function | shared/messages.ts#collectuserprompttexts:function | export function collectUserPromptTexts(blocks: readonly Block[]): string[] { | shared/messages.ts:3220
 - collectWorkspaceRoots | function | src/panel/workspace-roots.ts#collectworkspaceroots:function | export function collectWorkspaceRoots( | src/panel/workspace-roots.ts:78
 - commandFileCandidates | function | shared/command-preexec.ts#commandfilecandidates:function | export function commandFileCandidates(name: string, roots: readonly CommandRoot[]): string[] { | shared/command-preexec.ts:78
 - commandRoots | function | shared/command-preexec.ts#commandroots:function | export function commandRoots(home: string, cwd: string | null): CommandRoot[] { | shared/command-preexec.ts:43
 - commands | const | test/vscode-stub.ts#commands:const | export const commands = { | test/vscode-stub.ts:428
-- commitWorktree | function | src/panel/worktree.ts#commitworktree:function | export async function commitWorktree(options: { | src/panel/worktree.ts:1210
-- comparisonPathKey | function | src/panel/worktree.ts#comparisonpathkey:function | export async function comparisonPathKey(p: string): Promise<string> { | src/panel/worktree.ts:1323
+- commitWorktree | function | src/panel/worktree.ts#commitworktree:function | export async function commitWorktree(options: { | src/panel/worktree.ts:1305
+- comparisonPathKey | function | src/panel/worktree.ts#comparisonpathkey:function | export async function comparisonPathKey(p: string): Promise<string> { | src/panel/worktree.ts:1413
 - compileIgnoreRules | function | src/memory/init-index.ts#compileignorerules:function | export function compileIgnoreRules(lines: readonly string[]): IgnoreRule[] { | src/memory/init-index.ts:487
 - completePrompt | function | shared/session-state.ts#completeprompt:function | export function completePrompt( | shared/session-state.ts:2372
 - compressQqChunk | function | src/qq/service.ts#compressqqchunk:function | export function compressQqChunk(chunk: string, profile: QqDetailProfile): string { | src/qq/service.ts:707
@@ -1289,7 +1295,7 @@
 - createNodeHttp | function | src/qq/qqbot/protocol-client.ts#createnodehttp:function | export function createNodeHttp(deps: NodeQqBotHttpDeps = {}): QqBotHttp { | src/qq/qqbot/protocol-client.ts:179
 - createNodeQqBotMultipartPoster | function | src/qq/qqbot/ws-transport.ts#createnodeqqbotmultipartposter:function | export function createNodeQqBotMultipartPoster( | src/qq/qqbot/ws-transport.ts:525
 - createNodeQqBotTransport | function | src/qq/qqbot/ws-transport.ts#createnodeqqbottransport:function | export function createNodeQqBotTransport(deps: NodeQqBotTransportDeps = {}): QqBotTransport { | src/qq/qqbot/ws-transport.ts:344
-- createPullRequest | function | src/panel/worktree.ts#createpullrequest:function | export async function createPullRequest(options: { | src/panel/worktree.ts:2598
+- createPullRequest | function | src/panel/worktree.ts#createpullrequest:function | export async function createPullRequest(options: { | src/panel/worktree.ts:2690
 - createQqBotBindRuntime | function | src/panel/qqbot-host.ts#createqqbotbindruntime:function | export function createQqBotBindRuntime(deps: QqBotBindRuntimeDeps = {}): QqBotBindRuntime { | src/panel/qqbot-host.ts:292
 - createQqChannelDispatch | function | src/panel/qqbot-host.ts#createqqchanneldispatch:function | export function createQqChannelDispatch( | src/panel/qqbot-host.ts:215
 - createQqLeaseController | function | shared/qq-lease.ts#createqqleasecontroller:function | export function createQqLeaseController( | shared/qq-lease.ts:154
@@ -1307,8 +1313,8 @@
 - createUiSlice | const | webview/src/store/slices/ui.ts#createuislice:const | export const createUiSlice: StateCreator<ChatStore, [], [], UiSlice> = (set) => ({ | webview/src/store/slices/ui.ts:27
 - createVscodeIndexFs | function | src/memory/init-index.ts#createvscodeindexfs:function | export function createVscodeIndexFs(workspaceRoot: string): IndexFs { | src/memory/init-index.ts:405
 - createVscodeQqSettingsIo | function | src/qq/settings-host.ts#createvscodeqqsettingsio:function | export function createVscodeQqSettingsIo(secrets: QqSecretStorageLike): QqSettingsIo { | src/qq/settings-host.ts:460
-- createWorktree | function | src/panel/worktree.ts#createworktree:function | export async function createWorktree(options: { | src/panel/worktree.ts:1102
-- currentBranch | function | src/panel/worktree.ts#currentbranch:function | export async function currentBranch(repoRoot: string): Promise<string | null> { | src/panel/worktree.ts:2496
+- createWorktree | function | src/panel/worktree.ts#createworktree:function | export async function createWorktree(options: { | src/panel/worktree.ts:1197
+- currentBranch | function | src/panel/worktree.ts#currentbranch:function | export async function currentBranch(repoRoot: string): Promise<string | null> { | src/panel/worktree.ts:2588
 - darwinTerminalNotifierPath | function | src/acp/os-notify.ts#darwinterminalnotifierpath:function | export function darwinTerminalNotifierPath(extensionPath: string): string { | src/acp/os-notify.ts:64
 - deactivate | function | src/extension.ts#deactivate:function | export async function deactivate(): Promise<void> { | src/extension.ts:188
 - decode | function | shared/gpt-tokenizer.d.ts#decode:function | export function decode(tokens: number[]): string; | shared/gpt-tokenizer.d.ts:5
@@ -1320,18 +1326,19 @@
 - defaultQqPidProbe | function | shared/qq-lease.ts#defaultqqpidprobe:function | export function defaultQqPidProbe(pid: number): boolean { | shared/qq-lease.ts:50
 - deleteFacts | function | src/memory/files.ts#deletefacts:function | export function deleteFacts(content: string, ids: readonly string[]): string { | src/memory/files.ts:116
 - deleteKernelApiProfile | function | src/acp/api-profiles.ts#deletekernelapiprofile:function | export function deleteKernelApiProfile(name: string, settingsPath?: string): boolean { | src/acp/api-profiles.ts:74
-- deleteSuperBranch | function | src/panel/worktree.ts#deletesuperbranch:function | export async function deleteSuperBranch(repoRoot: string, branch: string): Promise<boolean> { | src/panel/worktree.ts:1618
+- deleteSuperBranch | function | src/panel/worktree.ts#deletesuperbranch:function | export async function deleteSuperBranch(repoRoot: string, branch: string): Promise<boolean> { | src/panel/worktree.ts:1708
 - deleteSuperSessionArchive | function | src/panel/super-store.ts#deletesupersessionarchive:function | export async function deleteSuperSessionArchive(baseDir: string, sessionId: string): Promise<void> { | src/panel/super-store.ts:304
 - deleteSuperTranscriptSnapshot | function | src/panel/super-store.ts#deletesupertranscriptsnapshot:function | export async function deleteSuperTranscriptSnapshot(baseDir: string, childId: string): Promise<void> { | src/panel/super-store.ts:802
 - deleteUserMessageById | function | shared/session-state.ts#deleteusermessagebyid:function | export function deleteUserMessageById(state: SessionState, blockId: string): number | null { | shared/session-state.ts:3334
 - deliverViaQqBotAdapter | function | src/panel/qqbot-host.ts#deliverviaqqbotadapter:function | export async function deliverViaQqBotAdapter( | src/panel/qqbot-host.ts:237
 - deriveSuperTimeline | function | shared/super-timeline.ts#derivesupertimeline:function | export function deriveSuperTimeline(session: SuperSessionUi): SuperTimelineNode[] { | shared/super-timeline.ts:280
 - describeAccessTokenFailure | function | src/qq/qqbot/protocol.ts#describeaccesstokenfailure:function | export function describeAccessTokenFailure(raw: unknown): string | undefined { | src/qq/qqbot/protocol.ts:250
-- describeKeptLocalChanges | function | src/panel/super-agent.ts#describekeptlocalchanges:function | export function describeKeptLocalChanges( | src/panel/super-agent.ts:5570
+- describeKeptLocalChanges | function | src/panel/super-agent.ts#describekeptlocalchanges:function | export function describeKeptLocalChanges( | src/panel/super-agent.ts:5577
 - describePending | function | shared/super-agent.ts#describepending:function | export function describePending(pending: SuperPending): string { | shared/super-agent.ts:844
 - describeSuperSessionLine | function | shared/super-agent.ts#describesupersessionline:function | export function describeSuperSessionLine(session: SuperSessionUi): string { | shared/super-agent.ts:4204
 - describeSuperTimelineFacts | function | shared/super-timeline.ts#describesupertimelinefacts:function | export function describeSuperTimelineFacts(session: SuperSessionUi): string { | shared/super-timeline.ts:291
-- detectInProgress | function | src/panel/worktree.ts#detectinprogress:function | export async function detectInProgress( | src/panel/worktree.ts:2432
+- detectDependencyDirs | function | src/panel/worktree.ts#detectdependencydirs:function | export async function detectDependencyDirs( | src/panel/worktree.ts:583
+- detectInProgress | function | src/panel/worktree.ts#detectinprogress:function | export async function detectInProgress( | src/panel/worktree.ts:2524
 - diagnoseMcpServer | function | shared/mcp-diagnosis.ts#diagnosemcpserver:function | export function diagnoseMcpServer(input: McpDiagnosisInput): McpDiagnosis { | shared/mcp-diagnosis.ts:86
 - diagnosticKindLabel | function | webview/src/format.ts#diagnostickindlabel:function | export function diagnosticKindLabel(kind: string): string { | webview/src/format.ts:87
 - diffIndexEntries | function | shared/init-index.ts#diffindexentries:function | export function diffIndexEntries( | shared/init-index.ts:607
@@ -1339,9 +1346,9 @@
 - diffRows | function | shared/hunks.ts#diffrows:function | export function diffRows(oldLines: string[], newLines: string[]): DiffOp[] { | shared/hunks.ts:44
 - digObject | function | shared/json-extract.ts#digobject:function | export function digObject(raw: string): Record<string, unknown> | null { | shared/json-extract.ts:95
 - digObjectDetailed | function | shared/json-extract.ts#digobjectdetailed:function | export function digObjectDetailed(raw: string): DigObjectResult { | shared/json-extract.ts:49
-- discardFailedWorktree | function | src/panel/worktree.ts#discardfailedworktree:function | export async function discardFailedWorktree(options: { | src/panel/worktree.ts:1058
+- discardFailedWorktree | function | src/panel/worktree.ts#discardfailedworktree:function | export async function discardFailedWorktree(options: { | src/panel/worktree.ts:1152
 - discoverMemoryFiles | function | src/memory/discovery.ts#discovermemoryfiles:function | export async function discoverMemoryFiles(options: MemoryDiscoveryOptions): Promise<DiscoveredMemoryFile[]> { | src/memory/discovery.ts:78
-- dispatchOutcome | function | src/panel/super-agent-host.ts#dispatchoutcome:function | export function dispatchOutcome(result: SuperDispatchResult): "dispatched" | "failed" { | src/panel/super-agent-host.ts:230
+- dispatchOutcome | function | src/panel/super-agent-host.ts#dispatchoutcome:function | export function dispatchOutcome(result: SuperDispatchResult): "dispatched" | "failed" { | src/panel/super-agent-host.ts:231
 - displayPathFor | function | src/memory/files.ts#displaypathfor:function | export function displayPathFor( | src/memory/files.ts:291
 - disposeTerminalRecorderForTests | function | src/panel/terminal.ts#disposeterminalrecorderfortests:function | export function disposeTerminalRecorderForTests(): void { | src/panel/terminal.ts:255
 - disposeTerminalRecording | function | src/panel/terminal.ts#disposeterminalrecording:function | export function disposeTerminalRecording(): void { | src/panel/terminal.ts:246
@@ -1361,7 +1368,7 @@
 - ensureBridgeSecrets | function | src/qq/settings-host.ts#ensurebridgesecrets:function | export async function ensureBridgeSecrets( | src/qq/settings-host.ts:433
 - ensureHttpScheme | function | shared/url.ts#ensurehttpscheme:function | export function ensureHttpScheme(value: string): string { | shared/url.ts:21
 - ensureIflowDefaultConfigs | function | src/acp/cli-locator.ts#ensureiflowdefaultconfigs:function | export function ensureIflowDefaultConfigs(defaultsDir: string): string[] { | src/acp/cli-locator.ts:209
-- ensureSuperIsolationIgnored | function | src/panel/worktree.ts#ensuresuperisolationignored:function | export async function ensureSuperIsolationIgnored(repoRoot: string): Promise<void> { | src/panel/worktree.ts:401
+- ensureSuperIsolationIgnored | function | src/panel/worktree.ts#ensuresuperisolationignored:function | export async function ensureSuperIsolationIgnored(repoRoot: string): Promise<void> { | src/panel/worktree.ts:403
 - ensureVendorBinariesExecutable | function | src/acp/cli-locator.ts#ensurevendorbinariesexecutable:function | export function ensureVendorBinariesExecutable(vendorDir: string): void { | src/acp/cli-locator.ts:245
 - entriesToServers | function | webview/src/components/mcp-servers.ts#entriestoservers:function | export function entriesToServers(entries: McpEntry[]): Record<string, unknown> { | webview/src/components/mcp-servers.ts:13
 - env | const | test/vscode-stub.ts#env:const | export const env = { | test/vscode-stub.ts:423
@@ -1380,7 +1387,7 @@
 - evaluateCardOutputBudget | function | shared/init-index.ts#evaluatecardoutputbudget:function | export function evaluateCardOutputBudget(text: string, tokenizer?: Tokenizer): BudgetCheck { | shared/init-index.ts:1018
 - evaluateRootIndexBudget | function | shared/init-index.ts#evaluaterootindexbudget:function | export function evaluateRootIndexBudget( | shared/init-index.ts:1010
 - evictBlockPayloads | function | shared/messages.ts#evictblockpayloads:function | export function evictBlockPayloads( | shared/messages.ts:1613
-- externalSuperWorktreeRoot | function | src/panel/worktree.ts#externalsuperworktreeroot:function | export function externalSuperWorktreeRoot(repoRoot: string): string { | src/panel/worktree.ts:166
+- externalSuperWorktreeRoot | function | src/panel/worktree.ts#externalsuperworktreeroot:function | export function externalSuperWorktreeRoot(repoRoot: string): string { | src/panel/worktree.ts:168
 - extractCorePrompt | function | shared/messages.ts#extractcoreprompt:function | export function extractCorePrompt(text: string): string { | shared/messages.ts:551
 - extractDependencies | function | src/memory/init-index.ts#extractdependencies:function | export function extractDependencies(doc: SourceDoc): DepEdge[] { | src/memory/init-index.ts:1018
 - extractDiff | function | shared/session-state.ts#extractdiff:function | export function extractDiff(content: unknown): ToolDiffUi | null { | shared/session-state.ts:1281
@@ -1390,7 +1397,7 @@
 - extractMetaFallback | function | shared/context-source.ts#extractmetafallback:function | export function extractMetaFallback(html: string): string { | shared/context-source.ts:278
 - extractPointers | function | shared/init-index.ts#extractpointers:function | export function extractPointers(content: string): string[] { | shared/init-index.ts:815
 - extractRerunnableCommand | function | shared/session-state.ts#extractrerunnablecommand:function | export function extractRerunnableCommand(input: string | null | undefined): string | null { | shared/session-state.ts:257
-- extractShellCommand | function | shared/super-agent-guard.ts#extractshellcommand:function | export function extractShellCommand(toolCall: { | shared/super-agent-guard.ts:499
+- extractShellCommand | function | shared/super-agent-guard.ts#extractshellcommand:function | export function extractShellCommand(toolCall: { | shared/super-agent-guard.ts:523
 - extractSuperActions | function | shared/super-agent.ts#extractsuperactions:function | export function extractSuperActions(text: string, fromOffset = 0): SuperActionScan { | shared/super-agent.ts:4605
 - extractSuperDirectives | function | shared/super-agent.ts#extractsuperdirectives:function | export function extractSuperDirectives( | shared/super-agent.ts:2246
 - extractSymbols | function | src/memory/init-index.ts#extractsymbols:function | export function extractSymbols(doc: SourceDoc): ExtractedSymbol[] { | src/memory/init-index.ts:996
@@ -1402,7 +1409,7 @@
 - filterIndexFiles | function | src/memory/init-index.ts#filterindexfiles:function | export function filterIndexFiles( | src/memory/init-index.ts:538
 - findCliHistoryCut | function | shared/session-state.ts#findclihistorycut:function | export function findCliHistoryCut( | shared/session-state.ts:3443
 - findCommandPreexec | function | shared/command-preexec.ts#findcommandpreexec:function | export async function findCommandPreexec(input: { | shared/command-preexec.ts:110
-- findManagedBlockOnlyPaths | function | src/panel/worktree.ts#findmanagedblockonlypaths:function | export async function findManagedBlockOnlyPaths( | src/panel/worktree.ts:1793
+- findManagedBlockOnlyPaths | function | src/panel/worktree.ts#findmanagedblockonlypaths:function | export async function findManagedBlockOnlyPaths( | src/panel/worktree.ts:1885
 - findQqTaskForSuperSession | function | shared/qq-task.ts#findqqtaskforsupersession:function | export function findQqTaskForSuperSession( | shared/qq-task.ts:42
 - findShadowedWorkspaceKeys | function | src/qq/settings-host.ts#findshadowedworkspacekeys:function | export function findShadowedWorkspaceKeys(io: QqSettingsIo): string[] { | src/qq/settings-host.ts:200
 - findSuperProtocolRegions | function | shared/super-agent.ts#findsuperprotocolregions:function | export function findSuperProtocolRegions( | shared/super-agent.ts:2044
@@ -1434,7 +1441,7 @@
 - getFocusable | function | webview/src/components/ui.tsx#getfocusable:function | export function getFocusable(container: HTMLElement): HTMLElement[] { | webview/src/components/ui.tsx:52
 - getTerminalRecorder | function | src/panel/terminal.ts#getterminalrecorder:function | export function getTerminalRecorder(): TerminalRecorder { | src/panel/terminal.ts:213
 - getUnregisteredConfigKeys | function | test/vscode-stub.ts#getunregisteredconfigkeys:function | export function getUnregisteredConfigKeys(): string[] { | test/vscode-stub.ts:282
-- ghAvailable | function | src/panel/worktree.ts#ghavailable:function | export function ghAvailable(deps?: GhProbeDeps): Promise<boolean> { | src/panel/worktree.ts:2544
+- ghAvailable | function | src/panel/worktree.ts#ghavailable:function | export function ghAvailable(deps?: GhProbeDeps): Promise<boolean> { | src/panel/worktree.ts:2636
 - groupEntriesByTopDir | function | shared/init-index.ts#groupentriesbytopdir:function | export function groupEntriesByTopDir(entries: readonly InitIndexEntry[]): IndexRootGroup[] { | shared/init-index.ts:307
 - groupSuperBoardSessions | function | shared/super-board.ts#groupsuperboardsessions:function | export function groupSuperBoardSessions( | shared/super-board.ts:358
 - groupSuperReportsByWave | function | shared/super-agent.ts#groupsuperreportsbywave:function | export function groupSuperReportsByWave<T>( | shared/super-agent.ts:4023
@@ -1447,27 +1454,28 @@
 - handleToastMessage | const | webview/src/store/handlers/toast.ts#handletoastmessage:const | export const handleToastMessage: HostMessageHandler = (ctx, msg) => { | webview/src/store/handlers/toast.ts:9
 - handleUiMessage | const | webview/src/store/handlers/ui.ts#handleuimessage:const | export const handleUiMessage: HostMessageHandler = (ctx, msg) => { | webview/src/store/handlers/ui.ts:6
 - hasActiveSuperSession | function | shared/super-agent.ts#hasactivesupersession:function | export function hasActiveSuperSession(sessions: readonly SuperSessionUi[] | undefined): boolean { | shared/super-agent.ts:122
-- hasAgentAttachmentBlock | function | shared/messages.ts#hasagentattachmentblock:function | export function hasAgentAttachmentBlock(text: string): boolean { | shared/messages.ts:3164
+- hasAgentAttachmentBlock | function | shared/messages.ts#hasagentattachmentblock:function | export function hasAgentAttachmentBlock(text: string): boolean { | shared/messages.ts:3186
 - hasCentrality | function | shared/init-index.ts#hascentrality:function | export function hasCentrality( | shared/init-index.ts:382
 - hasCommandPreexec | function | shared/command-preexec.ts#hascommandpreexec:function | export function hasCommandPreexec(content: string): boolean { | shared/command-preexec.ts:54
 - hasIndexChanges | function | shared/init-index.ts#hasindexchanges:function | export function hasIndexChanges(diff: InitIndexDiff): boolean { | shared/init-index.ts:635
 - hasIndexDrift | function | shared/init-index.ts#hasindexdrift:function | export function hasIndexDrift(drift: IndexDrift): boolean { | shared/init-index.ts:659
 - hasKnowledgeChanges | function | src/memory/knowledge.ts#hasknowledgechanges:function | export function hasKnowledgeChanges(change: KnowledgeChange): boolean { | src/memory/knowledge.ts:92
+- hasLinkedDependencyDir | function | src/panel/super-agent.ts#haslinkeddependencydir:function | export function hasLinkedDependencyDir(cwd: string): boolean { | src/panel/super-agent.ts:5234
 - hashContent | function | shared/init-index.ts#hashcontent:function | export function hashContent(content: string, hasher: ContentHasher = defaultContentHasher): string { | shared/init-index.ts:579
 - heuristicIndexTokens | function | shared/init-index.ts#heuristicindextokens:function | export function heuristicIndexTokens(text: string): number { | shared/init-index.ts:959
-- homeSuperWorktreeRoot | function | src/panel/worktree.ts#homesuperworktreeroot:function | export function homeSuperWorktreeRoot( | src/panel/worktree.ts:196
+- homeSuperWorktreeRoot | function | src/panel/worktree.ts#homesuperworktreeroot:function | export function homeSuperWorktreeRoot( | src/panel/worktree.ts:198
 - hostMessageHandlers | const | webview/src/store/handlers/index.ts#hostmessagehandlers:const | export const hostMessageHandlers: HostMessageHandler[] = [ | webview/src/store/handlers/index.ts:16
 - identityTranslate | const | src/qq/translate.ts#identitytranslate:const | export const identityTranslate: QqTranslate = (message, ...args) => { | src/qq/translate.ts:16
 - initOsNotifyGate | function | shared/notifications.ts#initosnotifygate:function | export function initOsNotifyGate(): OsNotifyGate { | shared/notifications.ts:106
 - initialSessionState | function | shared/messages.ts#initialsessionstate:function | export function initialSessionState(): SessionState { | shared/messages.ts:1316
 - initializingLabel | function | webview/src/initializing-label.ts#initializinglabel:function | export function initializingLabel(reason: InitializingReason | null | undefined): string { | webview/src/initializing-label.ts:13
-- inspectWorkingTree | function | src/panel/worktree.ts#inspectworkingtree:function | export async function inspectWorkingTree(repoRoot: string): Promise<WorkingTreeState> { | src/panel/worktree.ts:2457
-- inspectWorktreeState | function | src/panel/worktree.ts#inspectworktreestate:function | export async function inspectWorktreeState(worktreePath: string): Promise<WorktreeState> { | src/panel/worktree.ts:1348
+- inspectWorkingTree | function | src/panel/worktree.ts#inspectworkingtree:function | export async function inspectWorkingTree(repoRoot: string): Promise<WorkingTreeState> { | src/panel/worktree.ts:2549
+- inspectWorktreeState | function | src/panel/worktree.ts#inspectworktreestate:function | export async function inspectWorktreeState(worktreePath: string): Promise<WorktreeState> { | src/panel/worktree.ts:1438
 - installHostMessageSink | function | webview/src/host-message-bus.ts#installhostmessagesink:function | export function installHostMessageSink(handler: HostMessageHandler): () => void { | webview/src/host-message-bus.ts:96
 - invalidateKernelTokensLimitsCache | function | src/acp/cli-tokens-limit.ts#invalidatekerneltokenslimitscache:function | export function invalidateKernelTokensLimitsCache(): void { | src/acp/cli-tokens-limit.ts:199
 - isAbsoluteWorkspacePath | function | shared/super-workspace.ts#isabsoluteworkspacepath:function | export function isAbsoluteWorkspacePath(value: string): boolean { | shared/super-workspace.ts:107
 - isAgentOutputUpdate | function | shared/session-state.ts#isagentoutputupdate:function | export function isAgentOutputUpdate(update: { sessionUpdate: string }): boolean { | shared/session-state.ts:1130
-- isBranchMerged | function | src/panel/worktree.ts#isbranchmerged:function | export async function isBranchMerged(options: { | src/panel/worktree.ts:1180
+- isBranchMerged | function | src/panel/worktree.ts#isbranchmerged:function | export async function isBranchMerged(options: { | src/panel/worktree.ts:1275
 - isContextOverflowError | function | src/acp/jsonrpc.ts#iscontextoverflowerror:function | export function isContextOverflowError(error: unknown): boolean { | src/acp/jsonrpc.ts:159
 - isCriticalTimelineNode | function | shared/super-timeline.ts#iscriticaltimelinenode:function | export function isCriticalTimelineNode(node: SuperTimelineNode): boolean { | shared/super-timeline.ts:324
 - isDuplicateNotificationBlock | function | shared/notifications.ts#isduplicatenotificationblock:function | export function isDuplicateNotificationBlock(reason: OsNotifyBlockReason | undefined): boolean { | shared/notifications.ts:145
@@ -1481,12 +1489,12 @@
 - isMemoryCurateInvocation | function | webview/src/components/composer.tsx#ismemorycurateinvocation:function | export function isMemoryCurateInvocation(text: string): boolean { | webview/src/components/Composer.tsx:108
 - isMemoryMaintenanceIdle | function | src/panel/panel.ts#ismemorymaintenanceidle:function | export function isMemoryMaintenanceIdle(input: MemoryMaintenanceIdleInput): boolean { | src/panel/panel.ts:940
 - isQqHealthHealthy | function | src/panel/qq-host.ts#isqqhealthhealthy:function | export function isQqHealthHealthy(health: { | src/panel/qq-host.ts:164
-- isQrDataUrl | function | shared/messages.ts#isqrdataurl:function | export function isQrDataUrl(value: string): boolean { | shared/messages.ts:3104
+- isQrDataUrl | function | shared/messages.ts#isqrdataurl:function | export function isQrDataUrl(value: string): boolean { | shared/messages.ts:3126
 - isRateLimitError | function | src/acp/jsonrpc.ts#isratelimiterror:function | export function isRateLimitError(error: unknown): boolean { | src/acp/jsonrpc.ts:203
 - isRequestTimeoutError | function | src/acp/jsonrpc.ts#isrequesttimeouterror:function | export function isRequestTimeoutError(error: unknown): boolean { | src/acp/jsonrpc.ts:192
 - isRetryableReplaceError | function | src/acp/models-query.ts#isretryablereplaceerror:function | export function isRetryableReplaceError(error: unknown): boolean { | src/acp/models-query.ts:278
 - isSameBot | function | shared/qq-lease.ts#issamebot:function | export function isSameBot( | shared/qq-lease.ts:64
-- isShellToolCall | function | shared/super-agent-guard.ts#isshelltoolcall:function | export function isShellToolCall(toolCall: { toolName?: string; kind?: string }): boolean { | shared/super-agent-guard.ts:520
+- isShellToolCall | function | shared/super-agent-guard.ts#isshelltoolcall:function | export function isShellToolCall(toolCall: { toolName?: string; kind?: string }): boolean { | shared/super-agent-guard.ts:544
 - isSkillFileName | function | shared/skill-scan.ts#isskillfilename:function | export function isSkillFileName(fileName: string): boolean { | shared/skill-scan.ts:73
 - isSkillRelativePath | function | shared/skill-scan.ts#isskillrelativepath:function | export function isSkillRelativePath(relativePath: string): boolean { | shared/skill-scan.ts:84
 - isSubAgentToolCall | function | shared/session-state.ts#issubagenttoolcall:function | export function isSubAgentToolCall(blocks: Block[], toolCallId: string): boolean { | shared/session-state.ts:1502
@@ -1497,8 +1505,8 @@
 - isSuperFailureStatus | function | src/qq/wiring.ts#issuperfailurestatus:function | export function isSuperFailureStatus(status: string | null | undefined): boolean { | src/qq/wiring.ts:161
 - isSuperMergedStatus | function | src/qq/wiring.ts#issupermergedstatus:function | export function isSuperMergedStatus(status: string | null | undefined): boolean { | src/qq/wiring.ts:173
 - isSuperSessionSettled | function | shared/super-agent.ts#issupersessionsettled:function | export function isSuperSessionSettled(session: SuperSessionUi): boolean { | shared/super-agent.ts:4091
-- isSuperWorktreeRootSafe | function | src/panel/worktree.ts#issuperworktreerootsafe:function | export function isSuperWorktreeRootSafe( | src/panel/worktree.ts:269
-- isSuperWorktreeRootSafeAt | function | src/panel/worktree.ts#issuperworktreerootsafeat:function | export function isSuperWorktreeRootSafeAt( | src/panel/worktree.ts:234
+- isSuperWorktreeRootSafe | function | src/panel/worktree.ts#issuperworktreerootsafe:function | export function isSuperWorktreeRootSafe( | src/panel/worktree.ts:271
+- isSuperWorktreeRootSafeAt | function | src/panel/worktree.ts#issuperworktreerootsafeat:function | export function isSuperWorktreeRootSafeAt( | src/panel/worktree.ts:236
 - isTaskToolCall | function | shared/session-state.ts#istasktoolcall:function | export function isTaskToolCall(update: SessionUpdate): boolean { | shared/session-state.ts:728
 - isTerminalStatus | function | shared/qq-task.ts#isterminalstatus:function | export function isTerminalStatus(status: QqTaskStatus): boolean { | shared/qq-task.ts:447
 - isTerminalSuperStatus | function | shared/super-status.ts#isterminalsuperstatus:function | export function isTerminalSuperStatus(status: string | null | undefined): boolean { | shared/super-status.ts:93
@@ -1513,18 +1521,18 @@
 - l10n | const | test/vscode-stub.ts#l10n:const | export const l10n = { | test/vscode-stub.ts:13
 - languages | const | test/vscode-stub.ts#languages:const | export const languages: { | test/vscode-stub.ts:361
 - layoutSuperTimelineFocus | function | shared/super-timeline.ts#layoutsupertimelinefocus:function | export function layoutSuperTimelineFocus(params: { | shared/super-timeline.ts:592
-- linkDependencyTree | function | src/panel/worktree.ts#linkdependencytree:function | export async function linkDependencyTree( | src/panel/worktree.ts:590
+- linkDependencyTree | function | src/panel/worktree.ts#linkdependencytree:function | export async function linkDependencyTree( | src/panel/worktree.ts:649
 - listBackups | function | src/memory/backup.ts#listbackups:function | export async function listBackups(home: string, basename: string): Promise<BackupEntry[]> { | src/memory/backup.ts:82
-- listSuperBranches | function | src/panel/worktree.ts#listsuperbranches:function | export async function listSuperBranches(repoRoot: string): Promise<string[]> { | src/panel/worktree.ts:1599
+- listSuperBranches | function | src/panel/worktree.ts#listsuperbranches:function | export async function listSuperBranches(repoRoot: string): Promise<string[]> { | src/panel/worktree.ts:1689
 - listSuperSessionArchiveFiles | function | src/panel/super-store.ts#listsupersessionarchivefiles:function | export async function listSuperSessionArchiveFiles(baseDir: string): Promise<string[]> { | src/panel/super-store.ts:339
 - listSuperTranscriptFiles | function | src/panel/super-store.ts#listsupertranscriptfiles:function | export async function listSuperTranscriptFiles(baseDir: string): Promise<string[]> { | src/panel/super-store.ts:811
-- listUntrackedPaths | function | src/panel/worktree.ts#listuntrackedpaths:function | export async function listUntrackedPaths(repoRoot: string): Promise<string[]> { | src/panel/worktree.ts:2008
-- listWorktrees | function | src/panel/worktree.ts#listworktrees:function | export async function listWorktrees(repoRoot: string): Promise<{ path: string; branch: string | null }[]> { | src/panel/worktree.ts:2636
+- listUntrackedPaths | function | src/panel/worktree.ts#listuntrackedpaths:function | export async function listUntrackedPaths(repoRoot: string): Promise<string[]> { | src/panel/worktree.ts:2100
+- listWorktrees | function | src/panel/worktree.ts#listworktrees:function | export async function listWorktrees(repoRoot: string): Promise<{ path: string; branch: string | null }[]> { | src/panel/worktree.ts:2728
 - loadCredentials | function | src/acp/auth.ts#loadcredentials:function | export async function loadCredentials(secrets: SecretStore): Promise<OpenAiCompatCredentials | null> { | src/acp/auth.ts:37
 - loadMeta | function | src/memory/maintenance-meta.ts#loadmeta:function | export async function loadMeta(home: string): Promise<MemoryMaintenanceMeta> { | src/memory/maintenance-meta.ts:84
 - loadProfiles | function | src/acp/auth.ts#loadprofiles:function | export async function loadProfiles(secrets: SecretStore): Promise<ProfileMap> { | src/acp/auth.ts:79
-- loadPrompt | function | prompts/index.ts#loadprompt:function | export function loadPrompt(name: string): string { | prompts/index.ts:121
-- loadPromptKeys | function | prompts/index.ts#loadpromptkeys:function | export function loadPromptKeys(name: string): Record<string, string> { | prompts/index.ts:166
+- loadPrompt | function | prompts/index.ts#loadprompt:function | export function loadPrompt(name: string): string { | prompts/index.ts:126
+- loadPromptKeys | function | prompts/index.ts#loadpromptkeys:function | export function loadPromptKeys(name: string): Record<string, string> { | prompts/index.ts:171
 - loadState | function | src/memory/maintenance-scheduler.ts#loadstate:function | export async function loadState(statePath: string): Promise<SchedulerState> { | src/memory/maintenance-scheduler.ts:108
 - locateNodeExecutable | function | src/acp/cli-locator.ts#locatenodeexecutable:function | export async function locateNodeExecutable(): Promise<string | null> { | src/acp/cli-locator.ts:294
 - mainSessionSettings | function | src/panel/panel.ts#mainsessionsettings:function | export function mainSessionSettings(addDirs?: readonly string[] | null): SessionSettings { | src/panel/panel.ts:549
@@ -1542,10 +1550,10 @@
 - mcpScopeOf | function | src/acp/models-query.ts#mcpscopeof:function | export function mcpScopeOf( | src/acp/models-query.ts:83
 - mcpStatusLabel | function | webview/src/format.ts#mcpstatuslabel:function | export function mcpStatusLabel( | webview/src/format.ts:98
 - memoryHome | function | src/memory/files.ts#memoryhome:function | export function memoryHome(): string { | src/memory/files.ts:27
-- mergeBackupRoot | function | src/panel/worktree.ts#mergebackuproot:function | export function mergeBackupRoot( | src/panel/worktree.ts:1945
-- mergeBranch | function | src/panel/worktree.ts#mergebranch:function | export async function mergeBranch(options: { | src/panel/worktree.ts:1651
-- mergeBranchWithDirtyBackups | function | src/panel/worktree.ts#mergebranchwithdirtybackups:function | export async function mergeBranchWithDirtyBackups(options: { | src/panel/worktree.ts:2077
-- mergeBranchWithManagedBlock | function | src/panel/worktree.ts#mergebranchwithmanagedblock:function | export async function mergeBranchWithManagedBlock(options: { | src/panel/worktree.ts:1830
+- mergeBackupRoot | function | src/panel/worktree.ts#mergebackuproot:function | export function mergeBackupRoot( | src/panel/worktree.ts:2037
+- mergeBranch | function | src/panel/worktree.ts#mergebranch:function | export async function mergeBranch(options: { | src/panel/worktree.ts:1741
+- mergeBranchWithDirtyBackups | function | src/panel/worktree.ts#mergebranchwithdirtybackups:function | export async function mergeBranchWithDirtyBackups(options: { | src/panel/worktree.ts:2169
+- mergeBranchWithManagedBlock | function | src/panel/worktree.ts#mergebranchwithmanagedblock:function | export async function mergeBranchWithManagedBlock(options: { | src/panel/worktree.ts:1922
 - mergeThinkingRulesIntoFile | function | src/acp/models-query.ts#mergethinkingrulesintofile:function | export function mergeThinkingRulesIntoFile( | src/acp/models-query.ts:665
 - migrateKernelApiProfiles | function | src/acp/api-profiles.ts#migratekernelapiprofiles:function | export function migrateKernelApiProfiles(legacy: ProfileMap, settingsPath?: string): string[] { | src/acp/api-profiles.ts:108
 - migrateManifest | function | shared/init-index.ts#migratemanifest:function | export function migrateManifest(value: unknown): ManifestParseResult { | shared/init-index.ts:1046
@@ -1559,7 +1567,7 @@
 - normalizeCommandText | function | shared/qq-command.ts#normalizecommandtext:function | export function normalizeCommandText(text: string): string { | shared/qq-command.ts:99
 - normalizeCompletionsUrl | function | src/acp/complete.ts#normalizecompletionsurl:function | export function normalizeCompletionsUrl(baseUrl: string): string { | src/acp/complete.ts:118
 - normalizeContextWindowRows | function | shared/context-window-overrides.ts#normalizecontextwindowrows:function | export function normalizeContextWindowRows(rows: readonly string[] | undefined): string[] { | shared/context-window-overrides.ts:81
-- normalizeDisallowedTools | function | src/panel/super-agent.ts#normalizedisallowedtools:function | export function normalizeDisallowedTools(raw?: readonly unknown[] | null): string[] { | src/panel/super-agent.ts:344
+- normalizeDisallowedTools | function | src/panel/super-agent.ts#normalizedisallowedtools:function | export function normalizeDisallowedTools(raw?: readonly unknown[] | null): string[] { | src/panel/super-agent.ts:345
 - normalizeFact | function | shared/memory-format.ts#normalizefact:function | export function normalizeFact(text: string): string { | shared/memory-format.ts:49
 - normalizeFactText | const | shared/memory-curate.ts#normalizefacttext:const | export const normalizeFactText = normalizeFact; | shared/memory-curate.ts:96
 - normalizeFolderRel | function | shared/context-source.ts#normalizefolderrel:function | export function normalizeFolderRel(query: string): string { | shared/context-source.ts:82
@@ -1578,14 +1586,14 @@
 - normalizeSuperStatus | function | shared/super-status.ts#normalizesuperstatus:function | export function normalizeSuperStatus(status: string | null | undefined): string { | shared/super-status.ts:79
 - normalizeSuperTitle | function | shared/super-agent.ts#normalizesupertitle:function | export function normalizeSuperTitle(raw: string, fallback = "超流体"): string { | shared/super-agent.ts:1913
 - normalizeSuperTodos | function | shared/super-agent.ts#normalizesupertodos:function | export function normalizeSuperTodos(entries: unknown): SuperTodoUi[] { | shared/super-agent.ts:518
-- normalizeUserPromptText | function | shared/messages.ts#normalizeuserprompttext:function | export function normalizeUserPromptText(text: string): string { | shared/messages.ts:3183
+- normalizeUserPromptText | function | shared/messages.ts#normalizeuserprompttext:function | export function normalizeUserPromptText(text: string): string { | shared/messages.ts:3205
 - oauthCredsFilePath | function | src/acp/models-query.ts#oauthcredsfilepath:function | export function oauthCredsFilePath(): string { | src/acp/models-query.ts:97
 - openInTerminal | function | src/panel/terminal.ts#openinterminal:function | export function openInTerminal(command: string, cwd: string | undefined, execute: boolean): void { | src/panel/terminal.ts:269
 - osNotifyAllowed | function | shared/notifications.ts#osnotifyallowed:function | export function osNotifyAllowed(event: OsNotifyEvent, setting: string): boolean { | shared/notifications.ts:92
 - parseAccessTokenResponse | function | src/qq/qqbot/protocol.ts#parseaccesstokenresponse:function | export function parseAccessTokenResponse(raw: unknown): QqBotAccessToken | null { | src/qq/qqbot/protocol.ts:232
 - parseAliases | function | shared/init-index.ts#parsealiases:function | export function parseAliases(raw: string | null): AliasMap { | shared/init-index.ts:538
 - parseBingResults | function | src/acp/web-search.ts#parsebingresults:function | export function parseBingResults(html: string, limit = DEFAULT_LIMIT, snippetChars = DEFAULT_SNIPPET_CHARS): WebSearc... | src/acp/web-search.ts:92
-- parseCandidates | function | src/memory/extract.ts#parsecandidates:function | export function parseCandidates(raw: string, options: ParseCandidateOptions = {}): MemoryCandidateUi[] { | src/memory/extract.ts:62
+- parseCandidates | function | src/memory/extract.ts#parsecandidates:function | export function parseCandidates(raw: string, options: ParseCandidateOptions = {}): MemoryCandidateUi[] { | src/memory/extract.ts:83
 - parseCheckpointIndex | function | shared/checkpoints.ts#parsecheckpointindex:function | export function parseCheckpointIndex(raw: string): CheckpointUi[] | null { | shared/checkpoints.ts:96
 - parseCommandToml | function | shared/asset-toml.ts#parsecommandtoml:function | export function parseCommandToml(text: string): AssetContentFields { | shared/asset-toml.ts:51
 - parseCompressionCommand | function | shared/session-state.ts#parsecompressioncommand:function | export function parseCompressionCommand(text: string): string | null { | shared/session-state.ts:1682
@@ -1596,7 +1604,7 @@
 - parseDirectiveAttachments | function | shared/super-agent.ts#parsedirectiveattachments:function | export function parseDirectiveAttachments(raw: unknown): SuperAttachment[] { | shared/super-agent.ts:3232
 - parseEditArgs | function | shared/session-state.ts#parseeditargs:function | export function parseEditArgs(args: unknown): ParsedEditArgs | null { | shared/session-state.ts:1410
 - parseFacts | function | src/memory/files.ts#parsefacts:function | export function parseFacts(content: string): ParsedMemoryFact[] { | src/memory/files.ts:89
-- parseFollowupResponse | function | shared/turn-followup.ts#parsefollowupresponse:function | export function parseFollowupResponse( | shared/turn-followup.ts:356
+- parseFollowupResponse | function | shared/turn-followup.ts#parsefollowupresponse:function | export function parseFollowupResponse( | shared/turn-followup.ts:370
 - parseFrontmatter | function | shared/skill-scan.ts#parsefrontmatter:function | export function parseFrontmatter(text: string): ParsedFrontmatter { | shared/skill-scan.ts:116
 - parseIndexEnvelope | function | src/memory/init-index.ts#parseindexenvelope:function | export function parseIndexEnvelope( | src/memory/init-index.ts:1813
 - parseIndexScopeConfig | function | shared/init-index.ts#parseindexscopeconfig:function | export function parseIndexScopeConfig(raw: string | null): IndexScopeConfigResult { | shared/init-index.ts:182
@@ -1622,9 +1630,9 @@
 - partitionEnrichmentBatches | function | src/memory/init-index.ts#partitionenrichmentbatches:function | export function partitionEnrichmentBatches( | src/memory/init-index.ts:1407
 - payloadChars | function | shared/messages.ts#payloadchars:function | export function payloadChars(block: Block): number { | shared/messages.ts:1478
 - peekQueued | function | shared/queue.ts#peekqueued:function | export function peekQueued(queue: readonly QueuedPromptUi[]): QueuedPromptUi | null { | shared/queue.ts:50
-- pickChildPermissionOption | function | shared/super-agent-guard.ts#pickchildpermissionoption:function | export function pickChildPermissionOption<T extends { kind: string }>( | shared/super-agent-guard.ts:539
+- pickChildPermissionOption | function | shared/super-agent-guard.ts#pickchildpermissionoption:function | export function pickChildPermissionOption<T extends { kind: string }>( | shared/super-agent-guard.ts:563
 - pickQqSettingValue | function | src/qq/settings-host.ts#pickqqsettingvalue:function | export function pickQqSettingValue(scopes: QqSettingScopes | undefined): unknown { | src/qq/settings-host.ts:163
-- pickQqSettingsUi | function | shared/messages.ts#pickqqsettingsui:function | export function pickQqSettingsUi( | shared/messages.ts:2248
+- pickQqSettingsUi | function | shared/messages.ts#pickqqsettingsui:function | export function pickQqSettingsUi( | shared/messages.ts:2270
 - pickStreamingNotice | function | webview/src/components/messagelist.tsx#pickstreamingnotice:function | export function pickStreamingNotice( | webview/src/components/MessageList.tsx:1902
 - planCheckpointRetention | function | shared/checkpoints.ts#plancheckpointretention:function | export function planCheckpointRetention( | shared/checkpoints.ts:121
 - planCuration | function | shared/memory-curate.ts#plancuration:function | export function planCuration( | shared/memory-curate.ts:251
@@ -1636,18 +1644,18 @@
 - pollBindResult | function | src/qq/qqbot/protocol-client.ts#pollbindresult:function | export async function pollBindResult(http: QqBotHttp, taskId: string): Promise<PollBindResult> { | src/qq/qqbot/protocol-client.ts:341
 - positiveTokenLimit | function | shared/context-window.ts#positivetokenlimit:function | export function positiveTokenLimit(value: unknown): number | undefined { | shared/context-window.ts:327
 - postContextWindowOverrides | function | src/panel/context-window-overrides.ts#postcontextwindowoverrides:function | export function postContextWindowOverrides(host: ContextWindowOverridesHost): void { | src/panel/context-window-overrides.ts:83
-- presetWorktreeDependencies | function | src/panel/worktree.ts#presetworktreedependencies:function | export async function presetWorktreeDependencies(options: { | src/panel/worktree.ts:757
-- previewMerge | function | src/panel/worktree.ts#previewmerge:function | export async function previewMerge(options: { | src/panel/worktree.ts:2328
+- presetWorktreeDependencies | function | src/panel/worktree.ts#presetworktreedependencies:function | export async function presetWorktreeDependencies(options: { | src/panel/worktree.ts:820
+- previewMerge | function | src/panel/worktree.ts#previewmerge:function | export async function previewMerge(options: { | src/panel/worktree.ts:2420
 - previewSuperTaskBlocks | function | webview/src/components/super-task-text.ts#previewsupertaskblocks:function | export function previewSuperTaskBlocks( | webview/src/components/super-task-text.ts:555
-- probeGitRepo | function | src/panel/worktree.ts#probegitrepo:function | export async function probeGitRepo(repoRoot: string): Promise<GitRepoProbe> { | src/panel/worktree.ts:484
+- probeGitRepo | function | src/panel/worktree.ts#probegitrepo:function | export async function probeGitRepo(repoRoot: string): Promise<GitRepoProbe> { | src/panel/worktree.ts:486
 - projectSettingsFilePath | function | src/acp/models-query.ts#projectsettingsfilepath:function | export function projectSettingsFilePath(cwd: string): string { | src/acp/models-query.ts:28
 - projectSettingsFor | function | src/acp/models-query.ts#projectsettingsfor:function | export function projectSettingsFor(cwd: string | null): string | null { | src/acp/models-query.ts:42
-- promptKey | function | prompts/index.ts#promptkey:function | export function promptKey(name: string, key: string): string { | prompts/index.ts:178
+- promptKey | function | prompts/index.ts#promptkey:function | export function promptKey(name: string, key: string): string { | prompts/index.ts:183
 - pruneBackups | function | src/memory/backup.ts#prunebackups:function | export async function pruneBackups(home: string, keep: number): Promise<number> { | src/memory/backup.ts:112
 - pruneCheckpointsForBlocks | function | shared/checkpoints.ts#prunecheckpointsforblocks:function | export function pruneCheckpointsForBlocks( | shared/checkpoints.ts:51
 - pruneMeta | function | src/memory/maintenance-meta.ts#prunemeta:function | export function pruneMeta( | src/memory/maintenance-meta.ts:123
-- pruneWorktrees | function | src/panel/worktree.ts#pruneworktrees:function | export async function pruneWorktrees(repoRoot: string): Promise<void> { | src/panel/worktree.ts:1629
-- pushBranch | function | src/panel/worktree.ts#pushbranch:function | export async function pushBranch(options: { | src/panel/worktree.ts:2577
+- pruneWorktrees | function | src/panel/worktree.ts#pruneworktrees:function | export async function pruneWorktrees(repoRoot: string): Promise<void> { | src/panel/worktree.ts:1719
+- pushBranch | function | src/panel/worktree.ts#pushbranch:function | export async function pushBranch(options: { | src/panel/worktree.ts:2669
 - qqDetailProfile | function | src/qq/service.ts#qqdetailprofile:function | export function qqDetailProfile(value: string | undefined): QqDetailProfile { | src/qq/service.ts:689
 - qqOutboundSimilarity | function | src/qq/service.ts#qqoutboundsimilarity:function | export function qqOutboundSimilarity(a: string, b: string): number { | src/qq/service.ts:937
 - qqSpawnPolicyFor | function | src/qq/service.ts#qqspawnpolicyfor:function | export function qqSpawnPolicyFor(remotePolicy: string | undefined): { | src/qq/service.ts:727
@@ -1687,23 +1695,23 @@
 - registerAlias | function | shared/init-index.ts#registeralias:function | export function registerAlias(aliases: AliasMap, path: string, id: string): AliasMap { | shared/init-index.ts:512
 - registerRename | function | shared/init-index.ts#registerrename:function | export function registerRename(aliases: AliasMap, oldPath: string, newPath: string): AliasMap { | shared/init-index.ts:520
 - relativeIndexPointer | function | shared/init-index.ts#relativeindexpointer:function | export function relativeIndexPointer(fromRelPath: string, toRelPath: string): string { | shared/init-index.ts:792
-- remoteOriginUrl | function | src/panel/worktree.ts#remoteoriginurl:function | export async function remoteOriginUrl(repoRoot: string): Promise<string | null> { | src/panel/worktree.ts:2507
+- remoteOriginUrl | function | src/panel/worktree.ts#remoteoriginurl:function | export async function remoteOriginUrl(repoRoot: string): Promise<string | null> { | src/panel/worktree.ts:2599
 - removeQqTask | function | shared/session-state.ts#removeqqtask:function | export function removeQqTask(state: SessionState, taskId: string): boolean { | shared/session-state.ts:1793
 - removeQueued | function | shared/queue.ts#removequeued:function | export function removeQueued(queue: readonly QueuedPromptUi[], id: string): QueuedPromptUi[] { | shared/queue.ts:31
 - removeTempDir | function | test/helpers/temp-dir.ts#removetempdir:function | export async function removeTempDir(target: string): Promise<void> { | test/helpers/temp-dir.ts:76
-- removeWorktree | function | src/panel/worktree.ts#removeworktree:function | export async function removeWorktree( | src/panel/worktree.ts:1537
+- removeWorktree | function | src/panel/worktree.ts#removeworktree:function | export async function removeWorktree( | src/panel/worktree.ts:1627
 - renameSessionSummary | function | shared/session-state.ts#renamesessionsummary:function | export function renameSessionSummary( | shared/session-state.ts:2627
 - renameWithRetry | function | src/acp/models-query.ts#renamewithretry:function | export async function renameWithRetry( | src/acp/models-query.ts:339
 - renameWithRetrySync | function | src/acp/models-query.ts#renamewithretrysync:function | export function renameWithRetrySync( | src/acp/models-query.ts:311
 - renderCodeBlock | function | webview/src/highlight.ts#rendercodeblock:function | export function renderCodeBlock(text: string, lang: string | null | undefined): string | false { | webview/src/highlight.ts:29
 - renderIndexReference | function | shared/init-index.ts#renderindexreference:function | export function renderIndexReference(fromRelPath: string, toRelPath: string): string { | shared/init-index.ts:901
-- renderPrompt | function | prompts/index.ts#renderprompt:function | export function renderPrompt(name: string, vars: Record<string, string>): string { | prompts/index.ts:145
+- renderPrompt | function | prompts/index.ts#renderprompt:function | export function renderPrompt(name: string, vars: Record<string, string>): string { | prompts/index.ts:150
 - renderQrPng | function | src/panel/qqbot-host.ts#renderqrpng:function | export async function renderQrPng(url: string): Promise<string> { | src/panel/qqbot-host.ts:378
 - replayHunks | function | shared/hunks.ts#replayhunks:function | export function replayHunks(oldText: string, newText: string, hunks: readonly DiffHunkUi[], keep: readonly boolean[])... | shared/hunks.ts:186
 - reportForSession | function | shared/super-agent.ts#reportforsession:function | export function reportForSession( | shared/super-agent.ts:5107
 - resetConfigScopeValues | function | test/vscode-stub.ts#resetconfigscopevalues:function | export function resetConfigScopeValues(): void { | test/vscode-stub.ts:168
 - resetConfigUpdates | function | test/vscode-stub.ts#resetconfigupdates:function | export function resetConfigUpdates(): void { | test/vscode-stub.ts:195
-- resetGhProbeForTests | function | src/panel/worktree.ts#resetghprobefortests:function | export function resetGhProbeForTests(): void { | src/panel/worktree.ts:2539
+- resetGhProbeForTests | function | src/panel/worktree.ts#resetghprobefortests:function | export function resetGhProbeForTests(): void { | src/panel/worktree.ts:2631
 - resetManagedTerminalForTests | function | src/panel/terminal.ts#resetmanagedterminalfortests:function | export function resetManagedTerminalForTests(): void { | src/panel/terminal.ts:238
 - resetStubTerminals | function | test/vscode-stub.ts#resetstubterminals:function | export function resetStubTerminals(): void { | test/vscode-stub.ts:400
 - resetTerminalRecorderForTests | function | src/panel/terminal.ts#resetterminalrecorderfortests:function | export function resetTerminalRecorderForTests(): void { | src/panel/terminal.ts:222
@@ -1718,12 +1726,12 @@
 - resolveContextWindowWithSource | function | shared/context-window.ts#resolvecontextwindowwithsource:function | export function resolveContextWindowWithSource( | shared/context-window.ts:288
 - resolveCost | function | shared/context-window.ts#resolvecost:function | export function resolveCost( | shared/context-window.ts:231
 - resolveCostWithSource | function | shared/context-window.ts#resolvecostwithsource:function | export function resolveCostWithSource( | shared/context-window.ts:408
-- resolveFollowupTitle | function | shared/turn-followup.ts#resolvefollowuptitle:function | export async function resolveFollowupTitle( | shared/turn-followup.ts:256
+- resolveFollowupTitle | function | shared/turn-followup.ts#resolvefollowuptitle:function | export async function resolveFollowupTitle( | shared/turn-followup.ts:270
 - resolveIndexPath | function | src/memory/init-index.ts#resolveindexpath:function | export function resolveIndexPath(workspaceRoot: string, rel: string): string { | src/memory/init-index.ts:1623
 - resolveIndexPointer | function | shared/init-index.ts#resolveindexpointer:function | export function resolveIndexPointer(fromRelPath: string, pointer: string): string { | shared/init-index.ts:806
-- resolvePermissionResponse | function | src/panel/super-agent.ts#resolvepermissionresponse:function | export function resolvePermissionResponse( | src/panel/super-agent.ts:526
+- resolvePermissionResponse | function | src/panel/super-agent.ts#resolvepermissionresponse:function | export function resolvePermissionResponse( | src/panel/super-agent.ts:527
 - resolveSkill | function | src/skills/service.ts#resolveskill:function | export async function resolveSkill( | src/skills/service.ts:79
-- resolveSpawnPolicy | function | src/panel/super-agent.ts#resolvespawnpolicy:function | export function resolveSpawnPolicy( | src/panel/super-agent.ts:365
+- resolveSpawnPolicy | function | src/panel/super-agent.ts#resolvespawnpolicy:function | export function resolveSpawnPolicy( | src/panel/super-agent.ts:366
 - resolveSuperApiSpec | function | shared/super-profile.ts#resolvesuperapispec:function | export function resolveSuperApiSpec(input: SuperApiSpecInput): SuperApiSpec { | shared/super-profile.ts:440
 - resolveSuperCliTokensLimit | function | src/acp/cli-tokens-limit.ts#resolvesuperclitokenslimit:function | export function resolveSuperCliTokensLimit( | src/acp/cli-tokens-limit.ts:339
 - resolveSuperDirectiveBlock | function | shared/super-agent.ts#resolvesuperdirectiveblock:function | export function resolveSuperDirectiveBlock( | shared/super-agent.ts:3443
@@ -1731,7 +1739,7 @@
 - resolveSuperModel | function | shared/super-profile.ts#resolvesupermodel:function | export function resolveSuperModel(input: SuperModelInput): SuperModelResolution { | shared/super-profile.ts:358
 - resolveSuperToolCallKind | function | shared/super-tool-call.ts#resolvesupertoolcallkind:function | export function resolveSuperToolCallKind( | shared/super-tool-call.ts:154
 - resolveSuperWorkspaceRoot | function | shared/super-workspace.ts#resolvesuperworkspaceroot:function | export async function resolveSuperWorkspaceRoot( | shared/super-workspace.ts:157
-- resolveSuperWorktreeRoot | function | src/panel/worktree.ts#resolvesuperworktreeroot:function | export function resolveSuperWorktreeRoot( | src/panel/worktree.ts:304
+- resolveSuperWorktreeRoot | function | src/panel/worktree.ts#resolvesuperworktreeroot:function | export function resolveSuperWorktreeRoot( | src/panel/worktree.ts:306
 - resolveTokensLimitLookupKey | function | src/acp/cli-tokens-limit.ts#resolvetokenslimitlookupkey:function | export function resolveTokensLimitLookupKey( | src/acp/cli-tokens-limit.ts:163
 - resolveVendoredEntry | function | src/acp/cli-locator.ts#resolvevendoredentry:function | export function resolveVendoredEntry(extensionPath: string): string { | src/acp/cli-locator.ts:83
 - retireStaleOAuthCreds | function | src/acp/models-query.ts#retirestaleoauthcreds:function | export function retireStaleOAuthCreds(now = Date.now(), file = oauthCredsFilePath()): string | null { | src/acp/models-query.ts:135
@@ -1755,7 +1763,7 @@
 - sanitizeSuperArchiveRecord | function | src/panel/super-store.ts#sanitizesuperarchiverecord:function | export function sanitizeSuperArchiveRecord(record: SuperArchiveRecord): SuperArchiveRecord { | src/panel/super-store.ts:504
 - sanitizeThinkingRules | function | src/acp/models-query.ts#sanitizethinkingrules:function | export function sanitizeThinkingRules(raw: unknown): ThinkingRuleEntry[] { | src/acp/models-query.ts:588
 - sanitizeTranscriptBlocks | function | shared/messages.ts#sanitizetranscriptblocks:function | export function sanitizeTranscriptBlocks(blocks: readonly unknown[]): Block[] { | shared/messages.ts:1598
-- sanitizeWorktreeName | function | src/panel/worktree.ts#sanitizeworktreename:function | export function sanitizeWorktreeName(raw: string): string { | src/panel/worktree.ts:113
+- sanitizeWorktreeName | function | src/panel/worktree.ts#sanitizeworktreename:function | export function sanitizeWorktreeName(raw: string): string { | src/panel/worktree.ts:115
 - saveContextWindowOverrides | function | src/panel/context-window-overrides.ts#savecontextwindowoverrides:function | export async function saveContextWindowOverrides( | src/panel/context-window-overrides.ts:97
 - saveCredentials | function | src/acp/auth.ts#savecredentials:function | export async function saveCredentials(secrets: SecretStore, creds: OpenAiCompatCredentials): Promise<void> { | src/acp/auth.ts:58
 - saveMeta | function | src/memory/maintenance-meta.ts#savemeta:function | export async function saveMeta(home: string, meta: MemoryMaintenanceMeta): Promise<void> { | src/memory/maintenance-meta.ts:95
@@ -1778,7 +1786,7 @@
 - setLocale | function | webview/src/i18n.ts#setlocale:function | export function setLocale(locale: Locale): void { | webview/src/i18n.ts:16
 - setManagedIndexBlock | function | src/memory/init-index.ts#setmanagedindexblock:function | export function setManagedIndexBlock(content: string, pointers: readonly string[]): string { | src/memory/init-index.ts:1985
 - setManagedKnowledgeBlock | function | src/memory/knowledge.ts#setmanagedknowledgeblock:function | export function setManagedKnowledgeBlock(content: string, imports: readonly string[]): string { | src/memory/knowledge.ts:174
-- setMergeBackupRootForTests | function | src/panel/worktree.ts#setmergebackuprootfortests:function | export function setMergeBackupRootForTests( | src/panel/worktree.ts:1932
+- setMergeBackupRootForTests | function | src/panel/worktree.ts#setmergebackuprootfortests:function | export function setMergeBackupRootForTests( | src/panel/worktree.ts:2024
 - setMeta | function | shared/session-state.ts#setmeta:function | export function setMeta( | shared/session-state.ts:2573
 - setNextStepLoading | function | shared/session-state.ts#setnextsteploading:function | export function setNextStepLoading(state: SessionState, loading: boolean): void { | shared/session-state.ts:1748
 - setNextStepSuggestions | function | shared/session-state.ts#setnextstepsuggestions:function | export function setNextStepSuggestions(state: SessionState, suggestions: string[]): void { | shared/session-state.ts:1741
@@ -1788,7 +1796,7 @@
 - setPlanEntryStatus | function | shared/session-state.ts#setplanentrystatus:function | export function setPlanEntryStatus( | shared/session-state.ts:1021
 - setQqTasks | function | shared/session-state.ts#setqqtasks:function | export function setQqTasks(state: SessionState, tasks: QqTaskUi[]): number { | shared/session-state.ts:1762
 - setSessions | function | shared/session-state.ts#setsessions:function | export function setSessions(state: SessionState, sessions: SessionSummaryUi[]): void { | shared/session-state.ts:2736
-- setSuperWorktreeRootForTests | function | src/panel/worktree.ts#setsuperworktreerootfortests:function | export function setSuperWorktreeRootForTests( | src/panel/worktree.ts:344
+- setSuperWorktreeRootForTests | function | src/panel/worktree.ts#setsuperworktreerootfortests:function | export function setSuperWorktreeRootForTests( | src/panel/worktree.ts:346
 - setUnregisteredConfigKeys | function | test/vscode-stub.ts#setunregisteredconfigkeys:function | export function setUnregisteredConfigKeys(keys: string[]): void { | test/vscode-stub.ts:275
 - setWorkspaceFolders | function | test/vscode-stub.ts#setworkspacefolders:function | export function setWorkspaceFolders( | test/vscode-stub.ts:304
 - setWorkspaceRoots | function | shared/session-state.ts#setworkspaceroots:function | export function setWorkspaceRoots(state: SessionState, value: SessionState["workspaceRoots"]): void { | shared/session-state.ts:2744
@@ -1833,16 +1841,16 @@
 - superArchiveStoreFingerprint | function | src/panel/super-store.ts#superarchivestorefingerprint:function | export function superArchiveStoreFingerprint( | src/panel/super-store.ts:631
 - superBoardFailureKind | function | shared/super-board.ts#superboardfailurekind:function | export function superBoardFailureKind(session: SuperBoardSession): SuperBoardFailureKind | null { | shared/super-board.ts:156
 - superBoardStartAt | function | shared/super-board.ts#superboardstartat:function | export function superBoardStartAt(session: SuperBoardSession): number { | shared/super-board.ts:168
-- superBranchName | function | src/panel/worktree.ts#superbranchname:function | export function superBranchName(slug: string): string { | src/panel/worktree.ts:126
+- superBranchName | function | src/panel/worktree.ts#superbranchname:function | export function superBranchName(slug: string): string { | src/panel/worktree.ts:128
 - superDirectiveDedupeKey | function | shared/super-agent.ts#superdirectivededupekey:function | export function superDirectiveDedupeKey(tasks: readonly SuperTaskSpec[]): string { | shared/super-agent.ts:1938
-- superGlobalDir | function | src/panel/worktree.ts#superglobaldir:function | export function superGlobalDir(): string { | src/panel/worktree.ts:152
+- superGlobalDir | function | src/panel/worktree.ts#superglobaldir:function | export function superGlobalDir(): string { | src/panel/worktree.ts:154
 - superIntegrationLabel | function | shared/super-agent.ts#superintegrationlabel:function | export function superIntegrationLabel(integration: SuperIntegration): string { | shared/super-agent.ts:397
-- superIsolationDir | function | src/panel/worktree.ts#superisolationdir:function | export function superIsolationDir( | src/panel/worktree.ts:134
+- superIsolationDir | function | src/panel/worktree.ts#superisolationdir:function | export function superIsolationDir( | src/panel/worktree.ts:136
 - superIsolationLabel | function | shared/super-agent.ts#superisolationlabel:function | export function superIsolationLabel(isolation: SuperIsolation): string { | shared/super-agent.ts:284
-- superMergeChildPolicy | function | src/panel/super-agent.ts#supermergechildpolicy:function | export function superMergeChildPolicy(): SuperSpawnPolicy { | src/panel/super-agent.ts:402
+- superMergeChildPolicy | function | src/panel/super-agent.ts#supermergechildpolicy:function | export function superMergeChildPolicy(): SuperSpawnPolicy { | src/panel/super-agent.ts:403
 - superParseIssueMessages | function | shared/super-agent.ts#superparseissuemessages:function | export function superParseIssueMessages(issues: readonly SuperParseIssue[]): string[] { | shared/super-agent.ts:1568
 - superProfilePointerCleared | function | webview/src/store/runtime.ts#superprofilepointercleared:function | export function superProfilePointerCleared( | webview/src/store/runtime.ts:107
-- superRepoKey | function | src/panel/worktree.ts#superrepokey:function | export function superRepoKey(repoRoot: string): string { | src/panel/worktree.ts:178
+- superRepoKey | function | src/panel/worktree.ts#superrepokey:function | export function superRepoKey(repoRoot: string): string { | src/panel/worktree.ts:180
 - superReportKey | function | shared/super-agent.ts#superreportkey:function | export function superReportKey(session: Pick<SuperSessionUi, "id" | "attempts">): string { | shared/super-agent.ts:3844
 - superReportLabel | function | shared/super-agent.ts#superreportlabel:function | export function superReportLabel(state: SuperReportState): string { | shared/super-agent.ts:4735
 - superSessionFileName | function | src/panel/super-store.ts#supersessionfilename:function | export function superSessionFileName(sessionId: string): string { | src/panel/super-store.ts:90
@@ -1857,21 +1865,21 @@
 - superTodoStatusLabel | function | shared/super-timeline.ts#supertodostatuslabel:function | export function superTodoStatusLabel(status: SuperTodoUi["status"]): string { | shared/super-timeline.ts:216
 - superTokensLimitEnv | function | src/acp/cli-tokens-limit.ts#supertokenslimitenv:function | export function superTokensLimitEnv( | src/acp/cli-tokens-limit.ts:358
 - superTranscriptFileName | function | src/panel/super-store.ts#supertranscriptfilename:function | export function superTranscriptFileName(childId: string): string { | src/panel/super-store.ts:730
-- superWorktreeRoot | function | src/panel/worktree.ts#superworktreeroot:function | export function superWorktreeRoot(repoRoot: string): string { | src/panel/worktree.ts:351
-- superWorktreeRoots | function | src/panel/worktree.ts#superworktreeroots:function | export function superWorktreeRoots(repoRoot: string): string[] { | src/panel/worktree.ts:373
+- superWorktreeRoot | function | src/panel/worktree.ts#superworktreeroot:function | export function superWorktreeRoot(repoRoot: string): string { | src/panel/worktree.ts:353
+- superWorktreeRoots | function | src/panel/worktree.ts#superworktreeroots:function | export function superWorktreeRoots(repoRoot: string): string[] { | src/panel/worktree.ts:375
 - swallow | function | shared/swallow.ts#swallow:function | export function swallow(log: SwallowLogger, tag: string, err: unknown): void { | shared/swallow.ts:25
 - sweepStaleAttachmentDirs | function | src/panel/attachments.ts#sweepstaleattachmentdirs:function | export async function sweepStaleAttachmentDirs(options?: { | src/panel/attachments.ts:62
 - synthesizeEditDiff | function | shared/session-state.ts#synthesizeeditdiff:function | export function synthesizeEditDiff(parsed: ParsedEditArgs, postEdit: string): ToolDiffUi | null { | shared/session-state.ts:1450
 - synthesizeSuperToolCallBlock | function | shared/super-tool-call.ts#synthesizesupertoolcallblock:function | export function synthesizeSuperToolCallBlock( | shared/super-tool-call.ts:229
 - t | function | scripts/gen-l10n.mjs#t:function | export function t(message: string, ...args: Array<string | number>): string { | scripts/gen-l10n.mjs:57
-- t | function | webview/src/i18n.ts#t:function | export function t(message: string, ...args: Array<string | number>): string { | webview/src/i18n.ts:1779
+- t | function | webview/src/i18n.ts#t:function | export function t(message: string, ...args: Array<string | number>): string { | webview/src/i18n.ts:1785
 - thinkingForModelRules | function | src/acp/models-query.ts#thinkingformodelrules:function | export function thinkingForModelRules(model: string, rules: ThinkingRuleEntry[]): boolean | undefined { | src/acp/models-query.ts:625
 - thinkingRulesFilePath | function | src/acp/models-query.ts#thinkingrulesfilepath:function | export function thinkingRulesFilePath(): string { | src/acp/models-query.ts:565
 - toAgentPromptText | function | shared/session-state.ts#toagentprompttext:function | export function toAgentPromptText(text: string, commands: readonly SlashCommand[]): string { | shared/session-state.ts:1629
 - toManagedStatusMessage | function | src/panel/qqbot-host.ts#tomanagedstatusmessage:function | export function toManagedStatusMessage( | src/panel/qqbot-host.ts:63
 - toPersistedSuperSession | function | shared/super-agent.ts#topersistedsupersession:function | export function toPersistedSuperSession(session: SuperSessionUi): PersistedSuperSession { | shared/super-agent.ts:1229
 - toSuperBoardSession | function | shared/super-agent.ts#tosuperboardsession:function | export function toSuperBoardSession(session: SuperSessionUi): SuperSessionUi { | shared/super-agent.ts:4318
-- toSuperPermissionRequest | function | src/panel/super-agent.ts#tosuperpermissionrequest:function | export function toSuperPermissionRequest(request: RequestPermissionRequest): SuperPermissionRequest { | src/panel/super-agent.ts:545
+- toSuperPermissionRequest | function | src/panel/super-agent.ts#tosuperpermissionrequest:function | export function toSuperPermissionRequest(request: RequestPermissionRequest): SuperPermissionRequest { | src/panel/super-agent.ts:546
 - tokensLimitEnvFromSettings | function | src/acp/cli-tokens-limit.ts#tokenslimitenvfromsettings:function | export function tokensLimitEnvFromSettings( | src/acp/cli-tokens-limit.ts:301
 - topCentralityPaths | function | shared/init-index.ts#topcentralitypaths:function | export function topCentralityPaths( | shared/init-index.ts:368
 - touchFact | function | src/memory/maintenance-meta.ts#touchfact:function | export function touchFact( | src/memory/maintenance-meta.ts:104
@@ -1901,7 +1909,7 @@
 - validateIndexCardPath | function | src/memory/init-index.ts#validateindexcardpath:function | export function validateIndexCardPath(raw: unknown): string | null { | src/memory/init-index.ts:1535
 - validateQqConfig | function | src/qq/config.ts#validateqqconfig:function | export function validateQqConfig( | src/qq/config.ts:301
 - validateQqTaskRequest | function | shared/qq-task.ts#validateqqtaskrequest:function | export function validateQqTaskRequest( | shared/qq-task.ts:650
-- waitForChildMcpReady | function | src/panel/super-agent.ts#waitforchildmcpready:function | export async function waitForChildMcpReady(options: { | src/panel/super-agent.ts:466
+- waitForChildMcpReady | function | src/panel/super-agent.ts#waitforchildmcpready:function | export async function waitForChildMcpReady(options: { | src/panel/super-agent.ts:467
 - window | const | test/vscode-stub.ts#window:const | export const window = { | test/vscode-stub.ts:406
 - windowsSnoreToastPath | function | src/acp/os-notify.ts#windowssnoretoastpath:function | export function windowsSnoreToastPath(extensionPath: string): string { | src/acp/os-notify.ts:78
 - wireFrameLine | function | src/panel/wire-log.ts#wireframeline:function | export function wireFrameLine(frame: WireFrame): string { | src/panel/wire-log.ts:58
@@ -1912,8 +1920,8 @@
 - withoutPlanModes | function | shared/messages.ts#withoutplanmodes:function | export function withoutPlanModes(modes: SessionModeState | null | undefined): SessionModeState | null { | shared/messages.ts:1379
 - workspace | const | test/vscode-stub.ts#workspace:const | export const workspace = { | test/vscode-stub.ts:331
 - workspaceRootsFrom | function | src/panel/workspace-roots.ts#workspacerootsfrom:function | export function workspaceRootsFrom( | src/panel/workspace-roots.ts:102
-- worktreeHasUncommittedChanges | function | src/panel/worktree.ts#worktreehasuncommittedchanges:function | export async function worktreeHasUncommittedChanges(worktreePath: string): Promise<boolean> { | src/panel/worktree.ts:1384
-- worktreePathFor | function | src/panel/worktree.ts#worktreepathfor:function | export function worktreePathFor(repoRoot: string, slug: string, unique: string): string { | src/panel/worktree.ts:464
+- worktreeHasUncommittedChanges | function | src/panel/worktree.ts#worktreehasuncommittedchanges:function | export async function worktreeHasUncommittedChanges(worktreePath: string): Promise<boolean> { | src/panel/worktree.ts:1474
+- worktreePathFor | function | src/panel/worktree.ts#worktreepathfor:function | export function worktreePathFor(repoRoot: string, slug: string, unique: string): string { | src/panel/worktree.ts:466
 - writeAtomic | function | src/memory/files.ts#writeatomic:function | export async function writeAtomic( | src/memory/files.ts:183
 - writeKernelApiProfile | function | src/acp/api-profiles.ts#writekernelapiprofile:function | export function writeKernelApiProfile( | src/acp/api-profiles.ts:48
 - writeSuperSessionArchive | function | src/panel/super-store.ts#writesupersessionarchive:function | export async function writeSuperSessionArchive( | src/panel/super-store.ts:238

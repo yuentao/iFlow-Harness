@@ -1,11 +1,11 @@
 ## Responsibility
-Host-side filesystem scan and resolution of skills under the global and project skill roots.
+Host-side skill scan: walks global and project skill roots and projects parsed descriptors into `SkillEntry` values.
 
 ## Coupled files
-`shared/skill-scan.js`, `src/memory/files.js`
+Imports `../memory/files.js` (`readIfExists`) and `../../shared/skill-scan.js`; re-exports `skillRoots`.
 
 ## Contract
-Exports async `scanSkills(roots)` returning `SkillEntry[]` and async `resolveSkill`. Re-exports `skillRoots` and types `SkillEntry`, `SkillRoot` from `shared/skill-scan.js`.
+Exports `scanSkills`, `resolveSkill` and re-exports types `SkillEntry`, `SkillRoot`.
 
 ## Invariants
-Skill name is the frontmatter `name`, not the directory name. Global skills shadow project skills with the same name. Missing roots are treated as no skills.
+A global skill shadows a project skill of the same frontmatter name; missing roots and nameless skills are skipped.

@@ -1,11 +1,11 @@
 ## Responsibility
-UI audit 4.9 — only one indicator may describe a running turn. Pins `pickStreamingNotice` and the rendered `MessageList` DOM.
+Checks that exactly one indicator describes a running turn by moving the countdown into the streaming pill.
 
 ## Coupled files
-`webview/src/components/MessageList` — component under test. `webview/src/store` and `webview/src/i18n` are mocked. `shared/messages` supplies `initialSessionState` and `SessionState`.
+`../webview/src/components/MessageList`, `../shared/messages`, `../webview/src/store`, `../webview/src/i18n`.
 
 ## Contract
-Asserts countdown rides the streaming pill, not the bottom toast stack. Renders under jsdom via `createRoot`.
+Hoisted store stub backs `useChat` selector and `getState`; `t` mock substitutes `{0}`-style placeholders; renders `MessageList` under jsdom.
 
 ## Invariants
-Rate-limit message appears exactly once. Streaming pill wins; idle shows the toast stack.
+`pickStreamingNotice` governs the choice; the countdown message renders once and the bottom toast stack skips it.

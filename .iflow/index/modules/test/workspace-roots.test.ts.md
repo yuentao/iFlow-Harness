@@ -1,11 +1,11 @@
 ## Responsibility
-Pure-logic tests for the multi-root MVP root list, alias allocation, session target-root subset, @-mention root prefix rewrite, and the three-state projection. No disk access.
+Pure-logic tests for root collection, alias assignment, session root subset, mention rewrite, and projection three-state.
 
 ## Coupled files
-Imports from `src/panel/workspace-roots.ts`: `collectWorkspaceRoots`, `workspaceRootsFrom`, `aliasForRootPath`, `buildAddDirs`, `buildWorkspaceRootsUi`, `normalizeSelection`, `rewriteRootMentions`.
+Imports `../src/panel/workspace-roots.js`, node:fs, node:os, node:path, and vitest.
 
 ## Contract
-Asserts realpath dedupe keeps first workspace folder at index 0. Asserts stable case-insensitive sort of remaining roots. Asserts duplicate aliases get numeric suffixes (`web`, `web-2`).
+Covers `collectWorkspaceRoots`, `buildWorkspaceRootsUi`, `rewriteRootMentions`, and `workspaceRootsFrom`.
 
 ## Invariants
-Realpath failure falls back to the lexical path and drops no root. Empty input yields empty list. Output uses injected realpath.
+Realpath dedupe keeps first root; other roots sort case-insensitively; duplicate aliases suffix; failed realpath falls back lexical.

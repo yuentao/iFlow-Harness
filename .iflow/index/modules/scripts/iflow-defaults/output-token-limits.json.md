@@ -1,11 +1,11 @@
 ## Responsibility
-输出 token 上限配置模板。定义默认上限及按模型名正则匹配的覆盖规则。
+Defines output token limit floors for model patterns.
 
 ## Coupled files
-- `scripts/vendor-cli.mjs`
+No coupled files confirmed in the provided outline.
 
 ## Contract
-JSON 字段：`version`、`mode`（`floor`）、`defaultLimit`（65536）、`modelLimits`（`pattern` + `limit` 数组）。
+`mode` is `floor`, `defaultLimit` is 65536, and `modelLimits` maps qwen patterns to limits.
 
 ## Invariants
-- 实际生效副本由 `scripts/vendor-cli.mjs` 同步到 vendor 默认目录。
+`^qwen3` maps to 65536; `^qwen2\.5` maps to 32768.

@@ -1,12 +1,8 @@
 ## Responsibility
-覆盖 QQ 接线纯函数：终态判定、补丁重启判定与工作区变更计划。
-
+QQ 接线辅助函数的单元测试：覆盖终态判断、补丁重启、工作区变更规划与根目录变化。
 ## Coupled files
-`src/qq/config.ts`
-`src/qq/wiring.ts`
-
+`../src/qq/config.js`、`../src/qq/wiring.js`；依赖 vitest。
 ## Contract
-`isTerminalSuperStatus` 对标准终态与上游别名判终态，对运行态与未知值判否。`shouldRestartOnPatch` 仅连接类字段变化时返回真。
-
+测试 `isTerminalSuperStatus`、`shouldRestartOnPatch`、`planQqWorkspaceChange`、`qqWorkspaceRootsChanged`。
 ## Invariants
-终态判定大小写与空白不敏感。同值补丁不触发重启。
+终态判断大小写/空白不敏感；运行态与未知值非终态；`enabled` 同值不触发重启。

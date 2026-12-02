@@ -1,11 +1,11 @@
 ## Responsibility
-验证 shared/super-tool-policy 的白名单纯逻辑：归一化、子会话 settings 组装、MCP 服务器名取交集。
+Tests `normalizeAllowlist` and `buildChildSessionSettings` from shared tool policy.
 
 ## Coupled files
-`shared/super-tool-policy.ts`
+Depends on `shared/super-tool-policy.js` and uses `vitest`.
 
 ## Contract
-导入 `buildChildSessionSettings`、`effectiveMcpServerNames`、`normalizeAllowlist`；vitest describe/it/expect。
+Checks default no settings, tool allowlist into `allowed_tools`, and MCP allowlist intersection.
 
 ## Invariants
-两个白名单都空时 `buildChildSessionSettings` 返回 undefined。绝不写 `disallowed_tools`。仅 MCP 白名单非空时返回空 settings。
+Never writes `disallowed_tools`; empty allowlists stay empty.

@@ -1,13 +1,11 @@
 ## Responsibility
-OpenAI Compatible 凭据类型与 SecretStorage 缓存；持久化权威在 Kernel settings，SecretStorage 仅存运行时缓存与遗留 profile。
+OpenAI Compatible 凭据类型、SecretStorage 运行时缓存、旧具名 profile 与表单校验。
 
 ## Coupled files
-`shared/messages.ts`
-`shared/url.ts`
-`src/acp/api-profiles.ts`
+`../../shared/messages.js`（`validateAuthForm`）、`../../shared/url.js`（`normalizeBaseUrl`）；持久化权威在 `src/acp/api-profiles.ts`。
 
 ## Contract
-`validateCredentials` 用 `normalizeBaseUrl` 归一 baseUrl 后调用 `validateAuthForm`。导出 `maskKey`、`ProfileMap`。
+导出 `AUTH_SECRET_KEY`、`PROFILES_SECRET_KEY`、`ACTIVE_PROFILE_KEY`、`loadCredentials`、`saveCredentials`、`clearCredentials`、`loadProfiles`、`saveProfiles`、`maskKey`、`validateCredentials`。
 
 ## Invariants
-API key 以明文存于 `apiProfiles`。`loadProfiles`/`saveProfiles` 仅服务一次性迁移。
+SecretStorage 只作运行时缓存与旧 profile。记录权威是 Core 设置文件的 `apiProfiles`，其中 API key 为明文。

@@ -1,14 +1,8 @@
 ## Responsibility
-Super mode slice: child-session transcripts, residue confirm/list flow, and super profile model lists.
-
+Super toplevel transcript/residue/profile-model state and actions for child sessions.
 ## Coupled files
-`webview/src/store/runtime.ts`
-`webview/src/store/types.ts`
-`webview/src/i18n`
-`shared/messages`
-
+Types from `shared/messages`; uses `webview/src/store/runtime.ts`, `webview/src/i18n`, and `webview/src/store/types.ts`.
 ## Contract
-Exports `SuperSlice` and `createSuperSlice`. Actions `respondSuperResidueConfirm`, `requestSuperResidueList`, `handleSuperResidueAction`, `requestSuperProfileModels`.
-
+Exports `SuperSlice` and `createSuperSlice`; provides child transcripts, residue confirm/list actions, profile model requests.
 ## Invariants
-`superTranscripts` ride their own `superTranscript` channel, never main `blocks`. `respondSuperResidueConfirm` clears the request synchronously before sending. Only the matching request id may store `superProfileModelsView`.
+Child transcripts use separate `superTranscript` channel. Request ids pair replies; residue confirm clears before send.

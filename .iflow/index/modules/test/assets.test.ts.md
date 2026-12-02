@@ -1,12 +1,11 @@
 ## Responsibility
-Integration tests for `AssetsService` scanning, reading, saving and deleting command/agent/skill assets per CLI loader rules.
+Vitest suite for AssetsService scanning, reading, saving, and deleting assets.
 
 ## Coupled files
-- `src/assets/service.ts`
-- `shared/messages.ts`
+Coupled to src/assets/service, shared/messages, node:fs, and vitest.
 
 ## Contract
-Builds service with temp home/cwd, collects posted `HostToWebview` messages. Asserts `assetsState`, `assetContent`, `assetSaved`, `assetDeleted` payloads.
+Covers command, agent, and skill state, conflicts, and malformed TOML handling.
 
 ## Invariants
-Commands scan recursively; agents top-level; skills use `<dir>/SKILL.md`. No cwd → no project scope. Paths outside roots are refused.
+Uses temporary home and workspace roots; cleans temporary directories after each test.

@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt template summarising the user request into a session title written in the user's own language.
+Generates a short session title from the user request, written in the language the user actually used.
 
 ## Coupled files
-Title field shape documented in `prompts/followup-keys.md`; no import edges confirmed from inputs.
+Uses `{{request}}`, `{{retryInstruction}}`, `{{languageInstruction}}` and `{{lengthConstraint}}` placeholders.
 
 ## Contract
-Interpolates `{{retryInstruction}}`, `{{lengthConstraint}}`, `{{languageInstruction}}`, `{{request}}`. Output is title text only, no quotes or punctuation.
+Output is the title text only: no quotes, no punctuation, no explanation. Length follows the length constraint.
 
 ## Invariants
-Output language follows the user's request language, never the English instruction language; English technical terms do not force an English title.
+Title language follows the user's wording, not the English instructions or English technical terms in the request.

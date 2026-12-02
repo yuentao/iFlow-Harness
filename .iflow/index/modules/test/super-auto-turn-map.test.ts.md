@@ -1,10 +1,11 @@
 ## Responsibility
-回归 Super Agent 宿主自动回合队列：5 种 kind 的判空、仲裁选择与轮转游标。
+验证 SuperAgentHost 自动回合队列 5 种 kind 的派发、判空与轮转仲裁。
 
 ## Coupled files
+`src/panel/super-agent-host.js`。
 
 ## Contract
-通过 SUPER_AUTO_TURN_PRIORITY 与 SUPER_AUTO_TURN_HANDLERS 映射，对 pending 队列打桩并断言被调用的 drain。
+通过公开 drain 方法及 pending* 队列打桩，断言仅调用被选中的 drain 并推进轮转游标。
 
 ## Invariants
-reports、actionReceipts、delegated、corrections 四种队列按 mainSessionId 判空；merges 只判非空。
+4 种队列按 mainSessionId 判空；merges 只判非空；kind 顺序由 SUPER_AUTO_TURN_PRIORITY 固定。

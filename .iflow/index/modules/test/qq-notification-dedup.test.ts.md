@@ -1,11 +1,11 @@
 ## Responsibility
-回归测试：验证面板来源判别与 QqService 短窗相似去重两道防线，防止系统通知回合重复转发到 QQ。
+Vitest regression suite for QQ notification-turn duplicate forwarding and short-window outbound similarity dedup.
 
 ## Coupled files
-`test/vscode-stub.ts`, `src/qq/service.ts`, `src/qq/store.ts`, `src/qq/config.ts`, `src/qq/adapter/types.ts`, `src/panel/panel.ts`, `shared/qq-task.ts`
+src/qq/service.js, src/qq/store.js, src/panel/panel.js, shared/qq-task.js, test/vscode-stub.js
 
 ## Contract
-导出无；用例覆盖 `normalizeQqOutboundText`、`qqOutboundSimilarity`、`QQ_OUTBOUND_SIMILAR_THRESHOLD` 纯函数与 QqService 集成路径。
+No exports; drives QqService and ChatPanel with in-memory store, stubbed host and normalizeQqOutboundText helpers.
 
 ## Invariants
-规范化去除 Markdown/标点/空白并保留中文。近似转述相似度达阈值、独立指令答复低于阈值。面板通知回合正文不转发；真实用户消息合法回复仍投递。
+Panel suppresses host notification turns; service dedups near-duplicate outbound text; real user replies remain deliverable.

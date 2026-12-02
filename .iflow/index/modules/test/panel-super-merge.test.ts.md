@@ -1,20 +1,11 @@
 ## Responsibility
-
-宿主侧回归测试：子会话完成但改动未自动合并时的合并请求与合并子会话派发。
+宿主侧测试：子会话合并请求自动发起、排队派发、git --no-ff 合并。
 
 ## Coupled files
-
-`src/panel/panel.ts`
-`src/panel/super-agent.ts`
-`src/panel/worktree.ts`
-`shared/messages.ts`
-`shared/super-agent.ts`
-`test/vscode-stub.ts`
+导入 ../src/panel/panel.js、../src/panel/super-agent.js、../src/panel/worktree.js、./vscode-stub.js。
 
 ## Contract
-
-跑真实 git 建仓、worktree 与 `git merge --no-ff`。导入 `SuperAgentManager`、`describeKeptLocalChanges`、`mergeBranch`、`previewMerge`。
+覆盖 mergeBranch、previewMerge、describeKeptLocalChanges、SuperAgentManager、合并子会话排队。
 
 ## Invariants
-
-合并不走主会话 prompt 通道，由 repo 档合并子会话执行。排队的是待派发的合并子会话而非提示词。按文件放宽 testTimeout 到 60000。
+断言预览无变更 git、合并子会话串行派发、--no-ff 合并、失败重排到队尾。

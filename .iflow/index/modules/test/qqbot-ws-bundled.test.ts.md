@@ -1,11 +1,8 @@
 ## Responsibility
-回归守卫：验证 QQBot 的 `ws` 依赖被静态打包进 host bundle，而非运行期 `createRequire("ws")` 动态加载。
-
+回归守卫：QQBot 的 `ws` 必须被 esbuild 静态打进 host bundle，避免运行期缺模块。
 ## Coupled files
-以 `esbuild` 现场构建 `src/qq/qqbot/ws-transport.ts`，选项复刻 `esbuild.mjs` 的 host 入口（bundle + cjs + node + 仅 vscode 标 external）。
-
+`src/qq/qqbot/ws-transport.ts`, `esbuild.mjs`
 ## Contract
-`buildHostLike` 输出到临时目录 `extension.cjs`，读取产物断言含 ws 模块实现字符串且无运行期 `createRequire('ws')`。构建产物缺失或为空直接抛错失败，无 skip 分支。
-
+现场构建 host-like bundle，断言含 ws 实现且无运行期 createRequire("ws") 动态加载。
 ## Invariants
-产物必须非空才继续断言。测试不连网关、不碰凭据，临时目录在 `afterAll` 清理。
+只把 vscode 标 external；临时目录用后删除；不连网关、不碰凭据。

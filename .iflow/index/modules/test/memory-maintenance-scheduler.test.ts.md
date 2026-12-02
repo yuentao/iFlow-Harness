@@ -1,11 +1,13 @@
+# test/memory-maintenance-scheduler.test.ts
+
 ## Responsibility
-`MaintenanceScheduler` 定时器、并发、状态持久化与退避行为的单元测试。
+Tests maintenance scheduler timers, manual runs, state persistence, failure limits.
 
 ## Coupled files
-`src/memory/maintenance-scheduler.ts`, `src/memory/maintenance.ts`
+Imports `src/memory/maintenance-scheduler.js`, `src/memory/maintenance.js`, `vitest`, and node built-ins.
 
 ## Contract
-用假 deps 与假定时器驱动 `runNow`、`getState`、`loadState/saveState`；断言 `MAX_CONSECUTIVE_FAILURES`。
+Covers timer scheduling, idle gating, manual run serialization, state save/load, failure cap.
 
 ## Invariants
-临时目录在 `afterAll` 清理。时钟固定为 `2026-11-24T00:00:00.000Z`。
+Runs do not overlap; state persists; failure limit stops scheduling.

@@ -1,11 +1,11 @@
 ## Responsibility
-Exports the ordered `hostMessageHandlers` array that dispatches host messages to handler functions.
+Orders and exports the host-message handler list for the store dispatcher.
 
 ## Coupled files
-`webview/src/store/handlers/context.ts`, `webview/src/store/handlers/session.ts`, `webview/src/store/handlers/super.ts`, `webview/src/store/handlers/qq.ts`, `webview/src/store/handlers/settings.ts`, `webview/src/store/handlers/ui.ts`, `webview/src/store/handlers/toast.ts`
+Imports `./context`, `./qq`, `./session`, `./settings`, `./super`, `./toast`, and `./ui`.
 
 ## Contract
-Exports `hostMessageHandlers: HostMessageHandler[]` in order session → super → qq → settings → ui → toast. Handles message types defined by `HostMessageHandler`.
+`hostMessageHandlers` lists session, super, qq, settings, ui, then toast handlers.
 
 ## Invariants
-Handler order mirrors the original `applyHostMessage` if-chain. Message types are disjoint, so order documents intent rather than correctness.
+Order mirrors the original `applyHostMessage` if-chain; message types are disjoint.

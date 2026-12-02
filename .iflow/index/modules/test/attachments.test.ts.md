@@ -1,11 +1,11 @@
 ## Responsibility
-Tests `attachmentSessionDir` and `sweepStaleAttachmentDirs` from `src/panel/attachments` for attachment staging cleanup.
+Vitest suite for attachment session directories and stale-directory sweeping.
 
 ## Coupled files
-- `src/panel/attachments.ts`
+Coupled to src/panel/attachments, node:fs, node:os, and vitest.
 
 ## Contract
-Exports under test: `ATTACHMENT_TMP_MAX_AGE_MS`, `ATTACHMENT_TMP_ROOT`, `attachmentSessionDir`, `sweepStaleAttachmentDirs`. The sweep accepts a `root` test hook.
+Tests sanitized session ids and sweeping of directories older than ATTACHMENT_TMP_MAX_AGE_MS.
 
 ## Invariants
-Session ids are sanitized so they cannot escape the root. Sweep never throws on missing root or vanishing entries. Stale dirs past max age are removed.
+The sweep must not throw on missing roots or vanishing entries; symlink entries are skipped.

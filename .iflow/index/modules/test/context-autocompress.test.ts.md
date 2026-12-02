@@ -1,13 +1,11 @@
-# test/context-autocompress.test.ts
-
 ## Responsibility
-面板自动压缩与相关门控的集成测试：空闲压缩、followup 门控、ceiling 行为，断言压缩注入的 prompt 与 toast。
+覆盖面板空闲自动压缩：maybeAutoCompressOnIdle 注入压缩提示与 gate、ceiling 门控。
 
 ## Coupled files
-`src/panel/panel.ts`、`shared/messages.ts`、`test/vscode-stub.ts`
+`src/panel/panel.js`、`shared/messages.js`、`test/vscode-stub.js`。
 
 ## Contract
-`makeContext(storageDir)` 提供 ExtensionContext；`makeWatchers()` 构造 `PanelServices["watchers"]`；`userText(raw)` 剥离 `[child session board]` 前缀。
+stub ExtensionContext 与 watchers；fake 客户端捕获 prompt；断言 compressCalls 与 usage。
 
 ## Invariants
-`ChatPanel` 通过 `PanelInternals`/`GateInternals`/`CeilingInternals` 类型探针调用内部方法；`compressCalls` 记录压缩入参。
+断言用户文本前剥离 `[child session board]` 看板快照；压缩完成后进入下一轮 followup。

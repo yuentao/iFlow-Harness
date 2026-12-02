@@ -1,8 +1,8 @@
 ## Responsibility
-Ensures the top-bar busy chip text reflects `initializingReason` instead of always saying a new session is being created.
+Regression suite for the webview busy chip copy keyed by InitializingReason.
 ## Coupled files
-`webview/src/App.tsx`, `shared/messages.ts`, `test/helpers/store-mock.ts`
+`webview/src/App`, `shared/messages`, `webview/src/store`, `webview/src/i18n`, `test/helpers/store-mock`
 ## Contract
-Renders `App` in jsdom with a `useChat` shim over held state; mocks `webview/src/store` and `webview/src/i18n`.
+Renders App in jsdom and asserts busy text for each InitializingReason.
 ## Invariants
-Missing reason falls back to the new-session wording; reasons cover create session, delete session, delete message, rollback and restore.
+Known reasons select reason-specific copy; missing reason falls back to new-session text.

@@ -1,13 +1,11 @@
-# test/qq-settings-messages.test.ts
-
 ## Responsibility
-pickQqSettingsUi 归一化测试，并断言 HostToWebview / WebviewToHost 联合类型中不存在 qqConfigAction、qqBindCode、qqSecretsWrite 变体。
+验证 `pickQqSettingsUi` 的默认值、非法枚举回退与数值裁剪。
 
 ## Coupled files
-`shared/messages.ts`, `vitest.config.ts`
+依赖 `../shared/messages.js` 与 `vitest`。
 
 ## Contract
-非法枚举回退默认值，合法枚举去空白后保留。数字先取整再裁剪到范围。
+覆盖 `qqSettings`、`qqStatus`、`qqPendingUsers`、`qqSettingsPatch`、`qqTaskAction`、`qqConfigAction` 消息类型。
 
 ## Invariants
-默认值与 src/qq/config.ts 的 DEFAULTS 一致。数字裁剪口径与 RANGES 一致。
+非对象输入按空对象；枚举回退默认；数字取整并夹到允许范围。

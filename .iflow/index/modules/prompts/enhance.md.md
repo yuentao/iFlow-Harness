@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt template asking the model to rewrite the user's request more clearly while preserving meaning and language.
+Prompt-engineering template that rewrites the user request into a clearer, more specific and structured request.
 
 ## Coupled files
-None confirmed from inputs.
+Consumes the `{{request}}` placeholder only. Refers to no repository files.
 
 ## Contract
-Interpolates `{{request}}`. Output is only the rewritten request, with no tools, no quotes and no explanation.
+Output is only the rewritten request, in the original language, without explanation or quotation marks.
 
 ## Invariants
-Paths in the request are plain text to rewrite, never opened; the rewrite keeps the original language.
+No tool calls, no file reads, no execution of the described actions. File paths in the request stay plain text.

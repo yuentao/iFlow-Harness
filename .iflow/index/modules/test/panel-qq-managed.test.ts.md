@@ -1,17 +1,13 @@
+# test/panel-qq-managed.test.ts
+
 ## Responsibility
-QQ 托管入口面板编排单测：验证托管恒走 QQBot 官方扫码，覆盖推二维码、扫码后写凭据建 adapter、三动作与停止收尾。
+Vitest suite for the QQ managed setup entry. Asserts the entry always uses the QQBot official QR scan path and that stop cleans up.
 
 ## Coupled files
-`src/panel/panel.ts` — 被测 ChatPanel 与 PanelServices。
-`src/panel/qqbot-host.ts` — QQBOT_APP_ID_SECRET_KEY。
-`src/qq/config.ts` — QQ_SECRET_KEYS。
-`src/qq/qqbot/bind.ts` — 协议类型。
-`src/qq/settings-host.ts` — QqSettingsIo。
-`shared/messages.ts` — HostToWebview / QR_DATA_URL_PREFIX。
-`test/vscode-stub.ts` — setConfigOverrides。
+`src/panel/panel.js`. `src/panel/qqbot-host.js` (QQBOT_APP_ID_SECRET_KEY). `src/qq/config.js` (QQ_SECRET_KEYS). `src/qq/settings-host.js`. `src/qq/qqbot/bind.js`. `shared/messages.js` (QR_DATA_URL_PREFIX, HostToWebview).
 
 ## Contract
-全程注入；不联网、不 spawn。使用临时 storageDir 与 makeIo 假实现。断言 qqManagedStatus 的 idle 阶段与 qqStatus 消息。
+No exports; suite registers via describe/it. makeIo returns in-memory settings, secrets map and writes log. Protocol callbacks are captured from QqBotQrProtocolLike.start.
 
 ## Invariants
-构造 ChatPanel 时注入 services.watchers 桩。二维码数据以 QR_DATA_URL_PREFIX 前缀的 data URL 断言。
+No network and no spawn; QR frames are a fixed base64 PNG. Asserted messages are qqManagedStatus phases and qqStatus snapshots. Wait helpers settle qqStarting and bind promises.

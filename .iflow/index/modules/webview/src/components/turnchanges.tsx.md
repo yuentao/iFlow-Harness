@@ -1,19 +1,11 @@
-# TurnChanges.tsx
-
 ## Responsibility
-每轮结束的工具 diff 变更摘要卡：文件数、增删行总数、每文件一行，点击打开编辑器。
+每个完成轮次末尾的行内变更文件摘要卡：文件数、行数、每文件一行。
 
 ## Coupled files
-- `webview/src/components/ui.tsx`
-- `webview/src/store.ts`
-- `webview/src/use-host-message.ts`
-- `webview/src/i18n.ts`
-- `webview/src/format.ts`
-- `shared/messages.ts`
-- `shared/turn-changes.ts`
+依赖 `../../../shared/messages`、`../../../shared/turn-changes`、`./ui`、`../store`、`../use-host-message`、`../i18n`、`../format`、`react`、`lucide-react`。
 
 ## Contract
-导出 memo 化的 `TurnChanges`（props: `sessionId`, `userBlockId`）。请求 id 形如 `turn-changes-<n>`；回滚支持 files / conversation / both 三种。
+导出 memo 包装的 `TurnChanges`，props 为 `sessionId` 与 `userBlockId`；点击行只打开编辑器，不内联 diff。
 
 ## Invariants
-使用原子 selector 订阅，避免每次快照 patch 全量重渲染。`EMPTY_BLOCKS` / `EMPTY_CHECKPOINTS` 为稳定空回退。仅最新轮且 `canReviewTurn` 成立时可评审；`checkpoint.partial` 时不可回滚文件。
+原子选择器与稳定空数组避免每个 patch 重渲染；请求 id 形如 turn-changes-N；回滚模式 files/conversation/both 以 checkpoint 且非 partial 为前提。

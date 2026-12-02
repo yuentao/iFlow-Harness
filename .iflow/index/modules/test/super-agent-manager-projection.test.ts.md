@@ -1,17 +1,11 @@
 ## Responsibility
-覆盖 UI 投影：`sendPlan` 后 todos 投影、他人步骤不被覆盖、长任务在 `list` 中的截断投影。
+Vitest suite for SuperAgentManager projection: todo plan updates, foreign-entry filtering and long task text projection.
 
 ## Coupled files
-`test/helpers/temp-dir.ts`
-`src/panel/super-agent.ts`
-`src/panel/worktree.ts`
-`shared/super-agent.ts`
-`src/acp/client.js`
-`src/acp/protocol.js`
-`shared/messages.js`
+Imports `src/panel/super-agent.js`, `src/panel/worktree.js`, `shared/super-agent.js`, `shared/messages.js`.
 
 ## Contract
-`running()` 辅助函数以 hang 计划启动会话返回 harness 与 id；投影通过 `manager.list("main-1")[0]` 断言。
+`makeRepo` temp git repos; `sendPlan` drives plan updates; `running()` helper yields a live session; 60000 ms timeouts.
 
 ## Invariants
-投影只读取会话状态，不改写客户端上报的原始条目；测试仓库与 worktree 根均为临时目录。
+Todos from other owners are filtered out; projected task text stays bounded in `list("main-1")` results.

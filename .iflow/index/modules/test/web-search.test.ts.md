@@ -1,11 +1,13 @@
+# test/web-search.test.ts
+
 ## Responsibility
-Parser tests for Bing/DDG result pages and HTML entity decoding in the web-search module.
+Parser tests for Bing and DuckDuckGo result HTML plus HTML-entity decoding.
 
 ## Coupled files
-`src/acp/web-search.ts`
+Imports `decodeHtmlEntities`, `parseBingResults` and `parseDdgResults` from `src/acp/web-search.js`.
 
 ## Contract
-Exercises `parseBingResults` (result blocks, limit, snippet cap), `parseDdgResults` (entity un-escaping, redirect URLs), `decodeHtmlEntities`.
+Fixtures are trimmed Bing `<ol>` result blocks and DDG result divs; parsers accept a result limit and a snippet cap.
 
 ## Invariants
-Pages without result blocks yield `[]`. Bing snippet cap respected. Entities `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`, `&#x2F;` decoded.
+Title, url and snippet are read per block; DDG `uddg` links and entities are un-escaped; pages without blocks yield `[]`.

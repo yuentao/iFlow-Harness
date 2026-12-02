@@ -1,11 +1,11 @@
 ## Responsibility
-M3 P0-1 影子 git 检查点管理器：每会话一个裸仓，`--git-dir` + `--work-tree` 隔离用户 `.git`。
+Owns shadow-git checkpoint repos, file capture, commit rewriting, size accounting, and custom directory resolution.
 
 ## Coupled files
-由 `src/panel/checkpoint-service.ts` 驱动；使用 `node:child_process` 的 `execFile`、`node:crypto` 的 `createHash`。
+No in-repo imports are shown; uses node:os, node:path, node:crypto, node:fs/promises, node:child_process, node:util.
 
 ## Contract
-导出 `CheckpointLog` 与 `CheckpointManager`。捕获为 `add -A` → `write-tree` → `commit-tree`，sha 为唯一真值。
+Exports CheckpointManager and CheckpointLog; key methods are captureTurn, rewriteKeptShas, skippedFiles, safeSessionId.
 
 ## Invariants
-每次 git 调用异步带超时与 `windowsHide`（`GIT_TIMEOUT_MS`）。超限或 git 缺失则整会话禁用检查点。
+Uses bare repo via --git-dir and --work-tree; never opens user .git; git calls are async execFile with timeout.

@@ -1,11 +1,11 @@
 ## Responsibility
-Unit table tests for the child-session shell and file-write guard classifications in `shared/super-agent-guard.ts`.
+Tests child-shell and file-write guard classification for super-agent sessions.
 
 ## Coupled files
-`shared/super-agent-guard.ts`
+`test/super-agent-guard.test.ts`; imported guard module path is not shown in the outline.
 
 ## Contract
-Covers `classifyChildShellCommand` (inline deny, script inspection, `node_modules` symlink, `--prefix` installs, merge-state git pushes, read-only searches), `classifyChildToolCall`, `classifyChildFileWrite`, `extractShellCommand`, `isShellToolCall` and `pickChildPermissionOption`.
+Covers shell allow/deny cases, repo and merge contexts, script probing, protected writes, and tool-call verdicts.
 
 ## Invariants
-Path probes normalize Windows separators and case before matching. Deny/allow tables pair each command with its exact verdict.
+Protected paths and destructive operations are denied; read-only searches and trusted-context commands remain allowed.

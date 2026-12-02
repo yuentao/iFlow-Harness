@@ -1,8 +1,11 @@
 ## Responsibility
-Verifies the `init-index` and `init-index-incremental` prompts keep the root structure, backticked reference format and host-generated symbols/deps statements.
+Verifies the `init-index` and `init-index-incremental` prompts document index root structure and reference rules.
+
 ## Coupled files
-`prompts/index.js`
+Loads prompts through `prompts/index.js` using `loadPrompt` for both init prompt names.
+
 ## Contract
-`loadPrompt(name)` returns the prompt text; assertions use `toContain` and `toMatch` over `INIT_PROMPTS`.
+Checks `# Project Index`, `## Modules`, `## Groups`, backticked references, and host-generated symbols/deps.
+
 ## Invariants
-Legacy `@modules/<id>.md`, `@groups/<dir>.md`, `@symbols.md` and `@deps.md` forms must be absent from both prompts.
+Prompt text forbids `@` inside the index; only `@.iflow/index/root.md` is allowed as the AGENTS.md entry.

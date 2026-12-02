@@ -1,17 +1,11 @@
 ## Responsibility
-覆盖会话所有权与归属：按 `mainSessionId` 过滤 `list`、`archivableSessions`、`cancelAll` 的归属范围、`forgetMainSession` 对 worktree 的处理。
+Vitest suite for SuperAgentManager ownership: owner-scoped listing, `cancelAll`, `forgetMainSession` and archiving.
 
 ## Coupled files
-`test/helpers/temp-dir.ts`
-`src/panel/super-agent.ts`
-`src/panel/worktree.ts`
-`shared/super-agent.ts`
-`src/acp/client.js`
-`src/acp/protocol.js`
-`shared/messages.js`
+Imports `src/panel/super-agent.js`, `src/panel/worktree.js`, `shared/super-agent.js`, `shared/messages.js`.
 
 ## Contract
-`makeManager` 接受 owner 解析函数以便中途切换归属；`reportPrompt` 在所有权变更后重算；`keepWorktree` 选项保留 worktree。
+Owner passed as string or getter to `makeManager`; owner switched at runtime to check isolation of `list` and `cancelAll`.
 
 ## Invariants
-归属切换后旧 owner 的 `list` 不再返回已迁移会话；`forgetMainSession` 返回的 worktree 区分存活与归档。
+`archivableSessions` drives archiving; `forgetMainSession` reports live and archived worktrees; `keepWorktree` keeps worktrees.

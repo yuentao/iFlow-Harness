@@ -1,16 +1,11 @@
-# webview/src/components/SuperAgentBoard.tsx
-
 ## Responsibility
-Super Agent 看板：会话/波次/诊断三视图、时间线渲染与每会话动作。
+Super Agent board with sessions, waves and diagnostics views, per-session timeline, QQ task tags and integration state.
 
 ## Coupled files
-- `webview/src/store.ts`
-- `webview/src/components/QuestionBody.tsx`
-- `shared/messages.ts`
+`shared/messages` Super types (`SuperSessionUi`, `SuperStatus`, `SuperTimelineNode`); `webview/src/store` (`state.qqTasks`).
 
 ## Contract
-- 导出 `SuperAgentBoard({ ... })`、`shortBranch(branch)`、`shortSuperSessionDescription(session)`。
-- `BoardView` 取 `sessions`、`waves`、`diagnostics`。
-- 会话数据来自 `SuperSessionUi`。
+Exports `SuperAgentBoard`, `shortBranch`, `shortSuperSessionDescription`. Board views: `sessions`, `waves`, `diagnostics`.
 
 ## Invariants
+Timeline geometry measured via icon `getBoundingClientRect`. Super branch labels drop the `iflow/super/` prefix.

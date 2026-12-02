@@ -1,11 +1,11 @@
 ## Responsibility
-Direct unit tests for `WorkspaceRootsService`. Uses fake deps only: no ChatPanel, no disk. Locks panel.ts wiring at source level.
+Direct tests for `WorkspaceRootsService` with fake deps; source-level wiring lock on `panel.ts`.
 
 ## Coupled files
-`test/workspace-roots-service.test.ts` reads `src/panel/panel.ts` and `src/panel/workspace-roots-service.ts`. Imports types from `shared/messages.ts`.
+Imports `../shared/messages.js`, `../src/panel/workspace-roots-service.js`, and vitest; reads `../src/panel/panel.ts`.
 
 ## Contract
-Pins first VSCode root at index 0 (cwd anchor). Pins the `applied` three-state rule. Pins `add_dirs` cwd sourcing. Pins 'empty selection means full roots' normalization.
+Pins root index 0, `applied` three-state, `add_dirs` cwd sourcing, and empty-selection full-roots normalization.
 
 ## Invariants
-`src/panel/workspace-roots-service.ts` must not import `src/panel/panel.ts`. `src/panel/panel.ts` must delegate to the service. Storage key is `iflow.sessionRoots`.
+`panel.ts` must delegate to the service; service must not import `panel.ts`; behaviour stays equivalent.

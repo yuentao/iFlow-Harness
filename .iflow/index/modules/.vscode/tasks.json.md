@@ -1,11 +1,11 @@
-# 模块 .vscode/tasks.json
+# Module .vscode/tasks.json
 
-- 路径: .vscode/tasks.json
-- 符号数: 0
+- Path: .vscode/tasks.json
+- Symbol count: 0
 
 ## Responsibility
 
-- 由源文件 `.vscode/tasks.json` 静态提取生成；语义摘要待 LLM 补全。
+- Statically extracted from source file `.vscode/tasks.json`; semantic summary pending LLM enrichment.
 
 ## Coupled files
 
@@ -13,18 +13,18 @@
 
 ## Contract
 
-### 关键导出
+### Key Exports
 
 - (none)
 
-### 显著依赖
+### Notable Dependencies
 
 - (none)
 
 ## Invariants
 
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `.vscode/tasks.json` 的模块 ID 由仓库相对路径确定，行号不参与。
+- Static skeleton contains only verifiable facts; see the symbol and dependency indexes for details.
+- Module ID for `.vscode/tasks.json` is derived from the repo-relative path; line numbers are not considered.
 
 `../../symbols.md`
 `../../deps.md`

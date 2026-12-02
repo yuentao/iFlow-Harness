@@ -1,12 +1,11 @@
 ## Responsibility
-Prompt template that instructs the model to compile model metadata (context window, prices, thinking support) from numbered sources into one JSON object.
+Compiles model metadata (context window, prices, thinking support) from supplied sources and current API ids.
 
 ## Coupled files
-`prompts/system-prompt.md`
-`prompts/super-agent-task.md`
+No repository paths named; consumes templated `{{ids}}` and `{{sources}}` inputs.
 
 ## Contract
-Placeholders `{{maxEntries}}`, `{{ids}}`, `{{sources}}`. Output is a single JSON object with key `models`; each item carries `name`, optional `contextWindow`, `inputPrice`, `outputPrice`, `supportsThinking`, and required `source`.
+Returns one JSON object with `models`; each entry has name, optional numeric fields, optional thinking, and source.
 
 ## Invariants
-Facts may come only from `[SOURCES]`. Never convert currencies. Never guess a number. `name` must be copied verbatim from the API profile id list. One entry per model maximum.
+Never invent values or convert currency; omit unsupported keys; one entry per model; cap at `{{maxEntries}}`.

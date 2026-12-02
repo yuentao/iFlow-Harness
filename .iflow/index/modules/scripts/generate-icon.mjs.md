@@ -1,13 +1,11 @@
 ## Responsibility
-Renders `media/icon.png` (128x128, transparent padding) from `media/iflow.svg` using resvg.
+Generates `media/icon.png` (128x128 transparent) from `media/iflow.svg` using Resvg.
 
 ## Coupled files
-`media/iflow.svg`
-`media/icon.png`
-`package.json`
+`media/iflow.svg`; `media/icon.png`; depends on `@resvg/resvg-js`.
 
 ## Contract
-Removes the root `width`/`height` attributes, wraps opening `<path>` in a translate+scale `<g>` and closes it before `</svg>`, then writes the PNG via `Resvg` `fitTo` width 128.
+Rewrites SVG root sizing and wraps paths in a centered scaled group before PNG render.
 
 ## Invariants
-Every rewrite pattern must actually match; a no-op replace throws. Padding ratio is 116/128. VSCode extension icons must be PNG, so SVG alone is insufficient.
+Each replacement must match exactly once; missing pattern throws; padding is 116/128.

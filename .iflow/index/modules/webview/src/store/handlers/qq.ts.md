@@ -1,12 +1,11 @@
 ## Responsibility
-Handles the QQ remote-task message domain: settings, status, takeover state, pending users, login QR and managed status.
+Handles QQ remote-task messages for settings, status, takeover, pending users, login QR and managed status.
 
 ## Coupled files
-`webview/src/store/handlers/context.ts`
-`webview/src/store/handlers/index.ts`
+Uses `HostMessageHandler` from `webview/src/store/handlers/context.ts`.
 
 ## Contract
-`handleQqMessage: HostMessageHandler` claims `qqSettings`, `qqStatus`, `qqTakeoverState`, `qqPendingUsers`, `qqLoginQr`, `qqManagedStatus`; each is a plain replacement on an independent channel.
+`handleQqMessage` claims QQ message types, replaces store fields, and returns false otherwise.
 
 ## Invariants
-`qqTakeoverState` is host-authoritative memory state and never written into the snapshot. QR `dataUrl` validity is checked by `isQrDataUrl` in `QqSettings` before rendering.
+QQ channels bypass snapshot/blockPatch; host pushes replace the corresponding store fields.

@@ -1,13 +1,11 @@
 ## Responsibility
-无外部二维码依赖的 QR 码 PNG 编码器。实现 Reed-Solomon 纠错、位矩阵构造与 PNG 分块输出。
+Encodes text into a QR PNG data URL using a local QR encoder and `node:zlib` deflate.
 
 ## Coupled files
-`src/qq/qqbot/bind.ts`
-`src/qq/qqbot/protocol-client.ts`
-`src/qq/service.ts`
+Imports `node:zlib`.
 
 ## Contract
-导出 `encodeQrPng(content: string): string`，返回可直接嵌入的 PNG data URL。使用纠错等级 L、最大版本 20、像素缩放 4 与静区 4。
+Exports `encodeQrPng`; internal helpers build Reed-Solomon codewords, QR matrices and PNG chunks.
 
 ## Invariants
-仅依赖 `node:zlib` 的 `deflateSync`。输出为 base64 PNG data URL，满足 `shared/messages.ts` 的 `isQrDataUrl` 校验。
+Uses error correction level L, version up to 20, pixel scale 4, quiet zone 4 and mask 0.

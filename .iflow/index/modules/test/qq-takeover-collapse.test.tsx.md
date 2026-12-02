@@ -1,13 +1,11 @@
-# test/qq-takeover-collapse.test.tsx
-
 ## Responsibility
-接管态 Composer 收缩测试。remoteTakeover=true 时底部输入区收缩为仅剩「关闭接续」按钮。
+验证远程接管时底部 `Composer` 收缩为“关闭接续”按钮的形态与解冻出口。
 
 ## Coupled files
-`webview/src/components/Composer.tsx`, `webview/src/store.ts`, `webview/src/components/ui.tsx`, `shared/messages.ts`
+依赖 `Composer`、`shared/messages`、`webview/src/store`、`webview/src/i18n`、`webview/src/components/ui`。
 
 ## Contract
-mock webview/src/store 的 useChat。mock i18n 的 t。mock ui 的 Dropdown。
+mock `useChat`；覆盖 `remoteTakeover`、CSS 收缩类、建议栏与发送按钮。
 
 ## Invariants
-收缩依赖 CSS 过渡（max-height / opacity），不卸载 DOM。审批/提问卡冻结由 qq-takeover-webview.test.tsx 覆盖。
+不卸载 DOM，用 CSS 过渡收缩；jsdom 环境；仅接管态显示关闭接续。

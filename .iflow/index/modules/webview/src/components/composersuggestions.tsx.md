@@ -1,11 +1,11 @@
 ## Responsibility
-Turn-end next-step suggestions: loading pill in the chips slot plus candidate-word chips from one dedicated model call.
+Turn-end next-step suggestions: loading pill and candidate-word chips.
 
 ## Coupled files
-Uses `CANVAS_CHIP`, `ICON_INLINE`, `IconButton` from `webview/src/components/ui` and `t` from `webview/src/i18n`.
+Imports `lucide-react`, `../i18n`, `./ui`.
 
 ## Contract
-Props: `suggestions`, `suggestionsLoading`, `suggestionsHidden`, `remoteTakeover`, `onDismiss`, `onApply(value)`. Exports `ComposerSuggestionsProps` and `ComposerSuggestions`.
+Exports `ComposerSuggestionsProps`, `ComposerSuggestions`; props include `suggestions`, `suggestionsLoading`, `suggestionsHidden`, `onApply`, `onDismiss`.
 
 ## Invariants
-Chip row is hidden when `suggestionsHidden` or `remoteTakeover`. Loading pill only shows while no suggestions exist. Only the close button (or host clearing on send) retires the row.
+Loading pill shows only with no suggestions and row not hidden; clicks call `onApply`; close calls `onDismiss`.

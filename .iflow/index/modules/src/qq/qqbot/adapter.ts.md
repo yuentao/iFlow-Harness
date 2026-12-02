@@ -1,11 +1,11 @@
 ## Responsibility
-QQBot gateway adapter implementing channel contract: access token, WS handshake/resume, heartbeat, inbound normalization and rich-media upload.
+Implements the QQBot `ChannelAdapter`, token refresh, socket handshake/resume, heartbeat and inbound dedupe.
 
 ## Coupled files
-`src/qq/adapter/types.ts`
+No coupled source files are confirmed by the bounded outline.
 
 ## Contract
-Exports `QqBotAdapter`, `QqBotTransport`, `QqBotSocket`, `QQBOT_OP`, `QQBOT_INTENTS`, timeout/reconnect constants and `QqBotAdapterDeps`.
+Exports `QqBotAdapter`, transport/socket interfaces, `QQBOT_OP`, `QQBOT_INTENTS` and timeout constants.
 
 ## Invariants
-Token refreshed with `TOKEN_REFRESH_SKEW_MS` skew; resume attempts capped by `DEFAULT_QQBOT_RESUME_MAX_FAILURES`; inbound de-dup window `SEEN_INBOUND_TTL_MS`/`SEEN_INBOUND_LIMIT`.
+Token refresh uses skew; resume failures are capped; duplicate inbound messages are suppressed by `msgId` TTL and cap.

@@ -1,12 +1,15 @@
 ## Responsibility
-“记住这条”快捷添加对话框：预填助手消息文本（可编辑、限长），选作用域后写入记忆。
+
+Quick-add dialog for saving an assistant message as a memory fact.
 
 ## Coupled files
-- `webview/src/components/ui.tsx`
-- `shared/messages.ts`
+
+Imports `../../../shared/messages`, `../store`, `../use-host-message`, `../i18n`, `./ui`, and `lucide-react`.
 
 ## Contract
-- 导出 `MemoryQuickAdd({ request, onClose })`；`request` 含 `text` 与 `seq`。
-- 通过 `appendMemoryFact` 写入，等待 `memorySaved` 回执按 `requestId` 匹配。
+
+Exports `MemoryQuickAdd`; takes `request` text/seq and `onClose`; sends host `appendMemoryFact`.
 
 ## Invariants
+
+Matches `memorySaved` by `requestId`; 15s timeout; failure keeps dialog open; text capped at 2,000.

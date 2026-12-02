@@ -1,11 +1,8 @@
 ## Responsibility
-Transport/dispatcher slice type for the store: `send` debounce and `applyHostMessage` ingress dispatcher.
-
+Transport/dispatcher contract for the root store: outgoing `send` and incoming `applyHostMessage`.
 ## Coupled files
-`shared/messages`
-
+Types from `shared/messages`; implemented by the root store.
 ## Contract
-Exports `HostSlice` interface with `applyHostMessage(msg: HostToWebview)` and `send(msg: WebviewToHost)`.
-
+Exports `HostSlice` with `applyHostMessage: (msg: HostToWebview) => void` and `send: (msg: WebviewToHost) => void`.
 ## Invariants
-Both members stay implemented in the root store, closing over the resolved `vscode` host API and the ordered handler chain.
+`send` debounces outgoing messages. `applyHostMessage` is the single ingress dispatcher.

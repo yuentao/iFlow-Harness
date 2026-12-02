@@ -1,13 +1,11 @@
 ## Responsibility
-固化 `shared/super-status.ts` 为终态唯一真源；校验规范终态集、别名表与 QQ 词表与改前逐字一致。
+契约测试：钉住 `shared/super-status.ts` 单一真源，并校验 `src/qq/wiring.ts` 复用终态与别名表。
 
 ## Coupled files
-`shared/super-status.ts`
-`shared/super-agent.ts`
-`src/qq/wiring.ts`
+`shared/super-status.ts`、`shared/super-agent.ts`、`src/qq/wiring.ts`。
 
 ## Contract
-导入 `SUPER_TERMINAL_STATUSES`、`SUPER_STATUS_ALIASES`、`QQ_SUPER_TERMINAL_STATUSES`、`superStatusKey`、`normalizeSuperStatus`、`isTerminalSuperStatus` 等；断言 `isTerminalSuperStatus` 与 `qqSuperStatusKey` 行为。
+覆盖规范终态/别名表、`superStatusKey`、`normalizeSuperStatus` 与 `isTerminalSuperStatus`。
 
 ## Invariants
-规范终态固定为 `completed`/`failed`/`cancelled`。美式 `canceled` 刻意不入别名表，必须判 false。大小写与空白经 trim+小写归一。
+规范终态为 `completed`/`failed`/`cancelled`；`canceled` 不算终态；比较做 trim+小写；旧词表逐字一致。

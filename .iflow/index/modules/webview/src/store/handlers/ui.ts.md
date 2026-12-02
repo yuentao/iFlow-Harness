@@ -1,12 +1,8 @@
 ## Responsibility
-Pure UI effect handler: editor theme with aurora intensity, sound cues, and host-owned `/init` running flag.
-
+Pure UI effects: editor theme and aurora intensity, sound cues, and host-owned `/init` running flag.
 ## Coupled files
-`webview/src/store/runtime.ts`
-`webview/src/store/handlers/context.ts`
-
+Uses `webview/src/store/runtime.ts`; imports `webview/src/store/handlers/context.ts`.
 ## Contract
-Exports `handleUiMessage: HostMessageHandler`. Handles `initIndexProgress`, `theme`, `playSound`.
-
+Exports `handleUiMessage: HostMessageHandler`; handles `initIndexProgress`, `theme`, and `playSound`.
 ## Invariants
-`initIndexRunning` is true only when `active && status === "running" && !skipped`. Aurora intensity is clamped to 0–100 into `--aurora-opacity`.
+`initIndexRunning` is true only for active, running, non-skipped progress. Aurora opacity clamps to 0-100.

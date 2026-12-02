@@ -1,15 +1,11 @@
 ## Responsibility
-验证 `PendingCards` 组件在审批卡与提问卡同时到达时的堆叠、排序、覆盖与计数药丸交互。
+覆盖 `PendingCards` 堆叠：审批与提问同时到达时的层级顺序、遮罩、计数气泡与展开形态。
 
 ## Coupled files
-- `webview/src/components/PendingCards.tsx`
-- `shared/messages.ts`
-- `webview/src/store.ts`
-- `webview/src/i18n.ts`
-- `test/helpers/store-mock.ts`
+`webview/src/components/PendingCards`、`shared/messages`、`test/helpers/store-mock`。
 
 ## Contract
-jsdom 环境；mock store 与 i18n；读取 `data-pending-slot`、`data-pending-overlay` 槽位并按 `style.order` 断言层级。
+jsdom 环境用 `createRoot` 渲染，按 `data-pending-slot`、`data-pending-overlay` 选择器读 DOM 与 `style.order`。
 
 ## Invariants
-两卡同达时仅一张置顶可见；计数药丸展开后指向同一顶部槽位；`send` 桩被调用。
+store 与 i18n 被 mock；断言落在文件级 `send`；`{i}` 占位符被替换。

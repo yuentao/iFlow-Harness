@@ -1,11 +1,11 @@
 ## Responsibility
-Host adapter binding QQ single-active lease to `globalState` memento; normalizes dirty lease values.
+Host adapter wiring cross-window `globalState` into `QqLeaseStore` for the QQ single-active lease, with dirty-value normalization.
 
 ## Coupled files
-`shared/qq-lease.ts`
+Imports `vscode` types and `QQ_LEASE_KEY` from `shared/qq-lease.js`; lease decision logic stays outside this file.
 
 ## Contract
-Exports `createQqMementoLeaseStore(memento)` returning a `QqLeaseStore` with `get`/`set`.
+Exports `createQqMementoLeaseStore(memento: vscode.Memento)`, returning `get()` and `set()` over `QqLease` and `QqLeaseStore`.
 
 ## Invariants
-Pure lease decisions live in `shared/qq-lease.ts`; `set(undefined)` deletes via `memento.update`; no state machine here.
+Malformed stored values normalize to `undefined`. `set(undefined)` deletes the key via `memento.update`, never unlink-then-write.

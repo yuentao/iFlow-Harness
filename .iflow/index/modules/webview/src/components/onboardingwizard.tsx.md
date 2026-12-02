@@ -1,14 +1,15 @@
 ## Responsibility
-首次运行向导：连接服务 → 选择模型 → 完成，三步一屏一个决策。
+
+First-run wizard for connecting a model service and choosing a model.
 
 ## Coupled files
-- `shared/provider-presets.ts`
-- `shared/messages.ts`
-- `webview/src/components/ui.tsx`
-- `webview/src/components/SettingsModal.tsx`
+
+Imports shared messages and provider presets, `../store`, `../i18n`, `./ui`, and `./SettingsModal`.
 
 ## Contract
-- 导出 `OnboardingWizard({ auth, onClose, onOpenSettings })`。
-- 使用 `validateAuthForm` 校验表单，`matchProviderPreset` 匹配预设。
+
+Exports `OnboardingWizard`; takes `auth`, `onClose`, and `onOpenSettings`; steps are connect, model, done.
 
 ## Invariants
+
+Three steps; search appears only for long catalogs; credentials saved via `saveCredentials`; finish can open settings tab.

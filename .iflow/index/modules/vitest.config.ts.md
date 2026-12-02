@@ -1,11 +1,11 @@
 ## Responsibility
-Vitest configuration. Adds an inline plugin that loads `.md` files as text to mirror the esbuild loader contract. Aliases `vscode` to the test stub.
+Vitest config for markdown loader, vscode stub alias, timeouts, worker limit, and coverage thresholds.
 
 ## Coupled files
-Aliases `vscode` to `test/vscode-stub.ts`. Test include glob is `test/**/*.test.{ts,tsx}`. Coverage includes `src`, `shared` and `webview/src`.
+Imports node:fs, node:path, and vitest/config; aliases `vscode` to `test/vscode-stub.ts`.
 
 ## Contract
-Global `testTimeout` and `hookTimeout` are 10s. `maxWorkers` is 4 with default per-file isolation. Coverage provider is v8 with text and lcov reporters.
+Defines `iflow-md-text` plugin, test include, 10s timeouts, `maxWorkers` 4, and v8 coverage thresholds.
 
 ## Invariants
-Coverage thresholds: lines 78, functions 74, statements 75, branches 68. `--no-isolate` is forbidden because `vi.mock` would leak across files.
+`.md` loader mirrors esbuild text loader; vscode alias replaces module; coverage includes src, shared, webview/src.

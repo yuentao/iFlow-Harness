@@ -1,11 +1,11 @@
 ## Responsibility
-对账 shared 超时/上限常量与 `package.json` 声明值，并验证 `swallow` 记日志且不抛错。
+对账 shared 常量与 package.json 声明，并验证 swallow 的错误日志行为。
 
 ## Coupled files
-`shared/panel-constants.ts`, `shared/super-agent.ts`, `shared/swallow.ts`, `package.json`
+`shared/panel-constants.ts`、`shared/super-agent.ts`、`shared/swallow.ts`、`package.json`
 
 ## Contract
-断言 `APPROVAL_TIMEOUT_MS` 为 300000；`maxConcurrent` default/min/max 与 super-agent 常量一致。
+读取 `iflow.superAgent.maxConcurrent` schema，断言 default、minimum、maximum 与 shared 常量一致；检查审批超时等常量原值。
 
 ## Invariants
-常量收敛不改变原值；swallow 收到错误必写日志。
+`APPROVAL_TIMEOUT_MS` 为 300000；集中后的超时常量不改变行为；swallow 收到错误时写 tag 与真实 message 且不抛出。

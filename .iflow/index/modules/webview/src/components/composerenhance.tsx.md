@@ -1,13 +1,11 @@
-# webview/src/components/ComposerEnhance.tsx
-
 ## Responsibility
-`useComposerEnhance` hook implementing the Enhance Prompt wand: hands the draft to the host, fills the rewrite back in, and supports undo/cancel.
+Enhance Prompt hook. Sends draft to host and fills back rewrite; second click undoes.
 
 ## Coupled files
-`shared/messages.ts`, `webview/src/i18n.ts`, `webview/src/use-host-message.ts`, `webview/src/components/Composer.tsx`.
+Imports `../../../shared/messages`, `../i18n`, `../use-host-message`, `react`.
 
 ## Contract
-Exports `ComposerEnhanceParams`, `ComposerEnhanceState`, `useComposerEnhance`. Sends `enhancePrompt` and `cancelEnhance` host messages keyed by `enhanceSeq`.
+Exports `ComposerEnhanceParams`, `ComposerEnhanceState`, and `useComposerEnhance`.
 
 ## Invariants
-Re-clicking the wand cancels in-flight work. Replies whose draft changed since `enhanceSnapshot` are discarded. Submitting or switching sessions cancels the request.
+Re-click cancels in-flight request. Replies for edited draft or changed session are discarded.

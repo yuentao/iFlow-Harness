@@ -1,16 +1,11 @@
-# test/panel-mcp-status.test.ts
-
 ## Responsibility
-Pins `ChatPanel.sendMcpStatus()` synthesis: merges CLI report with broker statuses, token counts, connecting state and preserved errorKind.
+覆盖 ChatPanel.sendMcpStatus 的 MCP 状态合成，合并 CLI 报告与 broker 状态并刷新 Webview。
 
 ## Coupled files
-`src/panel/panel.ts` — ChatPanel prototype under test.
-`src/acp/protocol.ts` — `McpStatusReport`, `McpToolView`.
-`src/acp/mcp-broker.ts` — `McpBrokerStatus`.
-`shared/messages.ts` — `McpStatusUi`.
+`src/panel/panel.ts`、`src/acp/protocol.ts`、`src/acp/mcp-broker.ts`、`shared/messages.ts`
 
 ## Contract
-`harness()` builds an `Object.create(ChatPanel.prototype)` internals stub with fake `client`, `mcpBroker`, `store`, `postToWebview`; helpers `cliView`, `report`, `declaredTool` shape inputs.
+CLI 报告为空 tools 且 blocked 时使用 broker 的工具与连接状态；断言 connecting、errorKind 与 refreshMcpStatusFromBroker。
 
 ## Invariants
-No real VS Code host is used; `lastStatus()` reads the last posted message and assertions await `setImmediate` flushes.
+McpStatusUi.servers 保留 CLI discoveryState；主会话 MCP 禁用时卡片仍展示子会话真实连接。

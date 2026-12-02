@@ -1,15 +1,11 @@
-# test/panel-efficiency-mode.test.ts
-
 ## Responsibility
-Verifies efficiency-mode prompt injection: steady vs turbo system prompts, per-turn persistence, and suppression of hidden child-session turns.
+验证 ChatPanel 在效率模式下的系统提示注入，覆盖多轮、regenerate 与隐藏子会话状态报告。
 
 ## Coupled files
-`src/panel/panel.ts` — ChatPanel under test.
-`prompts/index.ts` — `EFFICIENCY_STEADY_PROMPT`, `EFFICIENCY_TURBO_PROMPT`.
-`test/vscode-stub.ts` — `setConfigOverrides`.
+`src/panel/panel.ts`、`prompts/index.ts`、`test/vscode-stub.ts`
 
 ## Contract
-Uses `makeContext` / `makeWatchers`, stubs `promptWithRetry` into `calls`, and sends `sendPrompt`, `regenerate`, and `p.sendPrompt` with hidden flags.
+发送普通消息并检查 prompt 文本是否使用 EFFICIENCY_STEADY_PROMPT 或 EFFICIENCY_TURBO_PROMPT；断言 regenerate 后的调用。
 
 ## Invariants
-`textsOf(call)` collects prompt block text; mode state is held in the fake workspace/global memento map.
+隐藏子会话状态报告通过 sendPrompt 的额外参数发送；真实消息与隐藏报告都经 sendPrompt 进入 prompt 调用。

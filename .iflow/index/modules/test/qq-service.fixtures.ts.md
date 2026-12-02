@@ -1,16 +1,8 @@
 ## Responsibility
-QqService 测试共享夹具：内存 MemoryStore、假 host、makeService / makeConfig、inbound、seedTask、waitFor、summaryChunks、lastTask 与 startRunningTask。
-
+Shared QQ service test fixtures: in-memory store, host spies, config, service factory, seeds and wait helpers.
 ## Coupled files
-`src/qq/service.ts`
-`src/qq/store.ts`
-`src/qq/config.ts`
-`src/qq/adapter/types.ts`
-`src/qq/pending-users.ts`
-`shared/qq-task.ts`
-
+Imports `../src/qq/service.js`, `../src/qq/store.js`, `../src/qq/config.js`, `../shared/qq-task.js`.
 ## Contract
-导出 `MemoryStore`、`makeService`（options 含 config/store/now/monotonicNow/deliveryRetryDelayMs/taskRetentionDays/binderOpenid）、`inbound`、`SEED_BASE`、`seedTask`、`waitFor`、`summaryChunks`、`lastTask`、`APPROVAL_CODE_PATTERN`、`startRunningTask`；类型 `ServiceFixture`、`HostFixture`、`DeliveredText`。
-
+Exports MemoryStore, makeService, inbound, SEED_BASE, seedTask, waitFor, summaryChunks, lastTask, startRunningTask.
 ## Invariants
-由 test/qq-service.test.ts 拆分而来，不含任何用例。MemoryStore.pruneTasks 只删终态且超保留期记录并记录 pruneCalls。
+MemoryStore clones records and prunes terminal tasks by age; host spies record delivered, notes, dispatches and lifecycle calls.

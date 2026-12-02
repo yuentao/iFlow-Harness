@@ -1,11 +1,11 @@
 ## Responsibility
-Renders a tool diff with aligned rows, hunk headers, per-hunk keep/revert actions, collapsed unchanged gaps and a virtualized render cap.
+Renders tool diffs with hunks, collapsed context, windowed rows, and keep/revert actions.
 
 ## Coupled files
-Operates on `ToolDiffUi` and `DiffHunkUi` from `shared/messages`. Edited-file hunk actions are supplied via props by its callers.
+No import edges listed in outline; local `diffAlignmentCache` maps content keys.
 
 ## Contract
-Exports `DiffView(...)` with props including `diff`, optional `hunkActions`, and a `chrome` option (`flat` supported). Internal helpers: `buildRows`, `computeWindows`, `collapseAroundChanges`, `getDiffAlignment`, `getDiffHunks`, `findHunk`.
+Exports `DiffView`; internal helpers include `getDiffAlignment`, `getDiffHunks`, `buildRows`, `computeWindows`.
 
 ## Invariants
-Alignment results are cached in `diffAlignmentCache` capped at `DIFF_CACHE_LIMIT` entries. Only rows in `[windowStart, renderCap)` render; DOM stays under `MAX_DOM_ROWS`. Hunk editing is enabled only when `hunkActions` are given and both diff texts exist.
+Initial render 800 rows, step 800, max DOM 1200, context 3, cache limit 16.

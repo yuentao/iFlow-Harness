@@ -1,11 +1,8 @@
 ## Responsibility
-Pure string projections for token counts, costs, timestamps and status/scope labels used across webview cards.
-
+Pure formatting helpers for tokens, cost, time, and UI labels.
 ## Coupled files
-`webview/src/i18n.ts`, `webview/src/format.ts`
-
+Imports `../../shared/messages`, `../../shared/super-agent`, `../../shared/super-board`, `./i18n`.
 ## Contract
-Exports `fmtTokens`, `formatCost`, `formatCostPrecise`, `formatTime`, `scopeLabel`, `assetKindLabel`, `diagnosticKindLabel`, `mcpStatusLabel`, `superStatusLabel`, `failureKindLabel`, `turnStatusLabel`.
-
+Exports fmtTokens, formatCost, formatCostPrecise, formatTime, and label helpers.
 ## Invariants
-Labels pass through `t()` with Chinese source keys kept verbatim; tidying a label silently misses the locale dictionary. `formatTime` returns an em dash for absent or invalid values.
+Labels use `t()` keys; Chinese source strings must keep exact output bytes.

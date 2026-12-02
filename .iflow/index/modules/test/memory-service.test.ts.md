@@ -1,11 +1,13 @@
+# test/memory-service.test.ts
+
 ## Responsibility
-`MemoryService` 的 UI 状态推送、注入上下文、抽取与事实改写/归档/恢复测试。
+Tests MemoryService state broadcasts, saves, conflicts, injected context, extraction, rewrite/archive/restore.
 
 ## Coupled files
-`src/memory/service.ts`, `src/memory/backup.ts`, `src/memory/files.ts`, `shared/messages.ts`
+Imports `shared/messages.js`, `vitest`, and node built-ins; exercises `MemoryService` behavior.
 
 ## Contract
-收集 `HostToWebview` 消息断言 `memoryState`/`memorySaved`/`memoryCandidates`；调用 `rewriteFacts`、`archiveFacts`、`restoreFromBackup`。
+Covers state UI, saves/conflicts, AGENTS/IFLOW files, injected context, extraction review, rewrites.
 
 ## Invariants
-临时目录在 `afterEach` 清理。测试断言 `MEMORY_MARKER` 段落与冲突错误。
+Conflicts are reported; backups restore content; empty workspace still yields state; knowledge index manifest is read.

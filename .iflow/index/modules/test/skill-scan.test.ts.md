@@ -1,11 +1,8 @@
 ## Responsibility
-Tests the skill-scan descriptor table, `SKILL.md` recognition, frontmatter parsing, skill resolution, and `AssetsService` skill listing.
-
+Tests skill scanning, descriptor parsing, visibility filtering, resolution, and AssetsService skill state.
 ## Coupled files
-`shared/skill-scan.ts`, `shared/messages.ts`, `src/skills/service.ts`, `src/assets/service.ts`.
-
+Imports shared/skill-scan, src/skills/service, src/assets/service, shared/messages, Node fs/os/path, and vitest.
 ## Contract
-Global root first; project root added only with a cwd. Only one-level `SKILL.md` files recognized. `parseSkillInvocation` extracts name and args. `AssetsService` replies with `AssetsStateUi` skills.
-
+Checks root ordering, one-level SKILL.md recognition, frontmatter parsing, visibility, resolution, and UI state.
 ## Invariants
-`skillRoots` order matters (global before project). Directory traversal must not escape one level. Temp dirs cleaned up in `afterEach`.
+Global skill root precedes project root; only one-level SKILL.md files are recognized; project root requires cwd.

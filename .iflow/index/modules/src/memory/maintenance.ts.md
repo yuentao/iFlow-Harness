@@ -1,8 +1,13 @@
+# src/memory/maintenance.ts
+
 ## Responsibility
-Runs one memory curation pass: L1 dedupe/merge actions plus L2 semantic merge suggestions, writes events log.
+Runs memory maintenance: budget checks, L1 curation actions, L2 semantic merge suggestions, and reports.
+
 ## Coupled files
-`src/memory/maintenance-meta.ts`, `src/memory/files.ts`, `src/memory/maintenance-scheduler.ts`
+Consumes `MemoryMaintenanceMeta`; writes `events.ndjson`; uses managed memory marker.
+
 ## Contract
-Exports `DEFAULT_GLOBAL_BUDGET_TOKENS`, `DEFAULT_PROJECT_BUDGET_TOKENS`, `MAINTENANCE_EVENTS_FILE`, `MaintenanceDeps`, `MaintenanceConflictError`, `MaintenanceReport`, `runMaintenance`.
+Exports budget/events constants, conflict error, maintenance types, and `runMaintenance`.
+
 ## Invariants
-Managed heading is `## iFlow Added Memories`. Global budget default 4000 tokens; project 2500. Conflicts raise `MaintenanceConflictError`.
+Managed facts sit under `## iFlow Added Memories`. L1 actions avoid occupied lines; L2 merges reject clashes.

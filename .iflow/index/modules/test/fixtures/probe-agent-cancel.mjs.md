@@ -1,11 +1,11 @@
 ## Responsibility
-E2E probe verifying `_iflow/agent/cancel` is wired in the vendored CLI: unknown agent returns `not_found`, real subagent is cancelled mid-flight.
+E2E probe for _iflow/agent/cancel in the vendored CLI. Checks unknown agentId returns not_found and a real subagent can be cancelled mid-flight.
 
 ## Coupled files
-`vendor/iflow-cli/bundle/entry.js`
+Spawns vendor/iflow-cli/bundle/entry.js through node:child_process and reads frames with node:readline.
 
 ## Contract
-Spawns the ACP entry with `--experimental-acp --stream`. Sends `session/new`, `_iflow/agent/cancel`, `session/prompt`. Exits non-zero on expectation mismatch.
+Sends initialize, session/new, session/prompt and _iflow/agent/cancel. Answers session/request_permission, _iflow/user/questions and _iflow/plan/exit.
 
 ## Invariants
-Uses `node:child_process` and `node:readline`. Hardcodes `J:\git\iflow-harness` as cwd and entry path. Sets `IFLOW_HARNESS=1`. Answers `session/request_permission`, `_iflow/user/questions`, `_iflow/plan/exit`.
+ENTRY and cwd are hardcoded to J:\git\iflow-harness. Unknown agentId must yield {stopped:false, reason:"not_found"}.

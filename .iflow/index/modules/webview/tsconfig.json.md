@@ -1,11 +1,11 @@
 ## Responsibility
-TypeScript configuration for the WebView build, covering `src` plus the shared host code and prompt markdown typings.
+TypeScript compiler configuration for the webview and shared code.
 
 ## Coupled files
-`shared/messages.ts`, `prompts/md.d.ts`, `webview/vite.config.ts`
+`webview/src`; `shared`; `prompts/md.d.ts`.
 
 ## Contract
-Sets `target: ES2022`, `module: ESNext`, `moduleResolution: Bundler`, `jsx: react-jsx`, `strict`, `noEmit`; `types` are `vite/client` and `node`; `include` is `sr`, `../shared` and `../prompts/md.d.ts`.
+Sets ES2022, ESNext, Bundler resolution, `react-jsx`, `strict`, `noEmit`, `skipLibCheck`; Vite and Node types.
 
 ## Invariants
-`../shared` is type-checked wholesale; only browser-side WebView code is bundled by Vite. `md.d.ts` supplies the ambient `*.md` declaration for prompt template imports.
+Includes `src`, `../shared` and `../prompts/md.d.ts`. Emits no output.

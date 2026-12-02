@@ -1,14 +1,13 @@
 # test/panel-mode-sync.test.ts
 
 ## Responsibility
-Checks agent-mode synchronization between panel and client, including `handleRemovedPlanExit` state updates and ordering of mode/cancel calls.
+Vitest suite for ChatPanel session-mode sync. Drives handleRemovedPlanExit and asserts store state and block order afterwards.
 
 ## Coupled files
-`src/panel/panel.ts` — ChatPanel under test.
-`test/vscode-stub.ts` — `setConfigOverrides`.
+`src/panel/panel.js` (ChatPanel, PanelServices). `test/vscode-stub.js` (setConfigOverrides). Fixtures makeContext and makeWatchers live in this file.
 
 ## Contract
-Fake `FakeClient` with `setMode` / `cancel` spies, `makeContext` / `makeWatchers` helpers, and direct calls into `handleRemovedPlanExit` and `handleWebviewMessage`.
+No exports; suite registers via describe/it. Reaches internals through a PanelInternals cast. MODES fixture supplies mode objects; FakeClient stubs setMode and cancel.
 
 ## Invariants
-`order` array records client call sequencing; state is asserted through `p.store.getState()`.
+Each case builds a fresh ChatPanel over a temp storageDir with mocked watchers. flush() awaits queued panel work before state assertions.

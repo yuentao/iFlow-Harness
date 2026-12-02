@@ -1,11 +1,11 @@
 ## Responsibility
-ACP wire 帧环形缓冲与导出前凭证脱敏，零 VSCode 依赖。
+Maintains a capped ACP wire-frame ring buffer and redacts secrets on export.
 
 ## Coupled files
-`src/acp/jsonrpc.ts`, `shared/redact.ts`
+Uses ACP `WireTap` types and shared redaction markers.
 
 ## Contract
-导出 `WireRingBuffer`、`redactWireValue`、`wireFrameLine`、`WireFrame`；实现 `WireTap` 钩子。
+Exports `WireRingBuffer`, `wireFrameLine`, and `redactWireValue`.
 
 ## Invariants
-`SECRET_KEYS` 键值在任意嵌套深度替换为 `REDACTED_MARKER`；字符串再经 `SECRET_RE` 二次脱敏。
+No VS Code dependency; credential keys and secret patterns are redacted.

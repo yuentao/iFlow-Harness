@@ -1,12 +1,11 @@
 ## Responsibility
-node 纯逻辑单测：groupSuperBoardSessions 按 runId 分组、组内按 wave 分层、统计口径与 summarizeSuperSessions/sumSuperUsage 一致、诊断按 kind 汇总、buildSuperBoardAggregate 纯函数性。
+波次聚合纯逻辑的 node 单测：分组、分层、统计、诊断与纯度。
 
 ## Coupled files
-`shared/super-board.ts`
-`shared/super-agent.ts`
+依赖 `shared/super-agent.js` 与 `shared/super-board.js`；使用 vitest。
 
 ## Contract
-导入 shared/super-board.js 与 shared/super-agent.js；覆盖默认组/默认波次常量、失败分类与重试/阻塞判定。
+覆盖分组、波次聚合、聚合构建、诊断、计数与用量辅助函数。
 
 ## Invariants
-聚合不改入参；无 runId 归默认组，组按最早创建时间排序；旧数据无 undefined/NaN。
+纯函数：不改入参、不返回可变共享引用；空输入得空聚合；兼容旧会话。

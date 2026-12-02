@@ -1,11 +1,8 @@
 ## Responsibility
-Model-facing prompt for initial `.iflow/index/` generation. Defines the full index file set and stable id rules.
-
+Prompt for building the initial `.iflow/index/` project map: root index, per-file module cards, incomplete file.
 ## Coupled files
-`prompts/index.ts`, `prompts/init-index-incremental.md`
-
+`prompts/index.ts` loads it. `prompts/init-index-incremental.md` handles later change sets.
 ## Contract
-Text imported as a string; read by `loadPrompt` and rendered by `renderPrompt`.
-
+Emits JSON with `root`, `upsertCards`, `removePaths` and `incomplete`. One card per source file.
 ## Invariants
-One card per source file. `manifest.json`, `symbols.md` and `deps.md` are host-written. Cards use four FRAS headings.
+`manifest.json`, `symbols.md` and `deps.md` are host-written. No invented paths, symbols or line numbers.

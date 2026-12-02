@@ -1,11 +1,13 @@
+# test/memory-maintenance-meta.test.ts
+
 ## Responsibility
-单元测试 `src/memory/maintenance-meta.js` 的元数据加载容错、触达与剪枝。
+Tests maintenance sidecar load/save, fact fingerprints, touch counts, pruning.
 
 ## Coupled files
-`src/memory/maintenance-meta.js`
+Imports `src/memory/maintenance-meta.js`, `node:fs`, `node:os`, `node:path`, `vitest`.
 
 ## Contract
-覆盖 `loadMeta`、`emptyMeta`、`touchFact`、`pruneMeta`、`saveMeta`、`factFingerprint`、`maintenanceMetaPath`。缺失或损坏的 sidecar 返回 `{ version: 1, facts: {} }`。
+Covers empty/corrupt/version rejection, malformed fact filtering, fingerprints, touch, prune.
 
 ## Invariants
-畸形事实条目被丢弃、有效条目保留。指纹归一化让 `Use  pnpm.` 与 `use pnpm` 同键。
+Missing/corrupt sidecars yield version 1 empty facts; valid facts persist; pruned keys drop.

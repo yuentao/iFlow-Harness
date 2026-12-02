@@ -1,13 +1,11 @@
-# settings-header-context.ts
-
 ## Responsibility
-Shell → section 的上下文 header setter 通道，避免逐层下钻 `onHeader`。
+Shell 与各 section 之间的上下文头部 setter 通道。
 
 ## Coupled files
-- `webview/src/components/settings-types.ts`
+依赖 `react` 的 createContext/useContext 与 `./settings-types` 的 SectionHeaderSetter。
 
 ## Contract
-导出 `SettingsHeaderContext`（默认 no-op setter）与 `useSettingsHeader(override?)`；返回值优先取显式 override，其次取上下文。
+导出 `SettingsHeaderContext`（默认 no-op）与 `useSettingsHeader(override?)`。
 
 ## Invariants
-默认 no-op 保证 section 可在单测 / 预览中独立渲染。override 可选，直接渲染 section 行为不变。
+默认 no-op 让 section 可独立渲染；显式 override 优先于 context；shell 无需逐层下钻 onHeader。

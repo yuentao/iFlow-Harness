@@ -1,11 +1,11 @@
 ## Responsibility
-Slash-command popup rendering all prefix matches with keyboard navigation driven by Composer. Returns null when `matches` is empty.
+Slash-command popup lists prefix matches and highlights the active row.
 
 ## Coupled files
-`webview/src/components/Composer.tsx` owns `onKeyDown` and passes `activeRef`. Uses `SlashCommand` from `shared/messages` and `webview/src/i18n`.
+Imports `react`, `../../../shared/messages`, `../i18n`.
 
 ## Contract
-Props: `matches: SlashCommand[]`, `activeIndex`, `activeRef`, `onPick(name)`. Also exports `ComposerSlashMenuProps`.
+Exports `ComposerSlashMenuProps`, `ComposerSlashMenu`; props include `matches`, `activeIndex`, `activeRef`, `onPick`.
 
 ## Invariants
-Rows use `onMouseDown` preventDefault to avoid blurring the textarea. Only the active row gets `activeRef`. Command name is truncatable and the `Tab 补全` hint shows only on the active row.
+Returns null for zero matches; active row ref supports scrolling; command names truncate.

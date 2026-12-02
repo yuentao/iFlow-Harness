@@ -1,12 +1,11 @@
 ## Responsibility
-`/qq <子命令>` 远程任务命令的纯解析：产出 `QqCommandIntent`，并提供帮助文本与回执文案。
+Parses `/qq` remote-task commands into intents without executing them; builds help text and acknowledgements.
 
 ## Coupled files
-`shared/qq-command.ts`
-`shared/qq-task.ts`
+Shares `/qq` command naming with `shared/qq-task.ts` summaries.
 
 ## Contract
-导出 `parseQqCommand`、`normalizeCommandText`、`buildQqHelpText`、`formatAck` 与类型 `QqCommandIntent`、`QqCommandErrorCode`、`QqCommandParseResult`。
+Exports intent/error/result types plus `normalizeCommandText`, `parseQqCommand`, `buildQqHelpText`, `formatAck`.
 
 ## Invariants
-只解析不执行：不 import vscode、不读文件、不访问网络。失败以 `{ ok: false, code, message }` 返回，不抛错。
+Pure parser: no `vscode`, files, network, or QQ adapter. Failures return a result object, never throw.

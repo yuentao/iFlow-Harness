@@ -1,18 +1,11 @@
 ## Responsibility
-
-宿主侧竞态回归测试（bug 修复批 SA-A）：覆盖五条互不覆盖的 Super Agent 队列竞态。
+宿主侧测试：Super Agent 动作、参数纠错、合并 drain 的竞态回归。
 
 ## Coupled files
-
-`src/panel/panel.ts`
-`shared/super-agent.ts`
-`shared/messages.ts`
-`test/vscode-stub.ts`
+导入 ../src/panel/panel.js、../shared/super-agent.js、../shared/messages.js、./vscode-stub.js。
 
 ## Contract
-
-直接驱动内部方法：`drainSuperActionReceipts`、`drainSuperToolCallCorrections`、合并 drain。断言 await 后不用过期 index 出队。
+覆盖 drainSuperActionReceipts、drainSuperToolCallCorrections、dispose 清理、心跳、合并唤醒。
 
 ## Invariants
-
-等待期间会话被删不得删掉别的会话刚投出的回执，也不得重复投递。dispose 必须清两份队列并复位车道标志。心跳 tick 抛错仍需执行 auto-stop。合并派发失败要登记一次性唤醒且失败 id 排到队尾。
+断言回执安全出队、dispose 复位、心跳 auto-stop、共用车道锁、合并失败重排队尾。

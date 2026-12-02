@@ -1,11 +1,8 @@
 ## Responsibility
-逐 hunk keep/revert 用例：验证 `computeHunks`、`replayHunks`、`diffRows` 与 `HUNK_MAX` 的行为。
-
+验证按 hunk 的保留/回退计算，覆盖 `computeHunks`、`diffRows`、`replayHunks` 与 `HUNK_MAX`。
 ## Coupled files
-`shared/hunks.js`、`shared/messages.js`（`DiffHunkUi`）。
-
+依赖 `shared/hunks` 与 `DiffHunkUi` 类型；用 `diffRows` 对齐结果作为独立 oracle 校验 hunk 范围。
 ## Contract
-内部 `expectedReplay(oldText, newText, hunks, keep)` 为独立 oracle，仅由 `diffRows` 与 hunk 归属推导。
-
+断言无变化返回空列表；单行替换为一个 hunk；远距离修改拆成独立 hunk；保留/回退重放得到期望文本。
 ## Invariants
-无变更返回空 hunk 列表。单行替换为一个 hunk 且行号 1。远处改动拆成可独立决定的 hunk。CRLF 与中文文本保持正确。
+hunk 判定按行范围包含关系；重放保持未修改行；CRLF 与末尾换行等边界不得错位；覆盖 `HUNK_MAX` 边界。

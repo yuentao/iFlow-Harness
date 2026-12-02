@@ -1,11 +1,11 @@
 ## Responsibility
-测试 QqService `/qq` 命令处理：help、未知子命令、status 列表与短 id 解析、绑定验证码与刷新回执。
+Vitest suite for QqService command handling, status listing, short-id resolution, help and refresh receipts.
 
 ## Coupled files
-`test/qq-service.fixtures.ts`, `shared/qq-task.ts`
+test/qq-service.fixtures.js, shared/qq-task.js
 
 ## Contract
-依赖 `MemoryStore`、`makeService`、`inbound`、`SEED_BASE`、`seedTask`、`waitFor`、`lastTask`、`shortTaskId` 夹具。
+No exports; uses makeService, MemoryStore, seedTask, inbound, waitFor and lastTask to drive /qq commands and actions.
 
 ## Invariants
-status 无编号只回最近 5 条并按 updatedAt 倒序。短 id 唯一命中生效、多命中回歧义、未知回未找到。摘要首行展示可读标题。
+Status shows latest five by updatedAt; short ids resolve uniquely; ambiguous or unknown ids return readable errors.

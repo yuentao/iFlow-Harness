@@ -1,11 +1,11 @@
 ## Responsibility
-多根工作区纯函数：根收集、别名、选择归一、`add_dirs` 构建与根前缀改写。
+One source of truth for workspace root directories and the session-level root subset, plus display aliases for each root.
 
 ## Coupled files
-`src/panel/workspace-roots-service.ts`, `shared/messages.ts`
+Imports `node:path`, `node:fs` (`realpathSync`) and the `WorkspaceRootUi` type from `shared/messages.js`.
 
 ## Contract
-导出 `collectWorkspaceRoots`、`workspaceRootsFrom`、`normalizeSelection`、`buildAddDirs`、`rewriteRootMentions`、`buildWorkspaceRootsUi`、`aliasForRootPath`。
+Exports `collectWorkspaceRoots`, `workspaceRootsFrom`, `normalizeSelection`, `buildAddDirs`, `rewriteRootMentions`, `buildWorkspaceRootsUi`, `aliasForRootPath`.
 
 ## Invariants
-首个工作区目录固定 index 0 以保 CLI 进程 cwd；仅其余根排序；realpath 可注入以便测试。
+First workspace folder keeps index 0; only remaining roots are sorted. Realpath helpers accept an injected `realpath` so tests touch no disk.

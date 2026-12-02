@@ -1,11 +1,11 @@
 ## Responsibility
-E2E probe for the acp-context-report-refactor Mod: verifies `session/new` writes the `IFLOW_HARNESS_CONTEXT_FILE` report containing the full systemPrompt, and that `IFLOW_ACP_CONTEXT_REPORT=0` suppresses it.
+E2E probe for the context-report refactor. Checks session/new writes IFLOW_HARNESS_CONTEXT_FILE with the full systemPrompt, and IFLOW_ACP_CONTEXT_REPORT=0 suppresses the file.
 
 ## Coupled files
-`vendor/iflow-cli/bundle/entry.js`
+Spawns vendor/iflow-cli/bundle/entry.js with IFLOW_HARNESS=1. Uses node:child_process, node:readline, node:url, node:path, node:fs, node:os.
 
 ## Contract
-Resolves paths relative to this file. Spawns ACP entry, sends `initialize` and `session/new`, polls the report file. No prompt is sent.
+REPO resolves from import.meta.url. Sends initialize and session/new only, so no prompt and no token spend.
 
 ## Invariants
-Imports `node:child_process`, `node:readline`, `node:url`, `node:path`, `node:fs`, `node:os`. Sets `IFLOW_HARNESS=1`. Hard 120s timeout kills the child.
+The report carries the full final systemInstruction. Disabled runs write no file. Hard timeout is 120s.

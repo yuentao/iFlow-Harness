@@ -1,11 +1,8 @@
 ## Responsibility
-Model-facing prompt for merging semantically duplicated memory facts.
-
+Prompt asking for genuinely duplicated memory facts to be found and merged into compressed replacements.
 ## Coupled files
-`prompts/index.ts`
-
+`prompts/index.ts` imports it as prompt text.
 ## Contract
-Text imported as a string; rendered with a `facts` variable. Output has one key `merges`.
-
+Placeholder `{{facts}}`. Output JSON with single key `merges`, each entry keep, absorb, merged and reason.
 ## Invariants
-`keep` and `absorb` values must be copied verbatim. `merges: []` returned when nothing merges.
+keep and absorb copied verbatim. merged introduces no new entity, path, command or version. Empty array when nothing merges.

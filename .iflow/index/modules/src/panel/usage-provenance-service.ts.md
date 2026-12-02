@@ -1,11 +1,11 @@
 ## Responsibility
-用量来源解析：上下文窗口与成本五档权威链，加 T-9 AI 补充 provenance 标记。
+Resolves usage context, context-window, and cost provenance for the panel.
 
 ## Coupled files
-`src/panel/panel.ts`, `shared/context-window.ts`, `shared/model-metadata.ts`, `shared/session-state.ts`, `src/acp/cli-tokens-limit.ts`
+Uses shared context-window, model-metadata, session-state, and message contracts.
 
 ## Contract
-导出 `UsageProvenanceService`、`UsageOverridesCache`、`AiMetadataStampEntry`、`UsageProvenanceServiceDeps`；方法 `recordAiMetadataStamp`、`resolveUsageContext`。
+Exports `UsageProvenanceService` and cache/provenance interfaces.
 
 ## Invariants
-禁止 import `panel.ts`；面板值只在调用时通过回调读取；stamp 仅内存，不写设置盘。
+AI provenance stamps stay in memory; no panel import is allowed.

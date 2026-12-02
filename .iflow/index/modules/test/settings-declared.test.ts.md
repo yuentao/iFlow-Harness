@@ -1,11 +1,8 @@
 ## Responsibility
-Global regression lock that reads `package.json`, `package.nls.json`, `package.nls.zh-cn.json` from disk and scans `src/` for `iflow.*` setting references.
-
+Locks declaration structure and bilingual nls consistency for all iflow.* settings.
 ## Coupled files
-`package.json`, `package.nls.json`, `package.nls.zh-cn.json`, `src/`.
-
+Reads package.json, package.nls.json, package.nls.zh-cn.json and src TypeScript files; imports vitest.
 ## Contract
-Checks all `iflow.*` settings are declared, bilingual nls key sets match, and every declared key is referenced in source. `ALL_KEYS` snapshot must be updated for new settings.
-
+Snapshots 59 keys in ALL_KEYS; scans getConfiguration reads; checks undeclared, zero-reference, stale allowlist.
 ## Invariants
-Runs without VSCode runtime. Any new `iflow.*` setting requires `ALL_KEYS` update plus both nls files, otherwise test fails.
+New setting requires ALL_KEYS update and both nls bundles; source reads must map to declared keys.

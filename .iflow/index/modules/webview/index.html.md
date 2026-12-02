@@ -1,11 +1,11 @@
 ## Responsibility
-Webview host HTML shell. Provides the `#root` mount node and the aurora background layer.
+Webview HTML entry for iFlow Harness; mounts React root and loads module script `/src/main.tsx`.
 
 ## Coupled files
-Module script entry is `/src/main.tsx` under the webview bundle. Stylesheets are injected by the bundle, not linked here.
+No imports; loads `/src/main.tsx`; uses `#root` mount point.
 
 ## Contract
-Language is `zh`. Title is `iFlow Harness（心流·驭光）`. Favicon is an inline `data:` URI.
+Sets Chinese lang, title, empty favicon, aurora background, and `#root` div.
 
 ## Invariants
-The only script tag is `type="module"` pointing at the webview entry. Background blobs are decorative and `aria-hidden`.
+Single module script entry; no inline application code beyond background markup.

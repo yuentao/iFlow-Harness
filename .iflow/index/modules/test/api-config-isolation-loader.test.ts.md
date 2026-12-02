@@ -1,11 +1,11 @@
 ## Responsibility
-Tests the vendored `api-config-isolation-loader.cjs` hook that reconciles saved API settings with the on-disk `apiProfiles` catalogue.
+Vitest suite for the vendored `api-config-isolation-loader.cjs`; checks on-disk `apiProfiles` beat stale in-memory data.
 
 ## Coupled files
-`vendor/iflow-fork/bundle/api-config-isolation-loader.cjs`
+Requires `../vendor/iflow-fork/bundle/api-config-isolation-loader.cjs`; uses a temp fake home with `.iflow/settings.json`.
 
 ## Contract
-Loads the loader via `createRequire`. Uses a temporary home with `.iflow/settings.json`, sets `USERPROFILE`/`HOME`/`IFLOW_HARNESS` and clears `IFLOW_API_ISOLATION`. Asserts on `intercept(payload)` and `STRIP_KEYS`.
+Test-only: `intercept` on save payloads plus `STRIP_KEYS` assertions; `SavePayload` and `Loader` interfaces are local.
 
 ## Invariants
-Environment is restored in `afterEach` and the temp home removed. Loader mirrors the CLI's hard-coded `homedir()` resolution. Torn JSON input is covered.
+Env vars are restored and the temp home removed in `afterEach`; `homedir()` follows `USERPROFILE`/`HOME`.

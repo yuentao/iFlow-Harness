@@ -1,18 +1,11 @@
-# webview/src/components/QuestionCard.tsx
-
 ## Responsibility
-ask_user_question 卡片：按题渲染选项与自由文本输入，并提交答案或放弃作答。
+Renders the `ask_user_question` card for `PendingQuestionsUi` and submits or dismisses the user's answers.
 
 ## Coupled files
-- `webview/src/components/QuestionBody.tsx`
-- `webview/src/components/ui.tsx`
-- `webview/src/store.ts`
-- `shared/messages.ts`
-- `webview/src/i18n.ts`
+Imports `../../../shared/messages`, `../store`, `../i18n`, `./ui` and `./QuestionBody`.
 
 ## Contract
-- 导出 `QuestionCard({ pending, active })`。
-- 提交发送 `answerQuestions`，携带 `id` 与 `answers`。
-- 放弃时发送空答案表 `answerQuestions`。
+Exports `QuestionCard({ pending, active })`. Submit sends `answerQuestions` with `id` and `answers`; dismiss sends `{}`.
 
 ## Invariants
+`answered` or `remoteTakeover` blocks answers. Buttons are not streaming-gated. `active` gates the ESC shortcut.

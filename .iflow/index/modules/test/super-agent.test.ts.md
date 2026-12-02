@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 super-agent 指令解析与去重：围栏代码块、DSML 标签、流式增量与去重键。
+验证 super-agent 指令提取、流式扫描缓冲、去重键与附件解析。
 
 ## Coupled files
-- `prompts/super-agent-task.md`
+`prompts/super-agent-task.md`。
 
 ## Contract
-调用 extractSuperDirectives、SuperDirectiveScanner.push、superDirectiveDedupeKey 并断言扫描块与 end、pendingOpen 状态。
+对 extractSuperDirectives、SuperDirectiveScanner、superDirectiveDedupeKey 做解析、分段与去重断言。
 
 ## Invariants
-扫描器需支持分块输入；围栏内反引号与引号转义不得误判边界。
+只识别 fenced/DSML 指令；流式扫描保持 pendingOpen 与 end；非法 JSON 被忽略。

@@ -1,11 +1,8 @@
 ## Responsibility
-覆盖 QQ 任务模型：创建、状态迁移、请求校验、结果构建、摘要格式化与分片。
-
+QQ 任务模型单元测试：覆盖创建、状态迁移、请求校验、结果构建、摘要格式化与文本分块。
 ## Coupled files
-未在输入中确认
-
+`outline` 未给出导入路径；覆盖 `createQqTask`、`transitionQqTask`、`validateQqTaskRequest` 等任务函数。
 ## Contract
-校验 `transitionQqTask` 合法/非法迁移、`validateQqTaskRequest` 边界、`formatQqTaskSummary` 三档与 `chunkQqText` 预算。
-
+验证状态链 `validated→queued→dispatched→running→succeeded`、等待审批恢复、终态拒迁移与时间戳保留。
 ## Invariants
-状态链 validated→queued→dispatched→running→succeeded。终态不可再迁移。emoji 按码点计数。
+标题按字符截断并处理 emoji；请求上限按 `DEFAULT_QQ_TASK_LIMITS` 校验；摘要模式区分 standard/summary/full。

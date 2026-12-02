@@ -1,13 +1,11 @@
-# webview/src/components/AssetCard.tsx
-
 ## Responsibility
-Settings section for listing, previewing, editing, creating, generating and deleting assets (commands, agents, skills) with conflict detection and refresh.
+Settings asset management section. Lists, creates, edits, deletes, and generates assets.
 
 ## Coupled files
-`webview/src/store.ts`, `webview/src/use-host-message.ts`, `webview/src/i18n.ts`, `webview/src/format.ts`, `webview/src/components/Markdown.tsx`, `webview/src/components/ui.tsx`, `webview/src/components/settings-types.ts`, `shared/messages.ts`.
+Imports `../store`, `../use-host-message`, `../i18n`, `../format`, `./Markdown`, `./ui`, `./settings-types`.
 
 ## Contract
-Exports `AssetSection({ busy, onHeader })`; sends `saveAsset`, `createAsset`, `generateAsset`, delete and list requests; uses `useSettingsHeader` for section header.
+Exports `AssetSection`. Handles host asset messages for detail, edit, save, create, delete, and generate.
 
 ## Invariants
-Request ids increase monotonically via `nextRequestId`. Edit requests track `hash` for conflict detection. Deleting requires `ConfirmDialog`. `asset name` must match `ASSET_NAME_RE`.
+Request sequence guards stale replies. Pending save/create/delete state is tracked; refresh reloads asset state.

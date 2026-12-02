@@ -1,11 +1,11 @@
 ## Responsibility
-多模态方案 A 用例：转录图片网格与面板内灯箱（Esc 关闭、方向键切换、焦点归还、仅 `data:image/` src、失败态占位）。
+Verifies the transcript image grid and in-panel `ImageLightbox` behavior for multimodal messages.
 
 ## Coupled files
-`webview/src/components/ui`（`ImageLightbox`）、`webview/src/components/MessageList`、`shared/messages`（`initialSessionState`、`Block`、`SessionState`）、`webview/src/store`（mock）、`webview/src/i18n`（mock）。
+Imports `webview/src/components/MessageList`, `webview/src/components/ui`, and `shared/messages`.
 
 ## Contract
-jsdom 环境；`renderMessageList(state)` 与 `renderLightbox(images, index)` 辅助渲染；`thumbnails()`/`dialog()`/`lightboxSrc()`/`press(key)` 查询交互。
+Checks grid thumbnails, in-panel lightbox, Esc/arrow keys, focus return, `data:image/` filtering, and error states.
 
 ## Invariants
-只渲染 `data:image/` 开头的 src，模型输出不得触发远程 `<img>` 请求。图片已释放时保留带可访问名的占位。关闭后焦点归还触发元素。
+Only `data:image/` sources render; non-image or released images keep placeholders; Esc closes the lightbox.

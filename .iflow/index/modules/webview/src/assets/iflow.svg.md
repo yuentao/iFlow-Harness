@@ -1,13 +1,11 @@
-# webview/src/assets/iflow.svg
-
 ## Responsibility
-Static SVG asset (the iFlow logo) bundled with the webview.
+Static iFlow logo SVG asset. Defines one filled path on a 160 by 160 canvas.
 
 ## Coupled files
-`webview/src/App.tsx`.
+None confirmed.
 
 ## Contract
-Single `<svg>` element, viewBox 0 0 160 160, fill `#675cff`; no scripts, no external references.
+Root `svg` element. `viewBox` is 0 0 160 160; fill is #675cff.
 
 ## Invariants
-Self-contained vector asset; referenced only as an import by webview UI code.
+Fixed width and height are 160. Path uses evenodd fill rule.

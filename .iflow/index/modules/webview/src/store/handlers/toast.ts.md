@@ -1,12 +1,8 @@
 ## Responsibility
-Toast domain host message handler. Shares one stack for host notices and WebView-local notices.
-
+Host toast domain: handles `toast` and `dismissToast` messages for host and local notices.
 ## Coupled files
-`webview/src/store/runtime.ts`
-`webview/src/store/handlers/context.ts`
-
+Uses `webview/src/store/runtime.ts`; imports `webview/src/store/handlers/context.ts`.
 ## Contract
-Exports `handleToastMessage: HostMessageHandler`. Handles `toast` (returns true) and `dismissToast` (returns false).
-
+Exports `handleToastMessage: HostMessageHandler`; appends toast records and dismisses host pills by `toastId`.
 ## Invariants
-Local ids and host ids are separate sequences; dismissal matches stored `toastId`. Persistent pills stay until `dismissToast`. Sticky pills stay but may be closed locally.
+Local/host ids are separate. Persistent/sticky pills skip auto-dismiss. Lifetime 2-15s; countdown uses deadline.

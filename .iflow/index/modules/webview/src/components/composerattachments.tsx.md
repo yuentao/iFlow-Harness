@@ -1,13 +1,11 @@
-# webview/src/components/ComposerAttachments.tsx
-
 ## Responsibility
-Presentational rows for non-image attachment chips with staging placeholders, plus image preview strips with caption inputs.
+Composer attachment row. Renders non-image attachment chips and staging placeholders.
 
 ## Coupled files
-`webview/src/i18n.ts`, `webview/src/components/ui.tsx`, `webview/src/components/Composer.tsx`.
+Imports `../i18n`, `./ui`, `lucide-react`.
 
 ## Contract
-Exports `ImageAttachment` type, `ComposerAttachments({ attachments, staging, onRemoveAttachment })` and `ComposerImagePreviews`. Consumes callbacks from the parent Composer; holds no state.
+Exports `ImageAttachment`, `ComposerAttachments`, `ComposerImagePreviews`, and their props interfaces.
 
 ## Invariants
-Pure rendering — all state and callbacks live in `Composer.tsx`. Staging entries render spinner + name; images carry optional `caption` forwarded via `sendPrompt.imageCaptions`.
+Pure presentation. State and callbacks live in Composer. Image attachments carry base64 data, MIME type, optional caption.

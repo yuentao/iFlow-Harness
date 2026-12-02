@@ -1,11 +1,11 @@
 ## Responsibility
-Vite build configuration for the WebView panel, including React and Tailwind plugins plus a vendor chunk split.
+Vite configuration for building the webview bundle.
 
 ## Coupled files
-`webview/src/styles.css`
+`webview/src/styles.css`; `@vitejs/plugin-react`; `@tailwindcss/vite`.
 
 ## Contract
-Exports `defineConfig({ plugins: [react(), tailwindcss()], build: { outDir: "dist", emptyOutDir: true, ... } })`. `manualChunkName` maps module ids to `vendor-react`, `vendor-markdown`, `vendor-sanitize`, `vendor-icons`.
+Exports `defineConfig`. Build uses `dist`, `emptyOutDir`, React and Tailwind plugins, and `manualChunkName`.
 
 ## Invariants
-Vendor chunks remain statically imported by the entry, so the split does not defer code. The split must not be reverted on bundle bytes alone — re-run the A/B measurement documented in the file.
+Vendor chunks split react, markdown, sanitize and icons. React stays initial; do not revert on bundle bytes alone.

@@ -1,11 +1,11 @@
 ## Responsibility
-验证 `findCommandPreexec` / `parseSlashCommandName` 与 ChatPanel 的命令前置展开流程。
+Tests slash-command pre-execution lookup (`findCommandPreexec`, `parseSlashCommandName`) and its wiring into `ChatPanel` prompt dispatch.
 
 ## Coupled files
-`shared/command-preexec.ts`, `src/panel/panel.ts`, `test/vscode-stub.ts`
+`shared/command-preexec.ts`, `src/panel/panel.ts`, `test/vscode-stub.ts`.
 
 ## Contract
-构造 global 与 project 命令根，断言命中命令、未命中、重名与未闭合标记的结果。
+Lookup walks the given roots with an injected `readFile`; misses and unclosed commands do not expand; the first matching root wins for duplicate names.
 
 ## Invariants
-project 根优先于 global；未闭合标记不展开。
+Root order is global `commands` then project `.iflow/commands`; `.md` is the default command file extension.

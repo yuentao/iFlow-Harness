@@ -1,11 +1,13 @@
+# test/memory-maintenance.test.ts
+
 ## Responsibility
-`runMaintenance` 的去重、写回、冲突、事件日志与超预算行为的测试。
+Tests maintenance dedupe, writes, backups, event log, conflict handling, token budgets.
 
 ## Coupled files
-`src/memory/maintenance.ts`, `src/memory/files.ts`, `shared/memory-curate.ts`, `shared/messages.ts`
+Imports `src/memory/maintenance.js`, `src/memory/files.js`, `shared/memory-curate.js`, `shared/messages.js`, `vitest`.
 
 ## Contract
-假 deps 覆盖 `listFiles/readFile/writeFile`；断言 `MaintenanceConflictError`、`events.ndjson` 与备份目录。
+Covers curation plans, writes, backups, events, conflict errors, per-file failures, token estimates.
 
 ## Invariants
-临时目录在 `afterAll` 清理。夹具使用 `## iFlow Added Memories` 标记。
+Conflicts raise `MaintenanceConflictError`; events are NDJSON; healthy files still process after failures.

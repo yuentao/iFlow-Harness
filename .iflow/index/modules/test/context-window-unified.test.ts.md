@@ -1,11 +1,11 @@
 ## Responsibility
-Regression tests that the usage bar and CLI paths share one context-window resolver via `resolveContextWindowAuthority`.
+Regression tests for one shared context-window resolver across occupancy bar and CLI token-limit paths.
 
 ## Coupled files
-`src/panel/panel.js`, `src/acp/cli-tokens-limit.js`, `shared/context-window.js`, `shared/session-state.js`, `test/vscode-stub.js`, `test/mock-acp-agent.mjs`
+`src/panel/panel.js`, `src/acp/cli-tokens-limit.js`, `shared/context-window.js`, `test/vscode-stub.js`.
 
 ## Contract
-Sets `IFLOW_HOME` to a temp dir, writes kernel settings, then asserts `barWindow()` equals CLI `resolveCliTokensLimit` output for the same model/overrides.
+Asserts bar window and `resolveCliTokensLimit` agree for model, profile, settings, override, and unknown-model inputs.
 
 ## Invariants
-Both paths must yield equal windows. Settings are loaded from `IFLOW_HOME`, never `~/.iflow`.
+One resolver authority; `IFLOW_HOME` isolates kernel settings; profile and settings top-level values are honored.

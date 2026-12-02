@@ -1,11 +1,11 @@
 ## Responsibility
-Integration tests for the `src/panel/worktree.ts` git worktree lifecycle: probe, create, list, remove, merge, preview-merge, commit, and super worktree root resolution.
+Integration tests for worktree root resolution, creation, listing, removal, merging, preview, and commit.
 
 ## Coupled files
-Imports `probeGitRepo`, `createWorktree`, `listWorktrees`, `removeWorktree`, `mergeBranch`, `previewMerge`, `commitWorktree`, `inspectWorkingTree`, `superWorktreeRoot`, `resolveSuperWorktreeRoot`, `externalSuperWorktreeRoot`, `superIsolationDir`, `worktreePathFor` from `src/panel/worktree.ts`.
+Imports `../src/panel/worktree.js`, node:child_process, node:fs, node:os, node:path, and vitest.
 
 ## Contract
-Covers clean/dirty/conflict merge and preview-merge paths. Covers in-progress user merge and cherry-pick guards. Covers linked-repo toplevel resolution and `.git/info/exclude` writes.
+Exercises `createWorktree`, `listWorktrees`, `removeWorktree`, `mergeBranch`, `previewMerge`, and `commitWorktree`.
 
 ## Invariants
-Synthetic paths under `tmpdir()` only. Global super worktree root lives at `~/.iflow/super/worktrees`. `sanitizeWorktreeName` neutralizes `../../etc/passwd`.
+Real git repos and linked roots; clean, dirty, conflict, and user merge/cherry-pick paths are covered.

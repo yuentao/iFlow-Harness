@@ -1,12 +1,15 @@
 ## Responsibility
-`/init` 索引进度卡片，由 `MessageList` 在 init 轮次消息流内渲染。合并进行中/跳过/完成/失败四种状态。
+
+Renders `/init` index progress card; subscribes to `initIndexProgress` and `init-index` status blocks.
 
 ## Coupled files
-- `webview/src/components/ui.tsx`
-- `shared/messages.ts`
+
+Imports `../../../shared/messages`, `../i18n`, `../store`, `../use-host-message`, `./ui`, and `lucide-react`.
 
 ## Contract
-- 导出 `useInitIndexProgress()`：订阅 `initIndexProgress` 主机消息并随 sessionId 重置。
-- 导出 `InitIndexCard({ progress? })`：`progress` prop 可注入以避免按需挂载漏消息。
+
+Exports `InitIndexProgress`, `useInitIndexProgress`, and `InitIndexCard`; accepts optional `progress` prop.
 
 ## Invariants
+
+Uses stable `blocks` selector; resets progress on `sessionId` change; keeps completed and failed cards visible.

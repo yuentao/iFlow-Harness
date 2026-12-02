@@ -1,13 +1,11 @@
 ## Responsibility
-Handles the settings and model-metadata domain: default workspace, host settings mirror, UI scale, theme migration, context-window overrides and model metadata state.
+Handles host settings, context-window overrides and model-metadata messages for the store.
 
 ## Coupled files
-`webview/src/store/runtime.ts`
-`webview/src/store/handlers/context.ts`
-`webview/src/store/handlers/index.ts`
+Uses `webview/src/store/handlers/context.ts`; imports `../runtime` helpers.
 
 ## Contract
-`handleSettingsMessage: HostMessageHandler` claims `defaultWorkspacePicked`, `hostSettings`, `contextWindowOverrides`, `modelMetadataState`. Applies `applyUiScale(uiFontSize, uiDensity)` and `superProfilePointerCleared`.
+`handleSettingsMessage` mirrors settings, applies UI scale, migrates legacy theme, and replaces override views.
 
 ## Invariants
-The one-shot `iflow-theme` localStorage migration hands the legacy value to the host once and removes the key. `localStorage` access is wrapped in try/catch.
+Theme migration runs once; localStorage failures are ignored; model metadata is stored as host state.

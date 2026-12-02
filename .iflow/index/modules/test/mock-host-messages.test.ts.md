@@ -1,11 +1,11 @@
 ## Responsibility
-开发预览 `createMockHost` 的 postMessage 线格式测试。
+jsdom test of createMockHost postMessage handlers in the dev/browser preview path.
 
 ## Coupled files
-`webview/src/store`, `shared/messages`
+`../shared/messages`, `../webview/src/store`.
 
 ## Contract
-以 `vi.resetModules()` 取新模块实例；断言 `snapshot`/`blockPatch`/`toast` 三种消息。
+Deletes `acquireVsCodeApi`, calls `vi.resetModules()` per case, imports `useChat` and `initialSessionState`, sets `TEST_TIMEOUT_MS` to 20000.
 
 ## Invariants
-jsdom 环境且不设 `acquireVsCodeApi`。用例超时设为 `TEST_TIMEOUT_MS`（20s）。
+`regenerate` and `editAndResend` answer with a toast; the unhandled-message `console.warn` stays uncalled.

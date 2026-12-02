@@ -1,12 +1,11 @@
 ## Responsibility
-Probe whether ACP `session/new` and `session/load` are safe to run concurrently on one CLI process, measuring serial vs concurrent restore timings.
+Probe whether ACP `session/new` and `session/load` can run concurrently on one CLI process.
 
 ## Coupled files
-`test/fixtures/probe-usage-report.mjs`
-`test/fixtures/probe-web-search.mjs`
+`vendor/iflow-cli/bundle/entry.js`; uses Node `child_process`, `readline` and `fs`.
 
 ## Contract
-Driven by env vars `IFLOW_CLI_ENTRY`, `IFLOW_PROBE_CWD`, `IFLOW_PROBE_SKIP_PROMPT=1`. Spawns `entry.js --experimental-acp --stream` over stdio JSON-RPC; prints `[probe] ok:` lines and exits nonzero on failures.
+Run with `IFLOW_CLI_ENTRY=<entry>`; `IFLOW_PROBE_SKIP_PROMPT=1` skips the model call.
 
 ## Invariants
-Checks baseline serial `session/new`+`session/load`, concurrent `Promise.all`, post-load integrity and no cross-session `session/update` ids.
+Serial baseline, concurrent phase, session integrity and crosstalk checks share one CLI process.

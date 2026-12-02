@@ -1,11 +1,11 @@
 ## Responsibility
-Produces a comparison key for filesystem paths, never used for filesystem access.
+生成路径比较键：path.resolve 后将分隔符统一为 `/`，Windows 上再转小写。
 
 ## Coupled files
-Imports `node:path`. Used by host residue-cleanup and worktree matching code.
+仅导入 `node:path`；无同批内部依赖。
 
 ## Contract
-Exports `normalizePathKey(target)`: resolves the path, converts separators to `/`, and lowercases on Windows.
+导出 normalizePathKey(target: string): string。返回值只用于比较。
 
 ## Invariants
-Windows case-insensitive normalization prevents the same directory being treated as two different keys.
+非 win32 平台保留原始大小写；返回值不得用于访问文件系统。

@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 `shouldRetrySuperFailure` 的失败重试决策约束。
+约束 shouldRetrySuperFailure 的失败重试决策：仅 retryable 且 attempts 小于 maxAttempts 时重试。
 
 ## Coupled files
-`shared/super-agent.ts`。
+`shared/super-agent.ts`
 
 ## Contract
-仅当 `retryable` 且 `attempts < maxAttempts` 时重试；四类失败 × 上限边界全覆盖。
+对 retryable、terminal、blocked、interrupted 四类失败与上限边界逐项断言布尔返回值。
 
 ## Invariants
-`terminal`、`blocked`、`interrupted` 在任何次数下都不重试。上限为 0 或负数、非有限数入参一律不重试。
+非 retryable 类型在任何次数下不重试；上限为 0 或负数时不重试；非有限数入参不重试。

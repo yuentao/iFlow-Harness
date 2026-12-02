@@ -1,14 +1,13 @@
+# test/panel-qq-rescue-final.test.ts
+
 ## Responsibility
-QQ 主会话迟到补发不等价于定终局的回归测试：验证 rescueDue 只放宽提示词，final 仅由 pendingCount===0 决定。
+Regression suite stating that a late QQ main-session rescue is not a final round. The full report must still be delivered once child sessions finish.
 
 ## Coupled files
-`src/panel/panel.ts` — 被测 ChatPanel。
-`src/qq/store.ts` — QqTaskStore 事件落盘。
-`shared/super-agent.ts` — SuperReport / SuperSessionUi。
-`test/vscode-stub.ts` — setConfigOverrides。
+`src/panel/panel.js`. `src/qq/store.js` (QqTaskStore). `shared/super-agent.js` (SuperReport, SuperSessionUi). `test/vscode-stub.js` (setConfigOverrides).
 
 ## Contract
-用 FakeQqService 与 FakeManager 注入子会话状态。读取 qqRoot 下 events.ndjson 断言事件类型。
+No exports; suite registers via describe/it. FakeManager, FakeQqService and child() build fixtures. readEvents parses events.ndjson under the temp qqRoot.
 
 ## Invariants
-补发让路与降级写 `task_final_rescue_deferred`。每次投递写 `task_answer_delivered` 并标注 final-report / rescue / intermediate 来源。
+Rescue widens the prompt only; final still depends on pendingCount === 0. task_final_rescue_deferred records deferral, task_answer_delivered records each delivery with its source. Awaiter stays while children run.

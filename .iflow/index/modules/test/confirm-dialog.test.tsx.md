@@ -1,13 +1,11 @@
-# test/confirm-dialog.test.tsx
-
 ## Responsibility
-ConfirmDialog 回归测试：遮罩 mousedown、ESC、头部 X 不触发 `onCancel`，仅显式「取消」按钮可用。
+回归 ConfirmDialog 只能由显式按钮关闭。
 
 ## Coupled files
-`webview/src/components/ui.tsx`
+`webview/src/components/ui`、`webview/src/i18n`。
 
 ## Contract
-渲染 `<ConfirmDialog title message cancelLabel onCancel />`；`backdrop()`、`buttonByText()` 定位节点；`onCancel` 为 `vi.fn`。
+createRoot 渲染 ConfirmDialog；用 .auth-backdrop 与按钮文本定位节点。
 
 ## Invariants
-`vi.hoisted` 注入 `acquireVsCodeApi`；mock i18n 为恒等 `t`；需 jsdom 与 act 环境。
+遮罩 mousedown、ESC、头部 X 不触发 onCancel；「取消」按钮仍可用。

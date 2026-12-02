@@ -1,11 +1,11 @@
 ## Responsibility
-QQBot 窗口内扫码的 UI 接线：真实 store 挂设置弹窗，验证宿主回执被收下、按钮 post 正确消息、二维码过护栏后才渲染。
+在 jsdom 挂载真实 store 与 `SettingsModal`，验证 QQBot 窗口内扫码 UI 接线。
 
 ## Coupled files
-`webview/src/store`、`webview/src/components/SettingsModal`、`shared/messages`
+`webview/src/store`、`webview/src/components/SettingsModal`、`shared/messages`。
 
 ## Contract
-jsdom 环境仅 mock `acquireVsCodeApi`；使用 `useChat`、`SettingsModal`、`isQrDataUrl`、`pickQqSettingsUi`、`initialSessionState`。
+mock `acquireVsCodeApi`，发送 `qqLoginQr`、`qqManagedStatus`、`qqStatus`、`qqPendingUsers`、`qqUserAction`，断言按钮 postMessage 与二维码渲染。
 
 ## Invariants
-`qqLoginQr` 与 `qqManagedStatus` 不被快照覆盖。SVG data URL 永不进入 `<img src>`。
+两条宿主回执不被快照覆盖；二维码须过 `isQrDataUrl`；非法 SVG data URL 不进入 `<img>`。

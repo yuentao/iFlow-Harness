@@ -1,11 +1,11 @@
 ## Responsibility
-QQ host adapter orchestrating service-contract actions (dispatch, settle, cancel, merge, deliver) through injected ports; no `vscode` import.
+QQ host adapter mapping the `QqServiceHost` contract onto injected ports: dispatch, wait, cancel, merge and delivery orchestration only.
 
 ## Coupled files
-`src/qq/service.ts`, `src/qq/wiring.ts`, `src/qq/translate.ts`, `src/qq/pending-users.ts`, `src/panel/super-agent.ts`, `shared/qq-task.ts`
+Imports `../../shared/qq-task.js`, `../panel/super-agent.js` and local `./service.js`, `./wiring.js`, `./translate.js`, `./pending-users.js`.
 
 ## Contract
-Exports `createQqServiceHost`, `QqHostPorts`, `QqHostOptions`, `QqSettleTimeoutError`, `QQ_DEFAULT_SETTLE_TIMEOUT_MS`, `QQ_MISSING_SUMMARY_TEXT`, `stopReasonForSuperStatus`.
+Exports `createQqServiceHost`, `stopReasonForSuperStatus`, `QqSettleTimeoutError`, `QqHostPorts`, `QQ_DEFAULT_SETTLE_TIMEOUT_MS`, `QQ_MISSING_SUMMARY_TEXT`.
 
 ## Invariants
-Missing summary yields `QQ_MISSING_SUMMARY_TEXT`, never invented content; settle timeout throws `QqSettleTimeoutError`; spawn failures propagate; no logging, no credentials.
+Missing summaries return the placeholder text. Settle timeout raises `QqSettleTimeoutError`. Spawn failures propagate unchanged. No logging, no disk, no `vscode`.

@@ -1,10 +1,8 @@
 ## Responsibility
-Unit tests for `errorMessage`, NDJSON parsing, peer request routing and error classification helpers.
-
+Tests JSON-RPC error rendering, NDJSON parsing and peer request/response behavior.
 ## Coupled files
-
+`src/acp/jsonrpc.js`
 ## Contract
-Exercises `NdjsonParser`, `JsonRpcPeer`, `JsonRpcErrorCode`, `errorMessage`, `isContextOverflowError`, `isRateLimitError`, `isThinkingUnsupportedError`, `isTransientStreamError`. Links two peers over in-memory wires.
-
+Covers errorMessage, context-overflow/rate-limit/thinking classifiers, frame limits and linked peers.
 ## Invariants
-`errorMessage` never renders `[object Object]`. Oversized frames are rejected. Requests time out per the given timeout, with `0` meaning no timeout.
+Errors never render [object Object]; oversized frames are rejected; linked peers correlate requests and responses.

@@ -1,11 +1,11 @@
 ## Responsibility
-验证 host 侧异步操作进行态与失败回执：initializing 锁原因、消息路由统一 catch、设置/模型/审批写入失败提示。
+Host-side tests for in-flight state and failure receipts of async panel operations: session delete, message delete, rollback, settings writes and model-list refresh.
 
 ## Coupled files
-`src/panel/panel.ts`, `src/acp/models-query.ts`
+`src/panel/panel.ts`, `src/acp/models-query.ts` (`acpSessionFilePath`).
 
 ## Contract
-通过 `deleteUserMessage` 的忙碌门控断言 toast 回执；使用 `acpSessionFilePath` 预置 CLI 历史。
+The `initializing` lock carries a reason; webview message routing has one unified catch; failures surface as in-panel receipts through `store.sendToast`.
 
 ## Invariants
-锁必须带原因；删除消息失败仍保留 transcript。
+`deleteUserMessage` is held running by a test gate; CLI history for `busy-session` is seeded at `acpSessionFilePath("busy-session")`.

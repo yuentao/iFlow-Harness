@@ -1,13 +1,11 @@
 ## Responsibility
-覆盖 SuperAgentManager 的真实 git 集成与重试路径：建仓、worktree、自动合并、并发上限与任务排队。
+覆盖 SuperAgentManager 的重试、排队、worktree 回收与自动合并集成场景。
 
 ## Coupled files
-- `src/panel/super-agent.ts`
-- `shared/messages.ts`
-- `test/helpers/temp-dir.ts`
+`src/acp/client.js`、`src/acp/protocol.js`、`shared/messages.js`。
 
 ## Contract
-通过 FakeClient 与 makeManager 装配 manager，驱动 spawn、session、report、transcript 回调并断言状态与提示文本。
+用 FakeClient 与真实 git 临时仓库驱动公开 API，断言会话状态、报告与提示词。
 
 ## Invariants
-真实 git 操作在临时目录内完成；测试依赖 `test/helpers/temp-dir.ts` 清理临时根目录。
+临时工作树根目录需清理；真实 git 操作在 CI 并发下保持隔离。

@@ -1,11 +1,11 @@
 ## Responsibility
-Holds the pure, side-effect-free wiring decisions for the QQ panel: restart planning, workspace-root changes and super-session status checks.
+Pure wiring logic for the QQ panel: restart decisions, workspace-change planning and super-session terminal status checks.
 
 ## Coupled files
-`src/qq/config.js`, `shared/super-status.js`
+Imports `./config.js` and `../../shared/super-status.js`; re-exports `isTerminalSuperStatus` and `qqSuperStatusKey`.
 
 ## Contract
-Exports `QQ_SETTLE_POLL_MS`, `QQ_CONNECTION_FIELDS`, `shouldRestartOnPatch`, `qqWorkspaceRootsChanged`, `planQqWorkspaceChange`, `QqWorkspaceChangeAction`, `isSuperFailureStatus`, `isSuperCancelStatus`, `isSuperMergedStatus`. Re-exports terminal-status helpers from `shared/super-status.js`.
+Exports `shouldRestartOnPatch`, `planQqWorkspaceChange`, `qqWorkspaceRootsChanged`, `QQ_CONNECTION_FIELDS`.
 
 ## Invariants
-Only changes to `QQ_CONNECTION_FIELDS` (currently `enabled`) require rebuilding the QQ service. Terminal status vocabulary is single-sourced in `shared/super-status.js`. No vscode imports.
+Only the `enabled` field requires a QQ service restart; other settings hot-update the running config object.

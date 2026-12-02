@@ -1,11 +1,11 @@
 ## Responsibility
-钉住 `webview/src/components/super-task-text` 的任务书正文解析规则：块类型、行内枚举切分、行内代码标记与折叠预览。
+`webview/src/components/super-task-text` 解析器契约测试：块解析、行内标记与预览截断。
 
 ## Coupled files
-`webview/src/components/super-task-text`
+`webview/src/components/super-task-text`；测试经 `vitest` 导入其导出。
 
 ## Contract
-导入 `parseSuperTaskText`、`splitSuperTaskInlines`、`previewSuperTaskBlocks`。断言块 kind、文本拼接、code 行内片段与预览截断。
+覆盖 `parseSuperTaskText`、`splitSuperTaskInlines`、`previewSuperTaskBlocks` 的块类型与行内结果。
 
 ## Invariants
-空文本无块。空行分段、行首项目符号与编号项成独立项。同行 `(1)(2)(3)` 切分编号项。URL 不被误标为行内代码。预览按块截断不切半句。
+空文本无块；空行分段；行内 `(1)(2)` 切成编号项；反引号/路径/标识符为代码，URL 不误伤；预览不切半句。

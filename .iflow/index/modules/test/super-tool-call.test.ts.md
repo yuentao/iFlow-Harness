@@ -1,12 +1,11 @@
 ## Responsibility
-校验结构化工具调用兜底纯逻辑：名字归一、载荷合成与复用现有协议解析器。
+结构化工具调用兜底纯逻辑测试：工具名归一、载荷合成与复用现有解析器。
 
 ## Coupled files
-`shared/super-tool-call.ts`
-`shared/super-agent.js`
+`shared/super-tool-call.ts`、`shared/super-agent.ts`。
 
 ## Contract
-导入 `classifySuperToolName`、`resolveSuperToolCallKind`、`synthesizeSuperToolCallBlock`、`parseSuperToolCall`、`parseSuperDelegationTasks`、`parseSuperDelegationPayload`，以及 `extractSuperActions`、`extractSuperDirectives`。
+覆盖工具名分类、载荷合成、`parseSuperToolCall`、`parseSuperDelegationTasks` 与 `extractSuperActions`。
 
 ## Invariants
-名字判定严格整串归一并接受 `__`/`.` 命名空间前缀；`super-agent-guard` 落空。空/非法/标量 args 返回 null。合成围栏文本必须能被现有解析器原样解析。
+工具名严格整串归一，`super-agent-guard` 为 null；接受 `__`/`.` 命名空间前缀；`args` 可为对象或 JSON 字符串；合成围栏由现有解析器解析。

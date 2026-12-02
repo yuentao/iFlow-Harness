@@ -1,11 +1,11 @@
 ## Responsibility
-VSCode-native dark design system for the WebView, ported from the UI reference; all colors in oklch with accent derived from the product logo.
+Tailwind entry and design-system stylesheet for the webview.
 
 ## Coupled files
-`webview/src/App.tsx`
+`webview/vite.config.ts`.
 
 ## Contract
-Imports `tailwindcss` and declares an `@theme inline` block mapping design tokens to Tailwind `--color-*` variables. `:root` defines a radius scale (inner 4 / control 6 / card 8 / overlay 12 / bubble 16) and font stacks.
+Imports `tailwindcss`. Defines `@theme inline` color, radius and font tokens plus `:root` custom properties.
 
 ## Invariants
-Latin glyphs resolve to Inter with CJK falling through to Source Han Sans. Nested corners step down one radius level.
+Colors use oklch; accent derives from `#675cff`. Radius scale: inner 4, control 6, card 8, overlay 12, bubble 16.

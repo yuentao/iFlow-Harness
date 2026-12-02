@@ -1,12 +1,11 @@
 ## Responsibility
-Prompt 队列的不可变 reducer：入队、删除、移动、查看头、出队与清空。
+Pure prompt-queue reducers for the UI projection; queue truth stays in the Extension Host.
 
 ## Coupled files
-`shared/queue.ts`
-`shared/messages.ts`
+Imports `QueuedPromptUi` type from `./messages.js`.
 
 ## Contract
-导出 `QUEUE_MAX`（10）、`enqueuePrompt`、`removeQueued`、`moveQueued`、`peekQueued`、`shiftQueued`、`clearQueue`，操作 `QueuedPromptUi[]`。
+Exports `QUEUE_MAX`, `enqueuePrompt`, `removeQueued`, `moveQueued`, `peekQueued`, `shiftQueued`, `clearQueue`.
 
 ## Invariants
-队列真值在 Extension Host，本模块只操作 UI 投影；完整负载存宿主侧以 id 索引的 map，base64 图片不进快照。
+Helpers are immutable and return new arrays. Full payloads stay in a host-side map keyed by queue id.

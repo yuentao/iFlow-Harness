@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖 QQ 远程任务融入 Super Agent 子会话看板：关联函数与渠道/发起人 tag 渲染。
+覆盖 QQ 远程任务并入 Super Agent 看板：关联函数、渠道/发起人 tag 渲染、独立看板入口已从 App 移除。
 
 ## Coupled files
-`shared/qq-task.ts`、`shared/messages.ts`、`shared/super-agent.ts`、`webview/src/components/SuperAgentBoard.tsx`、`webview/src/store.ts`、`webview/src/i18n.ts`。
+`webview/src/components/SuperAgentBoard.tsx`、`shared/qq-task.ts`、`shared/messages.ts`、`shared/super-agent.ts`、`webview/src/App.tsx`
 
 ## Contract
-`findQqTaskForSuperSession` 按标题与分支两条路径匹配，主会话渠道被排除。远程子会话在 title 后渲染渠道与发起人 tag。
+jsdom 下用 react act 渲染 SuperAgentBoard；store 与 i18n 由 vi.mock 替换；断言关联函数结果、DOM tag 与 App.tsx 源码。
 
 ## Invariants
-普通子会话不渲染 QQ tag。独立看板入口已从 `webview/src/App.tsx` 移除，由静态源码断言守护。
+只有远程子会话渲染渠道/发起人 tag；channel 为 main 的主会话被排除；App.tsx 中不得再出现独立看板入口。

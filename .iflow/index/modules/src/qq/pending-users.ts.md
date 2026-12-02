@@ -1,11 +1,11 @@
 ## Responsibility
-Persists QQ pending-authorized users and rejected openids to a bounded, atomic JSON file under Extension Host.
+Persistence for QQ pending-authorization users: TTL pruning, user/rejected capacity caps and atomic JSON writes.
 
 ## Coupled files
-`node:fs/promises`, `node:path`, `node:crypto`
+Imports `node:crypto`, `node:fs/promises` and `node:path`; store options are supplied by the caller.
 
 ## Contract
-Exports `QqPendingUserStore`, `truncateQqPreview`, `QQ_PENDING_TTL_MS`, `QQ_PENDING_MAX_USERS`, `QQ_PENDING_MAX_REJECTED`, `QQ_PENDING_PREVIEW_CHARS`.
+Exports `QqPendingUserStore`, `truncateQqPreview`, `QQ_PENDING_TTL_MS`, `QQ_PENDING_MAX_USERS`, `QQ_PENDING_MAX_REJECTED`, `QQ_PENDING_PREVIEW_CHARS`, `QQ_PENDING_DROPPED_TOAST_COOLDOWN_MS`.
 
 ## Invariants
-Writes are atomic via temp file + rename; users pruned by `ttlMs`; list capped at `QQ_PENDING_MAX_USERS`; rejected list capped at `QQ_PENDING_MAX_REJECTED`.
+TTL is 7 days, at most 50 users and 100 rejected ids. Writes are serialized and go through a temp file plus rename.

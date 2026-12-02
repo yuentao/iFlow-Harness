@@ -1,8 +1,13 @@
+# src/memory/knowledge.ts
+
 ## Responsibility
-Builds and diffs `.iflow/knowledge/` sources, manages import blocks in index, produces knowledge prompts and digests.
+Builds and diffs knowledge sources; generates workspace digest/prompts; maintains managed knowledge index imports.
+
 ## Coupled files
-`src/memory/init-index.ts`, `src/memory/service.ts`
+Uses `node:path`; writes `.iflow/knowledge/index.md`; managed block markers `MANAGED_START`/`MANAGED_END`.
+
 ## Contract
-Exports `KNOWLEDGE_DIR`, `KNOWLEDGE_INDEX`, `MANAGED_START`, `MANAGED_END`, `buildKnowledgeSources`, `diffKnowledgeSources`, `hasKnowledgeChanges`, `summarizeKnowledgeChanges`, `parseKnowledgeManifest`, `readManagedKnowledgeImports`, `setManagedKnowledgeBlock`, `buildWorkspaceTreeSummary`, `buildWorkspaceDigest`, `buildKnowledgePrompt`, `buildChangedKeyExcerpts`, `buildIncrementalKnowledgePrompt`, `sanitizeGeneratedMarkdown`.
+Exports knowledge paths, source build/diff, manifest parsing, managed-block rewrite, and prompt builders.
+
 ## Invariants
-Managed block delimited by `<!-- iflow-harness:knowledge:start -->` and end marker is preserved on rewrite.
+Imports sit between `MANAGED_START` and `MANAGED_END`. Diffs classify added/modified/deleted; markdown is sanitized.

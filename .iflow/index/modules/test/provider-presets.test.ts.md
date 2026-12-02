@@ -1,13 +1,11 @@
-# test/provider-presets.test.ts
-
 ## Responsibility
-校验 `PROVIDER_PRESETS` 的 id 与端点唯一、链接可分享、`matchProviderPreset` 归一化匹配。
+Validates provider preset ids, endpoints, labels, guidance links, and base-URL matching.
 
 ## Coupled files
-`shared/provider-presets.ts`
+Imports PROVIDER_PRESETS and matchProviderPreset from the shared provider-presets module.
 
 ## Contract
-导入 `PROVIDER_PRESETS` 与 `matchProviderPreset`。断言七家第三方提供商的 id 顺序与匹配行为。
+Checks unique ids and endpoints, https links, non-empty notes, and matchProviderPreset normalization.
 
 ## Invariants
-已下线的 iFlow 开放平台不在预设中且不被匹配。已保存的自定义端点不被映射或改写。
+Discontinued iFlow open-platform presets stay unlisted and unmatched.

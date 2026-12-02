@@ -1,13 +1,11 @@
-# test/qq-session-state.test.ts
-
 ## Responsibility
-QQ 任务投影 reducer 单元测试。覆盖 initialSessionState、newSessionState、setQqTasks、upsertQqTask、removeQqTask。
+验证 QQ 任务投影 reducer 的初始状态、整表替换、插入与删除。
 
 ## Coupled files
-`shared/session-state.ts`, `shared/messages.ts`, `vitest.config.ts`
+依赖 `../shared/messages`、`../shared/session-state`、`vitest`。
 
 ## Contract
-导入 newSessionState、removeQqTask、setQqTasks、upsertQqTask。构造 QqTaskUi fixture 并断言投影下标与顺序。
+覆盖 `initialSessionState`、`newSessionState`、`setQqTasks`、`upsertQqTask`、`removeQqTask`。
 
 ## Invariants
-会话切换不清空 qqTasks。新任务从尾部追加。
+新任务从尾部追加；会话切换保留 `qqTasks`；返回下标与顺序稳定。

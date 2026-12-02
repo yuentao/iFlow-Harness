@@ -1,11 +1,11 @@
 ## Responsibility
-每会话暂存附件目录的布局定义、上传字节数换算与过期清理。无 `vscode` 依赖，便于单测。
+Owns per-session staged attachment temp directories, base64 decoded byte length, and age-based stale directory sweeping.
 
 ## Coupled files
-`src/panel/panel.ts` 调用目录与清理；`src/panel/attachments.ts` 自身导出路径方案。
+No in-repo imports are shown; uses node:os, node:path, node:fs/promises.
 
 ## Contract
-导出 `ATTACHMENT_TMP_ROOT`、`ATTACHMENT_TMP_MAX_AGE_MS`、`base64DecodedByteLength`、`attachmentSessionDir`、`sweepStaleAttachmentDirs`。会话 id 经 `[^\w.-]` 替换为 `_`。
+Exports ATTACHMENT_TMP_ROOT, ATTACHMENT_TMP_MAX_AGE_MS, base64DecodedByteLength, attachmentSessionDir, sweepStaleAttachmentDirs.
 
 ## Invariants
-暂存根位于 `os.tmpdir()` 下的 `iflow-harness-attachments`。清理按 mtime 判定，永不抛错。
+Staging root is under OS temp dir; session ids are sanitized; sweep is best-effort and never throws.

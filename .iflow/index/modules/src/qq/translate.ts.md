@@ -1,11 +1,11 @@
 ## Responsibility
-Defines the injectable translation port for the QQ pure-logic layer with a zero-vscode default implementation.
+Zero-vscode translation port: the identity default keeps Chinese source text and substitutes `{0}`/`{1}` arguments.
 
 ## Coupled files
-No repo-relative dependency edges in the provided outline.
+Doc comment states the host injects a `vscode.l10n.t` wrapper; no sibling import paths appear in the outline.
 
 ## Contract
-Exports type `QqTranslate` as `(message, ...args) => string` and `identityTranslate`, which keeps the Chinese source text and substitutes `{0}` / `{1}` placeholders.
+Exports type `QqTranslate` and constant `identityTranslate`; remote QQ receipts deliberately bypass this port.
 
 ## Invariants
-Default implementation is identity translation; only positional placeholder replacement occurs. Remote QQ replies are deliberately not routed through this port.
+`identityTranslate` changes only `{n}` placeholders; the module performs no I/O and has no vscode dependency.

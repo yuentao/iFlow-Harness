@@ -1,13 +1,11 @@
-# shared/error-advice.ts
-
 ## Responsibility
-把原始错误消息转成结构化下一步建议，用于错误 toast。
+Classifies raw error messages into `ErrorAdviceUi` next-step guidance for the error toast.
 
 ## Coupled files
+Imports `shared/error-patterns.ts`; uses `messages` types.
 
 ## Contract
-- `classifyErrorAdvice(message)`: 返回 `ErrorAdviceUi` 或 `null`。
-- 优先级：CLI 缺失 → 溢出/限流（自动恢复失败） → 鉴权/模型 → 网络。
+Exports `classifyErrorAdvice(message: string): ErrorAdviceUi | null`.
 
 ## Invariants
-- 溢出/限流正则来自单一来源 ``，供 `src/acp/jsonrpc.ts` 共用。
+Unknown errors return null. Precedence: CLI-missing, overflow/rate-limit, auth/model, network.

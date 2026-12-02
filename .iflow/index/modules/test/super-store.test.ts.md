@@ -1,12 +1,11 @@
 ## Responsibility
-覆盖超流体归档持久化：读写、指纹、诊断截断、恢复分类、去重与旧格式兼容。
+归档存储契约测试：读写、删除、文件列举、恢复分类、指纹与诊断裁剪。
 
 ## Coupled files
-`src/panel/super-store.ts`
-`shared/super-agent.ts`
+`src/panel/super-store.ts`、`shared/super-agent.ts`；使用 `node:fs`、`node:fs/promises`、`node:os`、`node:path`。
 
 ## Contract
-导入 `readSuperSessionArchive`、`writeSuperSessionArchive`、`deleteSuperSessionArchive`、`listSuperSessionArchiveFiles`、`sanitizeSuperArchiveRecord`、`classifySuperRecovery`、`superArchiveRecordFingerprint`、`superArchiveStoreFingerprint`、`MAX_SUPER_ARCHIVE_DIAGNOSTICS`、`MAX_SUPER_ARCHIVE_DIAGNOSTIC_TEXT`。
+覆盖归档读写/删除/列举、`classifySuperRecovery`、两种指纹与 `sanitizeSuperArchiveRecord`。
 
 ## Invariants
-诊断数与诊断文本长度受上限截断，超量时保留最后一条。无 `.tmp` 残留。指纹对状态/波次/依赖变化敏感。旧版持久化记录可加载。
+诊断数量与文本受 `MAX_SUPER_ARCHIVE_DIAGNOSTICS`、`MAX_SUPER_ARCHIVE_DIAGNOSTIC_TEXT` 限制；legacy 归档可读；写入不留下 `.tmp`。

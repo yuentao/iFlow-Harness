@@ -1,11 +1,11 @@
 ## Responsibility
-覆盖残留清单新协议（`requestSuperResidueList` ↔ `superResidueList` ↔ `superResidueHandle`）的 store 侧闭环，无 DOM。
+无 DOM 覆盖残留清单新协议在 store 侧的闭环：requestSuperResidueList、superResidueList、superResidueHandle。
 
 ## Coupled files
-`webview/src/store.ts`、`shared/messages.ts`。
+`webview/src/store.ts`、`shared/messages.ts`
 
 ## Contract
-请求带自增 requestId，回包只在 requestId 配对时入库；批量处置原样回传一次性 confirmToken 并立刻换发新清单；令牌缺失时提示并重新请求。
+注入 acquireVsCodeApi 桩后驱动 useChat.getState()，按 requestId 配对回包，断言发出的消息与最后的 toast。
 
 ## Invariants
-迟到的旧清单被丢弃。绝不发送注定被宿主拒绝的处置消息。确认框回答且看板请求过清单时刷新一次。
+迟到清单按 requestId 丢弃；confirmToken 一次性，处置后立刻换发新清单；令牌缺失时提示并重新请求，不发注定被拒的处置消息。

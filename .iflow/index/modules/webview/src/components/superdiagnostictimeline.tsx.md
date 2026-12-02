@@ -1,16 +1,11 @@
-# SuperDiagnosticTimeline.tsx
-
 ## Responsibility
-看板「诊断」视图：跨子会话诊断事件时间线，展示时间 / 事件类型 / 级别 / 一句话消息。
+看板「诊断」视图：跨子会话诊断事件时间线。
 
 ## Coupled files
-- `webview/src/components/ui.tsx`
-- `webview/src/i18n.ts`
-- `webview/src/format.ts`
-- `shared/super-board.ts`
+依赖 `../../../shared/super-board`、`../format`、`../i18n`、`./ui`、`react`、`lucide-react`。
 
 ## Contract
-导出 `SuperDiagnosticTimeline`。有 `detail` 时用 DisclosureButton 就地展开，不弹 portal。级别映射为图标 + 文案 + 文字色调。
+导出 `SuperDiagnosticTimeline`；内部含 DiagnosticEntry、LEVEL_VISUAL、formatEventClock。
 
 ## Invariants
-事件由 `shared/super-board.ts` 的 `collectSuperBoardDiagnosticTimeline` 汇总并按时间倒序稳定排序。事件消息与 detail 是原文，绝不过 i18n 字典。
+事件顺序由 collectSuperBoardDiagnosticTimeline 决定，组件只呈现；detail 用 DisclosureButton 就地展开；事件消息与 detail 不过 t()。

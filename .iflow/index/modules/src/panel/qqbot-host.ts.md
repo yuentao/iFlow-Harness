@@ -1,11 +1,11 @@
 ## Responsibility
-QQ Bot 渠道宿主：凭证存取、适配器与分发构建、绑定运行时、二维码登录消息组装与渲染。
+Host-side QQ Bot support: managed status/QR messages, credentials, channel dispatch, bind runtime, QR rendering.
 
 ## Coupled files
-`src/panel/super-agent-host.ts`、`src/panel/store.ts`、`shared/messages.ts`
+No coupled file paths are given in the excerpt; imports reference QQ adapter and QR protocol types.
 
 ## Contract
-导出 `createQqChannelDispatch`、`deliverViaQqBotAdapter`、`createQqBotBindRuntime`、`storeQqBotCredentials`、`readQqBotCredentials`、`renderQrPng`、`toManagedStatusMessage` 与二维码消息构造器。
+Exports message builders, credential keys/IO, dispatch factory, bind runtime, QR helpers, and renderQrPng.
 
 ## Invariants
-凭证键固定为 `iflow.qq.app-id` 与 `iflow.qq.user-openid`；WebView 消息类型为 `qqManagedStatus` 与 `qqLoginQr`。
+Redacts managed tokens; trims stored credentials; cleared QR messages include now.

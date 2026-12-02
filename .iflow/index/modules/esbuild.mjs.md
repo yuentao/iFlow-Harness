@@ -1,13 +1,8 @@
-# esbuild.mjs
-
 ## Responsibility
-构建脚本：用 esbuild 将扩展宿主打为 CJS 单文件，并复制通知二进制到 vendor 目录。
-
+Build script bundles `src/extension.ts` to `dist/extension.cjs` as CJS for the VS Code extension host.
 ## Coupled files
-`src/extension.ts`, `package.json`, `.vscodeignore`, `src/acp/os-notify.ts`
-
+`src/extension.ts`, `package.json`, `vendor/os-notify`.
 ## Contract
-入口 `src/extension.ts`，输出 `dist/extension.cjs`，format `cjs`、platform `node`、target `node20`、`minify` 与 `keepNames` 开启。`.md` 以 text loader 内联。
-
+Writes `dist/extension.cjs`, keeps names, enables sourcemap, loads `.md` as text, copies notifier binaries.
 ## Invariants
-`external: ["vscode"]`。复制 `node_modules/node-notifier/vendor` 至 `vendor/os-notify/`，缺失则抛错提示先 `npm ci`。
+Requires `npm ci` before build; notifier binaries ship outside `node_modules`; host bundle is minified.

@@ -1,14 +1,8 @@
 ## Responsibility
-`TurnChanges` 组件的 jsdom 渲染测试：摘要计数、打开文件、单文件回退、整轮回滚与帮助按钮。
-
+Tests TurnChanges UI: requests turn changes, renders file rows, opens locations, reverts one file or a whole turn.
 ## Coupled files
-- `webview/src/components/TurnChanges.tsx`
-- `webview/src/store.ts`
-- `shared/messages.ts`
-- `webview/src/i18n.ts`
-
+Imports `shared/messages`, `webview/src/store`, `webview/src/components/TurnChanges`, `webview/src/i18n`.
 ## Contract
-通过 `useChat` 注入 `send` mock，向 window 派发 `turnChanges` 消息；断言发送 `requestTurnChanges`、`openLocation`、`revertTurnFile`。
-
+Asserts requestTurnChanges payload, row counts and diff totals, openLocation, revertTurnFile, and rollback dialog.
 ## Invariants
-`requestId` 不匹配的响应被忽略；`+533`/`−6` 汇总与 `2 个文件已更改`、`部分回退`、`2 次修改` 文案稳定；不渲染 diff 面板。
+Keeps TurnChanges locale-aware and sends store-mediated messages through the mocked `send` function.

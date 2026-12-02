@@ -1,11 +1,11 @@
 ## Responsibility
-Tests `ChatPanel` approval previews, including diff locations and oversized preview payloads.
+Vitest suite for `ChatPanel` approval diffs: builds a fake `vscode` context and inspects pending-approval state.
 
 ## Coupled files
-`src/panel/panel.js`, `src/acp/protocol.js`, `shared/messages.js`
+Imports `../src/panel/panel.js`, `../src/acp/protocol.js` and `../shared/messages.js`; stubs the `vscode` module.
 
 ## Contract
-Builds a fake `vscode.ExtensionContext`, watchers and `PanelServices`, then drives `shownApproval` and reads `pendingApproval` from `getState()`.
+Test-only helpers `makeContext`, `makeWatchers`, `permissionRequest` and `shownApproval`; no production exports.
 
 ## Invariants
-Preview payloads above 256 KiB are exercised (`256 * 1024 + 1`). Temp storage directories are created per test and removed afterwards.
+Payloads over 256 KB are exercised; per-test temp storage directories are created and removed afterwards.

@@ -1,11 +1,11 @@
 ## Responsibility
-Tests pure override-row logic in `shared/context-window-overrides.ts`: parse, validate, normalize, format.
+Tests pure context-window override row parsing, validation, formatting, and whole-table normalization.
 
 ## Coupled files
-`shared/context-window-overrides.ts`
+`shared/context-window-overrides`, `vitest`.
 
 ## Contract
-Asserts `parseContextWindowRow` normalizes model names and rejects units/zero/negative; `normalizeContextWindowRows` rewrites parseable rows and keeps broken rows verbatim.
+Asserts row parsing, invalid units/zero/negative rejection, draft validation, canonical formatting, and tolerant normalization.
 
 ## Invariants
-Settings editor and runtime resolver must agree on validity. Unparseable rows are preserved byte-for-byte.
+Invalid rows are null or preserved verbatim; model ids normalize; valid rows emit canonical model=value rows.

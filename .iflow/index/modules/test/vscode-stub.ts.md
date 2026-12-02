@@ -1,11 +1,13 @@
+# test/vscode-stub.ts
+
 ## Responsibility
-In-memory stand-in for the `vscode` module used by unit tests: workspace, window, commands, languages, env, l10n.
+In-memory `vscode` API stub used by tests: l10n, Disposable, Uri, workspace, window, commands, languages and env fakes.
 
 ## Coupled files
-Used by tests under `test/`; mirrors the API consumed by `src/`.
+No import edges listed in the outline; the file is a standalone stub module.
 
 ## Contract
-Exports `workspace`, `window`, `commands`, `languages`, `env`, `l10n`, `Uri`, `Disposable`, `ThemeColor`, `LogOutputChannel`, `StatusBarItem`, `FileSystemWatcher`, `CancellationTokenSource`, enums and helpers.
+Exports config scope values, overrides, update recording, unregistered keys, workspace folders, terminals and diagnostic helpers.
 
 ## Invariants
-Config helpers: `setConfigScopeValues`, `setConfigOverrides`, `enableConfigUpdateRecording`, `getConfigUpdates`, `setUnregisteredConfigKeys`, `setWorkspaceFolders`. Reset helpers clear state between tests.
+Config keys are normalised to an `iflow.` prefix; recorded updates, terminals and workspace folder stubs are resettable.

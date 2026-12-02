@@ -1,11 +1,11 @@
 ## Responsibility
-jsdom regression tests for `ErrorBoundary`: render-phase throw shows fallback instead of unmounting the tree.
+Regression tests for the webview ErrorBoundary white-out fix: fallback rendering, logging, retry, and resetKey auto-retry.
 
 ## Coupled files
-`webview/src/components/ErrorBoundary`
+`webview/src/components/ErrorBoundary`, React, React DOM client, `vitest`.
 
 ## Contract
-Renders throwing child, asserts fallback, logs, 重试 recovery, and auto-retry on `resetKey` change; silences console.error via spy.
+Asserts render-phase throws show fallback, log `[iflow] render error`, recover via 重试, and retry on `resetKey`.
 
 ## Invariants
-Boundary logs its own render error line. Fallback recovers on resetKey change without tab reopen.
+React tree stays mounted; retry button recovers; changing `resetKey` clears the error state.

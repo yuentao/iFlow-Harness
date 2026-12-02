@@ -1,13 +1,11 @@
-# test/qq-command.test.ts
-
 ## Responsibility
-测试 `shared/qq-command` 的命令解析、帮助文本与回执格式化。
+Tests QQ command parsing, subcommand intents, help text, and acknowledgement formatting.
 
 ## Coupled files
-`shared/qq-command.ts`
+Imports parseQqCommand, buildQqHelpText, formatAck, and normalizeCommandText from qq-command.
 
 ## Contract
-导入 `parseQqCommand`、`normalizeCommandText`、`buildQqHelpText`、`formatAck`，通过 `parseOk`/`parseErr` 辅助断言意图或错误码。
+Covers every subcommand, task prompt preservation, parse errors, and help coverage.
 
 ## Invariants
-每个意图至少一例。帮助文本覆盖全部子命令。`task` 提示词只去首尾空白。
+Task prompts keep internal whitespace and trim only leading and trailing whitespace.

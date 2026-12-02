@@ -1,11 +1,11 @@
 ## Responsibility
-回归测试 `sanitizeTranscriptBlocks` 的修补/丢弃语义，以及 store 入站 + App 打开「查看实时进度」不再白屏。
+Regression tests for `sanitizeTranscriptBlocks` and live progress rendering in the webview.
 
 ## Coupled files
-`shared/messages.ts`, `webview/src/App.tsx`, `webview/src/store.ts`, `webview/src/components/ErrorBoundary.tsx`
+Uses `shared/messages`, `webview/src/store`, `webview/src/App`, and `webview/src/components/ErrorBoundary`.
 
 ## Contract
-jsdom 环境。导入 `sanitizeTranscriptBlocks`、`App`、`useChat`、`ErrorBoundary`；mock webview i18n。
+Checks malformed blocks get missing text or entries while valid blocks keep identity.
 
 ## Invariants
-合法块原样返回且 identity 稳定。缺 text 的 text/user/thought 块补空串。缺 entries/items 的 plan/subagent/injected 块补空数组。
+Store inbound normalization prevents page-level ErrorBoundary on live progress.

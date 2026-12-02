@@ -1,13 +1,11 @@
-# test/qq-takeover-host.test.ts
-
 ## Responsibility
-宿主侧「远程接续」开关测试。覆盖 injectQqMainTurn、cancelAllQqMainInjections、notifyOsDecision、deliverQqMainFinalAnswer 与归档事件。
+验证宿主侧底部“远程接续”开关：start 继续远程、stop 本地恢复并断开 QQ 注入。
 
 ## Coupled files
-`src/panel/panel.ts`, `test/vscode-stub.ts`, `vitest.config.ts`
+依赖 `../src/panel/panel.js`、`./vscode-stub.js`、`vscode` 类型与 Node 临时目录工具。
 
 ## Contract
-使用 makeContext 构造 ExtensionContext。makeWatchers 提供空 watchers。spy 归档事件 takeover_report_*。
+覆盖 `injectQqMainTurn`、`sendPrompt`、`cancelAllQqMainInjections`、`waitForQqMainFree` 与接管报告归档。
 
 ## Invariants
-start 不清空注入门，stop 设置门并取消在跑回合。断开门不持久化，仅会话切换或重建时清。
+仅已断开远程接管的会话拦截 QQ 注入；断开门不持久化；start 不设注入门、不取消注入。

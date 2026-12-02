@@ -1,12 +1,11 @@
 ## Responsibility
-QQ 机器人跨窗口单活租约的纯逻辑：过期/接管/续约判定与控制器工厂，存储由宿主适配。
+Describes cross-window QQ bot single-active lease rules: acquisition, renewal, expiry, release, and PID probing.
 
 ## Coupled files
-`shared/qq-lease.ts`
-`src/qq/lease-host.ts`
+Host adapter is `src/qq/lease-host.ts`; storage is shared `globalState` Memento.
 
 ## Contract
-导出 `QQ_LEASE_KEY`、`QQ_LEASE_TTL_MS`（15s）、`QQ_LEASE_HEARTBEAT_MS`（5s）、`createQqLeaseController`、`shouldTakeLease`、`canRenew`、`chooseOwner`、`defaultQqPidProbe` 及 `QqLeaseStore` 接口。
+Exports lease key/TTL/heartbeat, `QqLease`, store/probe types, predicates, `chooseOwner`, and `createQqLeaseController`.
 
 ## Invariants
-写入后必须回读自校验 owner；release 只删自己的租约。任一 PID 探活异常均按进程已退出处理。
+No CAS: writes are read back to verify owner. Release deletes only the caller's lease; TTL is 15s and heartbeat 5s.

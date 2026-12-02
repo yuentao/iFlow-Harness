@@ -1,3 +1,3 @@
-# 降级标注
+# Degradation Notes
 
-- 原因: 索引指针不可达：groups/src-panel.md
+- Reason: 索引指针不可达：.iflow/index

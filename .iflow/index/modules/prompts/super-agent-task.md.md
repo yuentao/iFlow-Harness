@@ -1,12 +1,11 @@
 ## Responsibility
-Brief handed to a delegated child session: task title, description, attachments, execution context and dependency rules.
+Brief template for a delegated child session; defines task, attachments, isolation, retry and execution context.
 
 ## Coupled files
-`prompts/system-prompt-child.md`
-`prompts/system-prompt.md`
+No repository paths named; host supplies wave/dependency context and attachments.
 
 ## Contract
-Placeholders `{{title}}`, `{{task}}`, `{{attachments}}`, `{{attachmentFailures}}`, `{{isolation}}`, `{{retry}}`. Host may inject a wave/dependency block below the task description.
+Child works only in its working directory, runs requested checks, and reports real output.
 
 ## Invariants
-Child works only inside its working directory. Destructive git commands are forbidden in the main workspace. Integration authorization covers `git merge --no-ff` and conflict resolution only. Child cannot dispatch further child sessions.
+No destructive git in main workspace; integration only when explicitly authorized; no child-session dispatch.

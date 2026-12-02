@@ -1,11 +1,11 @@
 ## Responsibility
-Base TypeScript compiler configuration for the extension sources. Emits declarations and source maps to `dist`.
+Base TypeScript compiler config for Node16 ES2022 build.
 
 ## Coupled files
-Included roots are `src`, `shared` and `prompts`. Extended by `tsconfig.test.json`.
+Includes `src`, `shared`, `prompts`; outputs `dist`; no imports.
 
 ## Contract
-Target and lib are ES2022 with `module`/`moduleResolution` Node16. `strict` and `noUncheckedIndexedAccess` are on. `types` is `["node"]` only.
+Sets `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`, declaration, sourceMap, and node types.
 
 ## Invariants
-`rootDir` is `.`. `skipLibCheck` and `esModuleInterop` are on. `test` and `scripts` are excluded from this config.
+Module and moduleResolution are Node16; target is ES2022; rootDir is `.`.

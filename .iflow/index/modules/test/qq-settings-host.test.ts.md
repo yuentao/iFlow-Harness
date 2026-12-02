@@ -1,13 +1,11 @@
-# test/qq-settings-host.test.ts
-
 ## Responsibility
-宿主侧 QQ 设置读写测试。覆盖 readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo、findShadowedWorkspaceKeys 等。
+验证宿主侧 QQ 设置读取、补丁应用、密钥保障与 VSCode 作用域桥接。
 
 ## Coupled files
-`src/qq/settings-host.ts`, `src/qq/config.ts`, `shared/messages.ts`, `test/vscode-stub.ts`
+依赖 `../src/qq/settings-host.js`、`../src/qq/config.js`、`../shared/messages.js`、`./vscode-stub.js`。
 
 ## Contract
-MemoryIo 假 IO 记录写入与 secret 读写。断言 patch 拒绝非法枚举与空白值。
+覆盖 `readQqSettings`、`applyQqSettingsPatch`、`ensureBridgeSecrets`、`createVscodeQqSettingsIo`、`findShadowedWorkspaceKeys`。
 
 ## Invariants
-默认值与 pickQqSettingsUi 一致。secret 为空白视为未设置。
+密钥空白视为未设置；非法补丁被拒；写入与读取记录可断言。

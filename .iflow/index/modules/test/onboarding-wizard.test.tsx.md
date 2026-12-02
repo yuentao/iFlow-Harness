@@ -1,11 +1,11 @@
 ## Responsibility
-Drives the `OnboardingWizard` React component through auth, preset connection and model search flows under jsdom.
+jsdom tests of the OnboardingWizard auth, preset connection and model search flow.
 
 ## Coupled files
-`webview/src/components/OnboardingWizard` — component under test. `webview/src/store` and `webview/src/i18n` are mocked. `shared/messages` supplies `AuthUiState`.
+`../webview/src/components/OnboardingWizard`, `../shared/messages`, `../webview/src/store`, `../webview/src/i18n`.
 
 ## Contract
-Queries inputs and buttons by text and placeholder. Dispatches `saveAuth` messages via the mocked `send`.
+Hoisted mocks for `send`, `updateHostSetting`, `beginPending`; helpers `renderWizard(auth)`, `click`, `clickContaining`, `inputAt`, `setInput`, `connectWithPreset`.
 
 ## Invariants
-Preset connect path sends `saveAuth`. Model search input is located by placeholder `搜索模型…`.
+Connection with a preset dispatches `saveAuth`; the model search input is found by placeholder `搜索模型…`.

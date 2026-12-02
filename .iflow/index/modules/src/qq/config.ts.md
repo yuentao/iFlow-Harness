@@ -1,11 +1,11 @@
 ## Responsibility
-Normalizes, validates and gate-checks `iflow.qq.*` settings; holds secret key names and pure logic without `vscode` runtime imports.
+QQ remote task config layer: normalize and validate `iflow.qq.*` settings and gate channel startup as pure logic.
 
 ## Coupled files
-`src/qq/settings-host.ts`, `shared/qq-access.ts`, `shared/qq-task.ts`, `src/qq/qqbot/ws-transport.ts`
+Imports `vscode` `l10n`, `node:path` and `shared/qq-access.js`, `shared/qq-task.js`; only normalization, validation and gating live here.
 
 ## Contract
-Exports `QqConfig`, `normalizeQqConfig`, `validateQqConfig`, `checkQqStartupGate`, `isWorkspaceCompatible`, `QQ_SECRET_KEYS`, `QqConfigIssue`.
+Exports `QqConfig`, `normalizeQqConfig`, `validateQqConfig`, `checkQqStartupGate`, `isWorkspaceCompatible`, `QQ_SECRET_KEYS`.
 
 ## Invariants
-Dirty values collapse to defaults or allowed ranges and are reported in `warnings`; validation reports problems without fixing them; no logging.
+Dirty values collapse to defaults or clamped ranges and are recorded in `warnings`. Validation never repairs. Secret values are never printed.

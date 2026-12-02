@@ -1,12 +1,8 @@
 ## Responsibility
-端到端回归：本地汇报轮中 QQ 应收到完整汇报正文而非仅短文案。
-
+回归测试：任务进行中开启远程接续时，完整汇报正文必须补投到 QQ 绑定用户。构造 `ChatPanel` 与本地汇报轮。
 ## Coupled files
-`test/vscode-stub.js`
-`src/panel/panel.ts`
-
+`../src/panel/panel.js`、`./vscode-stub.js`；依赖 vitest 与 node 内置模块。
 ## Contract
-以 `ChatPanel` 与 `PanelServices` 构造面板，注入存储与 watchers。断言 `notifyBoundUser` 收到含完整正文的消息。
-
+覆盖 `ChatPanel.sendPrompt`、`notifyBoundUser`、`forwardTakeoverReport` 协作；未修复代码预期 FAIL。
 ## Invariants
-构造 session 已登记 QQ awaiter 的本地汇报轮。未修复代码上该测试必须失败。
+当 `awaitedHere=true` 且 `qqTakeoverActive` 为真，`notifyBoundUser` 必须收到含完整正文与「（完整结果请在面板查看）」的消息。

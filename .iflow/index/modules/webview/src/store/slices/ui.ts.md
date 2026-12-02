@@ -1,11 +1,11 @@
 ## Responsibility
-Zustand slice holding view-only UI state: init-index flag, editor theme, header scroll, focus mode and one-shot composer/memory draft requests.
+Provides the Zustand UI slice for webview view state and one-shot draft requests.
 
 ## Coupled files
-`webview/src/store/types.ts`
+`webview/src/store/types.ts`; `zustand`.
 
 ## Contract
-Exports `UiSlice` and `createUiSlice: StateCreator<ChatStore, [], [], UiSlice>`. Provides `initIndexRunning`, `editorTheme`, `headerScrolled`/`setHeaderScrolled`, `focusMode`/`toggleFocusMode`, `composerDraftRequest`/`requestDraft`/`clearDraftRequest`, `memoryDraftRequest`/`requestMemoryDraft`/`clearMemoryDraft`.
+Exports `UiSlice` and `createUiSlice`. State includes index status, theme, header scroll, focus mode, composer and memory drafts.
 
 ## Invariants
-`initIndexRunning` defaults to false for backward compatibility with old hosts. `clearDraftRequest`/`clearMemoryDraft` clear only on matching `seq`, avoiding stale clears.
+`initIndexRunning` defaults false for old hosts. Draft requests use increasing `seq`; clear only matching `seq`.

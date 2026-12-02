@@ -1,11 +1,11 @@
 ## Responsibility
-Short status prompt announcing exit from turbo mode and restoration of default workflow rules.
+Restores the default workflow after turbo mode: full exploration, verification and self-checks, confirm before uncertain steps.
 
 ## Coupled files
-None confirmed from inputs.
+Counterpart of `prompts/efficiency-turbo.md`.
 
 ## Contract
-No interpolation placeholders. Single bracketed notice line followed by default workflow guidance.
+Single bracketed notice line announcing `[Exited turbo mode; default rules restored]`.
 
 ## Invariants
-Requires restoring full exploration, verification and self-checks; confirm before proceeding when uncertain.
+Applies from the turn it is injected. Requires no tool calls and no placeholder substitution.

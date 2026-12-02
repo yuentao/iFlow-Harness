@@ -1,11 +1,11 @@
 ## Responsibility
-锁定 Composer 底部操作行：底部控件任何祖先不得声明垂直裁剪 overflow，折叠区仅保留水平裁剪。
+Regression lock for composer bottom action row hover clipping and collapse-zone overflow classes.
 
 ## Coupled files
-`webview/src/components/Composer.tsx`、`webview/src/components/ui.tsx`、`shared/messages.ts`、`test/helpers/store-mock.ts`
+`webview/src/components/Composer`, `webview/src/components/ui`, `shared/messages`, `test/helpers/store-mock`
 
 ## Contract
-jsdom 环境；mock ../webview/src/store、../webview/src/i18n 与 ../webview/src/components/ui，用 class 形状断言 hover 不被裁切。
+Renders `Composer` in jsdom; checks bottom-row controls and zone overflow classes.
 
 ## Invariants
-overflow-x: hidden 不等价；Chromium 会强制垂直轴为 auto 重新引入裁剪。
+No ancestor of a bottom-row control may use vertical-clipping overflow; zones keep horizontal clip for collapse wipe.
