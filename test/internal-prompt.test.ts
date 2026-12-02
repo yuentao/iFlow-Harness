@@ -420,6 +420,24 @@ describe("turn-followup prompt & envelope (pure)", () => {
     expect(prompt).toContain("Tool calls this turn: run_shell_command");
   });
 
+  it("injects scoped existing memory with stable ids and the dedupe/update rules", () => {
+    const prompt = buildFollowupPrompt({
+      memory: {
+        conversation: "User: 以后用 pnpm",
+        existingFacts: ["全局旧约定"],
+        existingMemory: [
+          { id: "G1", scope: "global", text: "全局旧约定", path: "/tmp/AGENTS.md" },
+          { id: "P1", scope: "project", text: "项目旧约定", path: "/repo/AGENTS.md" },
+        ],
+      },
+    });
+    expect(prompt).toContain("[G1] (global) 全局旧约定");
+    expect(prompt).toContain("[P1] (project) 项目旧约定");
+    expect(prompt).toContain('NEVER emit an "add" candidate');
+    expect(prompt).toContain("targetId");
+    expect(prompt).toContain('"action":"add|update"');
+  });
+
   it("parses a fenced envelope and keeps the raw reply for the memory task", () => {
     const raw = '```json\n{"title":"重构登录流程","nextSteps":["跑测试"]}\n```';
     const result = parseFollowupResponse(raw, ["title", "nextSteps", "memory"]);

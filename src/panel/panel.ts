@@ -58,7 +58,7 @@ import type {
   McpServerStatusView,
   SessionSettings,
 } from "../acp/protocol.js";
-import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, QueuedPromptUi, SessionState, SessionSummaryUi, SuperProfileModelsUi, SuperResidueBranchUi, ToolBlock, ToolDiffUi, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
+import type { PendingApprovalUi, PendingProfileSwitchUi, AgentStatus, AssetKind, Block, CheckpointUi, ContextKind, ContextRefUi, InjectedContextItem, McpScope, McpStatusUi, MemoryExistingFact, QueuedPromptUi, SessionState, SessionSummaryUi, SuperProfileModelsUi, SuperResidueBranchUi, ToolBlock, ToolDiffUi, WebviewToHost, WorkspaceRootUi } from "../../shared/messages.js";
 import { extractCorePrompt, normalizeUserPromptText, splitReportedContextSections, AGENT_ATTACHMENT_HEADER, QQ_LEASE_TAKEOVER_ACTION, QQ_LEASE_WAIT_ACTION } from "../../shared/messages.js";
 import {
   APPROVAL_TIMEOUT_MS,
@@ -5429,7 +5429,11 @@ export class ChatPanel implements vscode.Disposable {
       input.nextSteps = prediction.input;
       tasks.push("nextSteps");
     }
-    let memory: { conversation: string; existingFacts: string[] } | null = null;
+    let memory: {
+      conversation: string;
+      existingFacts: string[];
+      existingMemory: MemoryExistingFact[];
+    } | null = null;
     if (
       opts.conversationTasks &&
       !childrenRunning &&
@@ -5483,7 +5487,7 @@ export class ChatPanel implements vscode.Disposable {
         if (titled) this.titledSessionIds.add(sessionId);
       }
       if (prediction) this.applyFollowupSuggestions(sessionId, prediction, result.nextSteps);
-      if (memory) this.memory.applyExtractionResult(raw, sessionId, memory.existingFacts);
+      if (memory) this.memory.applyExtractionResult(raw, sessionId, memory.existingFacts, memory.existingMemory);
     } finally {
       this.followupBusy = false;
       // Every settle path (empty reply, stale anchor, session switch, timeout)

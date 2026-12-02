@@ -93,6 +93,9 @@ export function MemoryReviewDialog({
         <p className="text-ui-caption leading-relaxed text-muted-foreground">
           {t("这些是模型从最近对话里挑出来的长期记忆候选。勾选你想保留的内容，并确认存到哪一侧。")}
         </p>
+        <p className="text-ui-micro leading-relaxed text-muted-foreground">
+          {t("标为「更新」的候选会替换对应的已有记忆，而不是新增一条。")}
+        </p>
         {candidates.map((candidate) => (
           <div
             key={candidate.id}
@@ -110,8 +113,14 @@ export function MemoryReviewDialog({
               <span className="block break-words text-ui-label leading-relaxed text-foreground">
                 {candidate.text}
               </span>
+              {candidate.action === "update" && candidate.targetText && (
+                <span className="mt-0.5 block break-words text-ui-micro leading-relaxed text-muted-foreground">
+                  {t("替换：{0}", candidate.targetText)}
+                </span>
+              )}
               <span className="mt-1 flex flex-wrap items-center gap-1">
                 <Chip tone="muted">{categoryLabel(candidate.category)}</Chip>
+                {candidate.action === "update" && <Chip tone="info">{t("更新已有记忆")}</Chip>}
                 <span title={t("模型对该候选的置信度（0–100%）")}>
                   <Chip tone="info">{t("置信度 {0}%", Math.round(candidate.confidence * 100))}</Chip>
                 </span>
@@ -119,6 +128,7 @@ export function MemoryReviewDialog({
                   ariaLabel={`${t("记忆作用域")}: ${candidate.text.slice(0, 40)}`}
                   size="sm"
                   wrapperClass="ml-auto"
+                  disabled={candidate.action === "update"}
                   options={[
                     { value: "global", label: t("全局记忆") },
                     { value: "project", label: t("项目记忆") },

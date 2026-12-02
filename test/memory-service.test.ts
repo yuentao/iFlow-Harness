@@ -566,6 +566,71 @@ describe("MemoryService", () => {
     expect(messages.some((message) => message.type === "memoryCandidates")).toBe(false);
   });
 
+  it("reads scoped existing memory with stable ids for the extraction prompt", async () => {
+    const home = tempDir("iflow-mem-home-");
+    const root = tempDir("iflow-mem-ws-");
+    const global = path.join(home, "AGENTS.md");
+    const project = path.join(root, "AGENTS.md");
+    writeFileSync(global, `${MEMORY_MARKER}\n- 全局旧约定内容\n`, "utf8");
+    writeFileSync(project, `${MEMORY_MARKER}\n- 项目旧约定内容\n`, "utf8");
+    const { service } = makeService(home, root);
+    const input = await service.buildExtractionInput([{ kind: "user", text: "补充一点约定" }]);
+    expect(input?.existingFacts).toHaveLength(2);
+    expect(input?.existingMemory).toHaveLength(2);
+    expect(input?.existingMemory).toEqual(
+      expect.arrayContaining([
+        { id: "G1", scope: "global", text: "全局旧约定内容", path: global },
+        { id: "P1", scope: "project", text: "项目旧约定内容", path: project },
+      ]),
+    );
+  });
+
+  it("applies an update candidate by replacing the original fact, not appending", async () => {
+    const home = tempDir("iflow-mem-home-");
+    const root = tempDir("iflow-mem-ws-");
+    const global = path.join(home, "AGENTS.md");
+    writeFileSync(global, `${MEMORY_MARKER}\n- 回答使用中文\n- 保留这一条\n`, "utf8");
+    const sessionId = "session-update";
+    const { service, messages } = makeService(home, root, { getSessionId: () => sessionId });
+    const input = await service.buildExtractionInput([{ kind: "user", text: "补充约定" }]);
+    const target = input?.existingMemory.find((fact) => fact.text === "回答使用中文");
+    expect(target).toBeDefined();
+    service.applyExtractionResult(
+      JSON.stringify({
+        facts: [
+          {
+            text: "回答使用中文，技术术语保留英文",
+            scope: "global",
+            category: "convention",
+            confidence: 0.9,
+            action: "update",
+            targetId: target!.id,
+          },
+        ],
+      }),
+      sessionId,
+      input?.existingFacts ?? [],
+      input?.existingMemory ?? [],
+    );
+    service.reviewCandidates();
+    const review = messages.find((message) => message.type === "memoryCandidates");
+    if (review?.type !== "memoryCandidates") throw new Error("no candidates");
+    expect(review.candidates[0]).toMatchObject({
+      action: "update",
+      targetId: "G1",
+      targetText: "回答使用中文",
+    });
+    await service.applyCandidates(review.candidates, sessionId);
+    const next = readFileSync(global, "utf8");
+    expect(next).toContain("- 回答使用中文，技术术语保留英文");
+    expect(next).toContain("- 保留这一条");
+    expect(next).not.toContain("- 回答使用中文\n");
+    expect(next.split(MEMORY_MARKER).length - 1).toBe(1);
+    expect(messages.some((m) => m.type === "toast" && m.message.includes("已更新 1 条记忆"))).toBe(
+      true,
+    );
+  });
+
   it("rewriteFacts replaces managed facts and leaves the rest of the file intact", async () => {
     const home = tempDir("iflow-mem-home-");
     const root = tempDir("iflow-mem-ws-");

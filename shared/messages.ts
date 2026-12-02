@@ -1753,6 +1753,20 @@ export interface MemoryFactUi {
 
 export type MemoryCategory = "preference" | "convention" | "decision" | "gotcha" | "other";
 
+/** What saving a candidate does. Absent means "add" (backward compatible). */
+export type MemoryCandidateAction = "add" | "update";
+
+/** One existing memory entry injected into the extraction prompt. `id` is a
+ * stable locator (e.g. G1 / P2) the model echoes back on an update candidate. */
+export interface MemoryExistingFact {
+  id: string;
+  scope: MemoryScope;
+  /** Verbatim fact text; also used as the rewrite match key on save. */
+  text: string;
+  /** Absolute path of the file holding the fact; host-only rewrite target. */
+  path: string;
+}
+
 /** One auto-extracted fact awaiting user confirmation. Never written until
  * the user selects it in the review dialog. */
 export interface MemoryCandidateUi {
@@ -1762,6 +1776,14 @@ export interface MemoryCandidateUi {
   category: MemoryCategory;
   /** 0..1 model-reported confidence; the host drops < 0.6. */
   confidence: number;
+  /** Missing on older candidates => add. Update replaces an existing entry. */
+  action?: MemoryCandidateAction;
+  /** Update only: stable locator of the entry being replaced. */
+  targetId?: string;
+  /** Update only: verbatim text of the entry being replaced (shown in the UI). */
+  targetText?: string;
+  /** Update only: file to rewrite instead of appending a new fact. */
+  targetPath?: string;
 }
 
 export interface MemoryFileUi {
