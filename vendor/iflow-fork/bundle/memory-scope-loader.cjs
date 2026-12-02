@@ -28,13 +28,21 @@
  *     instead of registering a second one, so there is exactly one tool).
  *   - The schema keeps `fact` (string, required, upstream wording) and adds an
  *     OPTIONAL `scope` enum `["global", "project"]`. Omitting `scope` means
- *     `global`, which is byte-for-byte the upstream behaviour — so an old
- *     prompt that never learned about `scope` keeps working unchanged.
- *   - Target selection is the ONLY branch:
- *       global  -> path.join(Tn(), contextFileName)        (upstream path)
- *       project -> path.join(config.getWorkingDir(), contextFileName)
+ *     `global`, which keeps the historical single-argument call working.
+ *   - The DEFAULT memory file name is now `memories.md` instead of
+ *     `AGENTS.md`; an explicit `contextFileName` setting still wins. The CLI
+ *     keeps reading AGENTS.md / IFLOW.md as legacy files, but `save_memory`
+ *     no longer appends to them:
+ *
+ *       global  -> path.join(os.homedir(), ".iflow", contextFileName)
+ *       project -> path.join(config.getWorkingDir(), ".iflow", contextFileName)
+ *
  *     `config.getWorkingDir()` is the session cwd (`Config.getWorkingDir()`
- *     returns `this.cwd`, set from the ACP `session/new` cwd).
+ *     returns `this.cwd`, set from the ACP `session/new` cwd). Both files use
+ *     the existing `## iFlow Added Memories` marker + `- fact` bullet format,
+ *     so read-order is global first, project second (project wins on a
+ *     duplicate fact) and the bytes remain upstream-compatible. The `.iflow`
+ *     sub-directory is created on demand by the delegated append.
  *
  *   - The WRITE ITSELF is not re-implemented. The anchor hands this module the
  *     upstream tool class (`upstream`) and every append goes through
@@ -53,12 +61,17 @@
  * Safety:
  *   - `contextFileName` is read from `<global dir>/settings.json`
  *     (`contextFileName`, string or array, first non-empty entry; anything
- *     unreadable / malformed falls back to `AGENTS.md`). Reading it from the
- *     same base dir `Tn()` uses keeps the loader consistent when a harness or
- *     CI run points `IFLOW_HOME` somewhere else.
+ *     unreadable / malformed falls back to `memories.md`). An explicitly
+ *     configured value still wins — only the default changed.
+ *   - The GLOBAL base dir deliberately uses `os.homedir()` rather than
+ *     `IFLOW_HOME`: the bundle's hierarchical reader (`jva`, reached from
+ *     `t$`) builds its global candidate from `homedir()` unconditionally.
+ *     Writing to an `IFLOW_HOME` override would park facts where the reader
+ *     never looks. `IFLOW_HOME` is kept only as a last-resort fallback when
+ *     `homedir()` is unusable.
  *   - A `project` target is REJECTED when the file name is absolute or
  *     contains a `..` segment, and again when the resolved path escapes
- *     `config.getWorkingDir()`. The error text is written for the model.
+ *     `<workingDir>/.iflow/`. The error text is written for the model.
  *   - The project root is expected to exist (the CLI runs there); only the
  *     file's directory is created, exactly like upstream.
  *
@@ -84,7 +97,8 @@ const path = require("node:path");
 const TOOL_NAME = "save_memory";
 const DISPLAY_NAME = "Save Memory";
 const MEMORY_MARKER = "## iFlow Added Memories";
-const DEFAULT_CONTEXT_FILE = "AGENTS.md";
+const DEFAULT_CONTEXT_FILE = "memories.md";
+const IFLOW_DIR_NAME = ".iflow";
 const ENV_SWITCH = "IFLOW_MEMORY_SCOPE";
 // Bundle enum value (verified: `(function(A){A.ProceedOnce="proceed_once",
 // A.ProceedAlways="proceed_always",...})(cn||(cn={}))`). Only used to decide
@@ -101,21 +115,25 @@ function isDisabledByEnv(env) {
 }
 
 /**
- * The global iFlow dir, mirroring the bundle's `Tn()`: `IFLOW_HOME` wins,
- * otherwise `homedir()/.iflow` (tmpdir fallback when homedir is unusable).
+ * The global memory dir. The bundle's hierarchical loader (`jva` via `t$`)
+ * builds its GLOBAL candidate from `os.homedir()` and never consults
+ * `IFLOW_HOME`, so writes must use the same base or a saved fact is never
+ * read back. `IFLOW_HOME` survives only as a last-resort fallback when
+ * `homedir()` is unusable.
  */
 function globalBaseDir() {
+  const home = os.homedir();
+  if (home) return path.join(home, IFLOW_DIR_NAME);
   const fromEnv = process.env.IFLOW_HOME;
   if (typeof fromEnv === "string" && fromEnv.trim()) return path.normalize(fromEnv.trim());
-  const home = os.homedir();
-  return home ? path.join(home, ".iflow") : path.join(os.tmpdir(), ".iflow");
+  return path.join(os.tmpdir(), IFLOW_DIR_NAME);
 }
 
 /**
  * First `contextFileName` from `<baseDir>/settings.json`, mirroring the
  * bundle's `Jce()` + `Xce()`: a string is trimmed and used as-is, an array
  * contributes its first non-empty entry, everything else (missing file,
- * unreadable file, malformed JSON, empty value) falls back to `AGENTS.md`.
+ * unreadable file, malformed JSON, empty value) falls back to `memories.md`.
  */
 function readContextFileName(baseDir) {
   try {
@@ -131,7 +149,7 @@ function readContextFileName(baseDir) {
     }
     if (typeof value === "string" && value.trim()) return value.trim();
   } catch {
-    // absent / unreadable / invalid JSON -> upstream default
+    // absent / unreadable / invalid JSON -> default memory file name
   }
   return DEFAULT_CONTEXT_FILE;
 }
@@ -281,10 +299,12 @@ function create(bag) {
     if (!isSafeContextFileName(fileName)) {
       return { error: `记忆文件名不合法（"${fileName}"）：项目记忆只接受不含 ".." 段、非绝对路径的相对文件名。请修正 ~/.iflow/settings.json 的 contextFileName。` };
     }
-    const resolved = path.resolve(cwd, fileName);
-    const rel = path.relative(cwd, resolved);
+    // Project memories live under <workingDir>/.iflow/, never beside AGENTS.md.
+    const memoryDir = path.resolve(cwd, IFLOW_DIR_NAME);
+    const resolved = path.resolve(memoryDir, fileName);
+    const rel = path.relative(memoryDir, resolved);
     if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
-      return { error: `记忆文件目标超出了当前项目目录（"${fileName}"），已拒绝写入。项目记忆只能落在当前仓库内。` };
+      return { error: `记忆文件目标超出了当前项目的 .iflow 目录（"${fileName}"），已拒绝写入。项目记忆只能落在当前仓库的 .iflow/ 内。` };
     }
     return { scope, path: resolved, fileName, cwd };
   }
