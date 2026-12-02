@@ -59,7 +59,6 @@ type PanelInternals = {
   promptWithRetry: (client: unknown, sessionId: string, prompt: unknown) => Promise<{ stopReason: string }>;
   persistActiveTranscript: () => Promise<void>;
   touchActiveSession: () => Promise<void>;
-  confirmAndRestoreCheckpointFiles: (sessionId: string, entry: CheckpointUi) => Promise<boolean>;
   store: {
     getState: () => { blocks: Block[]; status: string; checkpoints?: CheckpointUi[] };
     sessionStarted: (meta: { sessionId: string }) => void;
@@ -103,7 +102,6 @@ describe("ChatPanel edit & resend (P1-9 wiring)", () => {
     ) as unknown as PanelInternals["promptWithRetry"];
     p.persistActiveTranscript = async () => {};
     p.touchActiveSession = async () => {};
-    p.confirmAndRestoreCheckpointFiles = async () => true;
     // No client attached → deleteUserMessage takes the transcript-only path
     // (no CLI session file to rewrite).
     p.client = null;
@@ -158,63 +156,6 @@ describe("ChatPanel edit & resend (P1-9 wiring)", () => {
     expect(calls).toHaveLength(3);
     expect(calls[2]!.prompt[0]!.text).toContain("edited first");
     calls[2]!.resolve({ stopReason: "end_turn" });
-    await flush();
-  });
-
-  it("resends with a checkpoint restore first when the snapshot is complete", async () => {
-    const first = send("first turn");
-    await flush();
-    calls[0]!.resolve({ stopReason: "end_turn" });
-    await first;
-    const targetId = firstUserId();
-    p.store.setCheckpoints([
-      { userBlockId: targetId, turnIndex: 0, createdAt: Date.now(), partial: false, sha: "deadbeef", label: "first turn" },
-    ]);
-    const restoreSpy = vi.spyOn(p, "confirmAndRestoreCheckpointFiles");
-
-    void p.handleWebviewMessage({ type: "editAndResend", blockId: targetId, text: "edited" });
-    await flush();
-
-    expect(restoreSpy).toHaveBeenCalledTimes(1);
-    // The degrade notice is a warning; turn-end housekeeping (memory
-    // extraction pill) rides info level and is not this check's subject.
-    expect(toasts.filter((toast) => toast.level === "warning")).toHaveLength(0);
-    expect(calls).toHaveLength(2);
-    expect(calls[1]!.prompt[0]!.text).toContain("edited");
-    calls[1]!.resolve({ stopReason: "end_turn" });
-    await flush();
-  });
-
-  it("cancelled file restore aborts before any truncation", async () => {
-    const first = send("first turn");
-    await flush();
-    calls[0]!.resolve({ stopReason: "end_turn" });
-    await first;
-    const targetId = firstUserId();
-    p.store.setCheckpoints([
-      { userBlockId: targetId, turnIndex: 0, createdAt: Date.now(), partial: false, sha: "deadbeef", label: "first turn" },
-    ]);
-    p.confirmAndRestoreCheckpointFiles = async () => false;
-
-    await p.handleWebviewMessage({ type: "editAndResend", blockId: targetId, text: "edited" });
-    await flush();
-
-    expect(userTexts()).toEqual(["first turn"]); // transcript untouched
-    expect(calls).toHaveLength(1); // nothing re-sent
-  });
-
-  it("missing/partial checkpoint degrades to truncate-and-resend with a warning toast", async () => {
-    const first = send("first turn");
-    await flush();
-    calls[0]!.resolve({ stopReason: "end_turn" });
-    await first;
-
-    void p.handleWebviewMessage({ type: "editAndResend", blockId: firstUserId(), text: "edited" });
-    await flush();
-
-    expect(toasts.some((t) => t.level === "warning" && t.message.includes("仅截断对话后重发"))).toBe(true);
-    expect(userTexts()).toEqual(["edited"]);
-    calls[1]!.resolve({ stopReason: "end_turn" });
     await flush();
   });
 

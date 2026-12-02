@@ -251,9 +251,9 @@ export class SessionStore {
   }
 
   /**
-   * M3 P0-1: write the checkpoint index projection. Like the queue it is
-   * non-blocks metadata riding the blockPatch tail channel; the shadow
-   * commits themselves stay on disk (panel's CheckpointManager).
+   * Write the conversation-checkpoint projection. Like the queue it is
+   * non-blocks metadata riding the blockPatch tail channel; the JSON index
+   * itself is persisted by CheckpointService under storageUri/checkpoints.
    */
   setCheckpoints(checkpoints: SessionState["checkpoints"]): void {
     this.state.checkpoints = checkpoints;

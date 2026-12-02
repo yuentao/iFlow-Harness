@@ -1671,11 +1671,11 @@ export class ChatPanel implements vscode.Disposable {
    * `session/cancel` 打的是 CLI 里**当前在飞的请求**：bundle 实证
    * `cancelPendingPrompt()` 在 `pendingPrompt` 为空时直接抛
    * `Not currently generating`，而 `pendingPrompt` 只在 `prompt()` 里赋值。
-   * 宿主的回合在状态翻成 streaming 之后还要先拍一轮 checkpoint 快照
-   * （`captureWorkspaceSnapshot`）才发请求 —— 用户在这个窗口点停止，cancel
-   * 落在「上一轮早已结束的控制器」上被静默丢掉，本轮随后照常开跑。这正是
-   * 「点好几次才停得下来」的根因之一：`cancelSeen` 让未发出的回合就地收尾，
-   * 这个字段只用来判断「该不该给 CLI 发 cancel」。
+   * 宿主的回合在状态翻成 streaming 之后还要先异步准备回合（取客户端、记录
+   * 对话锚点）才发请求 —— 用户在这个窗口点停止，cancel 落在「上一轮早已
+   * 结束的控制器」上被静默丢掉，本轮随后照常开跑。这正是「点好几次才停得
+   * 下来」的根因之一：`cancelSeen` 让未发出的回合就地收尾，这个字段只用来
+   * 判断「该不该给 CLI 发 cancel」。
    */
   private promptRequestSessionId: string | null = null;
   /** 本轮在飞请求是否已经发过一次 `session/cancel`（同一回合内不重复发）。 */
@@ -2069,13 +2069,9 @@ export class ChatPanel implements vscode.Disposable {
       log: { info: (m) => this.log.info(m), warn: (m) => this.log.warn(m) },
       getState: () => this.store.getState(),
       setCheckpoints: (checkpoints) => this.store.setCheckpoints(checkpoints),
-      sendToast: (level, message, opts) => { this.store.sendToast(level, message, opts); },
       appendNotice: (text) => this.store.appendNotice(text),
       isDisposed: () => this.disposed,
       isHistorySyncBusy: () => this.historySyncBusy,
-      getSessionCwd: () => this.sessionCwd,
-      getWorkspaceRoot: () => this.services.workspaceRoot ?? null,
-      getExtensionPath: () => this.context.extensionUri.fsPath,
       getStorageDir: () => (this.context.storageUri ?? this.context.globalStorageUri).fsPath,
       deleteUserMessage: (id, reason) => this.deleteUserMessage(id, reason),
       readUserSetting: (key, fallback) => this.readUserSetting(key, fallback),
@@ -3219,18 +3215,8 @@ export class ChatPanel implements vscode.Disposable {
           writes.push(["uiDensity", msg.uiDensity]);
         }
         if (typeof msg.nodePath === "string") writes.push(["nodePath", msg.nodePath]);
-        if (typeof msg.checkpointDir === "string") writes.push(["checkpointDir", msg.checkpointDir]);
-        if (msg.checkpointMaxFiles !== undefined && Number.isFinite(msg.checkpointMaxFiles) && msg.checkpointMaxFiles >= 1) {
-          writes.push(["checkpointMaxFiles", Math.trunc(msg.checkpointMaxFiles)]);
-        }
-        if (msg.checkpointMaxFileMB !== undefined && Number.isFinite(msg.checkpointMaxFileMB) && msg.checkpointMaxFileMB >= 0) {
-          writes.push(["checkpointMaxFileMB", Math.trunc(msg.checkpointMaxFileMB)]);
-        }
         if (msg.checkpointMaxTurns !== undefined && Number.isFinite(msg.checkpointMaxTurns) && msg.checkpointMaxTurns >= 0) {
           writes.push(["checkpointMaxTurns", Math.trunc(msg.checkpointMaxTurns)]);
-        }
-        if (msg.checkpointMaxSizeMB !== undefined && Number.isFinite(msg.checkpointMaxSizeMB) && msg.checkpointMaxSizeMB >= 0) {
-          writes.push(["checkpointMaxSizeMB", Math.trunc(msg.checkpointMaxSizeMB)]);
         }
         if (Array.isArray(msg.contextWindowOverrides) && msg.contextWindowOverrides.every((v) => typeof v === "string")) {
           writes.push(["contextWindowOverrides", msg.contextWindowOverrides]);
@@ -3496,7 +3482,7 @@ export class ChatPanel implements vscode.Disposable {
         await this.applyHunkSelection(msg.toolCallId, msg.keep);
         break;
       case "restoreCheckpoint":
-        await this.restoreCheckpoint(msg.userBlockId, msg.mode);
+        await this.restoreCheckpoint(msg.userBlockId);
         break;
       case "requestTurnChanges": {
         const state = this.store.getState();
@@ -4121,11 +4107,7 @@ export class ChatPanel implements vscode.Disposable {
       uiDensity: asUiDensity(this.readUserSetting<string>("uiDensity", "standard")),
       nodePath: this.readUserSetting<string>("nodePath", ""),
       checkpoints: this.readUserSetting<boolean>("checkpoints", true),
-      checkpointMaxFiles: this.readUserSetting<number>("checkpointMaxFiles", 50_000),
-      checkpointMaxFileMB: this.readUserSetting<number>("checkpointMaxFileMB", 300),
-      checkpointDir: this.readUserSetting<string>("checkpointDir", ""),
       checkpointMaxTurns: this.readUserSetting<number>("checkpointMaxTurns", 0),
-      checkpointMaxSizeMB: this.readUserSetting<number>("checkpointMaxSizeMB", 0),
       contextWindowOverrides: stringList("contextWindowOverrides"),
       costTable: stringList("costTable"),
       thinkingModelRules: sanitizeThinkingRules(this.readUserSetting<unknown>("thinkingModelRules", [])),
@@ -9672,12 +9654,9 @@ export class ChatPanel implements vscode.Disposable {
     this.persistTranscriptSafely();
   }
 
-  // --- Turn-level checkpoints (M3 P0-1) ------------------------------------------
+  // --- Turn-level checkpoints (conversation anchors) ---------------------------
 
-  /**
-   * Root of the shadow-git stores (阶段 4 thin delegate). Read fresh per call
-   * by the service so `iflow.checkpointDir` applies without a window reload.
-   */
+  /** Root of the conversation-anchor index (thin delegate to the service). */
   private checkpointRoot(): string {
     return this.checkpointService.checkpointRoot();
   }
@@ -11058,17 +11037,14 @@ export class ChatPanel implements vscode.Disposable {
         this.log.warn(`turn-started callback failed: ${errorMessage(error)}`);
       }
     }
-    // M3 P0-1: snapshot the workspace BEFORE the agent runs so this turn's
-    // file changes are revertible. Awaited — a parallel capture would race
-    // the agent's writes and bake them into the "before" snapshot. Best
-    // effort: a partial capture never blocks the prompt. Host-driven turns
-    // (Super Agent reports) skip it: they change no files, and a snapshot
-    // per report would tax every child-session completion.
+    // Record a conversation anchor BEFORE the agent runs so this turn's
+    // message (and everything after it) can be rolled back. No workspace file
+    // snapshot is taken — checkpoints only anchor the dialogue. Host-driven
+    // turns (Super Agent reports) skip it: they have no real user message.
     if (!internal && !hidden) {
       const afterUser = this.store.getState().blocks;
       const userIndex = afterUser.length - 1;
       const userBlockId = afterUser[userIndex]?.id;
-      const sha = await this.captureWorkspaceSnapshot(promptSessionId, fullText);
       if (userBlockId) {
         const turnIndex = afterUser
           .slice(0, userIndex + 1)
@@ -11076,9 +11052,9 @@ export class ChatPanel implements vscode.Disposable {
         this.recordCheckpoint(promptSessionId, {
           userBlockId,
           turnIndex,
-          sha,
+          sha: null,
           createdAt: Date.now(),
-          partial: sha === null,
+          partial: true,
           label: checkpointLabelFromText(fullText),
         });
       }
@@ -12290,19 +12266,14 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
-   * M4 P1-9 — edit a historical user message and re-send it (Cline semantics,
-   * roadmap P1-9). Three steps, each reusing an existing chain:
-   * 1. restore the turn's checkpoint files FIRST (when the snapshot is
-   *    complete) so the re-run starts from the pre-turn workspace — same
-   *    unsaved-editor / modal confirmations as restoreCheckpoint "files";
-   *    cancelling the modal aborts the whole operation. Without a usable
-   *    checkpoint the flow degrades to truncate-and-resend with a warning
-   *    toast (roadmap: 无 checkpoint 时降级为纯截断重发并提示).
-   * 2. truncate the turn and everything after it via deleteUserMessage
-   *    (transcript + CLI chatHistory + reload, queue/Checkpoint prune inside).
-   * 3. re-send the edited text through sendPrompt — the normal turn pipeline
-   *    (context assembly, checkpoint capture, auto-retry) applies unchanged.
-   * If step 2 refused (history unverifiable → the block is still in the
+   * M4 P1-9 — edit a historical user message and re-send it (Cline semantics).
+   * Two steps, each reusing an existing chain:
+   * 1. truncate the turn and everything after it via deleteUserMessage
+   *    (transcript + CLI chatHistory + reload, queue/checkpoint prune inside).
+   * 2. re-send the edited text through sendPrompt — the normal turn pipeline
+   *    (context assembly, checkpoint anchor, auto-retry) applies unchanged.
+   * No workspace file state is restored: checkpoints are conversation anchors
+   * only. If step 1 refused (history unverifiable → the block is still in the
    * transcript) the resend is skipped: firing on top of a stale turn would
    * duplicate it.
    */
@@ -12323,17 +12294,7 @@ export class ChatPanel implements vscode.Disposable {
     }
     const target = state.blocks.find((b) => b.kind === "user" && b.id === blockId);
     if (!target || target.kind !== "user") return;
-    // 1. Files first — the same order and confirmations as restoreCheckpoint
-    //    "both", so a cancelled modal leaves transcript and CLI untouched.
-    const sessionId = state.activeSessionId ?? state.sessionId;
-    const entry = sessionId ? (state.checkpoints ?? []).find((c) => c.userBlockId === blockId) : undefined;
-    if (sessionId && entry && entry.sha && !entry.partial) {
-      const restored = await this.confirmAndRestoreCheckpointFiles(sessionId, entry);
-      if (!restored) return;
-    } else {
-      this.store.sendToast("warning", vscode.l10n.t("该轮没有可用的工作区文件快照，仅截断对话后重发。"));
-    }
-    // 2. Full truncation (transcript + CLI history + session reload).
+    // 1. Full truncation (transcript + CLI history + session reload).
     await this.deleteUserMessage(blockId, "rollback");
     if (this.disposed) return;
     if (this.store.getState().blocks.some((b) => b.kind === "user" && b.id === blockId)) {
@@ -12342,8 +12303,8 @@ export class ChatPanel implements vscode.Disposable {
       this.log.info(`editAndResend: truncation of ${blockId} did not land — resend skipped`);
       return;
     }
-    // 3. Edited text rides the normal prompt pipeline (new user block, fresh
-    //    checkpoint, queue/retry semantics all apply).
+    // 2. Edited text rides the normal prompt pipeline (new user block, fresh
+    //    checkpoint anchor, queue/retry semantics all apply).
     await this.sendPrompt(trimmed);
   }
 
@@ -12701,13 +12662,12 @@ export class ChatPanel implements vscode.Disposable {
     );
   }
 
-  // --- Turn-level checkpoints (M3 P0-1) ------------------------------------------
-  /** Thin delegates (阶段 4): checkpoint orchestration now lives in
-   * CheckpointService; signatures stay so message routing, sendPrompt /
-   * deleteUserMessage call sites and every test keep the same contract. */
+  // --- Turn-level checkpoints (conversation anchors) ---------------------------
+  /** Thin delegates: checkpoint orchestration lives in CheckpointService;
+   * call sites and tests keep the same narrow contract. */
 
-  private async captureWorkspaceSnapshot(sessionId: string, text: string): Promise<string | null> {
-    return this.checkpointService.captureWorkspaceSnapshot(sessionId, text);
+  private async restoreCheckpoint(userBlockId: string): Promise<void> {
+    await this.checkpointService.restoreCheckpoint(userBlockId);
   }
 
   private recordCheckpoint(sessionId: string, entry: CheckpointUi): void {
@@ -12728,17 +12688,6 @@ export class ChatPanel implements vscode.Disposable {
 
   private async removeCheckpointsForSession(sessionId: string): Promise<void> {
     await this.checkpointService.removeCheckpointsForSession(sessionId);
-  }
-
-  private async restoreCheckpoint(
-    userBlockId: string,
-    mode: "files" | "conversation" | "both",
-  ): Promise<void> {
-    await this.checkpointService.restoreCheckpoint(userBlockId, mode);
-  }
-
-  private async confirmAndRestoreCheckpointFiles(sessionId: string, entry: CheckpointUi): Promise<boolean> {
-    return this.checkpointService.confirmAndRestoreCheckpointFiles(sessionId, entry);
   }
 
   /**

@@ -55,7 +55,7 @@ it("renders a changed-files summary and opens a file in the editor", () => {
 it("rolls back the whole turn from the footer", () => {
   act(() => useChat.setState({ state: {
     ...useChat.getState().state!,
-    checkpoints: [{ userBlockId: "u", turnIndex: 0, sha: "abc", createdAt: 1, partial: false, label: "go" }],
+    checkpoints: [{ userBlockId: "u", turnIndex: 0, sha: null, createdAt: 1, partial: true, label: "go" }],
   } }));
   reply({ records: [record("tool", "src/file.ts", 3, 1)] });
   const rollbackBtn = container.querySelector<HTMLButtonElement>('button[aria-label="回滚这一轮"]');
@@ -63,10 +63,10 @@ it("rolls back the whole turn from the footer", () => {
   act(() => rollbackBtn!.click());
   const dialog = document.body.querySelector('[role="alertdialog"]');
   expect(dialog).toBeTruthy();
-  const both = Array.from(dialog!.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "全部");
-  expect(both).toBeTruthy();
-  act(() => both!.click());
-  expect(send).toHaveBeenLastCalledWith({ type: "restoreCheckpoint", userBlockId: "u", mode: "both" });
+  const conversation = Array.from(dialog!.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "回退对话");
+  expect(conversation).toBeTruthy();
+  act(() => conversation!.click());
+  expect(send).toHaveBeenLastCalledWith({ type: "restoreCheckpoint", userBlockId: "u" });
   expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
 });
 it("hides undo when unsafe and on historical turns", () => {
