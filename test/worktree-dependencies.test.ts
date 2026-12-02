@@ -25,6 +25,7 @@ import {
   removeWorktree,
   superBranchName,
 } from "../src/panel/worktree.js";
+import { hasLinkedDependencyDir } from "../src/panel/super-agent.js";
 
 const roots: string[] = [];
 
@@ -321,4 +322,43 @@ describe("worktree · 依赖预置（硬链接）", () => {
       expect(lstatSync(path.join(target, rel)).isSymbolicLink()).toBe(false);
     }
   }, 30000);
+});
+
+describe("super agent · 依赖目录链接检测", () => {
+  const linkType = process.platform === "win32" ? "junction" : "dir";
+
+  /** 在 cwd 下把 name 做成指向主工作区副本的链接。 */
+  function linkDependencyDir(cwd: string, name: string): void {
+    const mainWorkspace = tempDir("iflow-main-ws-");
+    mkdirSync(path.join(mainWorkspace, name), { recursive: true });
+    symlinkSync(path.join(mainWorkspace, name), path.join(cwd, name), linkType);
+  }
+
+  it("node_modules 是链接时识别为已链接（保留旧语义）", () => {
+    const cwd = tempDir("iflow-link-nm-");
+    expect(hasLinkedDependencyDir(cwd)).toBe(false);
+    linkDependencyDir(cwd, "node_modules");
+    expect(hasLinkedDependencyDir(cwd)).toBe(true);
+  });
+
+  it(".venv 被链接到主工作区时识别为已链接", () => {
+    const cwd = tempDir("iflow-link-venv-");
+    linkDependencyDir(cwd, ".venv");
+    expect(hasLinkedDependencyDir(cwd)).toBe(true);
+  });
+
+  it("vendor 被链接到主工作区时识别为已链接", () => {
+    const cwd = tempDir("iflow-link-vendor-");
+    linkDependencyDir(cwd, "vendor");
+    expect(hasLinkedDependencyDir(cwd)).toBe(true);
+  });
+
+  it("依赖目录是真实目录或不存在时不误报", () => {
+    const cwd = tempDir("iflow-link-real-");
+    mkdirSync(path.join(cwd, "node_modules"), { recursive: true });
+    mkdirSync(path.join(cwd, ".venv"), { recursive: true });
+    mkdirSync(path.join(cwd, "vendor"), { recursive: true });
+    expect(hasLinkedDependencyDir(cwd)).toBe(false);
+    expect(hasLinkedDependencyDir(path.join(cwd, "missing"))).toBe(false);
+  });
 });

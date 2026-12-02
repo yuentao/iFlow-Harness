@@ -46,11 +46,13 @@ export interface ChildShellGuardContext {
    */
   repoRoot: string;
   /**
-   * `cwd/node_modules` 当前是否为链接（Windows junction 也算）。
-   * 由宿主用 `lstatSync(...).isSymbolicLink()` 取；缺省按「不是链接」处理。
+   * 子会话工作目录里是否有任一依赖目录（node_modules / .venv / venv / vendor）
+   * 当前是链接（Windows junction 也算）。
+   * 由宿主用 `lstatSync(...).isSymbolicLink()` 逐个取；缺省按「不是链接」处理。
    *
-   * 字段名保留历史兼容；其余依赖目录（.venv / venv / vendor）链接到主仓
-   * 由命令文本里的目录名匹配兜底（见 `mentionsDependencyDir`）。
+   * 字段名保留历史兼容；语义已泛化为「任一被预置的依赖目录链接到主工作区」，
+   * 白名单与 {@link DEPENDENCY_DIR_NAMES} 一致。命令文本里的目录名匹配
+   * （见 `mentionsDependencyDir`）仍是额外兜底，不是唯一手段。
    */
   nodeModulesIsLink?: boolean;
   /**
@@ -145,7 +147,7 @@ const INSTALL_SUBCOMMANDS: Readonly<Record<string, readonly string[]>> = {
  * .venv / venv、PHP / Go 的 vendor。链接这些目录到主仓后，下一次安装或
  * 删除会顺着链接改写用户的依赖树。
  */
-const DEPENDENCY_DIR_NAMES: ReadonlySet<string> = new Set([
+export const DEPENDENCY_DIR_NAMES: ReadonlySet<string> = new Set([
   "node_modules",
   ".venv",
   "venv",
