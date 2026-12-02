@@ -118,3 +118,8 @@ webview/（用户操作）   ──→ WebviewToHost 消息 ──→ src/panel/
 ## 项目索引
 @.iflow/index/root.md
 <!-- iflow-harness:init-index:end -->
+
+<!-- iflow-harness:knowledge:start -->
+## 项目知识库
+@.iflow/knowledge/index.md
+<!-- iflow-harness:knowledge:end -->
