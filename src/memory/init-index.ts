@@ -1125,11 +1125,11 @@ export function rootGroupIndexPath(dir: string): string {
 /** Flat (one pointer per module) root index. */
 function renderFlatStaticRoot(modules: readonly ModuleView[]): string {
   const lines = [
-    "# 项目索引",
+    "# Project Index",
     "",
-    `- 模块数: ${modules.length}`,
+    `- Module count: ${modules.length}`,
     "",
-    "## 模块",
+    "## Modules",
     "",
   ];
   for (const module of modules) {
@@ -1211,11 +1211,11 @@ function renderDegradedRoot(
     .map((group) => ({ ...group, paths: group.paths.filter((path) => !hubSet.has(path)) }))
     .filter((group) => group.paths.length > 0);
   const lines = [
-    "# 项目索引",
+    "# Project Index",
     "",
-    `- 模块数: ${modules.length}`,
-    `- 分组数: ${activeGroups.length}`,
-    ...(hubs.length > 0 ? [`- 中心性枢纽: ${hubs.length}`] : []),
+    `- Module count: ${modules.length}`,
+    `- Group count: ${activeGroups.length}`,
+    ...(hubs.length > 0 ? [`- Hubs: ${hubs.length}`] : []),
     "",
     hubs.length > 0
       ? "> 根索引超出 token 预算，已保留高中心性模块引用，其余按顶层目录分组；所有模块引用可达。"
@@ -1223,7 +1223,7 @@ function renderDegradedRoot(
     "",
   ];
   if (hubs.length > 0) {
-    lines.push("## 中心性枢纽", "");
+    lines.push("## Hubs", "");
     for (const path of hubs) {
       const module = modules.find((candidate) => candidate.path === path);
       lines.push(`- ${path} — ${module?.symbols.length ?? 0} symbols`);
@@ -1231,19 +1231,19 @@ function renderDegradedRoot(
       lines.push("");
     }
   }
-  lines.push("## 分组", "");
+  lines.push("## Groups", "");
   const groupFiles = new Map<string, string>();
   for (const group of activeGroups) {
     const rel = rootGroupIndexPath(group.dir);
-    lines.push(`- ${group.dir} — ${group.paths.length} 个模块`);
+    lines.push(`- ${group.dir} — ${group.paths.length} modules`);
     lines.push(renderIndexReference(INDEX_ROOT_CARD, rel));
     lines.push("");
     const body = [
-      `# 分组 ${group.dir}`,
+      `# Group ${group.dir}`,
       "",
-      `- 模块数: ${group.paths.length}`,
+      `- Module count: ${group.paths.length}`,
       "",
-      "## 模块",
+      "## Modules",
       "",
     ];
     for (const path of group.paths) {
@@ -1996,7 +1996,7 @@ export function setManagedIndexBlock(content: string, pointers: readonly string[
   }
   const block = [
     INDEX_MANAGED_START,
-    vscode.l10n.t("## 项目索引"),
+    "## Project Index",
     ...unique.map((pointer) => `@${pointer}`),
     INDEX_MANAGED_END,
   ].join("\n");

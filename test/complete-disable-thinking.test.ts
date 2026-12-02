@@ -312,7 +312,7 @@ describe("createInternalCompletion: disable-thinking shape chain", () => {
 
   it("salvages a JSON envelope from delta.reasoning when the task opts in", async () => {
     const json = JSON.stringify({
-      root: "# 项目索引\n- @.iflow/index/root.md\n",
+      root: "# Project Index\n- @.iflow/index/root.md\n",
       upsertCards: [{ path: "modules/a.md", content: "LLM summary" }],
       removePaths: [],
     });

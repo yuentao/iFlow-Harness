@@ -4,11 +4,11 @@ import { loadPrompt } from "../prompts/index.js";
 const INIT_PROMPTS = ["init-index", "init-index-incremental"] as const;
 
 describe("init-index prompt contract: root structure & index references", () => {
-  it.each(INIT_PROMPTS)("%s requires the # 项目索引 heading and ## sections", (name) => {
+  it.each(INIT_PROMPTS)("%s requires the # Project Index heading and ## sections", (name) => {
     const prompt = loadPrompt(name);
-    expect(prompt).toContain("# 项目索引");
-    expect(prompt).toContain("## 模块");
-    expect(prompt).toContain("## 分组");
+    expect(prompt).toContain("# Project Index");
+    expect(prompt).toContain("## Modules");
+    expect(prompt).toContain("## Groups");
     expect(prompt).toMatch(/second-level heading/);
   });
 

@@ -114,7 +114,7 @@ function senseReasoningDelta(text: string): string {
 /** A JSON envelope representative of what the index adapter validates. */
 function jsonEnvelope(): string {
   return JSON.stringify({
-    root: "# 项目索引\n- @.iflow/index/root.md\n",
+    root: "# Project Index\n- @.iflow/index/root.md\n",
     upsertCards: [{ path: "modules/a.md", content: "LLM summary" }],
     removePaths: [],
   });
