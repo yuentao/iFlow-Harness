@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   createWorktree,
+  detectDependencyDirs,
   presetWorktreeDependencies,
   probeGitRepo,
   removeWorktree,
@@ -50,6 +51,9 @@ function makeRepo(options: { ignoreNodeModules?: boolean } = {}): string {
   git(dir, "config", "user.email", "test@example.com");
   git(dir, "config", "core.autocrlf", "false");
   writeFileSync(path.join(dir, "a.txt"), "one\n", "utf8");
+  // 探测函数要求 manifest 是真实文件：没有 package.json 就不该预置
+  // node_modules。补上它，让下面既有的 Node 用例保持原有断言强度。
+  writeFileSync(path.join(dir, "package.json"), '{"name":"test-repo","version":"1.0.0"}\n', "utf8");
   if (options.ignoreNodeModules !== false) {
     writeFileSync(path.join(dir, ".gitignore"), "node_modules/\n", "utf8");
   }
@@ -93,6 +97,52 @@ async function makeWorktree(repoRoot: string, name: string) {
 
 afterAll(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+});
+
+describe("worktree · 依赖目录探测", () => {
+  it("Node：有 package.json 且 node_modules 是真实目录才返回它", async () => {
+    const repo = makeRepo();
+    expect(await detectDependencyDirs(repo)).toEqual([]);
+    makeNodeModules(repo);
+    expect(await detectDependencyDirs(repo)).toEqual(["node_modules"]);
+  });
+
+  it("多语言：按 manifest 白名单只取实际存在的目录，去重且不递归", async () => {
+    const repo = tempDir("iflow-detect-");
+    for (const name of [
+      "pyproject.toml",
+      "requirements.txt",
+      "Pipfile",
+      "composer.json",
+      "go.mod",
+    ]) {
+      writeFileSync(path.join(repo, name), "", "utf8");
+    }
+    mkdirSync(path.join(repo, ".venv"), { recursive: true });
+    mkdirSync(path.join(repo, "vendor"), { recursive: true });
+    // venv 是普通文件（不是目录）→ 跳过；深层目录不递归探测。
+    writeFileSync(path.join(repo, "venv"), "not a directory", "utf8");
+    mkdirSync(path.join(repo, "nested", "node_modules"), { recursive: true });
+    // composer.json 与 go.mod 都指向 vendor —— 去重后只返回一次。
+    expect(await detectDependencyDirs(repo)).toEqual([".venv", "vendor"]);
+  });
+
+  it("manifest 必须是文件：同名目录不算；依赖目录是链接也不算", async () => {
+    const repo = tempDir("iflow-detect-shapes-");
+    mkdirSync(path.join(repo, "package.json"), { recursive: true });
+    mkdirSync(path.join(repo, "node_modules"), { recursive: true });
+    expect(await detectDependencyDirs(repo)).toEqual([]);
+
+    const linked = tempDir("iflow-detect-linked-");
+    const outside = tempDir("iflow-detect-outside-");
+    writeFileSync(path.join(linked, "package.json"), "{}\n", "utf8");
+    symlinkSync(
+      outside,
+      path.join(linked, "node_modules"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    expect(await detectDependencyDirs(linked)).toEqual([]);
+  });
 });
 
 describe("worktree · 依赖预置（硬链接）", () => {
@@ -231,5 +281,44 @@ describe("worktree · 依赖预置（硬链接）", () => {
     const junctionTarget = path.join(repo, "packages", "linked-pkg", "package.json");
     expect(existsSync(junctionTarget)).toBe(true);
     expect(readFileSync(junctionTarget, "utf8")).toContain("linked-pkg");
+  }, 30000);
+
+  it("多语言：同时预置 .venv 与 vendor（composer/go 去重），统计为两者之和", async () => {
+    const repo = tempDir("iflow-deps-polyglot-");
+    git(repo, "init");
+    git(repo, "config", "user.name", "test");
+    git(repo, "config", "user.email", "test@example.com");
+    git(repo, "config", "core.autocrlf", "false");
+    writeFileSync(path.join(repo, ".gitignore"), ".venv/\nvendor/\n", "utf8");
+    writeFileSync(path.join(repo, "pyproject.toml"), "[project]\nname = \"x\"\n", "utf8");
+    writeFileSync(path.join(repo, "composer.json"), "{}\n", "utf8");
+    writeFileSync(path.join(repo, "go.mod"), "module example.com/x\n", "utf8");
+    mkdirSync(path.join(repo, ".venv", "lib"), { recursive: true });
+    writeFileSync(path.join(repo, ".venv", "lib", "site.py"), "x = 1\n", "utf8");
+    mkdirSync(path.join(repo, "vendor", "pkg"), { recursive: true });
+    writeFileSync(path.join(repo, "vendor", "pkg", "autoload.php"), "<?php\n", "utf8");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-m", "init");
+
+    const probe = await probeGitRepo(repo);
+    const target = path.join(repo, ".iflow", "super", "worktrees", "polyglot");
+    const created = await createWorktree({
+      repoRoot: repo,
+      targetPath: target,
+      branch: superBranchName("polyglot"),
+      baseRef: probe.head!,
+    });
+
+    expect(created.dependencies?.ok).toBe(true);
+    expect(created.dependencies?.files).toBe(2);
+    expect(created.dependencies?.dirs).toBe(4); // 两个根目录 + 两个子目录
+    expect(created.dependencies?.symlinks).toBe(0);
+    for (const rel of [".venv/lib/site.py", "vendor/pkg/autoload.php"]) {
+      const src = statSync(path.join(repo, rel), { bigint: true });
+      const dst = statSync(path.join(target, rel), { bigint: true });
+      expect(dst.ino).toBe(src.ino);
+      expect(Number(dst.nlink)).toBeGreaterThanOrEqual(2);
+      expect(lstatSync(path.join(target, rel)).isSymbolicLink()).toBe(false);
+    }
   }, 30000);
 });

@@ -158,10 +158,43 @@ describe("超流体 shell 护栏 · 拒绝", () => {
       command: 'yarn --cwd "J:\\git\\proj" install',
     },
     {
-      // 反向：布尔选项不能把后面的子命令一起吞掉。
       name: "npm --silent ci（布尔选项不遮挡子命令）",
       command: "npm --silent ci",
       context: { nodeModulesIsLink: true },
+    },
+    {
+      name: "mklink /J 把 .venv 联接到主仓",
+      command: 'mklink /J .venv "J:\\git\\proj\\.venv"',
+    },
+    {
+      name: "ln -s 把 vendor 联接到主仓",
+      command: "ln -s /srv/proj/vendor vendor",
+    },
+    {
+      name: "New-Item Junction 创建 vendor 联接",
+      command: "New-Item -ItemType Junction -Path vendor -Target J:\\git\\proj\\vendor",
+    },
+    {
+      name: "rm -rf .venv（删除依赖目录）",
+      command: "rm -rf .venv",
+    },
+    {
+      name: "pip install --target 指向主仓",
+      command: 'pip install --target "J:\\git\\proj"',
+    },
+    {
+      name: "pip3 install --prefix 指向主仓",
+      command: 'pip3 install --prefix "J:\\git\\proj"',
+    },
+    {
+      name: "uv pip install 且依赖目录是链接",
+      command: "uv pip install",
+      context: { nodeModulesIsLink: true },
+    },
+    {
+      name: "poetry install 在主仓工作区",
+      command: "poetry install",
+      context: { cwd: REPO },
     },
   ];
 
@@ -226,6 +259,22 @@ describe("超流体 shell 护栏 · 放行", () => {
       name: "bash 跑脚本文件（没有内联命令开关，不解包）",
       command: "bash scripts/harness.mjs",
     },
+    {
+      name: "worktree 内 pip install（自己的依赖）",
+      command: "pip install -r requirements.txt",
+    },
+    {
+      name: "worktree 内 uv sync",
+      command: "uv sync",
+    },
+    {
+      name: "worktree 内 poetry install",
+      command: "poetry install",
+    },
+    {
+      name: "venv_backup 不是 venv（词边界不误伤）",
+      command: "rm -rf venv_backup",
+    },
   ];
 
   for (const testCase of cases) {
@@ -263,6 +312,14 @@ describe("超流体 shell 护栏 · Node 内联脚本与脚本文件", () => {
     {
       name: "node -e 内联 fs.symlinkSync 指向 node_modules",
       command: `node -e "require('fs').symlinkSync('J:/git/proj/node_modules','node_modules','junction')"`,
+    },
+    {
+      name: "node -e 内联 execSync 跑 pip install",
+      command: `node -e "require('child_process').execSync('pip install')"`,
+    },
+    {
+      name: "node -e 内联 symlinkSync 指向 .venv",
+      command: `node -e "require('fs').symlinkSync('J:/git/proj/.venv','.venv','junction')"`,
     },
   ];
 
@@ -445,6 +502,18 @@ describe("超流体 shell 护栏 · 处置档位（severity）", () => {
       ctx({ nodeModulesIsLink: true }),
     );
     expect(result.severity).toBe("session");
+  });
+
+  it("创建 .venv 链接 → session 档（与 node_modules 同等对待）", () => {
+    const result = classifyChildShellCommand('mklink /J .venv "J:\\git\\proj\\.venv"', ctx());
+    expect(result.decision).toBe("deny");
+    expect(result.severity).toBe("session");
+  });
+
+  it("删自己 worktree 里的 .venv → tool 档（不因此杀掉超流体）", () => {
+    const result = classifyChildShellCommand("rm -rf .venv", ctx());
+    expect(result.decision).toBe("deny");
+    expect(result.severity).toBe("tool");
   });
 });
 
