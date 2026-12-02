@@ -1303,7 +1303,6 @@ function AppearanceSection() {
       <SettingsGroup title={t("快捷键")}>
         <div className="space-y-2 px-4 py-4">
           <ShortcutRow keys="Esc" label={t("停止生成（在审批卡上为拒绝）")} />
-          <ShortcutRow keys="Y / N" label={t("审批允许 / 拒绝")} />
           <ShortcutRow keys="Alt+← / Alt+→" label={t("上一个 / 下一个会话")} />
           <ShortcutRow keys="Alt+N" label={t("新建会话")} />
           <ShortcutRow keys="/" label={t("聚焦输入框")} />

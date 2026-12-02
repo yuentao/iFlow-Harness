@@ -1,7 +1,7 @@
-// Repro: approval timeout (delayed cancelled response) → does session/prompt settle?
-// Mirrors panel.ts requestPermissionFromUser's timeout path: after a delay,
-// respond { outcome: { outcome: "cancelled" } }. Watchdog reports whether the
-// in-flight session/prompt ever settles afterwards.
+// Repro: permission-request timeout (delayed cancelled response) → does session/prompt settle?
+// Mirrors the live ACP permission callback path (panel.ts rejectPermissionRequest
+// default-deny): after a delay, respond { outcome: { outcome: "cancelled" } }.
+// Watchdog reports whether the in-flight session/prompt ever settles afterwards.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AcpClient } from "../../dist/src/acp/client.js";
