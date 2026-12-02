@@ -1,34 +1,12 @@
-# 模块 test/turn-changes.test.ts
-
-- 路径: test/turn-changes.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/turn-changes.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+`shared/turn-changes.js` 的纯函数单测：`collectTurnChanges`、`collectTurnToolBlocks`、`canReviewTurn`、`isLatestTurn`、`turnsWithChanges`。
 
 ## Coupled files
-
-- ../shared/messages.js (test/turn-changes.test.ts:3)
-- ../shared/turn-changes.js (test/turn-changes.test.ts:2)
-- vitest (test/turn-changes.test.ts:1)
+- `shared/turn-changes.ts`
+- `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/turn-changes.test.ts:3
-- ../shared/turn-changes.js | test/turn-changes.test.ts:2
-- vitest | test/turn-changes.test.ts:1
+构造 `ToolBlock` 序列，断言嵌套 subagent 记录顺序、下一顶层 user 截止、链式 diff 合并与去向路径拆分。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/turn-changes.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+同文件链式编辑聚合为一条记录并保留 `canUndo`；同名 basename 依赖 `locations` 区分；`reverted`/`partiallyReverted`/`status` 原样透传。

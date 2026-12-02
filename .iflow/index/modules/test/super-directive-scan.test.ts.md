@@ -1,32 +1,11 @@
-# 模块 test/super-directive-scan.test.ts
-
-- 路径: test/super-directive-scan.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-directive-scan.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+回归测试：委派围栏与动作围栏收栏解析与分片无关。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-directive-scan.test.ts:18)
-- vitest (test/super-directive-scan.test.ts:17)
+- `test/super-directive-scan.test.ts`
+- `src/panel/panel.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-directive-scan.test.ts:18
-- vitest | test/super-directive-scan.test.ts:17
+用与 panel.ts SuperDirectiveScanner 相同的逐 chunk 累积方式驱动 extractSuperDirectives/extractSuperActions；在每一个字符位置切分输入。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-directive-scan.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`

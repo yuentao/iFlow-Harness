@@ -1,44 +1,12 @@
-# 模块 test/qq-takeover-report-e2e.test.ts
-
-- 路径: test/qq-takeover-report-e2e.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-takeover-report-e2e.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+端到端回归：本地汇报轮中 QQ 应收到完整汇报正文而非仅短文案。
 
 ## Coupled files
-
-- ../src/panel/panel.js (test/qq-takeover-report-e2e.test.ts:25)
-- ./vscode-stub.js (test/qq-takeover-report-e2e.test.ts:27)
-- node:fs/promises (test/qq-takeover-report-e2e.test.ts:21)
-- node:os (test/qq-takeover-report-e2e.test.ts:20)
-- node:path (test/qq-takeover-report-e2e.test.ts:19)
-- node:url (test/qq-takeover-report-e2e.test.ts:22)
-- vitest (test/qq-takeover-report-e2e.test.ts:23)
-- vscode (test/qq-takeover-report-e2e.test.ts:24)
+`test/vscode-stub.js`
+`src/panel/panel.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/panel.js | test/qq-takeover-report-e2e.test.ts:25
-- ./vscode-stub.js | test/qq-takeover-report-e2e.test.ts:27
-- node:fs/promises | test/qq-takeover-report-e2e.test.ts:21
-- node:os | test/qq-takeover-report-e2e.test.ts:20
-- node:path | test/qq-takeover-report-e2e.test.ts:19
-- node:url | test/qq-takeover-report-e2e.test.ts:22
-- vitest | test/qq-takeover-report-e2e.test.ts:23
-- vscode | test/qq-takeover-report-e2e.test.ts:24
+以 `ChatPanel` 与 `PanelServices` 构造面板，注入存储与 watchers。断言 `notifyBoundUser` 收到含完整正文的消息。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-takeover-report-e2e.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+构造 session 已登记 QQ awaiter 的本地汇报轮。未修复代码上该测试必须失败。

@@ -1,52 +1,17 @@
-# 模块 test/panel-usage-provenance.test.ts
-
-- 路径: test/panel-usage-provenance.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-usage-provenance.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+T-8/T-9 接线回归：面板解析器产出的窗口/成本来源标签须随数值进入 `SessionUsageUi.sources`，且不扰动 T-5 标签。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-usage-provenance.test.ts:20)
-- ../shared/model-metadata.js (test/panel-usage-provenance.test.ts:21)
-- ../shared/session-state.js (test/panel-usage-provenance.test.ts:18)
-- ../src/acp/cli-tokens-limit.js (test/panel-usage-provenance.test.ts:17)
-- ../src/panel/panel.js (test/panel-usage-provenance.test.ts:16)
-- ./vscode-stub.js (test/panel-usage-provenance.test.ts:22)
-- node:fs (test/panel-usage-provenance.test.ts:11)
-- node:os (test/panel-usage-provenance.test.ts:12)
-- node:path (test/panel-usage-provenance.test.ts:13)
-- node:url (test/panel-usage-provenance.test.ts:14)
-- vitest (test/panel-usage-provenance.test.ts:10)
-- vscode (test/panel-usage-provenance.test.ts:15)
+- `src/panel/panel.ts`
+- `src/acp/cli-tokens-limit.ts`
+- `shared/session-state.ts`
+- `shared/messages.ts`
+- `shared/model-metadata.ts`
+- `test/vscode-stub.ts`
+- `test/mock-acp-agent.mjs`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-usage-provenance.test.ts:20
-- ../shared/model-metadata.js | test/panel-usage-provenance.test.ts:21
-- ../shared/session-state.js | test/panel-usage-provenance.test.ts:18
-- ../src/acp/cli-tokens-limit.js | test/panel-usage-provenance.test.ts:17
-- ../src/panel/panel.js | test/panel-usage-provenance.test.ts:16
-- ./vscode-stub.js | test/panel-usage-provenance.test.ts:22
-- node:fs | test/panel-usage-provenance.test.ts:11
-- node:os | test/panel-usage-provenance.test.ts:12
-- node:path | test/panel-usage-provenance.test.ts:13
-- node:url | test/panel-usage-provenance.test.ts:14
-- vitest | test/panel-usage-provenance.test.ts:10
-- vscode | test/panel-usage-provenance.test.ts:15
+真实 `ChatPanel` 与 `resolveUsageContext` 配 `refreshSessionUsage` reducer；通过 `setConfigOverrides` 注入配置与模型元数据。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-usage-provenance.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+仅 AI 元数据缺失时来源标签可追溯；`invalidateKernelTokensLimitsCache` 在每例前重置缓存。

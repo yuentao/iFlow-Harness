@@ -1,36 +1,11 @@
-# 模块 test/panel-attachment-header.test.ts
-
-- 路径: test/panel-attachment-header.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-attachment-header.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+锁定附件块头生产者与消费者的协议契约：`findCliHistoryCut` 必须识别当前与旧版附件头。
 
 ## Coupled files
-
-- ../prompts/index.js (test/panel-attachment-header.test.ts:4)
-- ../shared/messages.js (test/panel-attachment-header.test.ts:3)
-- ../shared/session-state.js (test/panel-attachment-header.test.ts:2)
-- vitest (test/panel-attachment-header.test.ts:1)
+`shared/session-state.ts`, `shared/messages.ts`, `prompts/index.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/panel-attachment-header.test.ts:4
-- ../shared/messages.js | test/panel-attachment-header.test.ts:3
-- ../shared/session-state.js | test/panel-attachment-header.test.ts:2
-- vitest | test/panel-attachment-header.test.ts:1
+断言 `findCliHistoryCut(history, texts, 0)` 返回 `truncate` 与 index；前缀或空文件列表不算附件块。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-attachment-header.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+头与文件列表缺一不可；旧版中英文头仍可定位 turn。

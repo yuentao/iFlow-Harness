@@ -1,32 +1,13 @@
-# 模块 webview/src/store/handlers/super.ts
-
-- 路径: webview/src/store/handlers/super.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/handlers/super.ts` 静态提取生成；语义摘要待 LLM 补全。
+Handles the Super Agent domain: child transcripts, residue cleanup handshakes and the super-profile model list.
 
 ## Coupled files
-
-- ../../../../shared/messages (webview/src/store/handlers/super.ts:1)
-- ./context (webview/src/store/handlers/super.ts:6)
+`shared/messages`
+`webview/src/store/handlers/context.ts`
+`webview/src/store/handlers/index.ts`
 
 ## Contract
-
-### 关键导出
-
-- handleSuperMessage | const | export const handleSuperMessage: HostMessageHandler = (ctx, msg) => {
-
-### 显著依赖
-
-- ../../../../shared/messages | webview/src/store/handlers/super.ts:1
-- ./context | webview/src/store/handlers/super.ts:6
+`handleSuperMessage: HostMessageHandler` claims `superTranscript`, `superResidueConfirm`, `superResidueList`, `superProfileModels`. Transcript blocks pass through `sanitizeTranscriptBlocks` then `evictBlockPayloads` with `EVICT_KEEP_BLOCKS`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/handlers/super.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+Stale `requestId` replies are claimed and rejected. A `superTranscript` patch with `from` beyond the known length requests the full transcript and is dropped.

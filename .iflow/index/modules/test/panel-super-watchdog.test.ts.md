@@ -1,44 +1,14 @@
-# 模块 test/panel-super-watchdog.test.ts
-
-- 路径: test/panel-super-watchdog.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-watchdog.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 `SuperAgentManager` 停滞看门狗：进程存活但无事件时判失败、心跳时误杀不触发、失联分支与清理。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/panel-super-watchdog.test.ts:11)
-- ../src/acp/client.js (test/panel-super-watchdog.test.ts:9)
-- ../src/acp/protocol.js (test/panel-super-watchdog.test.ts:10)
-- ../src/panel/super-agent.js (test/panel-super-watchdog.test.ts:5)
-- node:fs (test/panel-super-watchdog.test.ts:1)
-- node:os (test/panel-super-watchdog.test.ts:2)
-- node:path (test/panel-super-watchdog.test.ts:3)
-- vitest (test/panel-super-watchdog.test.ts:4)
+- `src/panel/super-agent.ts`
+- `src/acp/client.ts`
+- `src/acp/protocol.ts`
+- `shared/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/panel-super-watchdog.test.ts:11
-- ../src/acp/client.js | test/panel-super-watchdog.test.ts:9
-- ../src/acp/protocol.js | test/panel-super-watchdog.test.ts:10
-- ../src/panel/super-agent.js | test/panel-super-watchdog.test.ts:5
-- node:fs | test/panel-super-watchdog.test.ts:1
-- node:os | test/panel-super-watchdog.test.ts:2
-- node:path | test/panel-super-watchdog.test.ts:3
-- vitest | test/panel-super-watchdog.test.ts:4
+`WatchdogFakeClient` 实现 `AcpClientCallbacks` 表面；用 `stallMs`、`SUPER_STALL_WATCHDOG_RUNNING_MS`、`spawn` 与 `waitFor` 断言状态。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-watchdog.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+非 git 仓库走目录隔离；心跳活跃时不判卡死；排队会话在槽位释放后继续。

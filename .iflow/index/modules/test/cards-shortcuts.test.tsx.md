@@ -1,13 +1,15 @@
-# test/cards-shortcuts.test.tsx
-
 ## Responsibility
-在 jsdom 中测试 ApprovalCard、QuestionCard、PendingCards 的键盘快捷键与布局约束。
+jsdom tests for keyboard shortcuts, focus traps and capped card bodies in `ApprovalCard`, `QuestionCard` and `PendingCards`.
 
 ## Coupled files
-依赖 webview/ 卡片组件与 store/i18n mock、shared/ 消息类型及 test/ store mock。
+- `webview/src/components/ApprovalCard.tsx`
+- `webview/src/components/PendingCards.tsx`
+- `webview/src/components/QuestionCard.tsx`
+- `shared/messages.ts`
+- `test/helpers/store-mock.ts`
 
 ## Contract
-通过 KeyboardEvent 与 IME 事件驱动卡片，断言 send（如 respondApproval）及高度上限。
+Mocks store via `createStoreMock` and i18n. Drives `respondApproval` and question responses. Asserts `[data-autofocus]` and `Escape` handling.
 
 ## Invariants
-输入控件与 IME 组合态下不劫持快捷键；卡片正文受高度上限约束，data-autofocus 正确聚焦。
+Approval and question bodies cap height before action row. IME key handling and already-handled keys must not trigger shortcuts. Portaled ConfirmDialog lives outside the container.

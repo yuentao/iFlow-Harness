@@ -1,11 +1,11 @@
 ## Responsibility
-Prompt template for asking iFlow to explain or work on selected editor code.
+Prompt template for the ask-selection flow, embedding selected code with file path and range.
 
 ## Coupled files
-None observed in the provided excerpt.
+`src`, `prompts`
 
 ## Contract
-Formats a prompt with {{path}}, {{range}}, and fenced {{code}} placeholders.
+Uses `{{path}}`, `{{range}}` and `{{code}}` placeholders substituted at runtime.
 
 ## Invariants
-Preserves {{path}}, {{range}}, and {{code}} template placeholders.
+Fenced code block wraps `{{code}}`. Placeholder names are fixed.

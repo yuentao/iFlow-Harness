@@ -1,52 +1,17 @@
-# 模块 test/super-agent-manager-ownership.test.ts
-
-- 路径: test/super-agent-manager-ownership.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-ownership.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖会话所有权与归属：按 `mainSessionId` 过滤 `list`、`archivableSessions`、`cancelAll` 的归属范围、`forgetMainSession` 对 worktree 的处理。
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-agent-manager-ownership.test.ts:28)
-- ../shared/super-agent.js (test/super-agent-manager-ownership.test.ts:21)
-- ../src/acp/client.js (test/super-agent-manager-ownership.test.ts:19)
-- ../src/acp/protocol.js (test/super-agent-manager-ownership.test.ts:20)
-- ../src/panel/super-agent.js (test/super-agent-manager-ownership.test.ts:11)
-- ../src/panel/worktree.js (test/super-agent-manager-ownership.test.ts:14)
-- ./helpers/temp-dir (test/super-agent-manager-ownership.test.ts:10)
-- node:child_process (test/super-agent-manager-ownership.test.ts:6)
-- node:fs (test/super-agent-manager-ownership.test.ts:7)
-- node:os (test/super-agent-manager-ownership.test.ts:8)
-- node:path (test/super-agent-manager-ownership.test.ts:9)
-- vitest (test/super-agent-manager-ownership.test.ts:1)
+`test/helpers/temp-dir.ts`
+`src/panel/super-agent.ts`
+`src/panel/worktree.ts`
+`shared/super-agent.ts`
+`src/acp/client.js`
+`src/acp/protocol.js`
+`shared/messages.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-ownership.test.ts:28
-- ../shared/super-agent.js | test/super-agent-manager-ownership.test.ts:21
-- ../src/acp/client.js | test/super-agent-manager-ownership.test.ts:19
-- ../src/acp/protocol.js | test/super-agent-manager-ownership.test.ts:20
-- ../src/panel/super-agent.js | test/super-agent-manager-ownership.test.ts:11
-- ../src/panel/worktree.js | test/super-agent-manager-ownership.test.ts:14
-- ./helpers/temp-dir | test/super-agent-manager-ownership.test.ts:10
-- node:child_process | test/super-agent-manager-ownership.test.ts:6
-- node:fs | test/super-agent-manager-ownership.test.ts:7
-- node:os | test/super-agent-manager-ownership.test.ts:8
-- node:path | test/super-agent-manager-ownership.test.ts:9
-- vitest | test/super-agent-manager-ownership.test.ts:1
+`makeManager` 接受 owner 解析函数以便中途切换归属；`reportPrompt` 在所有权变更后重算；`keepWorktree` 选项保留 worktree。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-ownership.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+归属切换后旧 owner 的 `list` 不再返回已迁移会话；`forgetMainSession` 返回的 worktree 区分存活与归档。

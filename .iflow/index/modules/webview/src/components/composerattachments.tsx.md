@@ -1,38 +1,13 @@
-# 模块 webview/src/components/composerattachments.tsx
-
-- 路径: webview/src/components/ComposerAttachments.tsx
-- 符号数: 5
+# webview/src/components/ComposerAttachments.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerAttachments.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Presentational rows for non-image attachment chips with staging placeholders, plus image preview strips with caption inputs.
 
 ## Coupled files
-
-- ../i18n (webview/src/components/ComposerAttachments.tsx:2)
-- ./ui (webview/src/components/ComposerAttachments.tsx:3)
-- lucide-react (webview/src/components/ComposerAttachments.tsx:1)
+`webview/src/i18n.ts`, `webview/src/components/ui.tsx`, `webview/src/components/Composer.tsx`.
 
 ## Contract
-
-### 关键导出
-
-- ComposerAttachments | function | export function ComposerAttachments({
-- ComposerAttachmentsProps | interface | export interface ComposerAttachmentsProps {
-- ComposerImagePreviews | function | export function ComposerImagePreviews({
-- ComposerImagePreviewsProps | interface | export interface ComposerImagePreviewsProps {
-- ImageAttachment | interface | export interface ImageAttachment {
-
-### 显著依赖
-
-- ../i18n | webview/src/components/ComposerAttachments.tsx:2
-- ./ui | webview/src/components/ComposerAttachments.tsx:3
-- lucide-react | webview/src/components/ComposerAttachments.tsx:1
+Exports `ImageAttachment` type, `ComposerAttachments({ attachments, staging, onRemoveAttachment })` and `ComposerImagePreviews`. Consumes callbacks from the parent Composer; holds no state.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerAttachments.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Pure rendering — all state and callbacks live in `Composer.tsx`. Staging entries render spinner + name; images carry optional `caption` forwarded via `sendPrompt.imageCaptions`.

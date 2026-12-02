@@ -1,11 +1,13 @@
+# shared/checkpoints.ts
+
 ## Responsibility
-轮次级检查点纯函数归约器与索引序列化模块，按用户块稳定 id 锚定检查点。
+M3 P0-1 轮级检查点的纯 reducer 与 JSON 索引读写：每个用户轮次一个检查点。
 
 ## Coupled files
-无已验证同仓路径（仅导入 ./messages.js 的 CheckpointUi 与 normalizeUserPromptText）。
 
 ## Contract
-导出 CHECKPOINT_LABEL_MAX_CHARS(30)、upsertCheckpoint、pruneCheckpointsForBlocks 等索引与裁剪函数。
+- `upsertCheckpoint` / `pruneCheckpointsForBlocks` / `reanchorCheckpoints` / `planCheckpointRetention`: 不可变数组操作，按 `userBlockId` 锚定。
+- `serializeCheckpointIndex` / `parseCheckpointIndex`: 索引文件读写，序列化带 schema 版本。
+- `checkpointLabelFromText`: 取提示词首行，超 30 字符截断加省略号。
 
 ## Invariants
-upsertCheckpoint 不可变返回新数组；pruneCheckpointsForBlocks 仅保留存活 user 块对应项。

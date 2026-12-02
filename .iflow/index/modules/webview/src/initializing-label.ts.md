@@ -1,32 +1,11 @@
-# 模块 webview/src/initializing-label.ts
-
-- 路径: webview/src/initializing-label.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/initializing-label.ts` 静态提取生成；语义摘要待 LLM 补全。
+Maps an `InitializingReason` to a localized busy label for the shared `initializing` lock.
 
 ## Coupled files
-
-- ../../shared/messages (webview/src/initializing-label.ts:1)
-- ./i18n (webview/src/initializing-label.ts:2)
+`webview/src/i18n.ts`, `webview/src/initializing-label.ts`
 
 ## Contract
-
-### 关键导出
-
-- initializingLabel | function | export function initializingLabel(reason: InitializingReason | null | undefined): string {
-
-### 显著依赖
-
-- ../../shared/messages | webview/src/initializing-label.ts:1
-- ./i18n | webview/src/initializing-label.ts:2
+Exports `initializingLabel(reason: InitializingReason | null | undefined): string`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/initializing-label.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Each reason (`deleteSession`, `deleteMessage`, `rollback`, `restore`) gets its own label; default is 「正在创建新会话…」.

@@ -1,44 +1,11 @@
-# 模块 test/models-query.test.ts
-
-- 路径: test/models-query.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/models-query.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Exercises settings-file writes, atomic replace retries and kernel API-profile migration in `shared/models-query`-style helpers.
 
 ## Coupled files
-
-- ../src/acp/api-profiles (test/models-query.test.ts:25)
-- ../src/acp/models-query (test/models-query.test.ts:7)
-- node:child_process (test/models-query.test.ts:3)
-- node:fs (test/models-query.test.ts:2)
-- node:os (test/models-query.test.ts:4)
-- node:path (test/models-query.test.ts:5)
-- node:url (test/models-query.test.ts:6)
-- vitest (test/models-query.test.ts:1)
+`src/acp/protocol.js` is not touched; tests spawn child processes and use `vi`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/api-profiles | test/models-query.test.ts:25
-- ../src/acp/models-query | test/models-query.test.ts:7
-- node:child_process | test/models-query.test.ts:3
-- node:fs | test/models-query.test.ts:2
-- node:os | test/models-query.test.ts:4
-- node:path | test/models-query.test.ts:5
-- node:url | test/models-query.test.ts:6
-- vitest | test/models-query.test.ts:1
+Covers `updateCliSettings`, `renameWithRetrySync`, `ATOMIC_REPLACE_RETRY_DELAYS_MS`, `applyThinkingRules`, `migrateKernelApiProfiles`, `retireStaleOAuthCreds` and `mergeThinkingRulesIntoFile`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/models-query.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Writers retry inside the delay budget. Kernel profiles migrate once. Stale OAuth creds are archived, not dropped.

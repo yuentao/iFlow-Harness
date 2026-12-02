@@ -1,11 +1,13 @@
 ## Responsibility
-将对话块与会话状态导出为 Markdown 或 JSON 并执行密钥脱敏。
+transcript 导出（Markdown / JSON）纯函数；导出前对文本再做一次 apiKey 形态的脱敏。
 
 ## Coupled files
-依赖 shared/redact.ts 脱敏并引用 messages 类型，透传导出 redactSecrets。
+`shared/messages.ts`
+`shared/redact.ts`
 
 ## Contract
-导出 unifiedFromOldNew、transcriptToMarkdown、transcriptToJson 与 redactSecrets。
+导出 `unifiedFromOldNew`、`transcriptToMarkdown(args)`、`transcriptToJson(args)`；再导出 `redactSecrets`。
 
 ## Invariants
-纯函数实现且不依赖 VSCode 宿主；导出前二次脱敏，代码块围栏随内容反引号自适应加宽。
+纯函数，不依赖 VSCode host 或 CLI，保证可单测。
+Markdown 围栏按内容动态加宽，避免 transcript 内已有 ``` 破坏块。

@@ -1,31 +1,11 @@
-# 模块 webview/src/components/settings-types.ts
-
-- 路径: webview/src/components/settings-types.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/settings-types.ts` 静态提取生成；语义摘要待 LLM 补全。
+Declares the editor-state header override contract (`SectionHeader`, `SectionHeaderSetter`) shared by the settings shell and its child sections.
 
 ## Coupled files
-
-- webview/src/components/settings-types.ts
+`webview/src/components/ui.tsx`, `webview/src/components/settings-types.ts`
 
 ## Contract
-
-### 关键导出
-
-- SectionHeader | interface | export interface SectionHeader {
-- SectionHeaderSetter | type | export type SectionHeaderSetter = (header: SectionHeader | null) => void;
-
-### 显著依赖
-
-- (none)
+Exports `SectionHeader` with `back: () => void` and `title: string`; exports `SectionHeaderSetter = (header: SectionHeader | null) => void`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/settings-types.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+A section publishes its header or clears it with `null`. No child imports the parent shell; this module exists to break that reverse type import.

@@ -1,36 +1,13 @@
-# 模块 test/qq-service-dispatch.test.ts
-
-- 路径: test/qq-service-dispatch.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-dispatch.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+建任务、msgId 幂等、滑动窗口限流、超长提示词拒绝、并发排队与 remotePolicy 到 spawn 策略的映射用例。
 
 ## Coupled files
-
-- ../src/qq/config.js (test/qq-service-dispatch.test.ts:3)
-- ../src/qq/service.js (test/qq-service-dispatch.test.ts:4)
-- ./qq-service.fixtures.js (test/qq-service-dispatch.test.ts:2)
-- vitest (test/qq-service-dispatch.test.ts:1)
+`test/qq-service.fixtures.ts`
+`src/qq/service.ts`
+`src/qq/config.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/qq/config.js | test/qq-service-dispatch.test.ts:3
-- ../src/qq/service.js | test/qq-service-dispatch.test.ts:4
-- ./qq-service.fixtures.js | test/qq-service-dispatch.test.ts:2
-- vitest | test/qq-service-dispatch.test.ts:1
+导入 `makeService`、`inbound`、`waitFor`、`QqConfig`、`qqSpawnPolicyFor`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-dispatch.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+仅断言。同一 msgId 只建一个任务并回「不会重复执行」。maxConcurrentTasks=1 时第二个任务排队。

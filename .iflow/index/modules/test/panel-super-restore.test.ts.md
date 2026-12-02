@@ -1,50 +1,11 @@
-# 模块 test/panel-super-restore.test.ts
-
-- 路径: test/panel-super-restore.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-restore.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+子会话归档宿主接线回归：状态变更落盘、重启后恢复看板、历史记录如实标注、归档随会话删除。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-super-restore.test.ts:21)
-- ../shared/super-agent.js (test/panel-super-restore.test.ts:20)
-- ../src/panel/panel.js (test/panel-super-restore.test.ts:16)
-- ../src/panel/super-store.js (test/panel-super-restore.test.ts:19)
-- ./vscode-stub.js (test/panel-super-restore.test.ts:18)
-- node:fs (test/panel-super-restore.test.ts:11)
-- node:os (test/panel-super-restore.test.ts:12)
-- node:path (test/panel-super-restore.test.ts:13)
-- node:url (test/panel-super-restore.test.ts:14)
-- vitest (test/panel-super-restore.test.ts:10)
-- vscode (test/panel-super-restore.test.ts:15)
+`src/panel/super-store.js`, `src/panel/panel.js`, `shared/super-agent.js`, `shared/messages.js`, `test/vscode-stub.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-super-restore.test.ts:21
-- ../shared/super-agent.js | test/panel-super-restore.test.ts:20
-- ../src/panel/panel.js | test/panel-super-restore.test.ts:16
-- ../src/panel/super-store.js | test/panel-super-restore.test.ts:19
-- ./vscode-stub.js | test/panel-super-restore.test.ts:18
-- node:fs | test/panel-super-restore.test.ts:11
-- node:os | test/panel-super-restore.test.ts:12
-- node:path | test/panel-super-restore.test.ts:13
-- node:url | test/panel-super-restore.test.ts:14
-- vitest | test/panel-super-restore.test.ts:10
-- vscode | test/panel-super-restore.test.ts:15
+用 readSuperSessionArchive / writeSuperSessionArchive 与 superTranscriptFileName 校验落盘与转录快照。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-restore.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+恢复出的记录标为历史而非运行中；会话删除后其子会话记录不得残留。

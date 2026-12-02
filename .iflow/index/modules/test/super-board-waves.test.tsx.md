@@ -1,38 +1,12 @@
-# 模块 test/super-board-waves.test.tsx
-
-- 路径: test/super-board-waves.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-waves.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 按波次/诊断视图回归：运行组与组级汇总 chip、波次分层、跨子会话诊断事件、行上波次标记/尝试次数/失败分类；旧数据不崩溃。
 
 ## Coupled files
-
-- ../shared/super-board (test/super-board-waves.test.tsx:19)
-- ../webview/src/components/SuperAgentBoard (test/super-board-waves.test.tsx:20)
-- react (test/super-board-waves.test.tsx:16)
-- react-dom/client (test/super-board-waves.test.tsx:17)
-- vitest (test/super-board-waves.test.tsx:18)
+`webview/src/components/SuperAgentBoard.tsx`
+`shared/super-board.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-board | test/super-board-waves.test.tsx:19
-- ../webview/src/components/SuperAgentBoard | test/super-board-waves.test.tsx:20
-- react | test/super-board-waves.test.tsx:16
-- react-dom/client | test/super-board-waves.test.tsx:17
-- vitest | test/super-board-waves.test.tsx:18
+render/expand 工具函数；面板与浮层 portal 到 document.body，断言限定在 #super-board-panel 内。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-waves.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+旧数据无 runId/wave/attempts 时不得出现 undefined/NaN/「第 0 波」/「尝试 1/1」。

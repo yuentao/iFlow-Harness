@@ -1,32 +1,11 @@
-# 模块 test/super-waves-e2e.test.ts
-
-- 路径: test/super-waves-e2e.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-waves-e2e.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+端到端解析测试：委派载荷解析后由 `planSuperWaves` 按依赖链/批次分波，悬空依赖返回块级错误。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-waves-e2e.test.ts:2)
-- vitest (test/super-waves-e2e.test.ts:1)
+`shared/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-waves-e2e.test.ts:2
-- vitest | test/super-waves-e2e.test.ts:1
+导入 `parseSuperDelegationPayload`、`planSuperWaves`；vitest describe/it/expect。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-waves-e2e.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+依赖链解析后分两波，`taskWave` 逐任务映射。`batch` 字段经解析后按批次分波。悬空依赖时 `parsed.ok` 为 false 且不产出可派发任务。

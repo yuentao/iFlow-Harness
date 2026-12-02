@@ -1,46 +1,16 @@
-# 模块 test/super-agent-settings.test.ts
-
-- 路径: test/super-agent-settings.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-settings.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+对账两项 Super Agent 设置的 manifest 声明、本地化占位与设置页 UI 三层一致性。
 
 ## Coupled files
-
-- ../shared/messages (test/super-agent-settings.test.ts:22)
-- ../webview/src/components/SettingsModal (test/super-agent-settings.test.ts:20)
-- ../webview/src/i18n (test/super-agent-settings.test.ts:21)
-- ./helpers/store-mock (test/super-agent-settings.test.ts:23)
-- node:fs (test/super-agent-settings.test.ts:15)
-- node:path (test/super-agent-settings.test.ts:16)
-- react (test/super-agent-settings.test.ts:17)
-- react-dom/client (test/super-agent-settings.test.ts:18)
-- vitest (test/super-agent-settings.test.ts:19)
+- `package.json`
+- `package.nls.json`
+- `package.nls.zh-cn.json`
+- `webview/src/components/SettingsModal.tsx`
+- `shared/messages.ts`
+- `test/helpers/store-mock.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/super-agent-settings.test.ts:22
-- ../webview/src/components/SettingsModal | test/super-agent-settings.test.ts:20
-- ../webview/src/i18n | test/super-agent-settings.test.ts:21
-- ./helpers/store-mock | test/super-agent-settings.test.ts:23
-- node:fs | test/super-agent-settings.test.ts:15
-- node:path | test/super-agent-settings.test.ts:16
-- react | test/super-agent-settings.test.ts:17
-- react-dom/client | test/super-agent-settings.test.ts:18
-- vitest | test/super-agent-settings.test.ts:19
+读取 package.json 的 contributes.configuration 与两份 nls 文件，用 jsdom 渲染 SettingsModal 并断言控件存在。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-settings.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+使用 `test/helpers/store-mock.ts` 的完整 ChatStore 表面 mock；需要补齐 ResizeObserver 与 scrollIntoView 垫片。

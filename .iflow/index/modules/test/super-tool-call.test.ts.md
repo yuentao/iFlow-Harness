@@ -1,34 +1,12 @@
-# 模块 test/super-tool-call.test.ts
-
-- 路径: test/super-tool-call.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-tool-call.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+校验结构化工具调用兜底纯逻辑：名字归一、载荷合成与复用现有协议解析器。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-tool-call.test.ts:19)
-- ../shared/super-tool-call.js (test/super-tool-call.test.ts:12)
-- vitest (test/super-tool-call.test.ts:11)
+`shared/super-tool-call.ts`
+`shared/super-agent.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-tool-call.test.ts:19
-- ../shared/super-tool-call.js | test/super-tool-call.test.ts:12
-- vitest | test/super-tool-call.test.ts:11
+导入 `classifySuperToolName`、`resolveSuperToolCallKind`、`synthesizeSuperToolCallBlock`、`parseSuperToolCall`、`parseSuperDelegationTasks`、`parseSuperDelegationPayload`，以及 `extractSuperActions`、`extractSuperDirectives`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-tool-call.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+名字判定严格整串归一并接受 `__`/`.` 命名空间前缀；`super-agent-guard` 落空。空/非法/标量 args 返回 null。合成围栏文本必须能被现有解析器原样解析。

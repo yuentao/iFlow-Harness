@@ -1,11 +1,11 @@
 ## Responsibility
-QQBot 宿主集成与生命周期管理模块，负责配置校验、租约控制、健康检查与任务投影截断。
+QQ 桥接宿主侧：启动/停止、租约、健康重启、任务投影上限与最终报告兜底。
 
 ## Coupled files
-导入 `vscode`；其余内部依赖因摘要截断未在输入中完整展示。
+依赖 `panel.ts` 注入的 `QqHostPorts` 与 `QqSettingsIo`；配置与任务存储来自 QQ 相关模块。
 
 ## Contract
-导出 `QqHost`、`QqHostCallbacks`、`QqRuntime`、`QQ_TASK_PROJECTION_LIMIT` 及健康、报告与投影辅助函数。
+导出 `QqHost`、`QQ_TASK_PROJECTION_LIMIT`、`isQqHealthHealthy`、`capQqTaskProjection`、`sanitizeQqReportFallback`、`clipQqTakeoverReport`、`QqHostCallbacks`、`QqRuntime`、`SuperMergeDispatchResult`。
 
 ## Invariants
-`QQ_TASK_PROJECTION_LIMIT` 为 100；启用前校验配置与扫码凭据并受租约门控。
+任务投影上限 100；设置同步/重启有去抖；健康重启次数受限。用户未扫码绑定时拒绝启动。

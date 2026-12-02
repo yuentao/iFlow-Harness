@@ -1,32 +1,11 @@
-# 模块 test/model-metadata.test.ts
-
-- 路径: test/model-metadata.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/model-metadata.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins `shared/model-metadata.js` query building, prompt building, raw parsing and metadata plan application.
 
 ## Coupled files
-
-- ../shared/model-metadata.js (test/model-metadata.test.ts:2)
-- vitest (test/model-metadata.test.ts:1)
+`shared/model-metadata.js` — the only module under test.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/model-metadata.js | test/model-metadata.test.ts:2
-- vitest | test/model-metadata.test.ts:1
+Covers `buildMetadataQueries`, `buildModelMetadataPrompt`, `parseModelMetadata`, `planMetadataAdditions` and the `MODEL_METADATA_MAX_*` caps.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/model-metadata.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Query count is 2 per model id plus 1 market query. Parse caps entries at `MODEL_METADATA_MAX_ENTRIES`. Out-of-range values are rejected.

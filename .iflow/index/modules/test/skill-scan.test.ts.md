@@ -1,44 +1,11 @@
-# 模块 test/skill-scan.test.ts
-
-- 路径: test/skill-scan.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/skill-scan.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests the skill-scan descriptor table, `SKILL.md` recognition, frontmatter parsing, skill resolution, and `AssetsService` skill listing.
 
 ## Coupled files
-
-- ../shared/messages.js (test/skill-scan.test.ts:5)
-- ../shared/skill-scan.js (test/skill-scan.test.ts:6)
-- ../src/assets/service.js (test/skill-scan.test.ts:15)
-- ../src/skills/service.js (test/skill-scan.test.ts:16)
-- node:fs (test/skill-scan.test.ts:1)
-- node:os (test/skill-scan.test.ts:2)
-- node:path (test/skill-scan.test.ts:3)
-- vitest (test/skill-scan.test.ts:4)
+`shared/skill-scan.ts`, `shared/messages.ts`, `src/skills/service.ts`, `src/assets/service.ts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/skill-scan.test.ts:5
-- ../shared/skill-scan.js | test/skill-scan.test.ts:6
-- ../src/assets/service.js | test/skill-scan.test.ts:15
-- ../src/skills/service.js | test/skill-scan.test.ts:16
-- node:fs | test/skill-scan.test.ts:1
-- node:os | test/skill-scan.test.ts:2
-- node:path | test/skill-scan.test.ts:3
-- vitest | test/skill-scan.test.ts:4
+Global root first; project root added only with a cwd. Only one-level `SKILL.md` files recognized. `parseSkillInvocation` extracts name and args. `AssetsService` replies with `AssetsStateUi` skills.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/skill-scan.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`skillRoots` order matters (global before project). Directory traversal must not escape one level. Temp dirs cleaned up in `afterEach`.

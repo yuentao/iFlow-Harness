@@ -1,11 +1,11 @@
 ## Responsibility
-Webview 至 Host 消息的表驱动路由模块，将 `WebviewToHost` 消息类型映射到四个域分派器。
+Webview → Host 消息路由表（表驱动），把「wire 类型 → 域」收拢成唯一来源。纯类型/数据模块，不 import `vscode`。
 
 ## Coupled files
-依赖 `shared/messages.ts` 的 `WebviewToHost`；由 `src/panel/panel.ts` 注入 `WebviewRouteCtx`。
+类型来自 `shared/messages.js` 的 `WebviewToHost`；处理逻辑仍在 `src/panel/panel.ts` 的各分域方法内。
 
 ## Contract
 导出 `WebviewRouteCtx`、`WebviewRouteHandler`、`WEBVIEW_ROUTES`、`WEBVIEW_ROUTE_TYPES`、`assertAllWebviewTypesRouted`。
 
 ## Invariants
-纯类型数据模块不导入 `vscode`；键集合与 `WebviewToHost["type"]` 编译期严格一一对应。
+key 集合严格等于 `WebviewToHost["type"]`；漏项与多项均编译期报错。`setCodeContext` 不属此表。

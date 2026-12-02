@@ -1,72 +1,11 @@
-# 模块 test/shared-text-rules.test.ts
-
-- 路径: test/shared-text-rules.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/shared-text-rules.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Cross-module tests for fence parsing, fact normalization, URL normalization, redaction, JSON extraction, error classification, and memory service flows.
 
 ## Coupled files
-
-- ../shared/error-advice.js (test/shared-text-rules.test.ts:33)
-- ../shared/export.js (test/shared-text-rules.test.ts:29)
-- ../shared/json-extract.js (test/shared-text-rules.test.ts:31)
-- ../shared/memory-curate.js (test/shared-text-rules.test.ts:20)
-- ../shared/memory-format.js (test/shared-text-rules.test.ts:19)
-- ../shared/messages.js (test/shared-text-rules.test.ts:36)
-- ../shared/provider-presets.js (test/shared-text-rules.test.ts:24)
-- ../shared/redact.js (test/shared-text-rules.test.ts:28)
-- ../shared/url.js (test/shared-text-rules.test.ts:23)
-- ../src/acp/auth.js (test/shared-text-rules.test.ts:27)
-- ../src/acp/complete.js (test/shared-text-rules.test.ts:26)
-- ../src/acp/jsonrpc.js (test/shared-text-rules.test.ts:32)
-- ../src/acp/models-query.js (test/shared-text-rules.test.ts:25)
-- ../src/memory/backup.js (test/shared-text-rules.test.ts:9)
-- ../src/memory/extract.js (test/shared-text-rules.test.ts:21)
-- ../src/memory/files.js (test/shared-text-rules.test.ts:22)
-- ../src/memory/service.js (test/shared-text-rules.test.ts:35)
-- ../src/panel/wire-log.js (test/shared-text-rules.test.ts:30)
-- node:fs (test/shared-text-rules.test.ts:2)
-- node:os (test/shared-text-rules.test.ts:3)
-- node:path (test/shared-text-rules.test.ts:4)
-- vitest (test/shared-text-rules.test.ts:1)
+`shared/memory-format.ts`, `shared/memory-curate.ts`, `shared/url.ts`, `shared/provider-presets.ts`, `shared/redact.ts`, `shared/export.ts`, `shared/json-extract.ts`, `shared/error-advice.ts`, `src/memory/extract.ts`, `src/memory/files.ts`, `src/memory/backup.ts`, `src/memory/service.ts`, `src/acp/models-query.ts`, `src/acp/complete.ts`, `src/acp/auth.ts`, `src/acp/jsonrpc.ts`, `src/panel/wire-log.ts`, `shared/messages.ts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/error-advice.js | test/shared-text-rules.test.ts:33
-- ../shared/export.js | test/shared-text-rules.test.ts:29
-- ../shared/json-extract.js | test/shared-text-rules.test.ts:31
-- ../shared/memory-curate.js | test/shared-text-rules.test.ts:20
-- ../shared/memory-format.js | test/shared-text-rules.test.ts:19
-- ../shared/messages.js | test/shared-text-rules.test.ts:36
-- ../shared/provider-presets.js | test/shared-text-rules.test.ts:24
-- ../shared/redact.js | test/shared-text-rules.test.ts:28
-- ../shared/url.js | test/shared-text-rules.test.ts:23
-- ../src/acp/auth.js | test/shared-text-rules.test.ts:27
-- ../src/acp/complete.js | test/shared-text-rules.test.ts:26
-- ../src/acp/jsonrpc.js | test/shared-text-rules.test.ts:32
-- ../src/acp/models-query.js | test/shared-text-rules.test.ts:25
-- ../src/memory/backup.js | test/shared-text-rules.test.ts:9
-- ../src/memory/extract.js | test/shared-text-rules.test.ts:21
-- ../src/memory/files.js | test/shared-text-rules.test.ts:22
-- ../src/memory/service.js | test/shared-text-rules.test.ts:35
-- ../src/panel/wire-log.js | test/shared-text-rules.test.ts:30
-- node:fs | test/shared-text-rules.test.ts:2
-- node:os | test/shared-text-rules.test.ts:3
-- node:path | test/shared-text-rules.test.ts:4
-- vitest | test/shared-text-rules.test.ts:1
+Verifies 3+ backtick/tilde fence handling, `appendArchivedSection`, `normalizeFact` consistency, `createBackup` failure seam (via `vi.mock`), memory service add/retire flows, overflow/rate-limit classification, and redaction equivalence.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/shared-text-rules.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`ctrl.failBackup` test seam forces `createBackup` to report failure. Temp dirs cleaned up in `afterEach`. Fenced lines inside memory files are never parsed as facts.

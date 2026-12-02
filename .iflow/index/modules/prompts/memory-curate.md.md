@@ -1,11 +1,11 @@
 ## Responsibility
-Plain-text prompt template for identifying duplicate memory facts and proposing merges.
+Model-facing prompt for merging semantically duplicated memory facts.
 
 ## Coupled files
-prompts/index.ts imports prompts/memory-curate.md as text.
+`prompts/index.ts`
 
 ## Contract
-Substitutes {{facts}} and requests JSON with merges array of keep, absorb, merged, and reason.
+Text imported as a string; rendered with a `facts` variable. Output has one key `merges`.
 
 ## Invariants
-keep and absorb entries must be verbatim from {{facts}}; tools and code fences are forbidden.
+`keep` and `absorb` values must be copied verbatim. `merges: []` returned when nothing merges.

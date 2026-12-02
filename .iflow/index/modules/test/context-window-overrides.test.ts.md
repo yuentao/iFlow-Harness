@@ -1,32 +1,11 @@
-# 模块 test/context-window-overrides.test.ts
-
-- 路径: test/context-window-overrides.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/context-window-overrides.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests pure override-row logic in `shared/context-window-overrides.ts`: parse, validate, normalize, format.
 
 ## Coupled files
-
-- ../shared/context-window-overrides (test/context-window-overrides.test.ts:8)
-- vitest (test/context-window-overrides.test.ts:7)
+`shared/context-window-overrides.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-window-overrides | test/context-window-overrides.test.ts:8
-- vitest | test/context-window-overrides.test.ts:7
+Asserts `parseContextWindowRow` normalizes model names and rejects units/zero/negative; `normalizeContextWindowRows` rewrites parseable rows and keeps broken rows verbatim.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/context-window-overrides.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Settings editor and runtime resolver must agree on validity. Unparseable rows are preserved byte-for-byte.

@@ -1,11 +1,11 @@
 ## Responsibility
-Ambient TypeScript module declaration typing *.md imports as default string.
+Ambient TypeScript declaration for `*.md` text imports.
 
 ## Coupled files
-prompts/index.ts and vitest.config.ts share the *.md text-import contract.
+`prompts/index.ts`
 
 ## Contract
-Declares module "*.md" with default export text of type string for Node16 tsc resolution.
+`declare module "*.md"` exports a default string `text`.
 
 ## Invariants
-Matches esbuild.mjs text loader and vitest.config.ts plugin; contains no runtime code.
+Exists only to satisfy tsc under Node16 resolution; esbuild and vitest supply the real loader.

@@ -1,40 +1,11 @@
-# 模块 test/image-lightbox.test.tsx
-
-- 路径: test/image-lightbox.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/image-lightbox.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+多模态方案 A 用例：转录图片网格与面板内灯箱（Esc 关闭、方向键切换、焦点归还、仅 `data:image/` src、失败态占位）。
 
 ## Coupled files
-
-- ../shared/messages (test/image-lightbox.test.tsx:18)
-- ../webview/src/components/MessageList (test/image-lightbox.test.tsx:17)
-- ../webview/src/components/ui (test/image-lightbox.test.tsx:16)
-- react (test/image-lightbox.test.tsx:13)
-- react-dom/client (test/image-lightbox.test.tsx:14)
-- vitest (test/image-lightbox.test.tsx:15)
+`webview/src/components/ui`（`ImageLightbox`）、`webview/src/components/MessageList`、`shared/messages`（`initialSessionState`、`Block`、`SessionState`）、`webview/src/store`（mock）、`webview/src/i18n`（mock）。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/image-lightbox.test.tsx:18
-- ../webview/src/components/MessageList | test/image-lightbox.test.tsx:17
-- ../webview/src/components/ui | test/image-lightbox.test.tsx:16
-- react | test/image-lightbox.test.tsx:13
-- react-dom/client | test/image-lightbox.test.tsx:14
-- vitest | test/image-lightbox.test.tsx:15
+jsdom 环境；`renderMessageList(state)` 与 `renderLightbox(images, index)` 辅助渲染；`thumbnails()`/`dialog()`/`lightboxSrc()`/`press(key)` 查询交互。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/image-lightbox.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+只渲染 `data:image/` 开头的 src，模型输出不得触发远程 `<img>` 请求。图片已释放时保留带可访问名的占位。关闭后焦点归还触发元素。

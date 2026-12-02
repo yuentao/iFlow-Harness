@@ -1,13 +1,13 @@
 # shared/skill-scan.ts
 
 ## Responsibility
-Defines skill roots, frontmatter parsing, visibility resolution, and /skill command parsing.
+Single source of truth for skill scanning, frontmatter parsing, visibility precedence and `/skill` invocation parsing shared by host and WebView.
 
 ## Coupled files
-Re-exported by shared/skills.ts; no imports visible in outline.
+- `shared/skills.ts` re-exports `SKILL_COMMAND` and `parseSkillInvocation` from this module.
 
 ## Contract
-Exports SKILL_ROOTS, skillRoots, parseFrontmatter, readSkillDescriptor, skillVisibility, parseSkillInvocation.
+Exports `SKILL_ROOTS`, `skillRoots`, `isSkillFileName`, `skillFilePath`, `isSkillRelativePath`, `parseFrontmatter`, `frontmatterValue`, `readSkillDescriptor`, `skillVisibility`, `withSkillVisibility`, `SKILL_COMMAND`, `parseSkillInvocation`.
 
 ## Invariants
-Supports global and project scopes; global skill names shadow project skills of the same name.
+Global skills are scanned before project skills; on a name clash the project copy is shadowed. Visibility is `loaded` | `shadowed` | `disabled`.

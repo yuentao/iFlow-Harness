@@ -1,11 +1,14 @@
 ## Responsibility
-M0 测试桩脚本：通过 ACP 协议驱动真实 iFlow CLI 完成握手、会话与提示词探测。
+M0 harness driving the real iFlow CLI over ACP: initialize, authenticate, new session, prompt, and optional wire recording.
 
 ## Coupled files
-导入 AcpClient、buildAcpCommand、resolveVendoredEntry、redactWireValue（摘要有截断）。
+`src/acp/client.ts`
+`src/acp/cli-locator.ts`
+`src/panel/wire-log.ts`
+`test/fixtures`
 
 ## Contract
-CLI 支持 --record、--probe、--prompt、--credentials 及 IFLOW_HARNESS_* 环境变量。
+Flags `--record`, `--probe`, `--prompt`, `--credentials`. Env vars `IFLOW_HARNESS_PROVIDER`, `IFLOW_HARNESS_BASE_URL`, `IFLOW_HARNESS_API_KEY`, `IFLOW_HARNESS_MODEL`, `IFLOW_CLI_ENTRY`. Credentials JSON accepts `model` with `modelName` alias.
 
 ## Invariants
-拒绝权限请求不修改工作区；错误信息经 redactSecrets 脱敏；--record 写入 test/ 下线日志。
+Supported provider is `openai-compatible` only. Tool calls are denied, so the workspace is not modified. Secrets are masked and redacted from wire text and error messages.

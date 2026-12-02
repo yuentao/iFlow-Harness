@@ -1,30 +1,11 @@
-# 模块 tsconfig.json
-
-- 路径: tsconfig.json
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `tsconfig.json` 静态提取生成；语义摘要待 LLM 补全。
+Base TypeScript compiler configuration for the extension sources. Emits declarations and source maps to `dist`.
 
 ## Coupled files
-
-- tsconfig.json
+Included roots are `src`, `shared` and `prompts`. Extended by `tsconfig.test.json`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+Target and lib are ES2022 with `module`/`moduleResolution` Node16. `strict` and `noUncheckedIndexedAccess` are on. `types` is `["node"]` only.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `tsconfig.json` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../symbols.md`
-`../deps.md`
+`rootDir` is `.`. `skipLibCheck` and `esModuleInterop` are on. `test` and `scripts` are excluded from this config.

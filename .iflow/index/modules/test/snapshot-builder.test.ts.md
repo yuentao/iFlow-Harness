@@ -1,36 +1,11 @@
-# 模块 test/snapshot-builder.test.ts
-
-- 路径: test/snapshot-builder.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/snapshot-builder.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins the exact wire shape of `buildSnapshotMessage` for full snapshots and tail patches after extraction from `SessionStore.pushSnapshot()`.
 
 ## Coupled files
-
-- ../shared/messages.js (test/snapshot-builder.test.ts:8)
-- ../shared/super-agent.js (test/snapshot-builder.test.ts:15)
-- ../src/panel/snapshot-builder.js (test/snapshot-builder.test.ts:7)
-- vitest (test/snapshot-builder.test.ts:6)
+`src/panel/snapshot-builder.ts`, `shared/messages.ts`, `shared/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/snapshot-builder.test.ts:8
-- ../shared/super-agent.js | test/snapshot-builder.test.ts:15
-- ../src/panel/snapshot-builder.js | test/snapshot-builder.test.ts:7
-- vitest | test/snapshot-builder.test.ts:6
+Uses `initialSessionState()` and `stamped()` helpers. Asserts `message.state` is a shallow shell copy with `blocks` by reference. Covers empty session, streaming blocks, super sessions, queued prompts and pending approval.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/snapshot-builder.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`blockVersion` is stamped like `SessionStore.pushSnapshot()`. Assertions must stay byte-for-byte equivalent through host/store refactors.

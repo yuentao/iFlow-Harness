@@ -1,36 +1,11 @@
-# 模块 test/panel-super-route.test.ts
-
-- 路径: test/panel-super-route.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-route.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+钉住 panel.ts 中 Super Agent 新消息到宿主方法的路由转发。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-super-route.test.ts:10)
-- ../src/panel/panel.js (test/panel-super-route.test.ts:9)
-- ../src/panel/super-agent.js (test/panel-super-route.test.ts:11)
-- vitest (test/panel-super-route.test.ts:8)
+`src/panel/panel.js`, `shared/messages.js`, `src/panel/super-agent.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-super-route.test.ts:10
-- ../src/panel/panel.js | test/panel-super-route.test.ts:9
-- ../src/panel/super-agent.js | test/panel-super-route.test.ts:11
-- vitest | test/panel-super-route.test.ts:8
+用 Object.create(ChatPanel.prototype) 造最小 harness，替换 postToWebview 与 _superHost 后调用 handleWebviewMessage。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-route.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+每条消息必须命中 switch 分支转发，不得落入版本不匹配 tripwire 被静默丢弃。

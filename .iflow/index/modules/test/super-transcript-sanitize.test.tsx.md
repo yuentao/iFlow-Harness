@@ -1,42 +1,11 @@
-# 模块 test/super-transcript-sanitize.test.tsx
-
-- 路径: test/super-transcript-sanitize.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-transcript-sanitize.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+回归测试 `sanitizeTranscriptBlocks` 的修补/丢弃语义，以及 store 入站 + App 打开「查看实时进度」不再白屏。
 
 ## Coupled files
-
-- ../shared/messages (test/super-transcript-sanitize.test.tsx:17)
-- ../webview/src/App (test/super-transcript-sanitize.test.tsx:19)
-- ../webview/src/components/ErrorBoundary (test/super-transcript-sanitize.test.tsx:21)
-- ../webview/src/store (test/super-transcript-sanitize.test.tsx:20)
-- react (test/super-transcript-sanitize.test.tsx:14)
-- react-dom/client (test/super-transcript-sanitize.test.tsx:15)
-- vitest (test/super-transcript-sanitize.test.tsx:16)
+`shared/messages.ts`, `webview/src/App.tsx`, `webview/src/store.ts`, `webview/src/components/ErrorBoundary.tsx`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/super-transcript-sanitize.test.tsx:17
-- ../webview/src/App | test/super-transcript-sanitize.test.tsx:19
-- ../webview/src/components/ErrorBoundary | test/super-transcript-sanitize.test.tsx:21
-- ../webview/src/store | test/super-transcript-sanitize.test.tsx:20
-- react | test/super-transcript-sanitize.test.tsx:14
-- react-dom/client | test/super-transcript-sanitize.test.tsx:15
-- vitest | test/super-transcript-sanitize.test.tsx:16
+jsdom 环境。导入 `sanitizeTranscriptBlocks`、`App`、`useChat`、`ErrorBoundary`；mock webview i18n。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-transcript-sanitize.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+合法块原样返回且 identity 稳定。缺 text 的 text/user/thought 块补空串。缺 entries/items 的 plan/subagent/injected 块补空数组。

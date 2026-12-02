@@ -1,40 +1,13 @@
-# 模块 test/qq-settings-host.test.ts
-
-- 路径: test/qq-settings-host.test.ts
-- 符号数: 0
+# test/qq-settings-host.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/qq-settings-host.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+宿主侧 QQ 设置读写测试。覆盖 readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo、findShadowedWorkspaceKeys 等。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qq-settings-host.test.ts:16)
-- ../src/qq/config.js (test/qq-settings-host.test.ts:15)
-- ../src/qq/settings-host.js (test/qq-settings-host.test.ts:2)
-- ./vscode-stub.js (test/qq-settings-host.test.ts:17)
-- vitest (test/qq-settings-host.test.ts:1)
-- vscode (test/qq-settings-host.test.ts:26)
+`src/qq/settings-host.ts`, `src/qq/config.ts`, `shared/messages.ts`, `test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qq-settings-host.test.ts:16
-- ../src/qq/config.js | test/qq-settings-host.test.ts:15
-- ../src/qq/settings-host.js | test/qq-settings-host.test.ts:2
-- ./vscode-stub.js | test/qq-settings-host.test.ts:17
-- vitest | test/qq-settings-host.test.ts:1
-- vscode | test/qq-settings-host.test.ts:26
+MemoryIo 假 IO 记录写入与 secret 读写。断言 patch 拒绝非法枚举与空白值。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-host.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+默认值与 pickQqSettingsUi 一致。secret 为空白视为未设置。

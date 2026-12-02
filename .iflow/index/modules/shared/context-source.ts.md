@@ -1,11 +1,13 @@
+# shared/context-source.ts
+
 ## Responsibility
-上下文源的纯文本截断、目录列表、诊断/终端/Git 报告格式化及 HTML 文本提取模块。
+上下文引用（`@` 文件、选中文本、文件夹、诊断、终端、Git、网页）的格式化与截断辅助。
 
 ## Coupled files
-无已验证同仓路径（仅导入 ./messages.js 的 ContextRefUi）。
 
 ## Contract
-导出 CONTEXT_CHAR_LIMITS、formatContextSection、buildFolderListing、buildGitReport 等 17 项。
+- `CONTEXT_CHAR_LIMITS`: 每种 kind 的字符上限；`truncateChars(text, max)` 截断。
+- `formatContextSection` / `assembleContextSections`: 生成带围栏的上下文段落。
+- `buildFolderListing` / `formatDiagnosticsReport` / `buildTerminalReport` / `buildGitReport` / `extractHtmlText` / `isHttpUrl` / `decodeResponseText`。
 
 ## Invariants
-未知 kind 默认截断上限 32000 字符；buildFolderListing 目录优先且上限 200 项（FOLDER_LISTING_MAX）。

@@ -1,11 +1,8 @@
 ## Responsibility
-管理记忆文件读写、事实条目的解析/追加/删除与路径安全校验。
-
+File-system helpers for memory: marker constants, memory home resolution, atomic writes, sha256 hashing, fact append/parse/delete.
 ## Coupled files
-被 src/memory/maintenance-meta.ts 与 src/memory/maintenance-scheduler.ts 引用。
-
+`src/memory/maintenance-meta.ts`, `src/memory/service.ts`, `src/memory/maintenance.ts`
 ## Contract
-导出 MEMORY_MARKER、appendFact、parseFacts、deleteFacts、readIfExists、writeAtomic、isWithin、sha256 等。
-
+Exports `MEMORY_MARKER`, `DEFAULT_CONTEXT_FILES`, `memoryHome`, `resolveContextFileNames`, `sha256`, `appendFact`, `parseFacts`, `deleteFacts`, `readIfExists`, `statIfExists`, `writeAtomic`, `isWithin`, `displayPathFor`.
 ## Invariants
-appendFact/parseFacts 限定在 MEMORY_MARKER 区块内；writeAtomic 使用临时文件；isWithin 校验路径边界。
+Memory files stay byte-compatible with CLI `save_memory` output. Path checks use `isWithin` with realpath caching.

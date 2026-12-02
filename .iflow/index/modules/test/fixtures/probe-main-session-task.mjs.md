@@ -1,42 +1,11 @@
-# 模块 test/fixtures/probe-main-session-task.mjs
-
-- 路径: test/fixtures/probe-main-session-task.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-main-session-task.mjs` 静态提取生成；语义摘要待 LLM 补全。
+实测探针：验证主会话经 `settings.disallowed_tools: ["task"]` 后确实拿不到 `task` 工具；默认模式 A/B 对照，`--load` 模式验证 `session/load` 后仍无 task。
 
 ## Coupled files
-
-- ../../dist/src/acp/cli-locator.js (test/fixtures/probe-main-session-task.mjs:52)
-- ../../dist/src/acp/client.js (test/fixtures/probe-main-session-task.mjs:51)
-- node:fs (test/fixtures/probe-main-session-task.mjs:45)
-- node:fs/promises (test/fixtures/probe-main-session-task.mjs:46)
-- node:os (test/fixtures/probe-main-session-task.mjs:47)
-- node:path (test/fixtures/probe-main-session-task.mjs:48)
-- node:url (test/fixtures/probe-main-session-task.mjs:49)
+`dist/src/acp/client.js`, `dist/src/acp/cli-locator.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../../dist/src/acp/cli-locator.js | test/fixtures/probe-main-session-task.mjs:52
-- ../../dist/src/acp/client.js | test/fixtures/probe-main-session-task.mjs:51
-- node:fs | test/fixtures/probe-main-session-task.mjs:45
-- node:fs/promises | test/fixtures/probe-main-session-task.mjs:46
-- node:os | test/fixtures/probe-main-session-task.mjs:47
-- node:path | test/fixtures/probe-main-session-task.mjs:48
-- node:url | test/fixtures/probe-main-session-task.mjs:49
+动态导入 `AcpClient`、`buildAcpCommand`、`resolveVendoredEntry`。会话 A 带 settings，会话 B 不带。`--load` 模式先 `session/new` 落盘再 `session/load`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-main-session-task.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+导入 `node:fs`, `node:fs/promises`, `node:os`, `node:path`, `node:url`。支持 `--profile` 与 `IFLOW_CLI_ENTRY`。B 若 0 次 task 调用则标为 inconclusive。

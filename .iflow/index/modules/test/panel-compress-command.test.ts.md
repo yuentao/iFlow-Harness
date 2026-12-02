@@ -1,46 +1,11 @@
-# 模块 test/panel-compress-command.test.ts
-
-- 路径: test/panel-compress-command.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-compress-command.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证压缩命令触发 prompt 结构与压缩期间 busy/超时行为。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-compress-command.test.ts:10)
-- ../src/panel/panel.js (test/panel-compress-command.test.ts:7)
-- ./vscode-stub.js (test/panel-compress-command.test.ts:9)
-- node:fs (test/panel-compress-command.test.ts:2)
-- node:os (test/panel-compress-command.test.ts:3)
-- node:path (test/panel-compress-command.test.ts:4)
-- node:url (test/panel-compress-command.test.ts:5)
-- vitest (test/panel-compress-command.test.ts:1)
-- vscode (test/panel-compress-command.test.ts:6)
+`src/panel/panel.ts`, `shared/messages.ts`, `test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-compress-command.test.ts:10
-- ../src/panel/panel.js | test/panel-compress-command.test.ts:7
-- ./vscode-stub.js | test/panel-compress-command.test.ts:9
-- node:fs | test/panel-compress-command.test.ts:2
-- node:os | test/panel-compress-command.test.ts:3
-- node:path | test/panel-compress-command.test.ts:4
-- node:url | test/panel-compress-command.test.ts:5
-- vitest | test/panel-compress-command.test.ts:1
-- vscode | test/panel-compress-command.test.ts:6
+通过 `promptWithRetry` 捕获 prompt 块；`ContextRefUi` 断言上下文引用块位置。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-compress-command.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+压缩中标志被观察到；超时参数按调用传入。

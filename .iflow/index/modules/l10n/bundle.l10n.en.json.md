@@ -1,11 +1,13 @@
+# l10n/bundle.l10n.en.json
+
 ## Responsibility
-提供扩展运行时中文文案到英文的 l10n 本地化翻译包。
+打包后的英文本地化消息包：键为中文源串，值为英文译文，含 `{0}` 等占位符。
 
 ## Coupled files
-与 l10n/source.en.json 同属本地化词表；摘要未见其他源码路径引用。
+`l10n/source.en.json`, `package.nls.json`
 
 ## Contract
-顶层 JSON 对象，键为中文原文，值为对应英文译文字符串。
+扁平 JSON：一个键对应一个英文字符串。键为中文原文，值为英文译文，保留占位符。
 
 ## Invariants
-译文保留原文中的 {0}、{1} 等位置占位符格式。
+键必须与 `l10n/source.en.json` 对应。`正在压缩`、`出错` 等在此为扁平字符串，源文件可为 `{host, webview}` 对象。

@@ -1,42 +1,11 @@
-# 模块 test/qqbot-protocol-client.test.ts
-
-- 路径: test/qqbot-protocol-client.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-protocol-client.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQBot 扫码协议与传输层的单元测试，覆盖 Http 抽象、crypto 注入、QR 渲染回调、bind session 与响应体上限。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qqbot-protocol-client.test.ts:24)
-- ../src/qq/qqbot/bind.js (test/qqbot-protocol-client.test.ts:3)
-- ../src/qq/qqbot/protocol-client.js (test/qqbot-protocol-client.test.ts:4)
-- ../src/qq/qqbot/protocol.js (test/qqbot-protocol-client.test.ts:25)
-- node:crypto (test/qqbot-protocol-client.test.ts:2)
-- node:https (test/qqbot-protocol-client.test.ts:504)
-- vitest (test/qqbot-protocol-client.test.ts:1)
+被测实现位于 `src/qq/qqbot/` 下的协议客户端、bind session、node http 与上传构建模块；本测试只注入假 Http、假 crypto 与假 renderQr。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qqbot-protocol-client.test.ts:24
-- ../src/qq/qqbot/bind.js | test/qqbot-protocol-client.test.ts:3
-- ../src/qq/qqbot/protocol-client.js | test/qqbot-protocol-client.test.ts:4
-- ../src/qq/qqbot/protocol.js | test/qqbot-protocol-client.test.ts:25
-- node:crypto | test/qqbot-protocol-client.test.ts:2
-- node:https | test/qqbot-protocol-client.test.ts:504
-- vitest | test/qqbot-protocol-client.test.ts:1
+构造 `QqBotQrProtocol`、`QqBotBindSession`、`createNodeHttp`、`buildUploadRequest`、`createNodeCrypto`、`createNodeQqBotMultipartPoster` 等并断言 retcode 分支、GCM 解密、响应字节上限、multipart 头转义与错误信息脱敏。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-protocol-client.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+测试不发真实网络请求，HTTP 请求经注入的 `request` 假实现。密钥与 appSecret 值不得出现在错误文本中。未知或过期 retcode 必须产生失败回调。

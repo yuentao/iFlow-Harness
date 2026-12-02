@@ -1,34 +1,13 @@
-# 模块 test/context-source.test.ts
-
-- 路径: test/context-source.test.ts
-- 符号数: 0
+# test/context-source.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/context-source.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+context-source 组装纪律测试：截断、围栏、卡片顺序、文件夹清单、诊断/git 报告、HTML 文本与 meta 回退、编码解码、URL 判定。
 
 ## Coupled files
-
-- ../shared/context-source.js (test/context-source.test.ts:2)
-- ../shared/messages.js (test/context-source.test.ts:19)
-- vitest (test/context-source.test.ts:1)
+`shared/context-source.ts`、`shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-source.js | test/context-source.test.ts:2
-- ../shared/messages.js | test/context-source.test.ts:19
-- vitest | test/context-source.test.ts:1
+断言 `truncateChars`、`formatContextSection`（围栏远长于内层反引号）、`assembleContextSections`（顺序、跳过空、不以前缀 `/` 开头）；`FOLDER_LISTING_MAX` 上限；`decodeResponseText` 处理 GBK/UTF-8。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/context-source.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+提示前缀绝不以 `/` 开头（CLI slash 命令门控）。

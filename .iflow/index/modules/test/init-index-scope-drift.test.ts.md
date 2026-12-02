@@ -1,40 +1,8 @@
-# 模块 test/init-index-scope-drift.test.ts
-
-- 路径: test/init-index-scope-drift.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-scope-drift.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Drift and scope-config tests for `runIndexGeneration` using a fake in-memory `IndexFs`.
 ## Coupled files
-
-- ../shared/init-index.js (test/init-index-scope-drift.test.ts:16)
-- ../src/memory/init-index.js (test/init-index-scope-drift.test.ts:5)
-- node:fs (test/init-index-scope-drift.test.ts:2)
-- node:os (test/init-index-scope-drift.test.ts:3)
-- node:path (test/init-index-scope-drift.test.ts:4)
-- vitest (test/init-index-scope-drift.test.ts:1)
-
+`src/memory/init-index.js`, `shared/init-index.js`
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/init-index.js | test/init-index-scope-drift.test.ts:16
-- ../src/memory/init-index.js | test/init-index-scope-drift.test.ts:5
-- node:fs | test/init-index-scope-drift.test.ts:2
-- node:os | test/init-index-scope-drift.test.ts:3
-- node:path | test/init-index-scope-drift.test.ts:4
-- vitest | test/init-index-scope-drift.test.ts:1
-
+Imports `INDEX_DIR`, `INDEX_DRIFT_REPORT`, `INDEX_MANIFEST`, `INDEX_SCOPE_CONFIG`, `runIndexGeneration`, `INIT_INDEX_SCHEMA_VERSION`, `hashContent`, `parseManifest`, `serializeManifest`.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-scope-drift.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Uses `mkdtempSync` temp workspace roots cleaned in `afterAll`; covers old and future schema versions plus drift-report writes.

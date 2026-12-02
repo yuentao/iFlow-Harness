@@ -1,11 +1,11 @@
 ## Responsibility
-构建用于记忆提取的对话摘录并解析、去重和过滤模型返回的候选记忆事实。
+Builds the transcript excerpt for memory extraction and parses the model's JSON into validated `MemoryCandidateUi` facts. Pure data builder plus validator.
 
 ## Coupled files
-shared/messages.ts, shared/memory-format.ts, src/memory/files.ts, shared/turn-followup.ts
+`shared/messages.js` for `Block`, `MemoryCandidateUi`, `MemoryCategory`, `MemoryScope`. `shared/memory-format.js` for `normalizeFact`, re-exported here. `src/memory/files.js` for `sha256`.
 
 ## Contract
-导出 buildExtractionConversation、parseCandidates、normalizeFact 及选项接口。
+Exports `ExtractLimits`, `buildExtractionConversation`, `ParseCandidateOptions`, `parseCandidates`. Defaults: `maxInputChars` 6000, `maxFacts` 5, `minConfidence` 0.6.
 
 ## Invariants
-解析失败降级返回空数组，按归一化文本去重，丢弃置信度低于 minConfidence（默认 0.6）的项。
+Excerpt takes newest blocks until the input budget is used. Parse failures degrade to `[]` and never guess a fact. Duplicate facts are dropped by normalized text, and candidates below 0.6 confidence are dropped. Allowed categories: preference, convention, decision, gotcha, other.

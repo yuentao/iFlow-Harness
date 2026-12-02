@@ -1,30 +1,11 @@
-# 模块 webview/src/styles.css
-
-- 路径: webview/src/styles.css
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `webview/src/styles.css` 静态提取生成；语义摘要待 LLM 补全。
+VSCode-native dark design system for the WebView, ported from the UI reference; all colors in oklch with accent derived from the product logo.
 
 ## Coupled files
-
-- tailwindcss (webview/src/styles.css:1)
+`webview/src/App.tsx`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- tailwindcss | webview/src/styles.css:1
+Imports `tailwindcss` and declares an `@theme inline` block mapping design tokens to Tailwind `--color-*` variables. `:root` defines a radius scale (inner 4 / control 6 / card 8 / overlay 12 / bubble 16) and font stacks.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/styles.css` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Latin glyphs resolve to Inter with CJK falling through to Source Han Sans. Nested corners step down one radius level.

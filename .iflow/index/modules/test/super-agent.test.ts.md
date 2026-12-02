@@ -1,40 +1,11 @@
-# 模块 test/super-agent.test.ts
-
-- 路径: test/super-agent.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 super-agent 指令解析与去重：围栏代码块、DSML 标签、流式增量与去重键。
 
 ## Coupled files
-
-- ../shared/path-key.js (test/super-agent.test.ts:49)
-- ../shared/super-agent.js (test/super-agent.test.ts:5)
-- node:fs (test/super-agent.test.ts:2)
-- node:path (test/super-agent.test.ts:3)
-- node:url (test/super-agent.test.ts:4)
-- vitest (test/super-agent.test.ts:1)
+- `prompts/super-agent-task.md`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/path-key.js | test/super-agent.test.ts:49
-- ../shared/super-agent.js | test/super-agent.test.ts:5
-- node:fs | test/super-agent.test.ts:2
-- node:path | test/super-agent.test.ts:3
-- node:url | test/super-agent.test.ts:4
-- vitest | test/super-agent.test.ts:1
+调用 extractSuperDirectives、SuperDirectiveScanner.push、superDirectiveDedupeKey 并断言扫描块与 end、pendingOpen 状态。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+扫描器需支持分块输入；围栏内反引号与引号转义不得误判边界。

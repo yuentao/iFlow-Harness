@@ -1,44 +1,11 @@
-# 模块 test/qq-delivery-fallback.test.ts
-
-- 路径: test/qq-delivery-fallback.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-delivery-fallback.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQ 出站投递「双通道回退 + 平台错误码留痕」回归：被动失败退主动、主动失败退被动（带 msg_id）、双失败留痕。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-delivery-fallback.test.ts:34)
-- ../src/panel/qqbot-host.js (test/qq-delivery-fallback.test.ts:33)
-- ../src/qq/adapter/types.js (test/qq-delivery-fallback.test.ts:18)
-- ../src/qq/config.js (test/qq-delivery-fallback.test.ts:19)
-- ../src/qq/qqbot/adapter.js (test/qq-delivery-fallback.test.ts:32)
-- ../src/qq/service.js (test/qq-delivery-fallback.test.ts:20)
-- ../src/qq/store.js (test/qq-delivery-fallback.test.ts:26)
-- vitest (test/qq-delivery-fallback.test.ts:17)
+`src/qq/service.js`、`src/qq/qqbot/adapter.js`、`src/panel/qqbot-host.js`、`src/qq/store.js`、`shared/qq-task.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-delivery-fallback.test.ts:34
-- ../src/panel/qqbot-host.js | test/qq-delivery-fallback.test.ts:33
-- ../src/qq/adapter/types.js | test/qq-delivery-fallback.test.ts:18
-- ../src/qq/config.js | test/qq-delivery-fallback.test.ts:19
-- ../src/qq/qqbot/adapter.js | test/qq-delivery-fallback.test.ts:32
-- ../src/qq/service.js | test/qq-delivery-fallback.test.ts:20
-- ../src/qq/store.js | test/qq-delivery-fallback.test.ts:26
-- vitest | test/qq-delivery-fallback.test.ts:17
+使用 `QqService`、`QQ_RESULT_UNDELIVERED`、`QqBotAdapter`、`QqBotTransport`、`deliverViaQqBotAdapter` 与内存假 store。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-delivery-fallback.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+平台错误码 40054（主动消息额度已用尽）必须可见于 `health().detail`。双通道失败须写 `task_result_undelivered` 事件与任务 `deliveryError`。

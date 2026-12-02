@@ -1,11 +1,11 @@
 ## Responsibility
-提供 L2 记忆语义合并的提示词构建、响应解析、严格校验与动作转换纯函数。
+L2 semantic merge layer: builds the merge prompt, parses and validates the model response, and converts suggestions into `CurationAction`s. Pure logic, no I/O, VSCode or clock access.
 
 ## Coupled files
-shared/memory-curate.ts, shared/json-extract.ts, prompts/memory-curate.md, src/acp/complete.ts
+`shared/memory-curate.js` for `CurationAction`. `shared/json-extract.js` for `digObjectDetailed`. Prompt template lives in `prompts/memory-curate.md` and is passed in by the caller.
 
 ## Contract
-导出 buildMergePrompt、parseMergeResponse、suggestionsToActions、chunkFacts 与 MAX_MERGE_FACTS。
+Exports `MergeSuggestion`, `RejectedMerge`, `MergeParseResult`, `MAX_MERGE_FACTS` (40), `buildMergePrompt`, `parseMergeResponse`, `suggestionsToActions`, `chunkFacts`.
 
 ## Invariants
-零 I/O 纯逻辑；keep 与 absorb 须逐字匹配输入事实且无交集，无效建议进 rejected。
+Every keep/absorb entry must appear verbatim in the input facts or the suggestion is rejected. Absorb must be non-empty, duplicate-free and disjoint from keep. Merged must differ from keep. Failure never throws; it lands in `rejected`. Template placeholder is `{{facts}}`; a missing placeholder throws.

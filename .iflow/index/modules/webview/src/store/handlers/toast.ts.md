@@ -1,32 +1,12 @@
-# 模块 webview/src/store/handlers/toast.ts
-
-- 路径: webview/src/store/handlers/toast.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/handlers/toast.ts` 静态提取生成；语义摘要待 LLM 补全。
+Toast domain host message handler. Shares one stack for host notices and WebView-local notices.
 
 ## Coupled files
-
-- ../runtime (webview/src/store/handlers/toast.ts:1)
-- ./context (webview/src/store/handlers/toast.ts:2)
+`webview/src/store/runtime.ts`
+`webview/src/store/handlers/context.ts`
 
 ## Contract
-
-### 关键导出
-
-- handleToastMessage | const | export const handleToastMessage: HostMessageHandler = (ctx, msg) => {
-
-### 显著依赖
-
-- ../runtime | webview/src/store/handlers/toast.ts:1
-- ./context | webview/src/store/handlers/toast.ts:2
+Exports `handleToastMessage: HostMessageHandler`. Handles `toast` (returns true) and `dismissToast` (returns false).
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/handlers/toast.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+Local ids and host ids are separate sequences; dismissal matches stored `toastId`. Persistent pills stay until `dismissToast`. Sticky pills stay but may be closed locally.

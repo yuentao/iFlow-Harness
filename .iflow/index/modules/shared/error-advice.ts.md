@@ -1,11 +1,13 @@
+# shared/error-advice.ts
+
 ## Responsibility
-基于纯文本正则将已字符串化的错误消息分类为结构化下一步建议，未匹配返回 null。
+把原始错误消息转成结构化下一步建议，用于错误 toast。
 
 ## Coupled files
-`shared/error-patterns.ts`、`src/acp/jsonrpc.ts`
 
 ## Contract
-导出 classifyErrorAdvice(message: string): ErrorAdviceUi | null。
+- `classifyErrorAdvice(message)`: 返回 `ErrorAdviceUi` 或 `null`。
+- 优先级：CLI 缺失 → 溢出/限流（自动恢复失败） → 鉴权/模型 → 网络。
 
 ## Invariants
-匹配优先级为 CLI 缺失 > 上下文溢出/限流 > 鉴权/模型不可用 > 网络；未知错误返回 null。
+- 溢出/限流正则来自单一来源 ``，供 `src/acp/jsonrpc.ts` 共用。

@@ -1,11 +1,11 @@
 ## Responsibility
-提供多根工作区路径收集、别名分配、选区归一化、add_dirs 构造与根前缀重写纯函数。
+多根工作区纯函数：根收集、别名、选择归一、`add_dirs` 构建与根前缀改写。
 
 ## Coupled files
-src/panel/workspace-roots-service.ts（调用本模块辅助函数）；引用 shared/ 类型。
+`src/panel/workspace-roots-service.ts`, `shared/messages.ts`
 
 ## Contract
-导出 workspaceRootsFrom、normalizeSelection、buildAddDirs、rewriteRootMentions 等函数。
+导出 `collectWorkspaceRoots`、`workspaceRootsFrom`、`normalizeSelection`、`buildAddDirs`、`rewriteRootMentions`、`buildWorkspaceRootsUi`、`aliasForRootPath`。
 
 ## Invariants
-roots[0] 保持首位不变，其余根排序以稳定 cwd；realpath 可注入，Windows 下路径比较忽略大小写。
+首个工作区目录固定 index 0 以保 CLI 进程 cwd；仅其余根排序；realpath 可注入以便测试。

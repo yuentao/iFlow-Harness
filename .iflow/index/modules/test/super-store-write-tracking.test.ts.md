@@ -1,40 +1,11 @@
-# 模块 test/super-store-write-tracking.test.ts
-
-- 路径: test/super-store-write-tracking.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-store-write-tracking.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 `src/panel/super-store.ts` 归档写入路径（临时文件→rename、内容去重、LRU 记账），用内存 fs 层压低盘 IO。
 
 ## Coupled files
-
-- ../src/panel/super-store.js (test/super-store-write-tracking.test.ts:6)
-- node:fs (test/super-store-write-tracking.test.ts:1)
-- node:fs/promises (test/super-store-write-tracking.test.ts:2)
-- node:os (test/super-store-write-tracking.test.ts:3)
-- node:path (test/super-store-write-tracking.test.ts:4)
-- vitest (test/super-store-write-tracking.test.ts:5)
+`src/panel/super-store.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/super-store.js | test/super-store-write-tracking.test.ts:6
-- node:fs | test/super-store-write-tracking.test.ts:1
-- node:fs/promises | test/super-store-write-tracking.test.ts:2
-- node:os | test/super-store-write-tracking.test.ts:3
-- node:path | test/super-store-write-tracking.test.ts:4
-- vitest | test/super-store-write-tracking.test.ts:5
+对 `node:fs` 与 `node:fs/promises` 加默认完全透传的 `vi.mock`，仅 LRU 用例开内存模式。调用 `writeSuperSessionArchive`、`writeSuperTranscriptSnapshot`、`superStoreWriteTrackingSizes`、`superSessionsDir`、`superSessionFileName`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-store-write-tracking.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+内存模式仍走同一条真实代码路径，`lastWritten` 有界与淘汰语义断言保持真实。磁盘写入次数仅在命中缓存时跳过。

@@ -1,11 +1,11 @@
 ## Responsibility
-提供宿主侧网页搜索与页面正文抓取，解析 Bing 和 DuckDuckGo 结果并解码 HTML 实体。
+Host-side web search and page fetch for the 「联网补充模型数据」 flow. Renders search-engine HTML into `WebSearchHit` and decodes page text.
 
 ## Coupled files
-shared/context-source.ts
+`shared/context-source.js` for `decodeResponseText` and `extractHtmlText`. `src/acp/complete.ts` is the intended model caller per file comments.
 
 ## Contract
-导出 searchWeb、fetchPageText、parseBingResults、parseDdgResults、decodeHtmlEntities 及配置/结果类型。
+Exports `WebSearchHit`, `WebSearchOptions`, `decodeHtmlEntities`, `parseBingResults`, `parseDdgResults`, `fetchPageText`, `searchWeb`. Both parsers default to limit 4 and snippet 320 chars.
 
 ## Invariants
-使用 node:http/https，限制重定向次数 MAX_REDIRECTS=3 与字节上限 MAX_PAGE_BYTES=2_000_000。
+Timeouts default to 8000 ms, redirects to 3, pages to 2 MB. `searchWeb` tries engines in order and returns the first non-empty hit list.

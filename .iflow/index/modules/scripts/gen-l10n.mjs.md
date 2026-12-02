@@ -1,11 +1,13 @@
 ## Responsibility
-从单一英文翻译源生成宿主与 webview 的本地化产物，并支持漂移检查。
+Generates both English l10n artifacts from `l10n/source.en.json`: the host bundle and the webview i18n dictionary.
 
 ## Coupled files
-读取 l10n/source.en.json，生成 l10n/bundle.l10n.en.json 与 webview/src/i18n.ts。
+`l10n/bundle.l10n.en.json`
+`webview/src/i18n.ts`
+`package.json`
 
 ## Contract
-导出 readSource() 与 buildArtifacts(source)；支持 CLI --check 模式。
+Exports `Locale`, `setLocale`, `t`, `readSource`, `buildArtifacts`. `--check` regenerates into a temp dir and diffs; non-zero exit on drift. Write mode emits both targets.
 
 ## Invariants
-中文键作回退语言；支持 host/webview 分别覆盖；--check 比较规范化换行后是否一致。
+Source of truth is `l10n/source.en.json`; per-target overrides use `{ host, webview }` objects. Generated files must not be edited by hand. EOL is normalised to `\n` before comparison.

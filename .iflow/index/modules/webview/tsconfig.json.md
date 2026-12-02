@@ -1,30 +1,11 @@
-# 模块 webview/tsconfig.json
-
-- 路径: webview/tsconfig.json
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `webview/tsconfig.json` 静态提取生成；语义摘要待 LLM 补全。
+TypeScript configuration for the WebView build, covering `src` plus the shared host code and prompt markdown typings.
 
 ## Coupled files
-
-- webview/tsconfig.json
+`shared/messages.ts`, `prompts/md.d.ts`, `webview/vite.config.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+Sets `target: ES2022`, `module: ESNext`, `moduleResolution: Bundler`, `jsx: react-jsx`, `strict`, `noEmit`; `types` are `vite/client` and `node`; `include` is `sr`, `../shared` and `../prompts/md.d.ts`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/tsconfig.json` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`../shared` is type-checked wholesale; only browser-side WebView code is bundled by Vite. `md.d.ts` supplies the ambient `*.md` declaration for prompt template imports.

@@ -1,48 +1,14 @@
-# 模块 test/panel-session-tools.test.ts
-
-- 路径: test/panel-session-tools.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-session-tools.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+锁定主会话 `session/new`、`session/load` 必须携带 settings 工具门控白名单与黑名单。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-session-tools.test.ts:44)
-- ../src/acp/models-query.js (test/panel-session-tools.test.ts:42)
-- ../src/panel/panel.js (test/panel-session-tools.test.ts:35)
-- ./vscode-stub.js (test/panel-session-tools.test.ts:43)
-- node:fs (test/panel-session-tools.test.ts:30)
-- node:os (test/panel-session-tools.test.ts:31)
-- node:path (test/panel-session-tools.test.ts:32)
-- node:url (test/panel-session-tools.test.ts:33)
-- vitest (test/panel-session-tools.test.ts:29)
-- vscode (test/panel-session-tools.test.ts:34)
+- `src/panel/panel.ts`
+- `src/acp/models-query.ts`
+- `shared/messages.ts`
+- `test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-session-tools.test.ts:44
-- ../src/acp/models-query.js | test/panel-session-tools.test.ts:42
-- ../src/panel/panel.js | test/panel-session-tools.test.ts:35
-- ./vscode-stub.js | test/panel-session-tools.test.ts:43
-- node:fs | test/panel-session-tools.test.ts:30
-- node:os | test/panel-session-tools.test.ts:31
-- node:path | test/panel-session-tools.test.ts:32
-- node:url | test/panel-session-tools.test.ts:33
-- vitest | test/panel-session-tools.test.ts:29
-- vscode | test/panel-session-tools.test.ts:34
+断言 MAIN_SESSION_ALLOWED_TOOLS、MAIN_SESSION_DISALLOWED_TOOLS、mainSessionSettings 生效，并扫描 panel.ts 与 session-restore.ts 源码中的 session 调用参数。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-session-tools.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+MCP 工具名不进本文件也不进 src；白名单只放派发与交互所需 5 个内置工具；子会话刻意不带 settings。

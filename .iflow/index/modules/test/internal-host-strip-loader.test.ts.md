@@ -1,38 +1,11 @@
-# 模块 test/internal-host-strip-loader.test.ts
-
-- 路径: test/internal-host-strip-loader.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/internal-host-strip-loader.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Regression locks for the internal-host-strip MOD loader. Verifies anchors, patch round-trip and hard-coded iFlow host guards.
 
 ## Coupled files
-
-- ../vendor/iflow-fork/bundle/internal-host-strip-loader.cjs (test/internal-host-strip-loader.test.ts:47)
-- node:fs (test/internal-host-strip-loader.test.ts:3)
-- node:module (test/internal-host-strip-loader.test.ts:2)
-- node:path (test/internal-host-strip-loader.test.ts:4)
-- vitest (test/internal-host-strip-loader.test.ts:1)
+- `scripts/vendor-cli.mjs`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../vendor/iflow-fork/bundle/internal-host-strip-loader.cjs | test/internal-host-strip-loader.test.ts:47
-- node:fs | test/internal-host-strip-loader.test.ts:3
-- node:module | test/internal-host-strip-loader.test.ts:2
-- node:path | test/internal-host-strip-loader.test.ts:4
-- vitest | test/internal-host-strip-loader.test.ts:1
+Imports `loader` via `createRequire`. Asserts `PATCHES` ids/anchors are unique. Exercises `strip`, `allowWebTools`, `filterWebTools`, `scrubDefaultBaseUrl`, `requireBaseUrl` and the `ENV_SWITCH` kill switch.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/internal-host-strip-loader.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Committed bundle snapshot stays un-patched. Each patch has one sentinel. Kill switch `IFLOW_INTERNAL_HOST_STRIP=0|false` restores upstream behaviour.

@@ -1,34 +1,11 @@
-# 模块 test/qq-task.test.ts
-
-- 路径: test/qq-task.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-task.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 QQ 任务模型：创建、状态迁移、请求校验、结果构建、摘要格式化与分片。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qq-task.test.ts:23)
-- ../shared/qq-task.js (test/qq-task.test.ts:2)
-- vitest (test/qq-task.test.ts:1)
+未在输入中确认
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qq-task.test.ts:23
-- ../shared/qq-task.js | test/qq-task.test.ts:2
-- vitest | test/qq-task.test.ts:1
+校验 `transitionQqTask` 合法/非法迁移、`validateQqTaskRequest` 边界、`formatQqTaskSummary` 三档与 `chunkQqText` 预算。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-task.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+状态链 validated→queued→dispatched→running→succeeded。终态不可再迁移。emoji 按码点计数。

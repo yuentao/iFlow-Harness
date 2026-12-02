@@ -1,11 +1,11 @@
 ## Responsibility
-Default English localization strings for iflow-harness manifest and settings.
+English localization bundle resolving `%key%` placeholders used in `package.json`.
 
 ## Coupled files
-package.json, package.nls.zh-cn.json
+`package.json`, `package.nls.zh-cn.json`
 
 ## Contract
-Maps %...% keys (displayName, commands, configuration descriptions) to English text.
+Flat JSON map of key to display string. Keys must mirror `package.nls.zh-cn.json`.
 
 ## Invariants
-Keys match localization placeholders referenced in package.json.
+No nested objects. Key set stays aligned with the zh-cn bundle.

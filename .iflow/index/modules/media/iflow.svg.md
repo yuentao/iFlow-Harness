@@ -1,11 +1,11 @@
 ## Responsibility
-Vector icon asset (160x160 SVG path) for the iFlow extension.
+SVG icon asset: 160×160 viewBox purple (#675cff) glyph for the iFlow brand.
 
 ## Coupled files
-None directly referenced in the SVG excerpt.
+`media/icon.png`, `package.json`
 
 ## Contract
-Defines an XML SVG with viewBox "0 0 160 160" and one filled path (#675cff).
+Static XML asset with no code contract. Rendered as an image; no runtime API.
 
 ## Invariants
-SVG dimensions remain 160x160 with fill-rule="evenodd" and fill "#675cff".
+Path data and fill color are fixed constants. File is not compiled or imported as a module.

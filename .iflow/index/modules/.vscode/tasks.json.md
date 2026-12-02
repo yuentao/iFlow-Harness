@@ -1,11 +1,30 @@
+# 模块 .vscode/tasks.json
+
+- 路径: .vscode/tasks.json
+- 符号数: 0
+
 ## Responsibility
-定义 VS Code 扩展构建与 Webview 监听任务。
+
+- 由源文件 `.vscode/tasks.json` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-.vscode/launch.json
+
+- .vscode/tasks.json
 
 ## Contract
-提供 npm: build（运行 npm run build）与 npm: watch（后台运行 npm run webview:dev）。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-npm: build 使用 $tsc 问题匹配器且在 ${workspaceFolder} 执行。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `.vscode/tasks.json` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+`../../symbols.md`
+`../../deps.md`

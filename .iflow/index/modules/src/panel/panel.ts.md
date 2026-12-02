@@ -1,11 +1,11 @@
 ## Responsibility
-VS Code 聊天面板宿主控制器，提供 `ChatPanel`、主会话工具设置及记忆维护锁与空闲判定辅助函数。
+`ChatPanel` 主体：VSCode 侧边面板、会话/模型/权限/记忆/维护等宿主编排与 webview 消息入口。
 
 ## Coupled files
-加载 `webview/dist/index.html`；与 `src/panel/panel-routes.ts`、`src/panel/checkpoint-service.ts` 等协作。
+分域实现已拆至 `src/panel/panel-routes.ts`、`src/panel/checkpoint-service.ts`、`src/panel/qq-host.ts`、`src/panel/context-window-overrides.ts`、`src/panel/attachments.ts`。
 
 ## Contract
-导出 `ChatPanel`、`PanelServices`、`DisposedError`、`mainSessionSettings`、记忆维护锁函数及主会话工具常量。
+导出 `ChatPanel`、`mainSessionSettings`、`MAIN_SESSION_ALLOWED_TOOLS`、`MAIN_SESSION_MODE`、`stripFileMentions`、`buildMemoryMaintenanceDeps`、`DisposedError` 等。
 
 ## Invariants
-节选截断未展示全部方法实现；主会话模式固定 `smart`，记忆维护锁 TTL 为 30 分钟。
+`mainSessionSettings` 组装主会话 `SessionSettings`。webview 资源固定为 `webview/dist/index.html`。

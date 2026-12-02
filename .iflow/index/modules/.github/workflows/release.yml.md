@@ -1,11 +1,30 @@
+# 模块 .github/workflows/release.yml
+
+- 路径: .github/workflows/release.yml
+- 符号数: 0
+
 ## Responsibility
-定义 release 分支的打包与发布工作流。
+
+- 由源文件 `.github/workflows/release.yml` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-package.json, CHANGELOG.md, .github/workflows/ci.yml
+
+- .github/workflows/release.yml
 
 ## Contract
-在 ubuntu-latest 运行 l10n:check、typecheck、lint:deps、test 并读取 CHANGELOG.md。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-concurrency 禁用 cancel-in-progress；具备 contents: write 与 id-token: write 权限。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `.github/workflows/release.yml` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+`../../../symbols.md`
+`../../../deps.md`

@@ -1,32 +1,13 @@
-# 模块 test/qq-access.test.ts
-
-- 路径: test/qq-access.test.ts
-- 符号数: 0
+# test/qq-access.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/qq-access.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+测试 `shared/qq-access` 的 openid 脱敏、白名单条目归一化与序列化。
 
 ## Coupled files
-
-- ../shared/qq-access.js (test/qq-access.test.ts:2)
-- vitest (test/qq-access.test.ts:1)
+`shared/qq-access.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-access.js | test/qq-access.test.ts:2
-- vitest | test/qq-access.test.ts:1
+导入 `maskQqOpenId`、`normalizeQqAllowEntry`、`normalizeQqAllowEntries`、`serializeQqAllowEntries`、`isValidQqId`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-access.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+脱敏星号恒为 8 个，不随原文长度变化。长度不超过 8 的异常值整体覆盖。空值安全返回空串。非法结构返回 `null`。

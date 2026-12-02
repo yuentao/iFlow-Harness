@@ -1,44 +1,15 @@
-# 模块 test/transcript-write-failure.test.ts
-
-- 路径: test/transcript-write-failure.test.ts
-- 符号数: 0
+# test/transcript-write-failure.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/transcript-write-failure.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 transcript 写盘失败的可见性、恢复 seed 失败处理，以及失败/刚恢复会话不被 prune 回收。
 
 ## Coupled files
-
-- ../shared/messages.js (test/transcript-write-failure.test.ts:24)
-- ../src/panel/session-persistence.js (test/transcript-write-failure.test.ts:13)
-- ../src/panel/session-restore.js (test/transcript-write-failure.test.ts:20)
-- node:fs/promises (test/transcript-write-failure.test.ts:9)
-- node:os (test/transcript-write-failure.test.ts:10)
-- node:path (test/transcript-write-failure.test.ts:11)
-- vitest (test/transcript-write-failure.test.ts:8)
-- vscode (test/transcript-write-failure.test.ts:12)
+- `src/panel/session-persistence.ts`
+- `src/panel/session-restore.ts`
+- `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/transcript-write-failure.test.ts:24
-- ../src/panel/session-persistence.js | test/transcript-write-failure.test.ts:13
-- ../src/panel/session-restore.js | test/transcript-write-failure.test.ts:20
-- node:fs/promises | test/transcript-write-failure.test.ts:9
-- node:os | test/transcript-write-failure.test.ts:10
-- node:path | test/transcript-write-failure.test.ts:11
-- vitest | test/transcript-write-failure.test.ts:8
-- vscode | test/transcript-write-failure.test.ts:12
+以 `vi.mock("node:fs/promises")` 注入 ENOSPC 错误，驱动 `SessionPersistenceService.enqueueTranscriptWrite`、`TranscriptWriteFailureTracker`、`SessionRestoreService.restoreSession` 与 `pruneUnrestorableSessions`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/transcript-write-failure.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+写入失败可观测而非静默吞掉；seed 写失败时提示失败且不 forget；失败记录受 `TRANSCRIPT_WRITE_FAILURE_CAP` 与 `TRANSCRIPT_WRITE_FAILURE_TTL_MS` 约束。

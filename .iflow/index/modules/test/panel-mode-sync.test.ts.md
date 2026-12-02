@@ -1,44 +1,14 @@
-# 模块 test/panel-mode-sync.test.ts
-
-- 路径: test/panel-mode-sync.test.ts
-- 符号数: 0
+# test/panel-mode-sync.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/panel-mode-sync.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Checks agent-mode synchronization between panel and client, including `handleRemovedPlanExit` state updates and ordering of mode/cancel calls.
 
 ## Coupled files
-
-- ../src/panel/panel.js (test/panel-mode-sync.test.ts:7)
-- ./vscode-stub.js (test/panel-mode-sync.test.ts:9)
-- node:fs (test/panel-mode-sync.test.ts:2)
-- node:os (test/panel-mode-sync.test.ts:3)
-- node:path (test/panel-mode-sync.test.ts:4)
-- node:url (test/panel-mode-sync.test.ts:5)
-- vitest (test/panel-mode-sync.test.ts:1)
-- vscode (test/panel-mode-sync.test.ts:6)
+`src/panel/panel.ts` — ChatPanel under test.
+`test/vscode-stub.ts` — `setConfigOverrides`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/panel.js | test/panel-mode-sync.test.ts:7
-- ./vscode-stub.js | test/panel-mode-sync.test.ts:9
-- node:fs | test/panel-mode-sync.test.ts:2
-- node:os | test/panel-mode-sync.test.ts:3
-- node:path | test/panel-mode-sync.test.ts:4
-- node:url | test/panel-mode-sync.test.ts:5
-- vitest | test/panel-mode-sync.test.ts:1
-- vscode | test/panel-mode-sync.test.ts:6
+Fake `FakeClient` with `setMode` / `cancel` spies, `makeContext` / `makeWatchers` helpers, and direct calls into `handleRemovedPlanExit` and `handleWebviewMessage`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-mode-sync.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`order` array records client call sequencing; state is asserted through `p.store.getState()`.

@@ -1,11 +1,30 @@
+# 模块 .vscode/launch.json
+
+- 路径: .vscode/launch.json
+- 符号数: 0
+
 ## Responsibility
-配置 VS Code 扩展宿主的 F5 本地调试启动项。
+
+- 由源文件 `.vscode/launch.json` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-.vscode/tasks.json
+
+- .vscode/launch.json
 
 ## Contract
-提供 Run iFlow Extension (F5) 配置，加载 ${workspaceFolder} 与 dist/**/*.cjs。
+
+### 关键导出
+
+- (none)
+
+### 显著依赖
+
+- (none)
 
 ## Invariants
-启动前执行 preLaunchTask: npm: build，依赖 .vscode/tasks.json。
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `.vscode/launch.json` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+`../../symbols.md`
+`../../deps.md`

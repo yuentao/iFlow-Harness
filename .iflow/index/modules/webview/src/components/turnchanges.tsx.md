@@ -1,46 +1,19 @@
-# 模块 webview/src/components/turnchanges.tsx
-
-- 路径: webview/src/components/TurnChanges.tsx
-- 符号数: 1
+# TurnChanges.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/TurnChanges.tsx` 静态提取生成；语义摘要待 LLM 补全。
+每轮结束的工具 diff 变更摘要卡：文件数、增删行总数、每文件一行，点击打开编辑器。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/TurnChanges.tsx:3)
-- ../../../shared/turn-changes (webview/src/components/TurnChanges.tsx:4)
-- ../format (webview/src/components/TurnChanges.tsx:9)
-- ../i18n (webview/src/components/TurnChanges.tsx:8)
-- ../store (webview/src/components/TurnChanges.tsx:6)
-- ../use-host-message (webview/src/components/TurnChanges.tsx:7)
-- ./ui (webview/src/components/TurnChanges.tsx:5)
-- lucide-react (webview/src/components/TurnChanges.tsx:2)
-- react (webview/src/components/TurnChanges.tsx:1)
+- `webview/src/components/ui.tsx`
+- `webview/src/store.ts`
+- `webview/src/use-host-message.ts`
+- `webview/src/i18n.ts`
+- `webview/src/format.ts`
+- `shared/messages.ts`
+- `shared/turn-changes.ts`
 
 ## Contract
-
-### 关键导出
-
-- TurnChanges | const | export const TurnChanges = memo(TurnChangesInner);
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/TurnChanges.tsx:3
-- ../../../shared/turn-changes | webview/src/components/TurnChanges.tsx:4
-- ../format | webview/src/components/TurnChanges.tsx:9
-- ../i18n | webview/src/components/TurnChanges.tsx:8
-- ../store | webview/src/components/TurnChanges.tsx:6
-- ../use-host-message | webview/src/components/TurnChanges.tsx:7
-- ./ui | webview/src/components/TurnChanges.tsx:5
-- lucide-react | webview/src/components/TurnChanges.tsx:2
-- react | webview/src/components/TurnChanges.tsx:1
+导出 memo 化的 `TurnChanges`（props: `sessionId`, `userBlockId`）。请求 id 形如 `turn-changes-<n>`；回滚支持 files / conversation / both 三种。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/TurnChanges.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+使用原子 selector 订阅，避免每次快照 patch 全量重渲染。`EMPTY_BLOCKS` / `EMPTY_CHECKPOINTS` 为稳定空回退。仅最新轮且 `canReviewTurn` 成立时可评审；`checkpoint.partial` 时不可回滚文件。

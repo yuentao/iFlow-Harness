@@ -1,32 +1,13 @@
-# 模块 test/qq-command.test.ts
-
-- 路径: test/qq-command.test.ts
-- 符号数: 0
+# test/qq-command.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/qq-command.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+测试 `shared/qq-command` 的命令解析、帮助文本与回执格式化。
 
 ## Coupled files
-
-- ../shared/qq-command.js (test/qq-command.test.ts:2)
-- vitest (test/qq-command.test.ts:1)
+`shared/qq-command.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-command.js | test/qq-command.test.ts:2
-- vitest | test/qq-command.test.ts:1
+导入 `parseQqCommand`、`normalizeCommandText`、`buildQqHelpText`、`formatAck`，通过 `parseOk`/`parseErr` 辅助断言意图或错误码。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-command.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+每个意图至少一例。帮助文本覆盖全部子命令。`task` 提示词只去首尾空白。

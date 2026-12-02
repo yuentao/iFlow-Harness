@@ -1,50 +1,15 @@
-# 模块 test/panel-qq-workspace-switch.test.ts
-
-- 路径: test/panel-qq-workspace-switch.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-qq-workspace-switch.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQ 通道工作区切换回归：验证文件夹变化时按新根重建连接、重新解析配置、根未变不重建。
 
 ## Coupled files
-
-- ../src/panel/panel.js (test/panel-qq-workspace-switch.test.ts:23)
-- ../src/panel/qqbot-host.js (test/panel-qq-workspace-switch.test.ts:25)
-- ../src/qq/config.js (test/panel-qq-workspace-switch.test.ts:26)
-- ../src/qq/settings-host.js (test/panel-qq-workspace-switch.test.ts:24)
-- ./vscode-stub.js (test/panel-qq-workspace-switch.test.ts:27)
-- node:fs (test/panel-qq-workspace-switch.test.ts:18)
-- node:os (test/panel-qq-workspace-switch.test.ts:19)
-- node:path (test/panel-qq-workspace-switch.test.ts:20)
-- node:url (test/panel-qq-workspace-switch.test.ts:21)
-- vitest (test/panel-qq-workspace-switch.test.ts:17)
-- vscode (test/panel-qq-workspace-switch.test.ts:22)
+`src/panel/panel.ts` — 被测 ChatPanel。
+`src/panel/qqbot-host.ts` — QQBOT_APP_ID_SECRET_KEY。
+`src/qq/config.ts` — QQ_SECRET_KEYS。
+`src/qq/settings-host.ts` — QqSettingsIo。
+`test/vscode-stub.ts` — 工作区文件夹事件钩子。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/panel.js | test/panel-qq-workspace-switch.test.ts:23
-- ../src/panel/qqbot-host.js | test/panel-qq-workspace-switch.test.ts:25
-- ../src/qq/config.js | test/panel-qq-workspace-switch.test.ts:26
-- ../src/qq/settings-host.js | test/panel-qq-workspace-switch.test.ts:24
-- ./vscode-stub.js | test/panel-qq-workspace-switch.test.ts:27
-- node:fs | test/panel-qq-workspace-switch.test.ts:18
-- node:os | test/panel-qq-workspace-switch.test.ts:19
-- node:path | test/panel-qq-workspace-switch.test.ts:20
-- node:url | test/panel-qq-workspace-switch.test.ts:21
-- vitest | test/panel-qq-workspace-switch.test.ts:17
-- vscode | test/panel-qq-workspace-switch.test.ts:22
+adapter 由 qqbotDeps.adapterFactory 逐个注入并记录。文件夹变化经 fireWorkspaceFoldersChanged 驱动。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-qq-workspace-switch.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+根变化时旧连接 close 后建新连接且恰好一次。未启用时打开文件夹会重读设置并自动启动。不联网、不 spawn。

@@ -1,30 +1,11 @@
-# 模块 tsconfig.test.json
-
-- 路径: tsconfig.test.json
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `tsconfig.test.json` 静态提取生成；语义摘要待 LLM 补全。
+Test-only TypeScript config. Extends the base config with test-friendly module resolution and DOM libs.
 
 ## Coupled files
-
-- tsconfig.test.json
+Extends `tsconfig.json`. Includes `src`, `test`, `scripts` and `prompts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+Sets `noEmit`, `module` ESNext, `moduleResolution` Bundler. Adds `DOM`, `DOM.Iterable` libs and `jsx` `react-jsx`. Types are `vite/client` and `node`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `tsconfig.test.json` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../symbols.md`
-`../deps.md`
+`outDir` is null. This config is type-check only, never an emit target.

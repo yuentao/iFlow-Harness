@@ -1,32 +1,13 @@
-# 模块 test/qq-settings-messages.test.ts
-
-- 路径: test/qq-settings-messages.test.ts
-- 符号数: 0
+# test/qq-settings-messages.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/qq-settings-messages.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+pickQqSettingsUi 归一化测试，并断言 HostToWebview / WebviewToHost 联合类型中不存在 qqConfigAction、qqBindCode、qqSecretsWrite 变体。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qq-settings-messages.test.ts:2)
-- vitest (test/qq-settings-messages.test.ts:1)
+`shared/messages.ts`, `vitest.config.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qq-settings-messages.test.ts:2
-- vitest | test/qq-settings-messages.test.ts:1
+非法枚举回退默认值，合法枚举去空白后保留。数字先取整再裁剪到范围。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-messages.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+默认值与 src/qq/config.ts 的 DEFAULTS 一致。数字裁剪口径与 RANGES 一致。

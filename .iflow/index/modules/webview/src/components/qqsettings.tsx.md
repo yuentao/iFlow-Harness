@@ -1,47 +1,14 @@
-# 模块 webview/src/components/qqsettings.tsx
-
-- 路径: webview/src/components/QqSettings.tsx
-- 符号数: 8
+# webview/src/components/QqSettings.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/QqSettings.tsx` 静态提取生成；语义摘要待 LLM 补全。
+QQ 设置面板：配置远程策略、结果详情、允许列表与官方机器人扫码接入状态。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/QqSettings.tsx:15)
-- ../../../shared/qq-access (webview/src/components/QqSettings.tsx:22)
-- ../i18n (webview/src/components/QqSettings.tsx:28)
-- ./ui (webview/src/components/QqSettings.tsx:29)
-- lucide-react (webview/src/components/QqSettings.tsx:2)
-- react (webview/src/components/QqSettings.tsx:1)
+- `webview/src/i18n.ts`
+- `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- QqLoginQr | type | export type QqLoginQr = Extract<HostToWebview, { type: "qqLoginQr" }>;
-- QqManagedStatus | type | export type QqManagedStatus = Extract<HostToWebview, { type: "qqManagedStatus" }>;
-- QqRemotePolicy | type | export type QqRemotePolicy = QqSettingsUi["remotePolicy"];
-- QqResultDetail | type | export type QqResultDetail = QqSettingsUi["resultDetail"];
-- QqSettings | function | export function QqSettings({
-- QqSettingsProps | interface | export interface QqSettingsProps {
-- QqSettingsValue | type | export type QqSettingsValue = QqSettingsUi;
-- QrAction | type | export type QrAction = "startQrLogin" | "refreshQr" | "cancelQrLogin";
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/QqSettings.tsx:15
-- ../../../shared/qq-access | webview/src/components/QqSettings.tsx:22
-- ../i18n | webview/src/components/QqSettings.tsx:28
-- ./ui | webview/src/components/QqSettings.tsx:29
-- lucide-react | webview/src/components/QqSettings.tsx:2
-- react | webview/src/components/QqSettings.tsx:1
+- 导出 `QqSettings({ ... })` 与类型 `QqRemotePolicy`、`QqResultDetail`、`QqLoginQr`、`QqManagedStatus`、`QrAction`、`QqSettingsValue`、`QqSettingsProps`。
+- 派生自 `QqSettingsUi`、`HostToWebview` 的 `qqLoginQr` / `qqManagedStatus` 消息。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/QqSettings.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`

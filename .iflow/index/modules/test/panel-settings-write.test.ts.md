@@ -1,46 +1,12 @@
-# 模块 test/panel-settings-write.test.ts
-
-- 路径: test/panel-settings-write.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-settings-write.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+回归锁定效率档位与定期整理记忆两个设置写入落盘到用户设置且不走失败分支。
 
 ## Coupled files
-
-- ../src/panel/panel.js (test/panel-settings-write.test.ts:7)
-- ./vscode-stub.js (test/panel-settings-write.test.ts:10)
-- node:fs (test/panel-settings-write.test.ts:3)
-- node:fs/promises (test/panel-settings-write.test.ts:4)
-- node:os (test/panel-settings-write.test.ts:2)
-- node:path (test/panel-settings-write.test.ts:1)
-- node:url (test/panel-settings-write.test.ts:5)
-- vitest (test/panel-settings-write.test.ts:6)
-- vscode (test/panel-settings-write.test.ts:9)
+- `src/panel/panel.ts`
+- `package.json`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/panel.js | test/panel-settings-write.test.ts:7
-- ./vscode-stub.js | test/panel-settings-write.test.ts:10
-- node:fs | test/panel-settings-write.test.ts:3
-- node:fs/promises | test/panel-settings-write.test.ts:4
-- node:os | test/panel-settings-write.test.ts:2
-- node:path | test/panel-settings-write.test.ts:1
-- node:url | test/panel-settings-write.test.ts:5
-- vitest | test/panel-settings-write.test.ts:6
-- vscode | test/panel-settings-write.test.ts:9
+从 package.json 读取 configuration.properties 作为 schema，用与 VSCode 一致的假配置驱动面板的 setHostSettings 消息。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-settings-write.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+面板写出的每个键都必须在 package.json 声明；未注册键一律拒绝写入；写入落到 Global 目标。

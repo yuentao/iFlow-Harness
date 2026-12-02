@@ -1,11 +1,11 @@
 ## Responsibility
-提供无副作用的系统级 OS 通知门控逻辑，按事件等级、窗口焦点与节流冷却判定是否弹窗。
+Pure OS-level notification gating: decides whether a toast fires for approval, question, turn-done, child-done and super-report events.
 
 ## Coupled files
-无内部文件依赖（纯逻辑模块，大纲仅展示本文件导出）。
+Consumed by the host panel and super-agent host. Related constants live in `shared/panel-constants.ts`.
 
 ## Contract
-导出 OsNotifyEvent、OsNotifyGate、osNotifyAllowed、initOsNotifyGate、isUserWatching、gateOsNotification。
+Exports `OsNotifyEvent`, `OS_NOTIFY_THROTTLE_MS` (5_000), `OS_NOTIFY_CONTENT_COOLDOWN_MS` (60_000), `OsNotifyGate`, `initOsNotifyGate`, `OsNotifyDecision`, `OsNotifyBlockReason`, `osNotifyAllowed`, `isDuplicateNotificationBlock`, `isUserWatching`, `gateOsNotification`.
 
 ## Invariants
-同事件节流 5000ms，同内容冷却 60000ms；approval 与 question 归入审批层，其余归入 all。
+Approval and question are the blocking tier. Focus gate uses the panel `visible` state, not `document.hidden`. Duplicate notifications are suppressed by throttle and content cooldown.

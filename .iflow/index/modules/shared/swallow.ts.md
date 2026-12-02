@@ -1,11 +1,11 @@
 ## Responsibility
-统一吞错助手，向 `SwallowLogger` 写入带 `tag` 的错误描述，不向外抛出异常。
+统一吞错助手：把 best-effort 路径上的失败写入 output channel，绝不抛出。导出 `swallow` 与 `SwallowLogger`。
 
 ## Coupled files
-无已索引耦合文件。
+`shared/turn-changes.ts`
 
 ## Contract
-导出 `SwallowLogger` 接口与 `swallow` 函数；调用 `log.warn` 输出 `[tag] 错误描述`。
+`swallow(log, tag, err)` 调用 `log.warn` 并附带 tag 与真实错误描述。日志通道抛错时保持沉默。
 
 ## Invariants
-`describeError` 解析任意 thrown 值；`swallow` 与日志通道损坏时均不抛出异常。
+吞错路径上的二次异常不得向外传播。描述错误时优先取 `Error.message`/`name`。

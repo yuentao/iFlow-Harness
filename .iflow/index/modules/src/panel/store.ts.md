@@ -1,13 +1,11 @@
-# src/panel/store.ts
-
 ## Responsibility
-持有宿主侧 SessionState，通过共享 reducer 应用协议事件并向 WebView 节流推送快照。
+宿主侧会话存储：持有 `SessionState`，应用协议事件，节流推送快照到 WebView。
 
 ## Coupled files
-src/panel/snapshot-builder.ts
+`src/panel/snapshot-builder.ts`、`shared/session-state.ts`、`shared/messages.ts`、`src/acp/protocol.ts`、`shared/error-advice.js`
 
 ## Contract
-导出 SessionStore 类，封装提示发起、审批与问题状态更新、工具回滚及快照构建调用。
+导出 `SessionStore`；状态变更经 `shared/session-state.js` reducer，快照经 `buildSnapshotMessage` 生成。
 
 ## Invariants
-通过 buildSnapshotMessage 生成快照负载，并维护单调递增 toastSeq 与区块版本状态。
+状态初始自 `initialSessionState()`；toast 带自增 id；快照推送节流。

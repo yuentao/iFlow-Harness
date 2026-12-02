@@ -1,13 +1,11 @@
-# prompts/efficiency-turbo.md
-
 ## Responsibility
-Prompt directive activating turbo mode for fast, minimal-overhead implementation and verification.
+Prompt declaring turbo mode active and giving seven rules for faster, lower-overhead task execution.
 
 ## Coupled files
-None explicitly referenced in provided inputs.
+Pairs conceptually with `prompts/efficiency-steady.md`; no import edges confirmed from inputs.
 
 ## Contract
-Static instruction block defining seven speed-oriented workflow rules.
+No interpolation placeholders. Bracketed activation line then numbered rules 1–7 plus unchanged constraints.
 
 ## Invariants
-Never fabricate unrun checks; destructive or out-of-scope writes still require confirmation.
+Must still report verification results faithfully and never claim an unrun check passed; destructive or out-of-scope writes require confirmation.

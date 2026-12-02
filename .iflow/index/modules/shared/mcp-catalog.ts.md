@@ -1,11 +1,12 @@
 ## Responsibility
-提供内置 npx stdio MCP 服务器模板目录与表单配置构建函数。
+设置卡片「模板目录」的内置 MCP 服务器模板数据与纯构建函数。
 
 ## Coupled files
-无 vscode 依赖；配置结构对齐 src/acp/protocol.ts 的 McpServerStdio。
+`src/acp/protocol.ts`
 
 ## Contract
-导出 McpCatalogField、McpCatalogEntry、MCP_CATALOG、catalogFieldLabel 与 buildCatalogConfig。
+导出 `McpCatalogEntry`、`McpCatalogField`、`MCP_CATALOG`、`catalogFieldLabel(entry, key)`、`buildCatalogConfig(...)`。
 
 ## Invariants
-纯数据与纯构建器；不含需密钥的服务器模板；必填字段为空时拒绝生成配置。
+模板均为 npx stdio 服务器，无 shell shim，不要求密钥。
+生成的 `mcpServers` 形状须匹配 `src/acp/protocol.ts` 的 `McpServerStdio` 契约。

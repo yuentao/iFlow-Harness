@@ -1,40 +1,11 @@
-# 模块 test/fixtures/probe-context-report.mjs
-
-- 路径: test/fixtures/probe-context-report.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-context-report.mjs` 静态提取生成；语义摘要待 LLM 补全。
+E2E probe for the acp-context-report-refactor Mod: verifies `session/new` writes the `IFLOW_HARNESS_CONTEXT_FILE` report containing the full systemPrompt, and that `IFLOW_ACP_CONTEXT_REPORT=0` suppresses it.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-context-report.mjs:10)
-- node:fs (test/fixtures/probe-context-report.mjs:14)
-- node:os (test/fixtures/probe-context-report.mjs:15)
-- node:path (test/fixtures/probe-context-report.mjs:13)
-- node:readline (test/fixtures/probe-context-report.mjs:11)
-- node:url (test/fixtures/probe-context-report.mjs:12)
+`vendor/iflow-cli/bundle/entry.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-context-report.mjs:10
-- node:fs | test/fixtures/probe-context-report.mjs:14
-- node:os | test/fixtures/probe-context-report.mjs:15
-- node:path | test/fixtures/probe-context-report.mjs:13
-- node:readline | test/fixtures/probe-context-report.mjs:11
-- node:url | test/fixtures/probe-context-report.mjs:12
+Resolves paths relative to this file. Spawns ACP entry, sends `initialize` and `session/new`, polls the report file. No prompt is sent.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-context-report.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Imports `node:child_process`, `node:readline`, `node:url`, `node:path`, `node:fs`, `node:os`. Sets `IFLOW_HARNESS=1`. Hard 120s timeout kills the child.

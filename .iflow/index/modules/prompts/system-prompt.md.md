@@ -1,11 +1,13 @@
 ## Responsibility
-定义 iFlow Harness（心流·驭光）主代理的系统提示词与工程工作流。
+Main-session system prompt for iFlow Harness (心流·驭光), covering core mandates, task management and software engineering workflows.
 
 ## Coupled files
-无直接代码耦合（指令提及 package.json，输入摘要末尾有截断）。
+`prompts/system-prompt-child.md`
+`prompts/super-agent-task.md`
+`prompts/model-metadata.md`
 
 ## Contract
-规范理解、计划、实现、测试及构建/lint/类型检查五步流程与并行 todo_write。
+Enforces parallel `todo_write`/`in_progress` batching, path construction from project root, and verification of tests, build, lint and typecheck before reporting done.
 
 ## Invariants
-不猜测标准测试命令，须核实后再报告；修改后须运行构建、lint 与类型检查。
+Report failures faithfully; never claim passing tests when output shows failures. Never weaken a failing check to produce a green result. Do not take significant actions beyond the request scope without confirmation.

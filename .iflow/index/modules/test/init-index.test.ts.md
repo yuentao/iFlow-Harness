@@ -1,32 +1,8 @@
-# 模块 test/init-index.test.ts
-
-- 路径: test/init-index.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Unit tests for `shared/init-index.js` helpers: ids, aliases, hashing, diffing, pointers, references, budgets, grouping, centrality and sanitising.
 ## Coupled files
-
-- ../shared/init-index.js (test/init-index.test.ts:2)
-- vitest (test/init-index.test.ts:1)
-
+`shared/init-index.js`
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/init-index.js | test/init-index.test.ts:2
-- vitest | test/init-index.test.ts:1
-
+Covers `makeModuleId`, `makeSymbolId`, alias map/register/resolve functions, `diffIndexEntries`, `checkIndexReferences`, `evaluateCardOutputBudget`, `rankPathsByCentrality`, `sanitizeCardPathRefs`, `parseIndexScopeConfig`, `computeIndexDrift`.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Reads `INIT_INDEX_SCHEMA_VERSION`, `CARD_SECTION_TITLES` and `INDEX_TOKEN_BUDGETS`; manifest fixtures are parsed and serialised round-trip.

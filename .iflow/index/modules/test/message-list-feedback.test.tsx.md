@@ -1,38 +1,11 @@
-# 模块 test/message-list-feedback.test.tsx
-
-- 路径: test/message-list-feedback.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/message-list-feedback.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+`MessageList` 的复制回执与转录底部浮动 pill 文案测试。
 
 ## Coupled files
-
-- ../shared/messages (test/message-list-feedback.test.tsx:15)
-- ../webview/src/components/MessageList (test/message-list-feedback.test.tsx:14)
-- react (test/message-list-feedback.test.tsx:11)
-- react-dom/client (test/message-list-feedback.test.tsx:12)
-- vitest (test/message-list-feedback.test.tsx:13)
+`webview/src/components/MessageList`, `shared/messages`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/message-list-feedback.test.tsx:15
-- ../webview/src/components/MessageList | test/message-list-feedback.test.tsx:14
-- react | test/message-list-feedback.test.tsx:11
-- react-dom/client | test/message-list-feedback.test.tsx:12
-- vitest | test/message-list-feedback.test.tsx:13
+mock `webview/src/store` 与 `webview/src/i18n`；按 `initializingReason` 断言文案，复制按钮断言图标与 toast。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/message-list-feedback.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+jsdom 环境；`notify` 为 `vi.fn()` 桩。断言按钮 `aria-label="复制"`。

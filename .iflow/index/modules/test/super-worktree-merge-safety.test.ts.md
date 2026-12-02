@@ -1,40 +1,11 @@
-# 模块 test/super-worktree-merge-safety.test.ts
-
-- 路径: test/super-worktree-merge-safety.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-worktree-merge-safety.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+真实 git 集成测试：合并安全、中间态检测、worktree 创建与 node_modules 链接写穿透防护。
 
 ## Coupled files
-
-- ../src/panel/worktree.js (test/super-worktree-merge-safety.test.ts:20)
-- node:child_process (test/super-worktree-merge-safety.test.ts:6)
-- node:fs (test/super-worktree-merge-safety.test.ts:7)
-- node:os (test/super-worktree-merge-safety.test.ts:18)
-- node:path (test/super-worktree-merge-safety.test.ts:19)
-- vitest (test/super-worktree-merge-safety.test.ts:1)
+`src/panel/worktree.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/worktree.js | test/super-worktree-merge-safety.test.ts:20
-- node:child_process | test/super-worktree-merge-safety.test.ts:6
-- node:fs | test/super-worktree-merge-safety.test.ts:7
-- node:os | test/super-worktree-merge-safety.test.ts:18
-- node:path | test/super-worktree-merge-safety.test.ts:19
-- vitest | test/super-worktree-merge-safety.test.ts:1
+导入 `createWorktree`、`detectInProgress`、`ensureSuperIsolationIgnored`、`mergeBranch`、`previewMerge`、`probeGitRepo`、`superBranchName`；文件级放宽超时 60000ms。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-worktree-merge-safety.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不存在的分支合并返回失败。中间态（如 REVERT_HEAD）被 `detectInProgress` 识别。worktree 的 node_modules 链接不写穿透到外部目标。

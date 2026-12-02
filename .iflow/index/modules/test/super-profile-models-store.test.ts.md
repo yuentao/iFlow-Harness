@@ -1,34 +1,10 @@
-# 模块 test/super-profile-models-store.test.ts
-
-- 路径: test/super-profile-models-store.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-profile-models-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+回归测试：超流体模型下拉专用通道的 store 侧请求/回包配对语义。
 
 ## Coupled files
-
-- ../shared/messages (test/super-profile-models-store.test.ts:17)
-- ../webview/src/store (test/super-profile-models-store.test.ts:37)
-- vitest (test/super-profile-models-store.test.ts:16)
+- `test/super-profile-models-store.test.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/super-profile-models-store.test.ts:17
-- ../webview/src/store | test/super-profile-models-store.test.ts:37
-- vitest | test/super-profile-models-store.test.ts:16
+jsdom 环境。vi.hoisted 安装 acquireVsCodeApi 桩以捕获 webview→host 消息。覆盖自增 requestId 配对、迟到旧回包丢弃、Profile 指针变更作废旧列表、dev 预览 mock host 语义。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-profile-models-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`

@@ -1,31 +1,11 @@
-# 模块 src/qq/translate.ts
-
-- 路径: src/qq/translate.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `src/qq/translate.ts` 静态提取生成；语义摘要待 LLM 补全。
+Defines the injectable translation port for the QQ pure-logic layer with a zero-vscode default implementation.
 
 ## Coupled files
-
-- src/qq/translate.ts
+No repo-relative dependency edges in the provided outline.
 
 ## Contract
-
-### 关键导出
-
-- QqTranslate | type | export type QqTranslate = (message: string, ...args: unknown[]) => string;
-- identityTranslate | const | export const identityTranslate: QqTranslate = (message, ...args) => {
-
-### 显著依赖
-
-- (none)
+Exports type `QqTranslate` as `(message, ...args) => string` and `identityTranslate`, which keeps the Chinese source text and substitutes `{0}` / `{1}` placeholders.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `src/qq/translate.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Default implementation is identity translation; only positional placeholder replacement occurs. Remote QQ replies are deliberately not routed through this port.

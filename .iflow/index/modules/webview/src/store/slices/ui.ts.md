@@ -1,33 +1,11 @@
-# 模块 webview/src/store/slices/ui.ts
-
-- 路径: webview/src/store/slices/ui.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/slices/ui.ts` 静态提取生成；语义摘要待 LLM 补全。
+Zustand slice holding view-only UI state: init-index flag, editor theme, header scroll, focus mode and one-shot composer/memory draft requests.
 
 ## Coupled files
-
-- ../types (webview/src/store/slices/ui.ts:2)
-- zustand (webview/src/store/slices/ui.ts:1)
+`webview/src/store/types.ts`
 
 ## Contract
-
-### 关键导出
-
-- UiSlice | interface | export interface UiSlice {
-- createUiSlice | const | export const createUiSlice: StateCreator<ChatStore, [], [], UiSlice> = (set) => ({
-
-### 显著依赖
-
-- ../types | webview/src/store/slices/ui.ts:2
-- zustand | webview/src/store/slices/ui.ts:1
+Exports `UiSlice` and `createUiSlice: StateCreator<ChatStore, [], [], UiSlice>`. Provides `initIndexRunning`, `editorTheme`, `headerScrolled`/`setHeaderScrolled`, `focusMode`/`toggleFocusMode`, `composerDraftRequest`/`requestDraft`/`clearDraftRequest`, `memoryDraftRequest`/`requestMemoryDraft`/`clearMemoryDraft`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/slices/ui.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+`initIndexRunning` defaults to false for backward compatibility with old hosts. `clearDraftRequest`/`clearMemoryDraft` clear only on matching `seq`, avoiding stale clears.

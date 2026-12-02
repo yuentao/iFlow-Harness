@@ -1,40 +1,11 @@
-# 模块 test/super-agent-contract.test.ts
-
-- 路径: test/super-agent-contract.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-contract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Checks SA-3 commit-contract alignment across on-disk prompts, runtime-loaded prompts, and `buildTaskPrompt` worktree briefs.
 
 ## Coupled files
-
-- ../prompts/index.js (test/super-agent-contract.test.ts:5)
-- ../src/panel/super-agent.js (test/super-agent-contract.test.ts:6)
-- node:fs (test/super-agent-contract.test.ts:1)
-- node:path (test/super-agent-contract.test.ts:2)
-- node:url (test/super-agent-contract.test.ts:3)
-- vitest (test/super-agent-contract.test.ts:4)
+`prompts/system-prompt.md`, `prompts/system-prompt-child.md`, `prompts/super-agent-task.md`, `prompts/index.ts`, `src/panel/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/super-agent-contract.test.ts:5
-- ../src/panel/super-agent.js | test/super-agent-contract.test.ts:6
-- node:fs | test/super-agent-contract.test.ts:1
-- node:path | test/super-agent-contract.test.ts:2
-- node:url | test/super-agent-contract.test.ts:3
-- vitest | test/super-agent-contract.test.ts:4
+`loadPrompt()` output must equal the normalized on-disk file text for all three prompts. `buildTaskPrompt` briefs must contain the `CANONICAL_CONTRACT` sentences verbatim. Child prompt drops main-session orchestration sections.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-contract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`git add -A && git commit -m "<message describing the change>"` and `commits any changes you leave uncommitted` are also relied on by `super-agent-manager.test.ts` and must not be reworded.

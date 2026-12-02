@@ -1,50 +1,15 @@
-# 模块 test/qq-takeover-webview.test.tsx
-
-- 路径: test/qq-takeover-webview.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-takeover-webview.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+验证底部输入区与卡片在远程接管态的冻结与关闭接续出口。
 
 ## Coupled files
-
-- ../shared/messages (test/qq-takeover-webview.test.tsx:18)
-- ../shared/super-agent (test/qq-takeover-webview.test.tsx:25)
-- ../webview/src/components/ApprovalCard (test/qq-takeover-webview.test.tsx:14)
-- ../webview/src/components/Composer (test/qq-takeover-webview.test.tsx:13)
-- ../webview/src/components/MessageList (test/qq-takeover-webview.test.tsx:16)
-- ../webview/src/components/QuestionCard (test/qq-takeover-webview.test.tsx:15)
-- ../webview/src/components/SuperAgentBoard (test/qq-takeover-webview.test.tsx:17)
-- ../webview/src/components/ui (test/qq-takeover-webview.test.tsx:68)
-- react (test/qq-takeover-webview.test.tsx:10)
-- react-dom/client (test/qq-takeover-webview.test.tsx:11)
-- vitest (test/qq-takeover-webview.test.tsx:12)
+`webview/src/components/Composer.tsx`
+`webview/src/components/ApprovalCard.tsx`
+`webview/src/components/QuestionCard.tsx`
+`webview/src/components/MessageList.tsx`
+`webview/src/components/SuperAgentBoard.tsx`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-takeover-webview.test.tsx:18
-- ../shared/super-agent | test/qq-takeover-webview.test.tsx:25
-- ../webview/src/components/ApprovalCard | test/qq-takeover-webview.test.tsx:14
-- ../webview/src/components/Composer | test/qq-takeover-webview.test.tsx:13
-- ../webview/src/components/MessageList | test/qq-takeover-webview.test.tsx:16
-- ../webview/src/components/QuestionCard | test/qq-takeover-webview.test.tsx:15
-- ../webview/src/components/SuperAgentBoard | test/qq-takeover-webview.test.tsx:17
-- ../webview/src/components/ui | test/qq-takeover-webview.test.tsx:68
-- react | test/qq-takeover-webview.test.tsx:10
-- react-dom/client | test/qq-takeover-webview.test.tsx:11
-- vitest | test/qq-takeover-webview.test.tsx:12
+仅 `qqSettings.enabled` 时渲染开关，点击发 `qqTakeover` start/stop。`remoteTakeover` 真时输入与发送及决策按钮禁用，开关本身仍可关闭。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-takeover-webview.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+转录区 MessageList 不受冻结，仍可滚动只读。jsdom 环境。

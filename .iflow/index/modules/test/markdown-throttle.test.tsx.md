@@ -1,36 +1,11 @@
-# 模块 test/markdown-throttle.test.tsx
-
-- 路径: test/markdown-throttle.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/markdown-throttle.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Regression test for the P2-2 streaming throttle in `Markdown`: the final text chunk must render even when the stream stops before the trailing timer fires.
 
 ## Coupled files
-
-- ../webview/src/components/Markdown (test/markdown-throttle.test.tsx:6)
-- react (test/markdown-throttle.test.tsx:2)
-- react-dom/client (test/markdown-throttle.test.tsx:3)
-- vitest (test/markdown-throttle.test.tsx:5)
+`webview/src/components/Markdown.tsx`, `webview/src/store.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/Markdown | test/markdown-throttle.test.tsx:6
-- react | test/markdown-throttle.test.tsx:2
-- react-dom/client | test/markdown-throttle.test.tsx:3
-- vitest | test/markdown-throttle.test.tsx:5
+Renders `Markdown` via `createRoot` with fake timers and a ~3000-char `LONG_PREFIX` text (200ms tier). Mocks `useChat` from `webview/src/store`; uses `IS_REACT_ACT_ENVIRONMENT`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/markdown-throttle.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Throttle thresholds are >2000 chars → 200ms and >8000 → 400ms. Every update re-runs the effect and its cleanup cancels the armed timer, so a re-arm must happen on each chunk. The last chunk must render complete, not truncated.

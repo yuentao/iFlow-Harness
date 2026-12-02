@@ -1,13 +1,11 @@
-# scripts/iflow-defaults/web-search.json
-
 ## Responsibility
-定义网页搜索默认引擎列表、数量、超时与 Bing 主机配置。
+联网搜索配置模板。声明可用搜索引擎、结果条数与超时。
 
 ## Coupled files
-被 scripts/vendor-cli.mjs 同步。
+- `scripts/vendor-cli.mjs`
 
 ## Contract
-含 engines(iflow/bing/ddg)、num(15)、timeoutMs(15000)、bingHosts。
+JSON 字段：`engines`、`num`（15）、`timeoutMs`（15000）、`bingHosts`。
 
 ## Invariants
-bingHosts 仅包含 www.bing.com 与 cn.bing.com。
+- 实际生效副本由 `scripts/vendor-cli.mjs` 同步到 vendor 默认目录。

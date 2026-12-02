@@ -1,11 +1,11 @@
 ## Responsibility
-在 memory-backups 目录管理记忆文件备份的创建、列举、读取与按数量裁剪。
+Backups for memory files so every fact-level edit can be rolled back. Backups live at `<memoryHome>/memory-backups/<stamp>-<basename>`.
 
 ## Coupled files
-src/memory/files.ts
+`src/memory/files.js` for `readIfExists` and `writeAtomic`, so backup writes are atomic temp+rename.
 
 ## Contract
-导出 BACKUP_DIR、backupDir、createBackup、listBackups、pruneBackups、readBackup 及结果类型。
+Exports `BACKUP_DIR`, `BackupEntry`, `CreateBackupResult`, `backupDir`, `createBackup`, `listBackups`, `pruneBackups`, `readBackup`. `createBackup` returns `backupPath: null` plus `error` on failure instead of throwing.
 
 ## Invariants
-文件名去除冒号以兼容 Windows，createBackup 原子写入并只返回结果而不抛异常。
+Timestamps are ISO with colons replaced by `-` (Windows forbids `:`). Operations never delete or rewrite user memory files; pruning only removes backup copies. Callers treat a null `backupPath` as fatal before writing.

@@ -1,11 +1,13 @@
+# l10n/source.en.json
+
 ## Responsibility
-定义扩展宿主与 webview 共享的中文到英文多端本地化源映射。
+英文源本地化表：键为中文原文，值为英文译文；宿主与 webview 文案不同时用 `{host, webview}` 对象。
 
 ## Coupled files
-与 l10n/bundle.l10n.en.json 同属本地化词表。
+`l10n/bundle.l10n.en.json`
 
 ## Contract
-顶层 JSON 对象，值为英文字符串或含 host、webview 字段的对象。
+值类型为字符串或含 `host`、`webview` 字段的对象。保留 `{0}`、`{1}` 等占位符。
 
 ## Invariants
-区分端侧文案时使用 host 与 webview 键，并保留占位符。
+`bundle.l10n.en.json` 由本文件扁平化生成，键集合与本文件一致。

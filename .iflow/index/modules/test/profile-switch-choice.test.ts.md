@@ -1,46 +1,14 @@
-# 模块 test/profile-switch-choice.test.ts
-
-- 路径: test/profile-switch-choice.test.ts
-- 符号数: 0
+# test/profile-switch-choice.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/profile-switch-choice.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+端到端测试 `ChatPanel` 的 profile 切换对话流程、凭据解析与保存、内核设置读写。
 
 ## Coupled files
-
-- ../shared/messages.js (test/profile-switch-choice.test.ts:9)
-- ../src/panel/panel.js (test/profile-switch-choice.test.ts:7)
-- node:fs (test/profile-switch-choice.test.ts:5)
-- node:fs/promises (test/profile-switch-choice.test.ts:4)
-- node:os (test/profile-switch-choice.test.ts:3)
-- node:path (test/profile-switch-choice.test.ts:2)
-- node:url (test/profile-switch-choice.test.ts:6)
-- vitest (test/profile-switch-choice.test.ts:1)
-- vscode (test/profile-switch-choice.test.ts:10)
+`src/panel/panel.js`
+`test/profile-switch-choice.test.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/profile-switch-choice.test.ts:9
-- ../src/panel/panel.js | test/profile-switch-choice.test.ts:7
-- node:fs | test/profile-switch-choice.test.ts:5
-- node:fs/promises | test/profile-switch-choice.test.ts:4
-- node:os | test/profile-switch-choice.test.ts:3
-- node:path | test/profile-switch-choice.test.ts:2
-- node:url | test/profile-switch-choice.test.ts:6
-- vitest | test/profile-switch-choice.test.ts:1
-- vscode | test/profile-switch-choice.test.ts:10
+构造 `ChatPanel` 与假 client，调用 `activateProfile`、`resolveWorkspaceHandshakeCreds`，读写 `iflow.profiles` 密钥与内核设置文件。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/profile-switch-choice.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+切换期间复用 `pendingProfileSwitch` 的 id。凭据优先级由 `resolveWorkspaceHandshakeCreds` 决定。

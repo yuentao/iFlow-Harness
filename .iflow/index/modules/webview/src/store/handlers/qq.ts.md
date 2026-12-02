@@ -1,30 +1,12 @@
-# 模块 webview/src/store/handlers/qq.ts
-
-- 路径: webview/src/store/handlers/qq.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/handlers/qq.ts` 静态提取生成；语义摘要待 LLM 补全。
+Handles the QQ remote-task message domain: settings, status, takeover state, pending users, login QR and managed status.
 
 ## Coupled files
-
-- ./context (webview/src/store/handlers/qq.ts:1)
+`webview/src/store/handlers/context.ts`
+`webview/src/store/handlers/index.ts`
 
 ## Contract
-
-### 关键导出
-
-- handleQqMessage | const | export const handleQqMessage: HostMessageHandler = (ctx, msg) => {
-
-### 显著依赖
-
-- ./context | webview/src/store/handlers/qq.ts:1
+`handleQqMessage: HostMessageHandler` claims `qqSettings`, `qqStatus`, `qqTakeoverState`, `qqPendingUsers`, `qqLoginQr`, `qqManagedStatus`; each is a plain replacement on an independent channel.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/handlers/qq.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+`qqTakeoverState` is host-authoritative memory state and never written into the snapshot. QR `dataUrl` validity is checked by `isQrDataUrl` in `QqSettings` before rendering.

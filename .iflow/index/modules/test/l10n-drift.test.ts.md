@@ -1,36 +1,13 @@
-# 模块 test/l10n-drift.test.ts
-
-- 路径: test/l10n-drift.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/l10n-drift.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Verifies committed l10n artifacts regenerate byte-for-byte from the single source and that per-target overrides are honoured.
 
 ## Coupled files
-
-- ../scripts/gen-l10n.mjs (test/l10n-drift.test.ts:5)
-- node:fs (test/l10n-drift.test.ts:1)
-- node:path (test/l10n-drift.test.ts:2)
-- vitest (test/l10n-drift.test.ts:3)
+- `scripts/gen-l10n.mjs`
+- `l10n/bundle.l10n.en.json`
+- `webview/src/i18n.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../scripts/gen-l10n.mjs | test/l10n-drift.test.ts:5
-- node:fs | test/l10n-drift.test.ts:1
-- node:path | test/l10n-drift.test.ts:2
-- vitest | test/l10n-drift.test.ts:3
+Imports `buildArtifacts` and `readSource`. Rebuilds artifacts and compares against committed files. Extracts the inline `en` webview dictionary via `Function`. Asserts the 5 historical conflict keys.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/l10n-drift.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Generated files must match byte-for-byte. Differing host/webview English is allowed only for declared per-target keys. The name-wording key keeps its agreed string.

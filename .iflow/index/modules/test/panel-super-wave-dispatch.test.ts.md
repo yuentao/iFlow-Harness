@@ -1,44 +1,14 @@
-# 模块 test/panel-super-wave-dispatch.test.ts
-
-- 路径: test/panel-super-wave-dispatch.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-super-wave-dispatch.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+波次依赖调度端到端回归：`planSuperWaves` 注入 wave/runId，pump 按层门控，`retryWave`/`retryFailed` 行为。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/panel-super-wave-dispatch.test.ts:25)
-- ../src/acp/client.js (test/panel-super-wave-dispatch.test.ts:23)
-- ../src/acp/protocol.js (test/panel-super-wave-dispatch.test.ts:24)
-- ../src/panel/super-agent.js (test/panel-super-wave-dispatch.test.ts:22)
-- node:fs (test/panel-super-wave-dispatch.test.ts:14)
-- node:os (test/panel-super-wave-dispatch.test.ts:15)
-- node:path (test/panel-super-wave-dispatch.test.ts:16)
-- vitest (test/panel-super-wave-dispatch.test.ts:17)
+- `src/panel/super-agent.ts`
+- `src/acp/client.ts`
+- `src/acp/protocol.ts`
+- `shared/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/panel-super-wave-dispatch.test.ts:25
-- ../src/acp/client.js | test/panel-super-wave-dispatch.test.ts:23
-- ../src/acp/protocol.js | test/panel-super-wave-dispatch.test.ts:24
-- ../src/panel/super-agent.js | test/panel-super-wave-dispatch.test.ts:22
-- node:fs | test/panel-super-wave-dispatch.test.ts:14
-- node:os | test/panel-super-wave-dispatch.test.ts:15
-- node:path | test/panel-super-wave-dispatch.test.ts:16
-- vitest | test/panel-super-wave-dispatch.test.ts:17
+`WaveFakeClient` 提供 hold/complete/fail 计划；断言 `spawn` 透传 `dependsOn`/`batch`、下游 blocked 诊断与重试结果。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-super-wave-dispatch.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+单层主→子架构不变，无孙层级；平铺派发行为不变；文件级 `testTimeout` 放宽为 30000。

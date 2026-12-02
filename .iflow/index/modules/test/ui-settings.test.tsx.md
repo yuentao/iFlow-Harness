@@ -1,42 +1,12 @@
-# 模块 test/ui-settings.test.tsx
-
-- 路径: test/ui-settings.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/ui-settings.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+`SettingsModal` 的 jsdom 集成测试：标签页导航、开关、API 鉴权表单、上下文窗口覆写、多账号行与记忆维护表单。
 
 ## Coupled files
-
-- ../shared/messages (test/ui-settings.test.tsx:7)
-- ../shared/super-agent (test/ui-settings.test.tsx:8)
-- ../webview/src/App (test/ui-settings.test.tsx:5)
-- ../webview/src/components/SettingsModal (test/ui-settings.test.tsx:6)
-- react (test/ui-settings.test.tsx:2)
-- react-dom/client (test/ui-settings.test.tsx:3)
-- vitest (test/ui-settings.test.tsx:4)
+- `webview/src/components/SettingsModal.tsx`
+- `webview/src/store.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/ui-settings.test.tsx:7
-- ../shared/super-agent | test/ui-settings.test.tsx:8
-- ../webview/src/App | test/ui-settings.test.tsx:5
-- ../webview/src/components/SettingsModal | test/ui-settings.test.tsx:6
-- react | test/ui-settings.test.tsx:2
-- react-dom/client | test/ui-settings.test.tsx:3
-- vitest | test/ui-settings.test.tsx:4
+`vi.hoisted` 声明 `send`/`updateHostSetting`/`beginPending` 等 mock；通过 `role="tab"`、`role="switch"`、`aria-label` 定位并派发原生事件。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/ui-settings.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+标签页键盘导航需 `scrollIntoView`；覆写增删发送 `setContextWindowOverrides`；外部链接走 `openExternal`；`ResizeObserver` 被替换后恢复。

@@ -1,13 +1,13 @@
-# test/assets-card.test.tsx
-
 ## Responsibility
-在 jsdom 环境中测试 AssetSection 组件渲染、表单输入、消息交互与剪贴板行为。
+jsdom React tests for `AssetSection` covering list, create form, AI generation, TOML view and delete flows.
 
 ## Coupled files
-依赖 webview/ 下 AssetCard、store、i18n（已 mock）及 react、vitest。
+- `webview/src/components/AssetCard.tsx`
+- `webview/src/store.ts`
+- `webview/src/i18n.ts`
 
 ## Contract
-模拟宿主 assetsState、assetContent、assetSaved、assetDeleted、assetGenerated 消息驱动测试。
+Mocks store (`send`, `notify`) and i18n. Drives `assetsState`, `assetContent`, `assetSaved`, `assetDeleted` and `assetGenerated` messages.
 
 ## Invariants
-创建表单区分等宽正文框与需求框；ConfirmDialog 挂载于 document.body。
+Asset body textarea is the mono one. Requirement textarea is non-mono. Copy button uses aria-label `复制原始 TOML`.

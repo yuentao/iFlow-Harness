@@ -1,40 +1,12 @@
-# 模块 test/super-store.test.ts
-
-- 路径: test/super-store.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖超流体归档持久化：读写、指纹、诊断截断、恢复分类、去重与旧格式兼容。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-store.test.ts:20)
-- ../src/panel/super-store.js (test/super-store.test.ts:5)
-- node:fs (test/super-store.test.ts:1)
-- node:os (test/super-store.test.ts:2)
-- node:path (test/super-store.test.ts:3)
-- vitest (test/super-store.test.ts:4)
+`src/panel/super-store.ts`
+`shared/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-store.test.ts:20
-- ../src/panel/super-store.js | test/super-store.test.ts:5
-- node:fs | test/super-store.test.ts:1
-- node:os | test/super-store.test.ts:2
-- node:path | test/super-store.test.ts:3
-- vitest | test/super-store.test.ts:4
+导入 `readSuperSessionArchive`、`writeSuperSessionArchive`、`deleteSuperSessionArchive`、`listSuperSessionArchiveFiles`、`sanitizeSuperArchiveRecord`、`classifySuperRecovery`、`superArchiveRecordFingerprint`、`superArchiveStoreFingerprint`、`MAX_SUPER_ARCHIVE_DIAGNOSTICS`、`MAX_SUPER_ARCHIVE_DIAGNOSTIC_TEXT`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+诊断数与诊断文本长度受上限截断，超量时保留最后一条。无 `.tmp` 残留。指纹对状态/波次/依赖变化敏感。旧版持久化记录可加载。

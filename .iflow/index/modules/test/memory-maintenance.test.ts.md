@@ -1,44 +1,11 @@
-# 模块 test/memory-maintenance.test.ts
-
-- 路径: test/memory-maintenance.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-maintenance.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+`runMaintenance` 的去重、写回、冲突、事件日志与超预算行为的测试。
 
 ## Coupled files
-
-- ../shared/memory-curate.js (test/memory-maintenance.test.ts:6)
-- ../shared/messages.js (test/memory-maintenance.test.ts:5)
-- ../src/memory/files.js (test/memory-maintenance.test.ts:7)
-- ../src/memory/maintenance.js (test/memory-maintenance.test.ts:8)
-- node:fs (test/memory-maintenance.test.ts:2)
-- node:os (test/memory-maintenance.test.ts:3)
-- node:path (test/memory-maintenance.test.ts:4)
-- vitest (test/memory-maintenance.test.ts:1)
+`src/memory/maintenance.ts`, `src/memory/files.ts`, `shared/memory-curate.ts`, `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/memory-curate.js | test/memory-maintenance.test.ts:6
-- ../shared/messages.js | test/memory-maintenance.test.ts:5
-- ../src/memory/files.js | test/memory-maintenance.test.ts:7
-- ../src/memory/maintenance.js | test/memory-maintenance.test.ts:8
-- node:fs | test/memory-maintenance.test.ts:2
-- node:os | test/memory-maintenance.test.ts:3
-- node:path | test/memory-maintenance.test.ts:4
-- vitest | test/memory-maintenance.test.ts:1
+假 deps 覆盖 `listFiles/readFile/writeFile`；断言 `MaintenanceConflictError`、`events.ndjson` 与备份目录。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-maintenance.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+临时目录在 `afterAll` 清理。夹具使用 `## iFlow Added Memories` 标记。

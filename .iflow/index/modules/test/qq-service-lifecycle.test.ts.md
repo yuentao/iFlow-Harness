@@ -1,36 +1,13 @@
-# 模块 test/qq-service-lifecycle.test.ts
-
-- 路径: test/qq-service-lifecycle.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-lifecycle.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+重启恢复与看板投影用例：start() 把非终态任务标记 failed(host_restarted)、listTasks 排序与结果统计映射、保留期清理。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-lifecycle.test.ts:4)
-- ../src/qq/service.js (test/qq-service-lifecycle.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-lifecycle.test.ts:2)
-- vitest (test/qq-service-lifecycle.test.ts:1)
+`test/qq-service.fixtures.ts`
+`src/qq/service.ts`
+`shared/qq-task.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-lifecycle.test.ts:4
-- ../src/qq/service.js | test/qq-service-lifecycle.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-lifecycle.test.ts:2
-- vitest | test/qq-service-lifecycle.test.ts:1
+导入 `MemoryStore`、`makeService`、`inbound`、`SEED_BASE`、`seedTask`、`waitFor`、`lastTask`；引用 `QQ_DEFAULT_RETENTION_DAYS`、`shortTaskId`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-lifecycle.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+仅断言。失败恢复任务的 failure.code 为 host_restarted 且 pending 被清空。listTasks 按 updatedAt 降序。

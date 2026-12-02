@@ -1,38 +1,11 @@
-# 模块 test/memory-discovery.test.ts
-
-- 路径: test/memory-discovery.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-discovery.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+单元测试 `src/memory/discovery.js` 的记忆文件发现顺序、作用域、角色与注入标记。
 
 ## Coupled files
-
-- ../src/memory/discovery.js (test/memory-discovery.test.ts:5)
-- node:fs (test/memory-discovery.test.ts:2)
-- node:os (test/memory-discovery.test.ts:3)
-- node:path (test/memory-discovery.test.ts:4)
-- vitest (test/memory-discovery.test.ts:1)
+`src/memory/discovery.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/discovery.js | test/memory-discovery.test.ts:5
-- node:fs | test/memory-discovery.test.ts:2
-- node:os | test/memory-discovery.test.ts:3
-- node:path | test/memory-discovery.test.ts:4
-- vitest | test/memory-discovery.test.ts:1
+覆盖 `discoverMemoryFiles`：global、项目祖先、递归匹配与 legacy 的排序。断言 role 为 primary/additional/legacy/hierarchy 与 injected、editable 标志。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-discovery.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+每个用例建临时目录并在 afterEach 清理。路径断言用 `/` 分隔符。

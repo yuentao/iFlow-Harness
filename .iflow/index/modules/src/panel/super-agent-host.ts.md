@@ -1,13 +1,11 @@
-# src/panel/super-agent-host.ts
-
 ## Responsibility
-协调超级代理多会话调度、残留工作区清理确认、归档指纹同步与自动轮次优先级。
+Super Agent 宿主：派发、残留确认与丢弃、重试、归档、回调接线与自动轮次处理。
 
 ## Coupled files
-节选未包含导入路径，待补充。
+`src/panel/store.ts`、`src/panel/qqbot-host.ts`、`shared/messages.ts`
 
 ## Contract
-导出 SuperAgentHost、SuperAgentHostCallbacks、SuperDispatchResult、dispatchOutcome 等。
+导出 `SuperAgentHost`、`SuperAgentHostCallbacks`、`dispatchOutcome` 及派发结果类型；通过 `vscode.l10n.t` 输出确认文案。
 
 ## Invariants
-以关键状态与归档指纹控制紧急同步，并对残留目录清理与丢弃操作生成确认请求。
+归档报告上限 480 字符；派发模型探测超时 4000ms；计划复用窗口 60000ms；工作区 profile 键为 `iflow.workspaceActiveProfile`。

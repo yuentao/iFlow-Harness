@@ -1,32 +1,11 @@
-# 模块 test/fixtures/fake-mcp-server.mjs
-
-- 路径: test/fixtures/fake-mcp-server.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/fake-mcp-server.mjs` 静态提取生成；语义摘要待 LLM 补全。
+Minimal offline MCP server used by `test/mcp-broker.test.ts`; speaks stdio JSON-RPC 2.0 by default and a loopback WebSocket mode with `--ws`.
 
 ## Coupled files
-
-- node:fs (test/fixtures/fake-mcp-server.mjs:24)
-- ws (test/fixtures/fake-mcp-server.mjs:159)
+`test/mcp-broker.test.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/fixtures/fake-mcp-server.mjs:24
-- ws | test/fixtures/fake-mcp-server.mjs:159
+Exposes `<name>_echo` and `<name>_slow` tools. Appends a spawn line to `FAKE_MCP_SPAWN_LOG`. Replies to server→client requests logged to `FAKE_MCP_REPLY_LOG`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/fake-mcp-server.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Requires `node:fs` and optional `ws` dependency. Writes WebSocket port to `FAKE_MCP_WS_PORT_FILE`. Inbound requests driven by `FAKE_MCP_INBOUND_METHODS`.

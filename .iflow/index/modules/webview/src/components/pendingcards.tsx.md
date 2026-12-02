@@ -1,42 +1,18 @@
-# 模块 webview/src/components/pendingcards.tsx
-
-- 路径: webview/src/components/PendingCards.tsx
-- 符号数: 1
+# webview/src/components/PendingCards.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/PendingCards.tsx` 静态提取生成；语义摘要待 LLM 补全。
+待处理动作浮层：单卡沿用原底部锚定渲染，两张及以上堆叠时仅最新卡完整可见，其余以 8px 边露出并可展开为列表。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/PendingCards.tsx:3)
-- ../i18n (webview/src/components/PendingCards.tsx:4)
-- ./ApprovalCard (webview/src/components/PendingCards.tsx:6)
-- ./QuestionCard (webview/src/components/PendingCards.tsx:7)
-- ./ui (webview/src/components/PendingCards.tsx:5)
-- lucide-react (webview/src/components/PendingCards.tsx:2)
-- react (webview/src/components/PendingCards.tsx:1)
+- `webview/src/components/ApprovalCard.tsx`
+- `webview/src/components/QuestionCard.tsx`
+- `webview/src/components/ui.tsx`
+- `shared/messages.ts`
+- `webview/src/i18n.ts`
 
 ## Contract
-
-### 关键导出
-
-- PendingCards | function | export function PendingCards({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/PendingCards.tsx:3
-- ../i18n | webview/src/components/PendingCards.tsx:4
-- ./ApprovalCard | webview/src/components/PendingCards.tsx:6
-- ./QuestionCard | webview/src/components/PendingCards.tsx:7
-- ./ui | webview/src/components/PendingCards.tsx:5
-- lucide-react | webview/src/components/PendingCards.tsx:2
-- react | webview/src/components/PendingCards.tsx:1
+- 导出 `PendingCards({ ... })`。
+- 输入来源 `PendingApprovalUi` / `PendingQuestionsUi`。
+- 内部 `PendingKind = "approval" | "questions"`，`PendingEntry` 聚合两类待处理项。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/PendingCards.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`

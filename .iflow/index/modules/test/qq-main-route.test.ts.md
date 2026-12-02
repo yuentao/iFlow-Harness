@@ -1,40 +1,11 @@
-# 模块 test/qq-main-route.test.ts
-
-- 路径: test/qq-main-route.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-main-route.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQ 主会话路由行为锚点：入站回「已排队（第 N 位）」、忙时 FIFO 排队注入、来源包裹正文与结果只回自己那一轮。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-main-route.test.ts:31)
-- ../src/qq/adapter/types.js (test/qq-main-route.test.ts:13)
-- ../src/qq/config.js (test/qq-main-route.test.ts:14)
-- ../src/qq/service.js (test/qq-main-route.test.ts:15)
-- ../src/qq/store.js (test/qq-main-route.test.ts:25)
-- vitest (test/qq-main-route.test.ts:12)
+`src/qq/service.js`、`src/qq/store.js`、`shared/qq-task.js`、`src/qq/config.js`、`src/qq/adapter/types.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-main-route.test.ts:31
-- ../src/qq/adapter/types.js | test/qq-main-route.test.ts:13
-- ../src/qq/config.js | test/qq-main-route.test.ts:14
-- ../src/qq/service.js | test/qq-main-route.test.ts:15
-- ../src/qq/store.js | test/qq-main-route.test.ts:25
-- vitest | test/qq-main-route.test.ts:12
+使用 `QqService`、`buildQqMainPrompt`、`QQ_EMPTY_SUMMARY_NOTICE`、`QQ_MAIN_FINAL_EMPTY_NOTICE` 与假注入宿主。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-main-route.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+主会话忙时排队、空闲后按 FIFO 逐条注入，不并发。停止后不再二次回包；重启后未执行的排队项告知「请重发」。

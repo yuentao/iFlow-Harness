@@ -1,46 +1,11 @@
-# 模块 test/panel-attachment-e2e.test.ts
-
-- 路径: test/panel-attachment-e2e.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-attachment-e2e.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+端到端验证 ChatPanel 附件流程：user turn 写入 prompt、附件块头与图片说明进入 store/历史。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-attachment-e2e.test.ts:10)
-- ../src/panel/panel.js (test/panel-attachment-e2e.test.ts:7)
-- ./vscode-stub.js (test/panel-attachment-e2e.test.ts:9)
-- node:fs (test/panel-attachment-e2e.test.ts:2)
-- node:os (test/panel-attachment-e2e.test.ts:3)
-- node:path (test/panel-attachment-e2e.test.ts:4)
-- node:url (test/panel-attachment-e2e.test.ts:5)
-- vitest (test/panel-attachment-e2e.test.ts:1)
-- vscode (test/panel-attachment-e2e.test.ts:6)
+`src/panel/panel.ts`, `shared/messages.ts`, `test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-attachment-e2e.test.ts:10
-- ../src/panel/panel.js | test/panel-attachment-e2e.test.ts:7
-- ./vscode-stub.js | test/panel-attachment-e2e.test.ts:9
-- node:fs | test/panel-attachment-e2e.test.ts:2
-- node:os | test/panel-attachment-e2e.test.ts:3
-- node:path | test/panel-attachment-e2e.test.ts:4
-- node:url | test/panel-attachment-e2e.test.ts:5
-- vitest | test/panel-attachment-e2e.test.ts:1
-- vscode | test/panel-attachment-e2e.test.ts:6
+使用 `ChatPanel` 与 `PanelServices` 假上下文；依赖 `AGENT_ATTACHMENT_HEADER` 与 `hasAgentAttachmentBlock` 断言。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-attachment-e2e.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+spawn 被 mock 返回固定 id；`regenerate` 消息复用既有 turn 文本。

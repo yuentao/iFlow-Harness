@@ -1,40 +1,13 @@
-# 模块 test/composer-workspace-roots.test.tsx
-
-- 路径: test/composer-workspace-roots.test.tsx
-- 符号数: 0
+# test/composer-workspace-roots.test.tsx
 
 ## Responsibility
-
-- 由源文件 `test/composer-workspace-roots.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+多根工作区 Composer 根选择器测试：多根才出现、ToggleChip 多选、写回 `setSessionRoots`、至少保留一个根、`pendingChange` 提示新会话生效。
 
 ## Coupled files
-
-- ../shared/messages (test/composer-workspace-roots.test.tsx:11)
-- ../webview/src/components/Composer (test/composer-workspace-roots.test.tsx:10)
-- ./helpers/store-mock (test/composer-workspace-roots.test.tsx:20)
-- react (test/composer-workspace-roots.test.tsx:7)
-- react-dom/client (test/composer-workspace-roots.test.tsx:8)
-- vitest (test/composer-workspace-roots.test.tsx:9)
+`webview/src/components/Composer.tsx`、`shared/messages.ts`、`test/helpers/store-mock.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-workspace-roots.test.tsx:11
-- ../webview/src/components/Composer | test/composer-workspace-roots.test.tsx:10
-- ./helpers/store-mock | test/composer-workspace-roots.test.tsx:20
-- react | test/composer-workspace-roots.test.tsx:7
-- react-dom/client | test/composer-workspace-roots.test.tsx:8
-- vitest | test/composer-workspace-roots.test.tsx:9
+`stateWithRoots(patch)` 在 `initialSessionState` 上叠加 `workspaceRoots`；通过 `button[aria-pressed]` 断言选中态。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-workspace-roots.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+缺失时补 `ResizeObserver`、`scrollIntoView`、`IS_REACT_ACT_ENVIRONMENT`。

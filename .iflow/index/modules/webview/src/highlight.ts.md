@@ -1,31 +1,11 @@
-# 模块 webview/src/highlight.ts
-
-- 路径: webview/src/highlight.ts
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/highlight.ts` 静态提取生成；语义摘要待 LLM 补全。
+Markdown fenced-code rendering with highlight.js `common` subset and HTML escaping.
 
 ## Coupled files
-
-- highlight.js/lib/common (webview/src/highlight.ts:1)
+`webview/src/highlight.ts`
 
 ## Contract
-
-### 关键导出
-
-- escapeHtml | const | export const escapeHtml = (s: string): string =>
-- renderCodeBlock | function | export function renderCodeBlock(text: string, lang: string | null | undefined): string | false {
-
-### 显著依赖
-
-- highlight.js/lib/common | webview/src/highlight.ts:1
+Exports `escapeHtml(s): string` and `renderCodeBlock(text, lang): string | false` as a marked `renderer.code` implementation.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/highlight.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Unknown languages render escaped with the `language-xxx` class. Returns `false` only on a highlighter throw so marked falls back. Token colors come from `--syn-*` CSS variables, no hljs theme CSS.

@@ -1,40 +1,12 @@
-# 模块 webview/src/components/memoryreviewdialog.tsx
-
-- 路径: webview/src/components/MemoryReviewDialog.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/MemoryReviewDialog.tsx` 静态提取生成；语义摘要待 LLM 补全。
+自动提取的记忆候选复核对话框：用户保存前不写入，每行可取消勾选或改作用域。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/MemoryReviewDialog.tsx:3)
-- ../i18n (webview/src/components/MemoryReviewDialog.tsx:5)
-- ../store (webview/src/components/MemoryReviewDialog.tsx:4)
-- ./ui (webview/src/components/MemoryReviewDialog.tsx:6)
-- lucide-react (webview/src/components/MemoryReviewDialog.tsx:2)
-- react (webview/src/components/MemoryReviewDialog.tsx:1)
+- `webview/src/components/ui.tsx`
+- `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- MemoryReviewDialog | function | export function MemoryReviewDialog({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/MemoryReviewDialog.tsx:3
-- ../i18n | webview/src/components/MemoryReviewDialog.tsx:5
-- ../store | webview/src/components/MemoryReviewDialog.tsx:4
-- ./ui | webview/src/components/MemoryReviewDialog.tsx:6
-- lucide-react | webview/src/components/MemoryReviewDialog.tsx:2
-- react | webview/src/components/MemoryReviewDialog.tsx:1
+- 导出 `MemoryReviewDialog({ sessionId, candidates, onClose })`。
+- 保存发 `applyMemoryCandidates`；未保存关闭发 `dismissMemoryCandidates`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/MemoryReviewDialog.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`

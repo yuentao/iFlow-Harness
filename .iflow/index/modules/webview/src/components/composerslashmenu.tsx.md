@@ -1,35 +1,11 @@
-# 模块 webview/src/components/composerslashmenu.tsx
-
-- 路径: webview/src/components/ComposerSlashMenu.tsx
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerSlashMenu.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Slash-command popup rendering all prefix matches with keyboard navigation driven by Composer. Returns null when `matches` is empty.
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ComposerSlashMenu.tsx:2)
-- ../i18n (webview/src/components/ComposerSlashMenu.tsx:3)
-- react (webview/src/components/ComposerSlashMenu.tsx:1)
+`webview/src/components/Composer.tsx` owns `onKeyDown` and passes `activeRef`. Uses `SlashCommand` from `shared/messages` and `webview/src/i18n`.
 
 ## Contract
-
-### 关键导出
-
-- ComposerSlashMenu | function | export function ComposerSlashMenu({ matches, activeIndex, activeRef, onPick }: ComposerSlashMenuProps) {
-- ComposerSlashMenuProps | interface | export interface ComposerSlashMenuProps {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ComposerSlashMenu.tsx:2
-- ../i18n | webview/src/components/ComposerSlashMenu.tsx:3
-- react | webview/src/components/ComposerSlashMenu.tsx:1
+Props: `matches: SlashCommand[]`, `activeIndex`, `activeRef`, `onPick(name)`. Also exports `ComposerSlashMenuProps`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerSlashMenu.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Rows use `onMouseDown` preventDefault to avoid blurring the textarea. Only the active row gets `activeRef`. Command name is truncatable and the `Tab 补全` hint shows only on the active row.

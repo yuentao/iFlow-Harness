@@ -1,34 +1,11 @@
-# 模块 test/mcp-broker-stability.test.ts
-
-- 路径: test/mcp-broker-stability.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/mcp-broker-stability.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Stability regressions for the host-side MCP broker: handshake failures, dangling timers and runaway buffers, with all transports driven by mocked `node:http`, `node:https` and `node:child_process`.
 
 ## Coupled files
-
-- ../src/acp/mcp-broker.js (test/mcp-broker-stability.test.ts:8)
-- node:events (test/mcp-broker-stability.test.ts:7)
-- vitest (test/mcp-broker-stability.test.ts:6)
+`src/acp/mcp-broker.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/mcp-broker.js | test/mcp-broker-stability.test.ts:8
-- node:events | test/mcp-broker-stability.test.ts:7
-- vitest | test/mcp-broker-stability.test.ts:6
+Imports `McpBroker` from `src/acp/mcp-broker.js`. Exercises `McpBroker.start`, `prewarm`, `dispose`, `statuses` and a `servers` config with `stdio`, `sse` and remote URLs. Mocks fake servers, child `spawn` and `execFile`; asserts `destroy`/`kill` counts.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mcp-broker-stability.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`dispose()` is idempotent across repeated calls. SSE buffering must be bounded (5 MB flood case is pinned). Unauthorized and non-200 responses surface as errors without leaving timers or sockets behind.

@@ -1,13 +1,11 @@
-# prompts/asset-gen.md
-
 ## Responsibility
-Prompt template instructing generation of an iFlow CLI {{noun}} Markdown asset file.
+Prompt template instructing the model to emit a complete iFlow CLI {{noun}} file (YAML frontmatter plus body) with no preamble or code fences.
 
 ## Coupled files
-None explicitly referenced in provided inputs.
+None confirmed from inputs.
 
 ## Contract
-Accepts {{noun}}, {{contract}}, {{nameLine}}, {{requirement}}; outputs YAML-frontmatter Markdown only.
+Interpolates `{{contract}}`, `{{nameLine}}`, `{{requirement}}`. Output must start with `---` and contain only the file content.
 
 ## Invariants
-Starts and ends with raw file content; preserves keys, name, paths, and identifiers verbatim.
+Body and descriptive fields use the requirement's language; frontmatter keys, `name`, tool names, command names, paths and identifiers stay verbatim.

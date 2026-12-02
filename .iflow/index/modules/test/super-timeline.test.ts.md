@@ -1,34 +1,12 @@
-# 模块 test/super-timeline.test.ts
-
-- 路径: test/super-timeline.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-timeline.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+钉住 `shared/super-timeline.ts` 的阶段轨映射：只画真实发生过的阶段，不套固定模板。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-timeline.test.ts:9)
-- ../shared/super-timeline.js (test/super-timeline.test.ts:10)
-- vitest (test/super-timeline.test.ts:8)
+`shared/super-timeline.ts`
+`shared/super-agent.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-timeline.test.ts:9
-- ../shared/super-timeline.js | test/super-timeline.test.ts:10
-- vitest | test/super-timeline.test.ts:8
+导入 `deriveSuperTimeline`、`describeSuperTimelineFacts`、`estimateSuperTimelineGeometry`、`computeSuperTimelineTranslateX`、`computeSuperTimelineEdgeHints`、`layoutSuperTimelineFocus`、`isCriticalTimelineNode`、`summarizeSuperTimelineProgress`、`superTimelineTrackPadding` 与 `SUPER_TIMELINE_*`、`SUPER_TODO_DETAIL_SEP` 常量。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-timeline.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+节点序列只含真实阶段。失败/取消/完成节点与 `endedAt`、`error` 对应。几何居中与边缘提示随视口与 fade 比例计算。

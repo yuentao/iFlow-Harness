@@ -1,11 +1,12 @@
 ## Responsibility
-定义项目索引 schema、作用域配置解析、FRAS 卡片校验、别名映射、中心性排序与增量漂移计算。
+`.iflow/index/` 索引的共享类型与纯工具：路径规范化、分组、中心性排序、卡片章节校验、别名、哈希与漂移计算。
 
 ## Coupled files
-节选未包含导入列表；无可见仓库内文件依赖。
+（本批 excerpt 未列出 import 行）
 
 ## Contract
-导出 INIT_INDEX_SCHEMA_VERSION(3)、CARD_SECTION_TITLES、INDEX_TOKEN_BUDGETS 及索引辅助函数。
+导出 `INIT_INDEX_SCHEMA_VERSION`（4）、`CARD_SECTION_TITLES`、`INDEX_TOKEN_BUDGETS`、`parseIndexScopeConfig`、`makeModuleId`、`makeSymbolId`、`hashContent`、`computeInputFingerprint`、`computeIndexDrift` 等。
 
 ## Invariants
-模块 id 与路径一致且不含行号；卡片须包含四个固定 FRAS 标题；未见完整实现体。
+模块 id 由仓库相对路径派生，行号不参与 id。
+缺失 FRAS 章节的卡片由 `missingCardSections` 检出并被静态卡替换。

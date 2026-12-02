@@ -1,32 +1,11 @@
-# 模块 test/error-advice.test.ts
-
-- 路径: test/error-advice.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/error-advice.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests `classifyErrorAdvice` bucket classification and the settings tab each bucket opens.
 
 ## Coupled files
-
-- ../shared/error-advice (test/error-advice.test.ts:2)
-- vitest (test/error-advice.test.ts:1)
+`shared/error-advice.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/error-advice | test/error-advice.test.ts:2
-- vitest | test/error-advice.test.ts:1
+Asserts cli→runtime, auth→api, model→api, network (no tab), rateLimit above model, overflow, and `null` for unrecognized messages.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/error-advice.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Never returns a wrong guess; empty string yields `null`. rateLimit and overflow rank above generic buckets.

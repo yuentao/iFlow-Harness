@@ -1,11 +1,12 @@
+# shared/asset-gen.ts
+
 ## Responsibility
-资产卡片「AI 生成」纯函数辅助模块，生成单轮补全提示词并规范化模型输出。
+纯文本助手，支撑资产卡片的「AI 生成」按钮：构建生成提示词，并防御性规整模型返回的内容（去围栏、补 frontmatter）。
 
 ## Coupled files
-`prompts/asset-gen.md`、`prompts/asset-gen-nouns.md`、`prompts/asset-gen-contracts.md`
 
 ## Contract
-导出 buildAssetGenPrompt 与 normalizeGeneratedAsset；依赖 promptKey/renderPrompt 与 AssetKind。
+- `buildAssetGenPrompt(kind, name, requirement)`: 返回单条 user 消息提示词，通过 `renderPrompt("asset-gen", …)` 渲染。
+- `normalizeGeneratedAsset(raw, kind, name)`: 去除代码围栏，必要时补齐 `agent-type`/`name`/`description` 等 frontmatter。
 
 ## Invariants
-不走 CLI 会话；空 name 回退为 "generated"；剥离外层代码围栏并保证合法 frontmatter。

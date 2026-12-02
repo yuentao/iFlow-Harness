@@ -1,46 +1,13 @@
-# 模块 test/context-autocompress.test.ts
-
-- 路径: test/context-autocompress.test.ts
-- 符号数: 0
+# test/context-autocompress.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/context-autocompress.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+面板自动压缩与相关门控的集成测试：空闲压缩、followup 门控、ceiling 行为，断言压缩注入的 prompt 与 toast。
 
 ## Coupled files
-
-- ../shared/messages.js (test/context-autocompress.test.ts:10)
-- ../src/panel/panel.js (test/context-autocompress.test.ts:7)
-- ./vscode-stub.js (test/context-autocompress.test.ts:9)
-- node:fs (test/context-autocompress.test.ts:2)
-- node:os (test/context-autocompress.test.ts:3)
-- node:path (test/context-autocompress.test.ts:4)
-- node:url (test/context-autocompress.test.ts:5)
-- vitest (test/context-autocompress.test.ts:1)
-- vscode (test/context-autocompress.test.ts:6)
+`src/panel/panel.ts`、`shared/messages.ts`、`test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/context-autocompress.test.ts:10
-- ../src/panel/panel.js | test/context-autocompress.test.ts:7
-- ./vscode-stub.js | test/context-autocompress.test.ts:9
-- node:fs | test/context-autocompress.test.ts:2
-- node:os | test/context-autocompress.test.ts:3
-- node:path | test/context-autocompress.test.ts:4
-- node:url | test/context-autocompress.test.ts:5
-- vitest | test/context-autocompress.test.ts:1
-- vscode | test/context-autocompress.test.ts:6
+`makeContext(storageDir)` 提供 ExtensionContext；`makeWatchers()` 构造 `PanelServices["watchers"]`；`userText(raw)` 剥离 `[child session board]` 前缀。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/context-autocompress.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`ChatPanel` 通过 `PanelInternals`/`GateInternals`/`CeilingInternals` 类型探针调用内部方法；`compressCalls` 记录压缩入参。

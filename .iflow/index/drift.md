@@ -9,6 +9,7 @@
 - (none)
 
 ## 哈希不一致 (stale)
+- docs/init-ai-first-index-design.md
 - prompts/init-index-incremental.md
 - prompts/init-index.md
 - shared/init-index.ts

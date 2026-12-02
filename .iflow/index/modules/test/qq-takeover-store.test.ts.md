@@ -1,32 +1,11 @@
-# 模块 test/qq-takeover-store.test.ts
-
-- 路径: test/qq-takeover-store.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-takeover-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 webview store 对 host `qqTakeoverState` 消息的远程接续内存态同步。
 
 ## Coupled files
-
-- ../webview/src/store (test/qq-takeover-store.test.ts:8)
-- vitest (test/qq-takeover-store.test.ts:7)
+`webview/src/store.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/store | test/qq-takeover-store.test.ts:8
-- vitest | test/qq-takeover-store.test.ts:7
+`applyHostMessage` 处理 `qqTakeoverState` 时，仅改内存态 `remoteTakeover`。连续 start/stop 回推正确翻转。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-takeover-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`remoteTakeover` 不进快照、不持久化。测试用真实 store，无 mock。

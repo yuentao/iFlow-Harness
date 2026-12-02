@@ -1,42 +1,11 @@
-# 模块 test/markdown-highlight.test.ts
-
-- 路径: test/markdown-highlight.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/markdown-highlight.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins `renderCodeBlock` from `webview/src/highlight` and `Markdown` fence rendering: token spans for known languages, escaped output for unknown ones, no HTML injection from fence content or infostring.
 
 ## Coupled files
-
-- ../webview/src/components/Markdown (test/markdown-highlight.test.ts:9)
-- ../webview/src/highlight (test/markdown-highlight.test.ts:8)
-- node:fs (test/markdown-highlight.test.ts:2)
-- node:path (test/markdown-highlight.test.ts:3)
-- react (test/markdown-highlight.test.ts:4)
-- react-dom/client (test/markdown-highlight.test.ts:5)
-- vitest (test/markdown-highlight.test.ts:7)
+`webview/src/highlight.ts`, `webview/src/components/Markdown.tsx`, `webview/src/store.ts`, `webview/src/styles.css`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/Markdown | test/markdown-highlight.test.ts:9
-- ../webview/src/highlight | test/markdown-highlight.test.ts:8
-- node:fs | test/markdown-highlight.test.ts:2
-- node:path | test/markdown-highlight.test.ts:3
-- react | test/markdown-highlight.test.ts:4
-- react-dom/client | test/markdown-highlight.test.ts:5
-- vitest | test/markdown-highlight.test.ts:7
+Imports `renderCodeBlock` and `Markdown`; mocks `useChat` from `webview/src/store`. Asserts `hljs language-<lang>` classes, `hljs-attr`/`hljs-number`/`hljs-string`/`hljs-comment`/`hljs-keyword` spans, and `&lt;`/`&amp;&amp;` escaping. Runs under jsdom with `IS_REACT_ACT_ENVIRONMENT`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/markdown-highlight.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Unknown languages keep the badge class but emit no token spans. Raw `<img onerror>` in fence content or a `"><script>` infostring never reaches the output. Markdown `pre` styling is read from `webview/src/styles.css`.

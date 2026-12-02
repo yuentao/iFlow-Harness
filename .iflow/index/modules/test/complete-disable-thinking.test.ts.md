@@ -1,40 +1,11 @@
-# 模块 test/complete-disable-thinking.test.ts
-
-- 路径: test/complete-disable-thinking.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/complete-disable-thinking.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+用本地假网关验证禁用思考的 extra body 合并、流式补全、createInternalCompletion 回退与思考内容不污染结果。
 
 ## Coupled files
-
-- ../src/acp/complete.js (test/complete-disable-thinking.test.ts:4)
-- ../src/acp/internal-completion.js (test/complete-disable-thinking.test.ts:9)
-- ../src/acp/models-query.js (test/complete-disable-thinking.test.ts:14)
-- node:http (test/complete-disable-thinking.test.ts:1)
-- node:net (test/complete-disable-thinking.test.ts:2)
-- vitest (test/complete-disable-thinking.test.ts:3)
+`src/acp/complete.ts`、`src/acp/internal-completion.ts`、`src/acp/models-query.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/complete.js | test/complete-disable-thinking.test.ts:4
-- ../src/acp/internal-completion.js | test/complete-disable-thinking.test.ts:9
-- ../src/acp/models-query.js | test/complete-disable-thinking.test.ts:14
-- node:http | test/complete-disable-thinking.test.ts:1
-- node:net | test/complete-disable-thinking.test.ts:2
-- vitest | test/complete-disable-thinking.test.ts:3
+覆盖 deepMergeExtraBody、streamChatCompletion、createInternalCompletion、DISABLE_THINKING_EXTRA_BODY、THINKING_DISABLED_EXTRA_BODY。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/complete-disable-thinking.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+afterEach 关闭全部 openServers。每个用例只连 127.0.0.1 本地服务，无外部网络依赖。

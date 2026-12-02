@@ -1,36 +1,11 @@
-# 模块 test/super-profile.test.ts
-
-- 路径: test/super-profile.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-profile.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+回归测试：shared/super-profile 的端点、模型与 API spec 优先级链与持久化往返。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-profile.test.ts:11)
-- ../shared/super-profile.js (test/super-profile.test.ts:3)
-- node:fs (test/super-profile.test.ts:2)
-- vitest (test/super-profile.test.ts:1)
+- `test/super-profile.test.ts`
+- `shared/super-profile.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-profile.test.ts:11
-- ../shared/super-profile.js | test/super-profile.test.ts:3
-- node:fs | test/super-profile.test.ts:2
-- vitest | test/super-profile.test.ts:1
+覆盖 resolveSuperEndpoint、resolveSuperModel、resolveSuperApiSpec 的各级指针与兜底；toPersistedSuperSession/fromPersistedSuperSession 往返与旧格式兼容。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-profile.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`

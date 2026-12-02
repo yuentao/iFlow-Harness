@@ -1,36 +1,12 @@
-# 模块 test/super-tool-channel-protocol.test.ts
-
-- 路径: test/super-tool-channel-protocol.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-tool-channel-protocol.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+批次1B 工具通道协议契约测试：super-agent-loader 依赖字段 schema 与消息协议声明。
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-tool-channel-protocol.test.ts:3)
-- ../vendor/iflow-fork/bundle/super-agent-loader.cjs (test/super-tool-channel-protocol.test.ts:60)
-- node:module (test/super-tool-channel-protocol.test.ts:1)
-- vitest (test/super-tool-channel-protocol.test.ts:2)
+`vendor/iflow-fork/bundle/super-agent-loader.cjs`
+`shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-tool-channel-protocol.test.ts:3
-- ../vendor/iflow-fork/bundle/super-agent-loader.cjs | test/super-tool-channel-protocol.test.ts:60
-- node:module | test/super-tool-channel-protocol.test.ts:1
-- vitest | test/super-tool-channel-protocol.test.ts:2
+以 `createRequire` 直接 require loader CJS，用 StubBase 复刻工具基类构造与 schema getter；断言 `tasks` 字段 schema、`validateToolParams`、`execute` 与 `WebviewToHost`/`HostToWebview` 消息（`superRetryWave`、`superRetryFailed`、`requestSuperResidueList`、`superResidueHandle`、`superResidueList`）。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-tool-channel-protocol.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不改 vendor bundle 其它部分。loader 仅依赖基类构造签名与 schema getter 两个面。

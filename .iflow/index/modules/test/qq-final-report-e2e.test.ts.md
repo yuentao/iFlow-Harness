@@ -1,40 +1,11 @@
-# 模块 test/qq-final-report-e2e.test.ts
-
-- 路径: test/qq-final-report-e2e.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-final-report-e2e.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQ 完整汇报端到端判别用例（回归 84e0501）：入站 → 注入委派 → 进度正文 → 汇总轮，断言最终 delivered 含完整汇报正文。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-final-report-e2e.test.ts:23)
-- ../src/qq/adapter/types.js (test/qq-final-report-e2e.test.ts:25)
-- ../src/qq/config.js (test/qq-final-report-e2e.test.ts:24)
-- ../src/qq/service.js (test/qq-final-report-e2e.test.ts:11)
-- ../src/qq/store.js (test/qq-final-report-e2e.test.ts:17)
-- vitest (test/qq-final-report-e2e.test.ts:10)
+`src/qq/service.js`、`src/qq/store.js`、`shared/qq-task.js`、`src/qq/config.js`、`src/qq/adapter/types.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-final-report-e2e.test.ts:23
-- ../src/qq/adapter/types.js | test/qq-final-report-e2e.test.ts:25
-- ../src/qq/config.js | test/qq-final-report-e2e.test.ts:24
-- ../src/qq/service.js | test/qq-final-report-e2e.test.ts:11
-- ../src/qq/store.js | test/qq-final-report-e2e.test.ts:17
-- vitest | test/qq-final-report-e2e.test.ts:10
+使用 `QqService`、`QqTaskStore`/`QqTaskEvent`/`QqTaskIndexEntry`/`QqTaskRecord` 与内存假 store 记录 injections 与 delivered。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-final-report-e2e.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+最终答复侧相似去重存在时该用例失败，移除后通过。完整汇报不得被 suppressDelivery 吞掉。

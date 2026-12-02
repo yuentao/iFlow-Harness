@@ -1,11 +1,11 @@
 ## Responsibility
-管理用户级与项目级斜杠命令、子智能体及技能资产的扫描、读写与删除。
+F4 host-side manager for user-level CLI assets: custom slash commands, subagent definitions and skills. Scans directories and answers webview asset messages.
 
 ## Coupled files
-shared/asset-toml.ts, shared/messages.ts, shared/skill-scan.ts, src/memory/files.ts
+`shared/asset-toml.js` for `parseCommandToml`. `shared/skill-scan.js` for frontmatter, skill roots and visibility. `src/memory/files.js` for `readIfExists`, `sha256`, `writeAtomic`. `shared/messages.js` for `AssetKind`, `AssetScope`, `AssetUi`, `AssetsStateUi`.
 
 ## Contract
-导出 AssetsServiceOptions 与 AssetsService，处理资产状态同步与增删改消息。
+Exports `AssetsServiceOptions` and class `AssetsService`. Handles message types `assetsState`, `assetContent`, `assetSaved`, `assetDeleted`. Writes are serialized through `writeChain`.
 
 ## Invariants
-写操作经 writeChain 串行化，写入前校验哈希，命令扫描设数量上限 200 与深度上限 8。
+Asset names must match `^[A-Za-z0-9][A-Za-z0-9_-]*$`. Command scan caps at 200 items and depth 8. Saves are guarded by a content hash from `sha256`.

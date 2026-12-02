@@ -1,38 +1,16 @@
-# 模块 test/profile-switch-card.test.tsx
-
-- 路径: test/profile-switch-card.test.tsx
-- 符号数: 0
+# test/profile-switch-card.test.tsx
 
 ## Responsibility
-
-- 由源文件 `test/profile-switch-card.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+React/jsdom 测试 `ProfileSwitchCard` 的三种响应：取消切换、停留当前会话、开启新会话。
 
 ## Coupled files
-
-- ../webview/src/components/ProfileSwitchCard (test/profile-switch-card.test.tsx:5)
-- ./helpers/store-mock (test/profile-switch-card.test.tsx:10)
-- react (test/profile-switch-card.test.tsx:2)
-- react-dom/client (test/profile-switch-card.test.tsx:3)
-- vitest (test/profile-switch-card.test.tsx:4)
+`webview/src/components/ProfileSwitchCard.tsx`
+`webview/src/store`
+`webview/src/i18n`
+`test/helpers/store-mock.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/ProfileSwitchCard | test/profile-switch-card.test.tsx:5
-- ./helpers/store-mock | test/profile-switch-card.test.tsx:10
-- react | test/profile-switch-card.test.tsx:2
-- react-dom/client | test/profile-switch-card.test.tsx:3
-- vitest | test/profile-switch-card.test.tsx:4
+mock 掉 `store` 与 `i18n`。断言 `send({ type: "respondProfileSwitch", id, keepSession })` 与 `clearPending` 调用次数。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/profile-switch-card.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+取消切换调用 `clearPending` 一次且 `keepSession: null`。停留当前会话传 `true`。开启新会话传 `false`。

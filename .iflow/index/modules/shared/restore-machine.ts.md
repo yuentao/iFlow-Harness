@@ -1,13 +1,13 @@
 # shared/restore-machine.ts
 
 ## Responsibility
-Pure session-restore state machine mapping RestoreEvent to RestorePhase and RestoreNext actions.
+Pure session-restore state machine: `step` maps (state, event) to (state, next action) with no side effects.
 
 ## Coupled files
-No runtime imports; models restore chain from src/panel/session-restore.ts.
+- `src/panel/session-restore.ts` is the host that reads `next` and performs I/O.
 
 ## Contract
-Exports createRestoreMachine, step, RestorePhase, RestoreNext, RestoreEvent, RestoreMachineState, RestoreStep.
+Exports `RestorePhase`, `RestoreNext`, `RestoreEvent`, `RestoreMachineState`, `RestoreStep`, `createRestoreMachine()`, `step(state, event)`.
 
 ## Invariants
-Terminal phases stick; abort requests only cancel at CP1-CP4 *_OK checkpoints before committing.
+Abort requests are honoured only at CP1–CP4 (`*_OK` events). After `INDEX_OK` an abort is ignored. Terminal phases are sticky.

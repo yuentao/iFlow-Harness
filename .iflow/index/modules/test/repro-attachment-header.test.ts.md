@@ -1,32 +1,11 @@
-# 模块 test/repro-attachment-header.test.ts
-
-- 路径: test/repro-attachment-header.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/repro-attachment-header.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+复现附件头中英文不一致：生产方写英文文案，消费方仍匹配中文正则。
 
 ## Coupled files
-
-- ../shared/session-state.js (test/repro-attachment-header.test.ts:2)
-- vitest (test/repro-attachment-header.test.ts:1)
+- `shared/session-state.ts`
+- `src/panel/panel.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/session-state.js | test/repro-attachment-header.test.ts:2
-- vitest | test/repro-attachment-header.test.ts:1
+导入 `findCliHistoryCut`。用例断言英文头不被识别（`truncate` index 0），中文头被识别。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/repro-attachment-header.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`

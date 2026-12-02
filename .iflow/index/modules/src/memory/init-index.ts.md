@@ -1,11 +1,8 @@
 ## Responsibility
-提供 .iflow/index 索引构建工具：文件过滤、符号/依赖提取、批次切分、信封解析与托管指针读取。
-
+Generates and maintains `.iflow/index/` cards, root, manifest, drift report; batches LLM enrichment; parses index envelopes.
 ## Coupled files
-摘要未显示仓库内相对导入路径。
-
+`src/memory/knowledge.ts`, `src/memory/service.ts`, `src/memory/files.ts`
 ## Contract
-导出 INDEX_DIR、filterIndexFiles、extractSymbols、extractDependencies、parseIndexEnvelope 等。
-
+Exports `INDEX_DIR`, `INDEX_ROOT_CARD`, `INDEX_MANIFEST`, `INDEX_DRIFT_REPORT`, `INDEX_SCOPE_CONFIG`, `DEFAULT_IGNORE_PATTERNS`, `filterIndexFiles`, `extractSymbols`, `extractDependencies`, `cardIndexPath`, `buildEnrichmentOutline`, `partitionEnrichmentBatches`, `validateIndexCardPath`, `parseIndexEnvelope`, `readManagedIndexPointers`.
 ## Invariants
-批次上限 ENRICH_BATCH_MAX_FILES 为 8、CHARS 为 48_000；validateIndexCardPath 与 resolveIndexPath 校验索引路径。
+Cards follow FRAS headings. Enrichment batch limits: 48k chars, 8 files, 6 default concurrency.

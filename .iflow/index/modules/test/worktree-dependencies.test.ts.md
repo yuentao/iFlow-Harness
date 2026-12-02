@@ -1,40 +1,11 @@
-# 模块 test/worktree-dependencies.test.ts
-
-- 路径: test/worktree-dependencies.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/worktree-dependencies.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Integration tests for worktree dependency preset and removal. Runs real git (init / worktree / deps install) in temp dirs. Uses `vi.setConfig` to raise timeouts to 60000 ms for this file only.
 
 ## Coupled files
-
-- ../src/panel/worktree.js (test/worktree-dependencies.test.ts:20)
-- node:child_process (test/worktree-dependencies.test.ts:6)
-- node:fs (test/worktree-dependencies.test.ts:7)
-- node:os (test/worktree-dependencies.test.ts:18)
-- node:path (test/worktree-dependencies.test.ts:19)
-- vitest (test/worktree-dependencies.test.ts:1)
+Imports `createWorktree`, `presetWorktreeDependencies`, `probeGitRepo`, `removeWorktree`, `superBranchName` from `src/panel/worktree.ts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/worktree.js | test/worktree-dependencies.test.ts:20
-- node:child_process | test/worktree-dependencies.test.ts:6
-- node:fs | test/worktree-dependencies.test.ts:7
-- node:os | test/worktree-dependencies.test.ts:18
-- node:path | test/worktree-dependencies.test.ts:19
-- vitest | test/worktree-dependencies.test.ts:1
+Covers node_modules copy fidelity via bigint `statSync` inode/stat comparison. Covers preset idempotency via marker mtime. Covers empty, outside, symlinked and EXDEV worktree targets.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/worktree-dependencies.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Source repo node_modules inode is unchanged after removal. Per-file timeout override does not change global `testTimeout`. Created repos use `core.autocrlf false`.

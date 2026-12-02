@@ -1,54 +1,11 @@
-# 模块 test/super-profile-models.test.ts
-
-- 路径: test/super-profile-models.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-profile-models.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+回归测试：超流体链路的独立 API 配置与模型，协议与数据通道端到端。
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-profile-models.test.ts:30)
-- ../src/acp/auth.js (test/super-profile-models.test.ts:31)
-- ../src/acp/models-query.js (test/super-profile-models.test.ts:32)
-- ../src/panel/panel.js (test/super-profile-models.test.ts:28)
-- ./vscode-stub.js (test/super-profile-models.test.ts:33)
-- node:fs (test/super-profile-models.test.ts:20)
-- node:http (test/super-profile-models.test.ts:21)
-- node:net (test/super-profile-models.test.ts:25)
-- node:os (test/super-profile-models.test.ts:22)
-- node:path (test/super-profile-models.test.ts:23)
-- node:url (test/super-profile-models.test.ts:24)
-- vitest (test/super-profile-models.test.ts:19)
-- vscode (test/super-profile-models.test.ts:26)
+- `test/super-profile-models.test.ts`
+- `src/panel/panel.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-profile-models.test.ts:30
-- ../src/acp/auth.js | test/super-profile-models.test.ts:31
-- ../src/acp/models-query.js | test/super-profile-models.test.ts:32
-- ../src/panel/panel.js | test/super-profile-models.test.ts:28
-- ./vscode-stub.js | test/super-profile-models.test.ts:33
-- node:fs | test/super-profile-models.test.ts:20
-- node:http | test/super-profile-models.test.ts:21
-- node:net | test/super-profile-models.test.ts:25
-- node:os | test/super-profile-models.test.ts:22
-- node:path | test/super-profile-models.test.ts:23
-- node:url | test/super-profile-models.test.ts:24
-- vitest | test/super-profile-models.test.ts:19
-- vscode | test/super-profile-models.test.ts:26
+用本地假 HTTP server 拉取 Profile baseUrl 的模型列表，不连外网。断言端点不可达返回空列表、不抛错、不回退内建目录；设置写入与应用回声。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-profile-models.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`

@@ -1,37 +1,13 @@
-# 模块 webview/src/components/composerworkspaceroots.tsx
-
-- 路径: webview/src/components/ComposerWorkspaceRoots.tsx
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerWorkspaceRoots.tsx` 静态提取生成；语义摘要待 LLM 补全。
+多仓库工作区目标根选择器。根数不超过 1 时返回 null。选择写回宿主并仅对新会话生效。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ComposerWorkspaceRoots.tsx:2)
-- ../i18n (webview/src/components/ComposerWorkspaceRoots.tsx:3)
-- ./ui (webview/src/components/ComposerWorkspaceRoots.tsx:4)
-- lucide-react (webview/src/components/ComposerWorkspaceRoots.tsx:1)
+`webview/src/components/ui.tsx`
+`shared/messages.ts`
+`webview/src/i18n.ts`
 
 ## Contract
-
-### 关键导出
-
-- ComposerWorkspaceRoots | function | export function ComposerWorkspaceRoots({ workspaceRoots, send }: ComposerWorkspaceRootsProps) {
-- ComposerWorkspaceRootsProps | interface | export interface ComposerWorkspaceRootsProps {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ComposerWorkspaceRoots.tsx:2
-- ../i18n | webview/src/components/ComposerWorkspaceRoots.tsx:3
-- ./ui | webview/src/components/ComposerWorkspaceRoots.tsx:4
-- lucide-react | webview/src/components/ComposerWorkspaceRoots.tsx:1
+`ComposerWorkspaceRootsProps` 含 `workspaceRoots: SessionWorkspaceRootsUi | null` 与 `send`。导出 `ComposerWorkspaceRoots`。点击切换时发送 `setSessionRoots` 消息，携带 `roots` 数组。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerWorkspaceRoots.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+至少保留一个根：`active` 且 `selected.length <= 1` 时点击无效。`pendingChange` 为真时显示「新会话生效」提示。根变更不影响已建立会话。

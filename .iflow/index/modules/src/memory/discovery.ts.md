@@ -1,11 +1,11 @@
 ## Responsibility
-按作用域与角色发现全局、祖先目录、工作区及遗留记忆文件并标注可编辑与注入状态。
+Discovers memory files across global home, ancestor directories and recursive workspace scan, classifying each by scope and role.
 
 ## Coupled files
-shared/messages.ts, src/memory/files.ts
+`src/memory/files.js` for `displayPathFor`, `isWithin`, `memoryHome`, `resolveContextFileNames`. `shared/messages.js` for `MemoryScope` and `MemoryFileRole`.
 
 ## Contract
-导出 discoverMemoryFiles、MemoryDiscoveryOptions 与 DiscoveredMemoryFile。
+Exports `MemoryDiscoveryOptions`, `DiscoveredMemoryFile`, `discoverMemoryFiles`. Options accept `contextFileName`, `home`, `maxRecursiveFiles` (default 200) and `maxDirectories` (default 2000).
 
 ## Invariants
-按规范化路径去重，跳过 IGNORE_DIRS 忽略目录，遵守 maxRecursiveFiles 与 maxDirectories 上限。
+Scan skips `node_modules`, `.git`, `dist`, `build`, `out`, `coverage`, `vendor`, `.next`, `target`, `__pycache__`, `.venv`, `venv`. Paths are de-duplicated by resolved key, lower-cased on win32. Recursive scan stops at the project root boundary.

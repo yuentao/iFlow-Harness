@@ -1,34 +1,11 @@
-# 模块 webview/src/use-host-message.ts
-
-- 路径: webview/src/use-host-message.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/use-host-message.ts` 静态提取生成；语义摘要待 LLM 补全。
+React hook subscribing a component to one Host→Webview message type for its mount lifetime.
 
 ## Coupled files
-
-- ../../shared/messages (webview/src/use-host-message.ts:2)
-- ./host-message-bus (webview/src/use-host-message.ts:3)
-- react (webview/src/use-host-message.ts:1)
+`webview/src/host-message-bus.ts`, `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- useHostMessage | function | export function useHostMessage<T extends HostToWebview["type"]>(
-
-### 显著依赖
-
-- ../../shared/messages | webview/src/use-host-message.ts:2
-- ./host-message-bus | webview/src/use-host-message.ts:3
-- react | webview/src/use-host-message.ts:1
+Exports `useHostMessage<T extends HostToWebview["type"]>(type, handler)`. Handler is stored in a ref and refreshed on every render; subscribes once per `type` via `subscribeHostMessage` and disposes on unmount or type change.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/use-host-message.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Handlers are not re-registered on every render, avoiding `window` listener churn. Multiple subscribers of the same type are called in registration order.

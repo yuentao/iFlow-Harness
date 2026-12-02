@@ -1,13 +1,12 @@
-# shared/super-timeline.ts
-
 ## Responsibility
-派生子会话时间线节点、待办详情文本、进度汇总与水平聚焦布局参数。
+从 `SuperSessionUi` 派生超流体看板时间线节点、进度摘要、几何布局与边缘提示，纯逻辑。
 
 ## Coupled files
-摘要未包含 import 声明；引用 SuperSessionUi 与 SuperTodoUi 类型。
+`shared/super-agent.ts`
+`shared/super-status.ts`
 
 ## Contract
-导出 deriveSuperTimeline、summarizeSuperTimelineProgress 与布局计算函数。
+导出 `SuperTimelineTone`、`SuperTimelineKind`、`SuperTimelineNode`、`SUPER_TODO_DETAIL_SEP`、`superTodoStatusLabel`、`superTodoPriorityLabel`、`deriveSuperTimeline`、`describeSuperTimelineFacts`、`isCriticalTimelineNode`、`SuperTimelineProgress`、`summarizeSuperTimelineProgress`、`SUPER_TIMELINE_NODE_SIZE`、`SUPER_TIMELINE_NODE_PITCH`、`SuperTimelineGeometry`、`estimateSuperTimelineGeometry`、`computeSuperTimelineTranslateX`、`SUPER_TIMELINE_FADE_RATIO`、`superTimelineTrackPadding`、`computeSuperTimelineEdgeHints`、`SuperTimelineFocusLayout`、`layoutSuperTimelineFocus`。
 
 ## Invariants
-终态或 restored 会话冻结待办节点；几何常量默认尺寸 22、间距 88。
+仅依赖有限数值校验 `finiteAt`；无 VS Code 与 IO 依赖。

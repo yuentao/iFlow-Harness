@@ -1,40 +1,11 @@
-# 模块 test/qq-managed-ui.test.tsx
-
-- 路径: test/qq-managed-ui.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-managed-ui.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+QQBot 窗口内扫码的 UI 接线：真实 store 挂设置弹窗，验证宿主回执被收下、按钮 post 正确消息、二维码过护栏后才渲染。
 
 ## Coupled files
-
-- ../shared/messages (test/qq-managed-ui.test.tsx:13)
-- ../webview/src/components/SettingsModal (test/qq-managed-ui.test.tsx:38)
-- ../webview/src/store (test/qq-managed-ui.test.tsx:37)
-- react (test/qq-managed-ui.test.tsx:10)
-- react-dom/client (test/qq-managed-ui.test.tsx:11)
-- vitest (test/qq-managed-ui.test.tsx:12)
+`webview/src/store`、`webview/src/components/SettingsModal`、`shared/messages`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-managed-ui.test.tsx:13
-- ../webview/src/components/SettingsModal | test/qq-managed-ui.test.tsx:38
-- ../webview/src/store | test/qq-managed-ui.test.tsx:37
-- react | test/qq-managed-ui.test.tsx:10
-- react-dom/client | test/qq-managed-ui.test.tsx:11
-- vitest | test/qq-managed-ui.test.tsx:12
+jsdom 环境仅 mock `acquireVsCodeApi`；使用 `useChat`、`SettingsModal`、`isQrDataUrl`、`pickQqSettingsUi`、`initialSessionState`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-managed-ui.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`qqLoginQr` 与 `qqManagedStatus` 不被快照覆盖。SVG data URL 永不进入 `<img src>`。

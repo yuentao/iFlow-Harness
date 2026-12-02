@@ -1,11 +1,11 @@
 ## Responsibility
-定义记忆文本的归档标题、代码块围栏状态机、事实归一化与归档追加规则。
+Single home for memory text rules shared by host memory services and the pure curation engine: fence tracking, fact normalization and archived-section appending.
 
 ## Coupled files
-shared/memory-curate.ts、src/memory/extract.ts
+`shared/memory-curate.ts` re-exports `normalizeFact` as `normalizeFactText`. `src/memory/extract.ts` re-exports this module's `normalizeFact`.
 
 ## Contract
-导出 ARCHIVED_MARKER、FENCE_LINE、createFenceState、advanceFence、normalizeFact、appendArchivedSection。
+Exports `ARCHIVED_MARKER` (`## Archived Memories`), `FENCE_LINE`, `FenceState`, `createFenceState`, `advanceFence`, `normalizeFact`, `appendArchivedSection`.
 
 ## Invariants
-零 VSCode/Node 依赖；代码块围栏仅在同字符且长度不少于开启符时闭合；normalizeFact 不落盘。
+Zero VSCode / Node dependencies so the webview can load it. A fence closes only on the same character with a marker at least as long as the opener.

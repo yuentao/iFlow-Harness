@@ -1,40 +1,12 @@
-# 模块 test/fixtures/probe-restore-concurrency.mjs
-
-- 路径: test/fixtures/probe-restore-concurrency.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-restore-concurrency.mjs` 静态提取生成；语义摘要待 LLM 补全。
+Probe whether ACP `session/new` and `session/load` are safe to run concurrently on one CLI process, measuring serial vs concurrent restore timings.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-restore-concurrency.mjs:22)
-- node:fs (test/fixtures/probe-restore-concurrency.mjs:24)
-- node:os (test/fixtures/probe-restore-concurrency.mjs:25)
-- node:path (test/fixtures/probe-restore-concurrency.mjs:26)
-- node:readline (test/fixtures/probe-restore-concurrency.mjs:23)
-- node:url (test/fixtures/probe-restore-concurrency.mjs:27)
+`test/fixtures/probe-usage-report.mjs`
+`test/fixtures/probe-web-search.mjs`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-restore-concurrency.mjs:22
-- node:fs | test/fixtures/probe-restore-concurrency.mjs:24
-- node:os | test/fixtures/probe-restore-concurrency.mjs:25
-- node:path | test/fixtures/probe-restore-concurrency.mjs:26
-- node:readline | test/fixtures/probe-restore-concurrency.mjs:23
-- node:url | test/fixtures/probe-restore-concurrency.mjs:27
+Driven by env vars `IFLOW_CLI_ENTRY`, `IFLOW_PROBE_CWD`, `IFLOW_PROBE_SKIP_PROMPT=1`. Spawns `entry.js --experimental-acp --stream` over stdio JSON-RPC; prints `[probe] ok:` lines and exits nonzero on failures.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-restore-concurrency.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Checks baseline serial `session/new`+`session/load`, concurrent `Promise.all`, post-load integrity and no cross-session `session/update` ids.

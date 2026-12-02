@@ -1,8 +1,8 @@
 {
   "version": 4,
-  "generatedAt": "2026-12-01T23:04:11.031Z",
-  "model": "agy-cli/gemini-4-hydrogen",
-  "inputFingerprint": "455f1472",
+  "generatedAt": "2026-12-02T00:06:07.336Z",
+  "model": "token-sensenova/deepseek-flash",
+  "inputFingerprint": "2b8fd761",
   "modules": [
     {
       "id": ".gitattributes",
@@ -52,7 +52,7 @@
     {
       "id": "docs/init-ai-first-index-design.md",
       "path": "docs/init-ai-first-index-design.md",
-      "hash": "f262f373"
+      "hash": "28b0b71f"
     },
     {
       "id": "esbuild.mjs",
@@ -177,12 +177,12 @@
     {
       "id": "prompts/init-index-incremental.md",
       "path": "prompts/init-index-incremental.md",
-      "hash": "7e192da2"
+      "hash": "cf467d6f"
     },
     {
       "id": "prompts/init-index.md",
       "path": "prompts/init-index.md",
-      "hash": "7ed23d5f"
+      "hash": "7b420f19"
     },
     {
       "id": "prompts/knowledge-incremental.md",
@@ -352,7 +352,7 @@
     {
       "id": "shared/init-index.ts",
       "path": "shared/init-index.ts",
-      "hash": "2f2ca204"
+      "hash": "4cc15413"
     },
     {
       "id": "shared/json-extract.ts",
@@ -637,7 +637,7 @@
     {
       "id": "src/memory/init-index.ts",
       "path": "src/memory/init-index.ts",
-      "hash": "7e78c62c"
+      "hash": "23b4b933"
     },
     {
       "id": "src/memory/knowledge.ts",
@@ -1182,7 +1182,7 @@
     {
       "id": "test/init-index-prompt-contract.test.ts",
       "path": "test/init-index-prompt-contract.test.ts",
-      "hash": "3339f59d"
+      "hash": "1b69d406"
     },
     {
       "id": "test/init-index-scope-drift.test.ts",
@@ -1192,7 +1192,7 @@
     {
       "id": "test/init-index-service.test.ts",
       "path": "test/init-index-service.test.ts",
-      "hash": "95644575"
+      "hash": "3dd59b85"
     },
     {
       "id": "test/init-index-skip-bar.test.tsx",
@@ -1202,7 +1202,7 @@
     {
       "id": "test/init-index.test.ts",
       "path": "test/init-index.test.ts",
-      "hash": "aa570c3a"
+      "hash": "95197600"
     },
     {
       "id": "test/initializing-chip-label.test.tsx",
@@ -3405,16 +3405,21 @@
     "webview/vite.config.ts": "webview/vite.config.ts"
   },
   "stats": {
-    "tokens": 538,
-    "calls": 81,
+    "tokens": 545,
+    "calls": 79,
     "cacheHitRate": 0,
     "incomplete": true,
     "stopReason": null,
     "batches": 75,
-    "completedBatches": 24,
+    "completedBatches": 74,
     "partialBatches": [],
     "degradedReasons": [
-      "模型只返回了思考内容，未返回索引正文；请更换模型或关闭思考模式"
+      "索引指针不可达：groups/src-panel.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/test/qq-login-messages.test.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，逐卡重试后仍保留静态卡片",
+      "卡片缺少 FRAS 四字段标题，已回退静态骨架：.iflow/index/modules/test/reasoning-salvage.test.ts.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/components/composertoolbar.tsx.md, .iflow/index/modules/webview/src/components/composerworkspaceroots.tsx.md",
+      "模型结果不符合索引契约：卡片内容与文件导出符号不一致，已回退静态骨架：.iflow/index/modules/webview/src/store/handlers/index.ts.md"
     ]
   }
 }

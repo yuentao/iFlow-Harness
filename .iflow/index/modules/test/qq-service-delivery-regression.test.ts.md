@@ -1,36 +1,13 @@
-# 模块 test/qq-service-delivery-regression.test.ts
-
-- 路径: test/qq-service-delivery-regression.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-delivery-regression.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+QQ 回包可靠性缺口回归用例：运行中刷新只回进度、终态结果只送一次、陈旧结果与补偿重投、分片指纹与投影变更。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-delivery-regression.test.ts:4)
-- ../src/qq/service.js (test/qq-service-delivery-regression.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-delivery-regression.test.ts:2)
-- vitest (test/qq-service-delivery-regression.test.ts:1)
+`test/qq-service.fixtures.ts`
+`src/qq/service.ts`
+`shared/qq-task.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-delivery-regression.test.ts:4
-- ../src/qq/service.js | test/qq-service-delivery-regression.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-delivery-regression.test.ts:2
-- vitest | test/qq-service-delivery-regression.test.ts:1
+导入 `makeService`、`MemoryStore`、`inbound`、`SEED_BASE`、`seedTask`、`waitFor`、`lastTask`；引用 `QQ_RESULT_CHANGED_WHILE_DELIVERING`、`QQ_RESULT_UNDELIVERED`、`QQ_RESULT_RESTORE_RETRY_MS`、`QQ_PROGRESS_REFRESH_MIN_INTERVAL_MS`、`fingerprintChunks`、`qqTaskProjectionChanged`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-delivery-regression.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+仅断言，不定义生产逻辑。运行中刷新不得写中间 result。同一终态结果不得重复送达。

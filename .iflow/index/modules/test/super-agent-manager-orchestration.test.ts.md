@@ -1,52 +1,17 @@
-# 模块 test/super-agent-manager-orchestration.test.ts
-
-- 路径: test/super-agent-manager-orchestration.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-orchestration.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖编排层面：MCP 状态回调、权限与 `exit_plan_mode`/`onUserQuestions` 应答、`respond`、`cancel`/`cancelAll`、`dispose`、并发排队与 token 用量统计。
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-agent-manager-orchestration.test.ts:31)
-- ../shared/super-agent.js (test/super-agent-manager-orchestration.test.ts:24)
-- ../src/acp/client.js (test/super-agent-manager-orchestration.test.ts:22)
-- ../src/acp/protocol.js (test/super-agent-manager-orchestration.test.ts:23)
-- ../src/panel/super-agent.js (test/super-agent-manager-orchestration.test.ts:11)
-- ../src/panel/worktree.js (test/super-agent-manager-orchestration.test.ts:16)
-- ./helpers/temp-dir (test/super-agent-manager-orchestration.test.ts:10)
-- node:child_process (test/super-agent-manager-orchestration.test.ts:6)
-- node:fs (test/super-agent-manager-orchestration.test.ts:7)
-- node:os (test/super-agent-manager-orchestration.test.ts:8)
-- node:path (test/super-agent-manager-orchestration.test.ts:9)
-- vitest (test/super-agent-manager-orchestration.test.ts:1)
+`test/helpers/temp-dir.ts`
+`src/panel/super-agent.ts`
+`src/panel/worktree.ts`
+`shared/super-agent.ts`
+`src/acp/client.js`
+`src/acp/protocol.js`
+`shared/messages.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-orchestration.test.ts:31
-- ../shared/super-agent.js | test/super-agent-manager-orchestration.test.ts:24
-- ../src/acp/client.js | test/super-agent-manager-orchestration.test.ts:22
-- ../src/acp/protocol.js | test/super-agent-manager-orchestration.test.ts:23
-- ../src/panel/super-agent.js | test/super-agent-manager-orchestration.test.ts:11
-- ../src/panel/worktree.js | test/super-agent-manager-orchestration.test.ts:16
-- ./helpers/temp-dir | test/super-agent-manager-orchestration.test.ts:10
-- node:child_process | test/super-agent-manager-orchestration.test.ts:6
-- node:fs | test/super-agent-manager-orchestration.test.ts:7
-- node:os | test/super-agent-manager-orchestration.test.ts:8
-- node:path | test/super-agent-manager-orchestration.test.ts:9
-- vitest | test/super-agent-manager-orchestration.test.ts:1
+`FakeClient.eventLog` 统计回调次数；`cancel` 对不存在与已归档会话返回不同结果；非 git 目录 spawn 时报告进入失败态。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-orchestration.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`respond` 必须在 `needs_input` 挂起时调用；`dispose` 后的会话不再被保留；worktree 根始终经测试钩子重定向。

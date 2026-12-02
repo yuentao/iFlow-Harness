@@ -1,11 +1,13 @@
 ## Responsibility
-将 media/iflow.svg 缩放居中并栅格化为 128x128 PNG 扩展图标。
+Renders `media/icon.png` (128x128, transparent padding) from `media/iflow.svg` using resvg.
 
 ## Coupled files
-读取 media/iflow.svg，写入 media/icon.png；依赖 @resvg/resvg-js。
+`media/iflow.svg`
+`media/icon.png`
+`package.json`
 
 ## Contract
-无模块导出；作为可执行脚本运行，输出 128px 宽 PNG 并打印字节大小。
+Removes the root `width`/`height` attributes, wraps opening `<path>` in a translate+scale `<g>` and closes it before `</svg>`, then writes the PNG via `Resvg` `fitTo` width 128.
 
 ## Invariants
-replaceChecked 每次 SVG 改写必须命中，否则抛错中止以防静默输出错误图标。
+Every rewrite pattern must actually match; a no-op replace throws. Padding ratio is 116/128. VSCode extension icons must be PNG, so SVG alone is insufficient.

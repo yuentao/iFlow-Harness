@@ -1,42 +1,13 @@
-# 模块 test/composer-image-read-error.test.tsx
-
-- 路径: test/composer-image-read-error.test.tsx
-- 符号数: 0
+# test/composer-image-read-error.test.tsx
 
 ## Responsibility
-
-- 由源文件 `test/composer-image-read-error.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+图片读取失败的兜底测试：`FileReader.onerror` 必须撤掉空占位槽并提示，不得残留空 data 图片。
 
 ## Coupled files
-
-- ../shared/messages (test/composer-image-read-error.test.tsx:10)
-- ../webview/src/components/Composer (test/composer-image-read-error.test.tsx:9)
-- ../webview/src/components/ui (test/composer-image-read-error.test.tsx:50)
-- ./helpers/store-mock (test/composer-image-read-error.test.tsx:21)
-- react (test/composer-image-read-error.test.tsx:6)
-- react-dom/client (test/composer-image-read-error.test.tsx:7)
-- vitest (test/composer-image-read-error.test.tsx:8)
+`webview/src/components/Composer.tsx`、`webview/src/components/ui.tsx`、`webview/src/store.ts`、`shared/messages.ts`、`test/helpers/store-mock.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/composer-image-read-error.test.tsx:10
-- ../webview/src/components/Composer | test/composer-image-read-error.test.tsx:9
-- ../webview/src/components/ui | test/composer-image-read-error.test.tsx:50
-- ./helpers/store-mock | test/composer-image-read-error.test.tsx:21
-- react | test/composer-image-read-error.test.tsx:6
-- react-dom/client | test/composer-image-read-error.test.tsx:7
-- vitest | test/composer-image-read-error.test.tsx:8
+用 `FakeFileReader` 替换 `FileReader`，粘贴 files 触发错误路径；断言 chip 撤销与提示。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/composer-image-read-error.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+使用 `initialSessionState` 构造会话；需 jsdom 与 act 环境。

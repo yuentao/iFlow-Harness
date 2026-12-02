@@ -1,42 +1,18 @@
-# 模块 test/qq-answer-forward.test.ts
-
-- 路径: test/qq-answer-forward.test.ts
-- 符号数: 0
+# test/qq-answer-forward.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/qq-answer-forward.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+以内存 `QqTaskStore` 夹具测试 `QqService` 的问题通知、回答回填与端口降级。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-answer-forward.test.ts:20)
-- ../src/qq/adapter/types.js (test/qq-answer-forward.test.ts:2)
-- ../src/qq/config.js (test/qq-answer-forward.test.ts:3)
-- ../src/qq/panel-host.js (test/qq-answer-forward.test.ts:4)
-- ../src/qq/service.js (test/qq-answer-forward.test.ts:8)
-- ../src/qq/store.js (test/qq-answer-forward.test.ts:14)
-- vitest (test/qq-answer-forward.test.ts:1)
+`src/qq/adapter/types.ts`
+`src/qq/config.ts`
+`src/qq/panel-host.ts`
+`src/qq/service.ts`
+`src/qq/store.ts`
+`shared/qq-task.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-answer-forward.test.ts:20
-- ../src/qq/adapter/types.js | test/qq-answer-forward.test.ts:2
-- ../src/qq/config.js | test/qq-answer-forward.test.ts:3
-- ../src/qq/panel-host.js | test/qq-answer-forward.test.ts:4
-- ../src/qq/service.js | test/qq-answer-forward.test.ts:8
-- ../src/qq/store.js | test/qq-answer-forward.test.ts:14
-- vitest | test/qq-answer-forward.test.ts:1
+构造 `QqService` 与 `QqServiceHost`，捕获 `delivered`、`answered` 与主答案调用，校验 `formatQqQuestionNotice` 文本。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-answer-forward.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+无回答端口或抛错时任务仍继续。问题超时按配置处理。远程与主通道各自仅回填一次答案。

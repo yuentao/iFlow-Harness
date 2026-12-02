@@ -1,11 +1,11 @@
 ## Responsibility
-集中定义面板与主控共享的审批、内部纯文本、记忆提取、索引生成与子会话超时常量。
+Centralizes shared panel and Super Agent host timeouts and limits with zero VSCode dependencies.
 
 ## Coupled files
-无直接导入；注释说明由面板与主控模块共享使用。
+Consumed by `src/` panel and super-agent host code that previously duplicated these values.
 
 ## Contract
-导出 APPROVAL_TIMEOUT_MS、INTERNAL_PROMPT_TIMEOUT_MS、MEMORY_EXTRACT_TIMEOUT_MS 等 10 个常量。
+Exports `APPROVAL_TIMEOUT_MS` (5 min), `INTERNAL_PROMPT_TIMEOUT_MS` (180s), `INTERNAL_PROMPT_IDLE_MS` (90s), `MEMORY_EXTRACT_TIMEOUT_MS` (90s), `KNOWLEDGE_PROMPT_TIMEOUT_MS` (180s), `KNOWLEDGE_PROMPT_IDLE_MS` (90s), `INIT_INDEX_SKIP_BUTTON_DELAY_MS` (30s), `SUPER_ARCHIVE_THROTTLE_MS` (800), `SUPER_HEARTBEAT_MS` (1_500), `RESTORE_SETTLE_TIMEOUT_MS` (120s).
 
 ## Invariants
-零 VSCode 依赖；审批超时 5 分钟，/init 跳过按钮延迟 30 秒，归档节流 800ms，心跳 1500ms。
+Values keep their original magnitudes. Constants are the single definition point; no mirrors elsewhere.

@@ -1,32 +1,12 @@
-# 模块 webview/src/store/handlers/ui.ts
-
-- 路径: webview/src/store/handlers/ui.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/handlers/ui.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pure UI effect handler: editor theme with aurora intensity, sound cues, and host-owned `/init` running flag.
 
 ## Coupled files
-
-- ../runtime (webview/src/store/handlers/ui.ts:1)
-- ./context (webview/src/store/handlers/ui.ts:2)
+`webview/src/store/runtime.ts`
+`webview/src/store/handlers/context.ts`
 
 ## Contract
-
-### 关键导出
-
-- handleUiMessage | const | export const handleUiMessage: HostMessageHandler = (ctx, msg) => {
-
-### 显著依赖
-
-- ../runtime | webview/src/store/handlers/ui.ts:1
-- ./context | webview/src/store/handlers/ui.ts:2
+Exports `handleUiMessage: HostMessageHandler`. Handles `initIndexProgress`, `theme`, `playSound`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/handlers/ui.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+`initIndexRunning` is true only when `active && status === "running" && !skipped`. Aurora intensity is clamped to 0–100 into `--aurora-opacity`.

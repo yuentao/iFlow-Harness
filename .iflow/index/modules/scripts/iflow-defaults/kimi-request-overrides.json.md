@@ -1,11 +1,11 @@
 ## Responsibility
-定义匹配 kimi-k3 系列模型的默认请求参数覆盖配置（version 1.0.0）。
+Declarative request overrides applied to Kimi models, setting sampling defaults and forcing a reasoning effort.
 
 ## Coupled files
-无直接耦合文件（纯静态 JSON 配置文件）。
+`scripts/harness.mjs`
 
 ## Contract
-包含 version 与 requestOverrides 数组，配置 pattern、set、delete、setIfMissing。
+Top-level keys `version` and `requestOverrides`. Each entry has `pattern` (regex), `set`, `delete` and `setIfMissing` maps.
 
 ## Invariants
-匹配 ^kimi-k3(?:$|[-.:]) 时强制设置采样参数、删除 thinking 并补全 reasoning_effort=max。
+Pattern `^kimi-k3(?:$|[-.:])` targets kimi-k3 family ids. `set` pins `temperature` 1, `top_p` 0.95, both penalties 0. `delete` removes `thinking`; `setIfMissing` defaults `reasoning_effort` to `max`.

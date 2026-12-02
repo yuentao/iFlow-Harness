@@ -1,38 +1,11 @@
-# 模块 test/fixtures/probe-memory.mjs
-
-- 路径: test/fixtures/probe-memory.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-memory.mjs` 静态提取生成；语义摘要待 LLM 补全。
+Phase 0 探针：验证 CLI 侧 memory 契约（全局/项目 AGENTS.md、`@` 导入展开、legacy memory.md 行为），用临时 IFLOW_HOME 拷贝 settings.json。
 
 ## Coupled files
-
-- node:fs (test/fixtures/probe-memory.mjs:24)
-- node:fs/promises (test/fixtures/probe-memory.mjs:23)
-- node:os (test/fixtures/probe-memory.mjs:25)
-- node:path (test/fixtures/probe-memory.mjs:26)
-- node:url (test/fixtures/probe-memory.mjs:27)
+`dist/src/acp/client.js`, `dist/src/acp/cli-locator.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/fixtures/probe-memory.mjs:24
-- node:fs/promises | test/fixtures/probe-memory.mjs:23
-- node:os | test/fixtures/probe-memory.mjs:25
-- node:path | test/fixtures/probe-memory.mjs:26
-- node:url | test/fixtures/probe-memory.mjs:27
+`pathToFileURL` 导入 `dist` 构建产物。备份真实 `~/.iflow/AGENTS.md` 与 `memory.md`，用标记串断言 systemPrompt。写出 `test/fixtures/probe-memory-context.txt`。不发 prompt。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-memory.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+导入 `node:fs`, `node:fs/promises`, `node:os`, `node:path`, `node:url`。依赖 `IFLOW_HARNESS_CONTEXT_FILE` 报告。需先 `npm run build`。

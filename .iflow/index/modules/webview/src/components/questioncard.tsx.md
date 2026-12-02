@@ -1,42 +1,18 @@
-# 模块 webview/src/components/questioncard.tsx
-
-- 路径: webview/src/components/QuestionCard.tsx
-- 符号数: 1
+# webview/src/components/QuestionCard.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/QuestionCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+ask_user_question 卡片：按题渲染选项与自由文本输入，并提交答案或放弃作答。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/QuestionCard.tsx:3)
-- ../i18n (webview/src/components/QuestionCard.tsx:5)
-- ../store (webview/src/components/QuestionCard.tsx:4)
-- ./QuestionBody (webview/src/components/QuestionCard.tsx:7)
-- ./ui (webview/src/components/QuestionCard.tsx:6)
-- lucide-react (webview/src/components/QuestionCard.tsx:2)
-- react (webview/src/components/QuestionCard.tsx:1)
+- `webview/src/components/QuestionBody.tsx`
+- `webview/src/components/ui.tsx`
+- `webview/src/store.ts`
+- `shared/messages.ts`
+- `webview/src/i18n.ts`
 
 ## Contract
-
-### 关键导出
-
-- QuestionCard | function | export function QuestionCard({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/QuestionCard.tsx:3
-- ../i18n | webview/src/components/QuestionCard.tsx:5
-- ../store | webview/src/components/QuestionCard.tsx:4
-- ./QuestionBody | webview/src/components/QuestionCard.tsx:7
-- ./ui | webview/src/components/QuestionCard.tsx:6
-- lucide-react | webview/src/components/QuestionCard.tsx:2
-- react | webview/src/components/QuestionCard.tsx:1
+- 导出 `QuestionCard({ pending, active })`。
+- 提交发送 `answerQuestions`，携带 `id` 与 `answers`。
+- 放弃时发送空答案表 `answerQuestions`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/QuestionCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`

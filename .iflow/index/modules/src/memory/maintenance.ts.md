@@ -1,11 +1,8 @@
 ## Responsibility
-执行记忆整理流程：按作用域预算读取托管区块、协调 L1/L2 语义合并并生成文件级整理报告。
-
+Runs one memory curation pass: L1 dedupe/merge actions plus L2 semantic merge suggestions, writes events log.
 ## Coupled files
-被 src/memory/maintenance-scheduler.ts 导入并调用。
-
+`src/memory/maintenance-meta.ts`, `src/memory/files.ts`, `src/memory/maintenance-scheduler.ts`
 ## Contract
-导出 runMaintenance、MaintenanceDeps、MaintenanceReport、MaintenanceConflictError 与默认预算常量。
-
+Exports `DEFAULT_GLOBAL_BUDGET_TOKENS`, `DEFAULT_PROJECT_BUDGET_TOKENS`, `MAINTENANCE_EVENTS_FILE`, `MaintenanceDeps`, `MaintenanceConflictError`, `MaintenanceReport`, `runMaintenance`.
 ## Invariants
-仅处理 "## iFlow Added Memories" 区块；L2 合并需避开 L1 已占用行；冲突抛出 MaintenanceConflictError。
+Managed heading is `## iFlow Added Memories`. Global budget default 4000 tokens; project 2500. Conflicts raise `MaintenanceConflictError`.

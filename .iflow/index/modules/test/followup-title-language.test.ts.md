@@ -1,36 +1,14 @@
-# 模块 test/followup-title-language.test.ts
-
-- 路径: test/followup-title-language.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/followup-title-language.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins the session-title language chain: locale → prompt constraint → generation validation → single retry/fallback, replacing char/word inference from the request text.
 
 ## Coupled files
-
-- ../prompts/index.js (test/followup-title-language.test.ts:2)
-- ../shared/session-state.js (test/followup-title-language.test.ts:3)
-- ../shared/turn-followup.js (test/followup-title-language.test.ts:4)
-- vitest (test/followup-title-language.test.ts:1)
+`shared/turn-followup.ts`
+`shared/session-state.ts`
+`prompts/index.ts`
+`test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/followup-title-language.test.ts:2
-- ../shared/session-state.js | test/followup-title-language.test.ts:3
-- ../shared/turn-followup.js | test/followup-title-language.test.ts:4
-- vitest | test/followup-title-language.test.ts:1
+Vitest suite over `buildFollowupPrompt`, `buildTitleRetryPrompt`, `resolveFollowupTitle`, `clampSessionLabel`, `loadPrompt`, `renderPrompt`. Uses `vi.fn` generators.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/followup-title-language.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+zh-cn/zh-tw pin Chinese with the 8 to 20 character rule; non-CJK locales use 6 to 10 words; en never mentions Simplified Chinese.

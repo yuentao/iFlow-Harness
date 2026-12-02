@@ -1,52 +1,17 @@
-# 模块 test/super-agent-manager-projection.test.ts
-
-- 路径: test/super-agent-manager-projection.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-projection.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 UI 投影：`sendPlan` 后 todos 投影、他人步骤不被覆盖、长任务在 `list` 中的截断投影。
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-agent-manager-projection.test.ts:28)
-- ../shared/super-agent.js (test/super-agent-manager-projection.test.ts:21)
-- ../src/acp/client.js (test/super-agent-manager-projection.test.ts:19)
-- ../src/acp/protocol.js (test/super-agent-manager-projection.test.ts:20)
-- ../src/panel/super-agent.js (test/super-agent-manager-projection.test.ts:11)
-- ../src/panel/worktree.js (test/super-agent-manager-projection.test.ts:14)
-- ./helpers/temp-dir (test/super-agent-manager-projection.test.ts:10)
-- node:child_process (test/super-agent-manager-projection.test.ts:6)
-- node:fs (test/super-agent-manager-projection.test.ts:7)
-- node:os (test/super-agent-manager-projection.test.ts:8)
-- node:path (test/super-agent-manager-projection.test.ts:9)
-- vitest (test/super-agent-manager-projection.test.ts:1)
+`test/helpers/temp-dir.ts`
+`src/panel/super-agent.ts`
+`src/panel/worktree.ts`
+`shared/super-agent.ts`
+`src/acp/client.js`
+`src/acp/protocol.js`
+`shared/messages.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-projection.test.ts:28
-- ../shared/super-agent.js | test/super-agent-manager-projection.test.ts:21
-- ../src/acp/client.js | test/super-agent-manager-projection.test.ts:19
-- ../src/acp/protocol.js | test/super-agent-manager-projection.test.ts:20
-- ../src/panel/super-agent.js | test/super-agent-manager-projection.test.ts:11
-- ../src/panel/worktree.js | test/super-agent-manager-projection.test.ts:14
-- ./helpers/temp-dir | test/super-agent-manager-projection.test.ts:10
-- node:child_process | test/super-agent-manager-projection.test.ts:6
-- node:fs | test/super-agent-manager-projection.test.ts:7
-- node:os | test/super-agent-manager-projection.test.ts:8
-- node:path | test/super-agent-manager-projection.test.ts:9
-- vitest | test/super-agent-manager-projection.test.ts:1
+`running()` 辅助函数以 hang 计划启动会话返回 harness 与 id；投影通过 `manager.list("main-1")[0]` 断言。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-projection.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+投影只读取会话状态，不改写客户端上报的原始条目；测试仓库与 worktree 根均为临时目录。

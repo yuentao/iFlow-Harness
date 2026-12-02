@@ -1,38 +1,11 @@
-# 模块 test/qqbot-ws-transport.test.ts
-
-- 路径: test/qqbot-ws-transport.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-ws-transport.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+M3-B：node 侧真实 QQBot transport 的单测，覆盖 WebSocket 连接、心跳、HTTP POST 与 multipart 上传。
 
 ## Coupled files
-
-- ../src/qq/qqbot/adapter.js (test/qqbot-ws-transport.test.ts:11)
-- ../src/qq/qqbot/ws-transport.js (test/qqbot-ws-transport.test.ts:12)
-- node:http (test/qqbot-ws-transport.test.ts:8)
-- node:net (test/qqbot-ws-transport.test.ts:9)
-- vitest (test/qqbot-ws-transport.test.ts:10)
+被测源为 `src/qq/qqbot/ws-transport.js`；`src/qq/qqbot/adapter.js` 提供 `QqBotSocket` 类型。测试以注入的假 WebSocket 与本机临时 http server 替代真实网关。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/qq/qqbot/adapter.js | test/qqbot-ws-transport.test.ts:11
-- ../src/qq/qqbot/ws-transport.js | test/qqbot-ws-transport.test.ts:12
-- node:http | test/qqbot-ws-transport.test.ts:8
-- node:net | test/qqbot-ws-transport.test.ts:9
-- vitest | test/qqbot-ws-transport.test.ts:10
+覆盖 `createNodeQqBotTransport` 的 connect/close/post 行为、`createNodeQqBotMultipartPoster` 上传、`DEFAULT_QQBOT_HTTP_TIMEOUT_MS` 超时与 `maxResponseBytes` 截断，并断言请求头与请求体捕获。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-ws-transport.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不起真实网关，也不依赖 ws 是否安装。access token 只作断言值，不写入日志。HTTP 响应上限与超时选项必须生效。

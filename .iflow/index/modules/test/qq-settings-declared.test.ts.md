@@ -1,38 +1,13 @@
-# 模块 test/qq-settings-declared.test.ts
-
-- 路径: test/qq-settings-declared.test.ts
-- 符号数: 0
+# test/qq-settings-declared.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/qq-settings-declared.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+对 package.json 中 QQ 远程任务 9 项设置声明的磁盘级断言：键名、类型、默认值、取值范围、nls 文案。
 
 ## Coupled files
-
-- ../shared/qq-access.js (test/qq-settings-declared.test.ts:5)
-- node:fs (test/qq-settings-declared.test.ts:1)
-- node:path (test/qq-settings-declared.test.ts:2)
-- node:url (test/qq-settings-declared.test.ts:3)
-- vitest (test/qq-settings-declared.test.ts:4)
+`package.json`, `package.nls.json`, `package.nls.zh-cn.json`, `shared/qq-access.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-access.js | test/qq-settings-declared.test.ts:5
-- node:fs | test/qq-settings-declared.test.ts:1
-- node:path | test/qq-settings-declared.test.ts:2
-- node:url | test/qq-settings-declared.test.ts:3
-- vitest | test/qq-settings-declared.test.ts:4
+读取并解析三份 JSON。校验每个 iflow.qq.* 键的 schema 与 nls 键存在且非空。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-declared.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不得出现「仅声明」「尚未接线」类描述。历史遗留 adapter/endpoint/bridgePort 设置已移除。

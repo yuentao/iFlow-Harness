@@ -1,36 +1,13 @@
-# 模块 test/qq-service-guard.test.ts
-
-- 路径: test/qq-service-guard.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-guard.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+生命周期与存储守卫用例：discard 守卫与 --force、取消失败、终态粘性、commitStatus 无操作、prune 与脱敏、重启补发、policy 投影。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-guard.test.ts:4)
-- ../src/qq/service.js (test/qq-service-guard.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-guard.test.ts:2)
-- vitest (test/qq-service-guard.test.ts:1)
+`test/qq-service.fixtures.ts`
+`src/qq/service.ts`
+`shared/qq-task.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-guard.test.ts:4
-- ../src/qq/service.js | test/qq-service-guard.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-guard.test.ts:2
-- vitest | test/qq-service-guard.test.ts:1
+导入 `MemoryStore`、`makeService`、`inbound`、`SEED_BASE`、`seedTask`、`lastTask`、`startRunningTask`；引用 `QQ_MAX_TRACKED_PROGRESS_SLOTS`、`shortTaskId`、`QqTask`、`QqTaskStatus`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-guard.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+仅断言。非终态任务无 --force 拒绝丢弃并回「请先 /qq stop」。discard 产生独立终态 discarded 且记录 task_discarded 事件。

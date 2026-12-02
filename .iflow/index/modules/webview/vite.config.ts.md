@@ -1,34 +1,11 @@
-# 模块 webview/vite.config.ts
-
-- 路径: webview/vite.config.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `webview/vite.config.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vite build configuration for the WebView panel, including React and Tailwind plugins plus a vendor chunk split.
 
 ## Coupled files
-
-- @tailwindcss/vite (webview/vite.config.ts:3)
-- @vitejs/plugin-react (webview/vite.config.ts:2)
-- vite (webview/vite.config.ts:1)
+`webview/src/styles.css`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- @tailwindcss/vite | webview/vite.config.ts:3
-- @vitejs/plugin-react | webview/vite.config.ts:2
-- vite | webview/vite.config.ts:1
+Exports `defineConfig({ plugins: [react(), tailwindcss()], build: { outDir: "dist", emptyOutDir: true, ... } })`. `manualChunkName` maps module ids to `vendor-react`, `vendor-markdown`, `vendor-sanitize`, `vendor-icons`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/vite.config.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Vendor chunks remain statically imported by the entry, so the split does not defer code. The split must not be reverted on bundle bytes alone — re-run the A/B measurement documented in the file.

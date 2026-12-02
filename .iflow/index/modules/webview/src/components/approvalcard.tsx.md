@@ -1,42 +1,13 @@
-# 模块 webview/src/components/approvalcard.tsx
-
-- 路径: webview/src/components/ApprovalCard.tsx
-- 符号数: 1
+# webview/src/components/ApprovalCard.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/ApprovalCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Renders the tool-execution permission prompt surfaced by a pending `session/request_permission`, with risk-tiered option buttons, countdown and fullscreen panel support.
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ApprovalCard.tsx:3)
-- ../i18n (webview/src/components/ApprovalCard.tsx:5)
-- ../store (webview/src/components/ApprovalCard.tsx:4)
-- ./DiffView (webview/src/components/ApprovalCard.tsx:7)
-- ./ui (webview/src/components/ApprovalCard.tsx:6)
-- lucide-react (webview/src/components/ApprovalCard.tsx:2)
-- react (webview/src/components/ApprovalCard.tsx:1)
+`shared/messages.ts`, `webview/src/store.ts`, `webview/src/i18n.ts`, `webview/src/components/ui.tsx`, `webview/src/components/DiffView.tsx`.
 
 ## Contract
-
-### 关键导出
-
-- ApprovalCard | function | export function ApprovalCard({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ApprovalCard.tsx:3
-- ../i18n | webview/src/components/ApprovalCard.tsx:5
-- ../store | webview/src/components/ApprovalCard.tsx:4
-- ./DiffView | webview/src/components/ApprovalCard.tsx:7
-- ./ui | webview/src/components/ApprovalCard.tsx:6
-- lucide-react | webview/src/components/ApprovalCard.tsx:2
-- react | webview/src/components/ApprovalCard.tsx:1
+Exports `ApprovalCard`; sorts options via `KIND_ORDER`, maps kinds to Button variants, canonicalizes labels from `OPTION_LABEL`/`KIND_ACTION`. Sends the answer through `useChat().send`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ApprovalCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+"allow_once" is primary; "allow_always" stays outlined with a lock glyph. Local `answered` state blocks double submits. Keyboard shortcuts target the actions row.

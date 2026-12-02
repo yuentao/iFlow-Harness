@@ -1,40 +1,11 @@
-# 模块 test/super-prompt-schema.test.ts
-
-- 路径: test/super-prompt-schema.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-prompt-schema.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+断言 `prompts/system-prompt.md` 与 `prompts/super-agent-task.md` 中的示例与占位符和 shared 层解析器保持逐字一致。
 
 ## Coupled files
-
-- ../prompts/index.js (test/super-prompt-schema.test.ts:6)
-- ../shared/super-agent.js (test/super-prompt-schema.test.ts:7)
-- node:fs (test/super-prompt-schema.test.ts:3)
-- node:path (test/super-prompt-schema.test.ts:4)
-- node:url (test/super-prompt-schema.test.ts:5)
-- vitest (test/super-prompt-schema.test.ts:2)
+`prompts/system-prompt.md`、`prompts/super-agent-task.md`、`prompts/index.ts`、`shared/super-agent.ts`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/super-prompt-schema.test.ts:6
-- ../shared/super-agent.js | test/super-prompt-schema.test.ts:7
-- node:fs | test/super-prompt-schema.test.ts:3
-- node:path | test/super-prompt-schema.test.ts:4
-- node:url | test/super-prompt-schema.test.ts:5
-- vitest | test/super-prompt-schema.test.ts:2
+`TASK_TEMPLATE_PLACEHOLDERS` 列出任务书模板允许的占位符；`TASK_TEMPLATE_VARS` 提供渲染变量。读取文件后统一做 EOL 归一化。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-prompt-schema.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`DEPENDENCY_EXAMPLE` 与 `BATCH_EXAMPLE` 必须逐字出现在 system-prompt 中。`renderPrompt` 渲染结果不得残留未替换占位符。

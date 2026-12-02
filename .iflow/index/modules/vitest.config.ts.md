@@ -1,34 +1,11 @@
-# 模块 vitest.config.ts
-
-- 路径: vitest.config.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `vitest.config.ts` 静态提取生成；语义摘要待 LLM 补全。
+Vitest configuration. Adds an inline plugin that loads `.md` files as text to mirror the esbuild loader contract. Aliases `vscode` to the test stub.
 
 ## Coupled files
-
-- node:fs (vitest.config.ts:2)
-- node:path (vitest.config.ts:1)
-- vitest/config (vitest.config.ts:3)
+Aliases `vscode` to `test/vscode-stub.ts`. Test include glob is `test/**/*.test.{ts,tsx}`. Coverage includes `src`, `shared` and `webview/src`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | vitest.config.ts:2
-- node:path | vitest.config.ts:1
-- vitest/config | vitest.config.ts:3
+Global `testTimeout` and `hookTimeout` are 10s. `maxWorkers` is 4 with default per-file isolation. Coverage provider is v8 with text and lcov reporters.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `vitest.config.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../symbols.md`
-`../deps.md`
+Coverage thresholds: lines 78, functions 74, statements 75, branches 68. `--no-isolate` is forbidden because `vi.mock` would leak across files.

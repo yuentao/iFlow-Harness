@@ -1,35 +1,11 @@
-# 模块 webview/src/components/super-task-text.ts
-
-- 路径: webview/src/components/super-task-text.ts
-- 符号数: 6
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/super-task-text.ts` 静态提取生成；语义摘要待 LLM 补全。
+Parses super-task message text into inline and block structures for preview rendering.
 
 ## Coupled files
-
-- webview/src/components/super-task-text.ts
+`webview/src/components/super-task-text.ts`
 
 ## Contract
-
-### 关键导出
-
-- SuperTaskBlock | type | export type SuperTaskBlock =
-- SuperTaskInline | type | export type SuperTaskInline =
-- SuperTaskPreview | interface | export interface SuperTaskPreview {
-- parseSuperTaskText | function | export function parseSuperTaskText(text: string): SuperTaskBlock[] {
-- previewSuperTaskBlocks | function | export function previewSuperTaskBlocks(
-- splitSuperTaskInlines | function | export function splitSuperTaskInlines(text: string): SuperTaskInline[] {
-
-### 显著依赖
-
-- (none)
+Exports `splitSuperTaskInlines(text): SuperTaskInline[]`, `parseSuperTaskText(text): SuperTaskBlock[]`, `previewSuperTaskBlocks(...)`, and the `SuperTaskInline`, `SuperTaskBlock`, `SuperTaskPreview` types.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/super-task-text.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Sticky regexes detect URLs, backticks, code paths, calls and bold. Fenced code blocks and headings are matched per line before inline splitting.

@@ -1,52 +1,15 @@
-# 模块 webview/src/components/superdirectivecard.tsx
-
-- 路径: webview/src/components/SuperDirectiveCard.tsx
-- 符号数: 5
+# SuperDirectiveCard.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/SuperDirectiveCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+渲染 Super Agent 指令段：任务卡、动作回执、原始原因与工具调用卡（含失败横幅与状态 chip）。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/SuperDirectiveCard.tsx:55)
-- ../../../shared/super-agent (webview/src/components/SuperDirectiveCard.tsx:43)
-- ../../../shared/super-tool-call (webview/src/components/SuperDirectiveCard.tsx:56)
-- ../i18n (webview/src/components/SuperDirectiveCard.tsx:42)
-- ./Markdown (webview/src/components/SuperDirectiveCard.tsx:59)
-- ./SuperDelegationFly (webview/src/components/SuperDirectiveCard.tsx:57)
-- ./super-task-text (webview/src/components/SuperDirectiveCard.tsx:60)
-- ./ui (webview/src/components/SuperDirectiveCard.tsx:58)
-- lucide-react (webview/src/components/SuperDirectiveCard.tsx:30)
-- react (webview/src/components/SuperDirectiveCard.tsx:29)
+- `webview/src/components/ui.tsx`
+- `webview/src/i18n.ts`
+- `webview/src/format.ts`
 
 ## Contract
-
-### 关键导出
-
-- AssistantText | function | export function AssistantText({ text, streamCaret = false }: { text: string; streamCaret?: boolean }) {
-- SuperActionsToolCallCard | function | export function SuperActionsToolCallCard({ block }: { block: ToolBlock }) {
-- SuperDirectiveCard | function | export function SuperDirectiveCard({ segment }: { segment: DirectiveSegment }) {
-- SuperToolCallCard | function | export function SuperToolCallCard({ block }: { block: ToolBlock }) {
-- ThoughtText | function | export function ThoughtText({ text }: { text: string }) {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/SuperDirectiveCard.tsx:55
-- ../../../shared/super-agent | webview/src/components/SuperDirectiveCard.tsx:43
-- ../../../shared/super-tool-call | webview/src/components/SuperDirectiveCard.tsx:56
-- ../i18n | webview/src/components/SuperDirectiveCard.tsx:42
-- ./Markdown | webview/src/components/SuperDirectiveCard.tsx:59
-- ./SuperDelegationFly | webview/src/components/SuperDirectiveCard.tsx:57
-- ./super-task-text | webview/src/components/SuperDirectiveCard.tsx:60
-- ./ui | webview/src/components/SuperDirectiveCard.tsx:58
-- lucide-react | webview/src/components/SuperDirectiveCard.tsx:30
-- react | webview/src/components/SuperDirectiveCard.tsx:29
+导出 `SuperDirectiveCard`、`SuperToolCallCard`、`SuperActionsToolCallCard`、`AssistantText`、`ThoughtText`。任务卡预览受 `TASK_PREVIEW_CHARS` / `TASK_PREVIEW_BLOCKS` 约束，超长可展开。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/SuperDirectiveCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+委派卡挂 `data-super-delegation-origin`（供 SuperDelegationFly 定位）。宿主 `superTasks` / `superTasksError` 优先，缺失回落到 `parseSuperDelegationPayload`。

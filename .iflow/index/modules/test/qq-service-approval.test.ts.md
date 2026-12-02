@@ -1,36 +1,11 @@
-# 模块 test/qq-service-approval.test.ts
-
-- 路径: test/qq-service-approval.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-approval.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+测试 QqService 审批桥：验证码放行、审批回执首行展示标题、`/qq approve|deny` 命令参数保留短 id。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-approval.test.ts:4)
-- ../src/panel/super-agent.js (test/qq-service-approval.test.ts:3)
-- ./qq-service.fixtures.js (test/qq-service-approval.test.ts:2)
-- vitest (test/qq-service-approval.test.ts:1)
+`test/qq-service.fixtures.ts`, `src/panel/super-agent.ts`, `shared/qq-task.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-approval.test.ts:4
-- ../src/panel/super-agent.js | test/qq-service-approval.test.ts:3
-- ./qq-service.fixtures.js | test/qq-service-approval.test.ts:2
-- vitest | test/qq-service-approval.test.ts:1
+依赖 `makeService`、`inbound`、`waitFor`、`lastTask`、`APPROVAL_CODE_PATTERN` 与会话 `onPermission` 回调。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-approval.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+正确验证码返回 `allow_once` 且任务收尾成功。回执首行为任务标题展示位。命令参数仍使用短任务 id。

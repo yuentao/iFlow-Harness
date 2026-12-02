@@ -1,11 +1,45 @@
+# 模块 src/acp/client.ts
+
+- 路径: src/acp/client.ts
+- 符号数: 4
+
 ## Responsibility
-Spawns the ACP child process and handles JSON-RPC lifecycle and workspace-bounded fs callbacks.
+
+- 由源文件 `src/acp/client.ts` 静态提取生成；语义摘要待 LLM 补全。
 
 ## Coupled files
-src/acp/jsonrpc.ts, src/acp/protocol.ts
+
+- ./jsonrpc.js (src/acp/client.ts:28)
+- ./protocol.js (src/acp/client.ts:6)
+- node:child_process (src/acp/client.ts:1)
+- node:fs (src/acp/client.ts:3)
+- node:fs/promises (src/acp/client.ts:4)
+- node:path (src/acp/client.ts:5)
+- node:util (src/acp/client.ts:2)
 
 ## Contract
-Exports AcpClient, AcpClientOptions, AcpClientCallbacks, and PathBoundaryError.
+
+### 关键导出
+
+- AcpClient | class | export class AcpClient {
+- AcpClientCallbacks | interface | export interface AcpClientCallbacks {
+- AcpClientOptions | interface | export interface AcpClientOptions {
+- PathBoundaryError | class | export class PathBoundaryError extends Error {
+
+### 显著依赖
+
+- ./jsonrpc.js | src/acp/client.ts:28
+- ./protocol.js | src/acp/client.ts:6
+- node:child_process | src/acp/client.ts:1
+- node:fs | src/acp/client.ts:3
+- node:fs/promises | src/acp/client.ts:4
+- node:path | src/acp/client.ts:5
+- node:util | src/acp/client.ts:2
 
 ## Invariants
-ACP_PROTOCOL_VERSION is 1; file access is restricted to cwd and allowedRoots.
+
+- 静态骨架仅含可验证事实；细节见符号与依赖索引。
+- `src/acp/client.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
+
+`../../../symbols.md`
+`../../../deps.md`

@@ -1,54 +1,18 @@
-# 模块 test/super-agent-manager-prompt.test.ts
-
-- 路径: test/super-agent-manager-prompt.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-prompt.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `buildTaskPrompt` 生成的任务 brief 文案，以及 monorepo（turbo）与普通仓库场景下 prompt 的差异。
 
 ## Coupled files
-
-- ../prompts/index.js (test/super-agent-manager-prompt.test.ts:19)
-- ../shared/messages.js (test/super-agent-manager-prompt.test.ts:29)
-- ../shared/super-agent.js (test/super-agent-manager-prompt.test.ts:22)
-- ../src/acp/client.js (test/super-agent-manager-prompt.test.ts:20)
-- ../src/acp/protocol.js (test/super-agent-manager-prompt.test.ts:21)
-- ../src/panel/super-agent.js (test/super-agent-manager-prompt.test.ts:11)
-- ../src/panel/worktree.js (test/super-agent-manager-prompt.test.ts:15)
-- ./helpers/temp-dir (test/super-agent-manager-prompt.test.ts:10)
-- node:child_process (test/super-agent-manager-prompt.test.ts:6)
-- node:fs (test/super-agent-manager-prompt.test.ts:7)
-- node:os (test/super-agent-manager-prompt.test.ts:8)
-- node:path (test/super-agent-manager-prompt.test.ts:9)
-- vitest (test/super-agent-manager-prompt.test.ts:1)
+`test/helpers/temp-dir.ts`
+`src/panel/super-agent.ts`
+`src/panel/worktree.ts`
+`shared/super-agent.ts`
+`prompts/index.ts`
+`src/acp/client.js`
+`src/acp/protocol.js`
+`shared/messages.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/super-agent-manager-prompt.test.ts:19
-- ../shared/messages.js | test/super-agent-manager-prompt.test.ts:29
-- ../shared/super-agent.js | test/super-agent-manager-prompt.test.ts:22
-- ../src/acp/client.js | test/super-agent-manager-prompt.test.ts:20
-- ../src/acp/protocol.js | test/super-agent-manager-prompt.test.ts:21
-- ../src/panel/super-agent.js | test/super-agent-manager-prompt.test.ts:11
-- ../src/panel/worktree.js | test/super-agent-manager-prompt.test.ts:15
-- ./helpers/temp-dir | test/super-agent-manager-prompt.test.ts:10
-- node:child_process | test/super-agent-manager-prompt.test.ts:6
-- node:fs | test/super-agent-manager-prompt.test.ts:7
-- node:os | test/super-agent-manager-prompt.test.ts:8
-- node:path | test/super-agent-manager-prompt.test.ts:9
-- vitest | test/super-agent-manager-prompt.test.ts:1
+`buildTaskPrompt(title, task, attachment)` 支持 directory 附件；`loadPrompt` 来自 `prompts/index.ts`；prompt 从 `clients[0].prompts[0]` 读取。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-prompt.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+两个场景各建独立临时仓库，prompt 断言不依赖共享状态；worktree 根经测试钩子重定向。

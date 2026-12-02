@@ -1,34 +1,11 @@
-# 模块 test/host-message-bus.test.ts
-
-- 路径: test/host-message-bus.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/host-message-bus.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 `host-message-bus` 订阅者异常隔离：抛错订阅者不阻塞后续订阅者、记录 console.error、退订后不再调用。
 
 ## Coupled files
-
-- ../shared/messages (test/host-message-bus.test.ts:3)
-- ../webview/src/host-message-bus (test/host-message-bus.test.ts:5)
-- vitest (test/host-message-bus.test.ts:2)
+`webview/src/host-message-bus`、`shared/messages`（`HostToWebview`）。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/host-message-bus.test.ts:3
-- ../webview/src/host-message-bus | test/host-message-bus.test.ts:5
-- vitest | test/host-message-bus.test.ts:2
+jsdom 环境；每个用例 `vi.resetModules()` 后动态 import 总线模块；`disposers` 在 `afterEach` 统一释放。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/host-message-bus.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+不得残留 window 监听器。订阅顺序与消息投递顺序一致。失败消息类型与错误经 `console.error` 输出。

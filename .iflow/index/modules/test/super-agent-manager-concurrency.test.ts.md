@@ -1,52 +1,17 @@
-# 模块 test/super-agent-manager-concurrency.test.ts
-
-- 路径: test/super-agent-manager-concurrency.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-manager-concurrency.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `SuperAgentManager` 的并发上限（`DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS`）与 `cleanup` 在 commit-gated / manual 集成模式下的拒绝与放行。
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-agent-manager-concurrency.test.ts:28)
-- ../shared/super-agent.js (test/super-agent-manager-concurrency.test.ts:21)
-- ../src/acp/client.js (test/super-agent-manager-concurrency.test.ts:19)
-- ../src/acp/protocol.js (test/super-agent-manager-concurrency.test.ts:20)
-- ../src/panel/super-agent.js (test/super-agent-manager-concurrency.test.ts:11)
-- ../src/panel/worktree.js (test/super-agent-manager-concurrency.test.ts:14)
-- ./helpers/temp-dir (test/super-agent-manager-concurrency.test.ts:10)
-- node:child_process (test/super-agent-manager-concurrency.test.ts:6)
-- node:fs (test/super-agent-manager-concurrency.test.ts:7)
-- node:os (test/super-agent-manager-concurrency.test.ts:8)
-- node:path (test/super-agent-manager-concurrency.test.ts:9)
-- vitest (test/super-agent-manager-concurrency.test.ts:1)
+`test/helpers/temp-dir.ts`
+`src/panel/super-agent.ts`
+`src/panel/worktree.ts`
+`shared/super-agent.ts`
+`src/acp/client.js`
+`src/acp/protocol.js`
+`shared/messages.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-agent-manager-concurrency.test.ts:28
-- ../shared/super-agent.js | test/super-agent-manager-concurrency.test.ts:21
-- ../src/acp/client.js | test/super-agent-manager-concurrency.test.ts:19
-- ../src/acp/protocol.js | test/super-agent-manager-concurrency.test.ts:20
-- ../src/panel/super-agent.js | test/super-agent-manager-concurrency.test.ts:11
-- ../src/panel/worktree.js | test/super-agent-manager-concurrency.test.ts:14
-- ./helpers/temp-dir | test/super-agent-manager-concurrency.test.ts:10
-- node:child_process | test/super-agent-manager-concurrency.test.ts:6
-- node:fs | test/super-agent-manager-concurrency.test.ts:7
-- node:os | test/super-agent-manager-concurrency.test.ts:8
-- node:path | test/super-agent-manager-concurrency.test.ts:9
-- vitest | test/super-agent-manager-concurrency.test.ts:1
+复用 `FakeClient` 与 `makeManager` 装配；第二个 spawn 超限时进入 `queued`；`cleanup` 返回结果取决于集成模式。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-manager-concurrency.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+每个用例自建临时 git 仓库并在 `afterAll` 清理；worktree 根经 `setSuperWorktreeRootForTests` 重定向，不写 `~/.iflow/super/worktrees`。

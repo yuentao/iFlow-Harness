@@ -1,36 +1,13 @@
-# 模块 test/confirm-dialog.test.tsx
-
-- 路径: test/confirm-dialog.test.tsx
-- 符号数: 0
+# test/confirm-dialog.test.tsx
 
 ## Responsibility
-
-- 由源文件 `test/confirm-dialog.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+ConfirmDialog 回归测试：遮罩 mousedown、ESC、头部 X 不触发 `onCancel`，仅显式「取消」按钮可用。
 
 ## Coupled files
-
-- ../webview/src/components/ui (test/confirm-dialog.test.tsx:19)
-- react (test/confirm-dialog.test.tsx:7)
-- react-dom/client (test/confirm-dialog.test.tsx:8)
-- vitest (test/confirm-dialog.test.tsx:9)
+`webview/src/components/ui.tsx`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/ui | test/confirm-dialog.test.tsx:19
-- react | test/confirm-dialog.test.tsx:7
-- react-dom/client | test/confirm-dialog.test.tsx:8
-- vitest | test/confirm-dialog.test.tsx:9
+渲染 `<ConfirmDialog title message cancelLabel onCancel />`；`backdrop()`、`buttonByText()` 定位节点；`onCancel` 为 `vi.fn`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/confirm-dialog.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`vi.hoisted` 注入 `acquireVsCodeApi`；mock i18n 为恒等 `t`；需 jsdom 与 act 环境。

@@ -1,42 +1,16 @@
-# 模块 test/qq-service-security.test.ts
-
-- 路径: test/qq-service-security.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-service-security.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+安全修复回归用例：unbind 权限边界、独立管理员二次确认与一次性确认码、绑定者身份未知时拒绝特权操作、审批码与并行审批。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-service-security.test.ts:7)
-- ../src/panel/super-agent.js (test/qq-service-security.test.ts:6)
-- ../src/qq/adapter/types.js (test/qq-service-security.test.ts:3)
-- ../src/qq/service.js (test/qq-service-security.test.ts:4)
-- ../src/qq/store.js (test/qq-service-security.test.ts:5)
-- ./qq-service.fixtures.js (test/qq-service-security.test.ts:2)
-- vitest (test/qq-service-security.test.ts:1)
+`test/qq-service.fixtures.ts`
+`src/qq/service.ts`
+`src/qq/adapter/types.ts`
+`src/qq/store.ts`
+`src/panel/super-agent.ts`
+`shared/qq-task.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-service-security.test.ts:7
-- ../src/panel/super-agent.js | test/qq-service-security.test.ts:6
-- ../src/qq/adapter/types.js | test/qq-service-security.test.ts:3
-- ../src/qq/service.js | test/qq-service-security.test.ts:4
-- ../src/qq/store.js | test/qq-service-security.test.ts:5
-- ./qq-service.fixtures.js | test/qq-service-security.test.ts:2
-- vitest | test/qq-service-security.test.ts:1
+导入 `makeService`、`inbound`、`waitFor`、`lastTask`、`APPROVAL_CODE_PATTERN`；直接构造 `QqService`；引用 `QqTaskStore`、`SuperPermissionDecision`、`isTerminalStatus`、`shortTaskId`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-service-security.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+仅断言。白名单非绑定者无法解绑且 host 不被调用。确认码第二次回复不重复解绑。

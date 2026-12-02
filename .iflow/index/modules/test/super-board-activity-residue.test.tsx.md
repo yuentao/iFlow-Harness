@@ -1,40 +1,13 @@
-# 模块 test/super-board-activity-residue.test.tsx
-
-- 路径: test/super-board-activity-residue.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-activity-residue.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 回归：看板「最近活动」取 max(updatedAt, diagnostics.at) 节流刷新；残留分支清单走 requestSuperResidueList ↔ superResidueList 协议；多选批量合并/丢弃经 ConfirmDialog 发 superResidueHandle。
 
 ## Coupled files
-
-- ../shared/messages (test/super-board-activity-residue.test.tsx:20)
-- ../shared/super-board (test/super-board-activity-residue.test.tsx:19)
-- ../webview/src/components/SuperAgentBoard (test/super-board-activity-residue.test.tsx:21)
-- react (test/super-board-activity-residue.test.tsx:16)
-- react-dom/client (test/super-board-activity-residue.test.tsx:17)
-- vitest (test/super-board-activity-residue.test.tsx:18)
+`webview/src/components/SuperAgentBoard.tsx`
+`shared/super-board.ts`
+`shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/super-board-activity-residue.test.tsx:20
-- ../shared/super-board | test/super-board-activity-residue.test.tsx:19
-- ../webview/src/components/SuperAgentBoard | test/super-board-activity-residue.test.tsx:21
-- react | test/super-board-activity-residue.test.tsx:16
-- react-dom/client | test/super-board-activity-residue.test.tsx:17
-- vitest | test/super-board-activity-residue.test.tsx:18
+渲染 SuperAgentBoard 于 jsdom，mock store/i18n；断言面板、清单、确认框与发出的消息载荷。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-activity-residue.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+残留分支不得从 superSessions 本地聚合；批量与单条动作均携带 sessionIds 与一次性 confirmToken；无 console error、无越界固定宽度行。

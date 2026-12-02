@@ -1,40 +1,13 @@
-# 模块 test/qq-settings-ui.test.tsx
-
-- 路径: test/qq-settings-ui.test.tsx
-- 符号数: 0
+# test/qq-settings-ui.test.tsx
 
 ## Responsibility
-
-- 由源文件 `test/qq-settings-ui.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+QQ 设置面板 React 组件交互测试。覆盖开关、数字输入、策略下拉、允许用户/群表格增删改、确认对话框与键盘操作。
 
 ## Coupled files
-
-- ../shared/messages (test/qq-settings-ui.test.tsx:5)
-- ../src/qq/settings-host.js (test/qq-settings-ui.test.tsx:6)
-- ../webview/src/components/QqSettings (test/qq-settings-ui.test.tsx:11)
-- react (test/qq-settings-ui.test.tsx:2)
-- react-dom/client (test/qq-settings-ui.test.tsx:3)
-- vitest (test/qq-settings-ui.test.tsx:4)
+`webview/src/components/Composer.tsx`, `shared/messages.ts`, `test/qq-settings-host.test.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/qq-settings-ui.test.tsx:5
-- ../src/qq/settings-host.js | test/qq-settings-ui.test.tsx:6
-- ../webview/src/components/QqSettings | test/qq-settings-ui.test.tsx:11
-- react | test/qq-settings-ui.test.tsx:2
-- react-dom/client | test/qq-settings-ui.test.tsx:3
-- vitest | test/qq-settings-ui.test.tsx:4
+jsdom 环境渲染 Harness。通过 aria-label 定位控件。MemoryIo 作为 QqSettingsIo。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-settings-ui.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+openid 以掩码形式展示。空备注表示拒绝该来源任务。

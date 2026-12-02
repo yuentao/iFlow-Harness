@@ -1,54 +1,11 @@
-# 模块 test/super-spawn-credentials.test.ts
-
-- 路径: test/super-spawn-credentials.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-spawn-credentials.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖子会话 spawn 时的凭据与环境解析：secrets、kernel settings、零配置指针与降级路径。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-spawn-credentials.test.ts:30)
-- ../src/acp/client.js (test/super-spawn-credentials.test.ts:28)
-- ../src/panel/panel.js (test/super-spawn-credentials.test.ts:26)
-- ../src/panel/worktree.js (test/super-spawn-credentials.test.ts:29)
-- ./vscode-stub.js (test/super-spawn-credentials.test.ts:31)
-- node:child_process (test/super-spawn-credentials.test.ts:18)
-- node:fs (test/super-spawn-credentials.test.ts:19)
-- node:http (test/super-spawn-credentials.test.ts:20)
-- node:os (test/super-spawn-credentials.test.ts:21)
-- node:path (test/super-spawn-credentials.test.ts:22)
-- node:url (test/super-spawn-credentials.test.ts:23)
-- vitest (test/super-spawn-credentials.test.ts:17)
-- vscode (test/super-spawn-credentials.test.ts:24)
+`src/panel/panel.ts`、`test/mock-acp-agent.mjs`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-spawn-credentials.test.ts:30
-- ../src/acp/client.js | test/super-spawn-credentials.test.ts:28
-- ../src/panel/panel.js | test/super-spawn-credentials.test.ts:26
-- ../src/panel/worktree.js | test/super-spawn-credentials.test.ts:29
-- ./vscode-stub.js | test/super-spawn-credentials.test.ts:31
-- node:child_process | test/super-spawn-credentials.test.ts:18
-- node:fs | test/super-spawn-credentials.test.ts:19
-- node:http | test/super-spawn-credentials.test.ts:20
-- node:os | test/super-spawn-credentials.test.ts:21
-- node:path | test/super-spawn-credentials.test.ts:22
-- node:url | test/super-spawn-credentials.test.ts:23
-- vitest | test/super-spawn-credentials.test.ts:17
-- vscode | test/super-spawn-credentials.test.ts:24
+`prepareSuperSpec` 与 `resolveWorkspaceHandshakeCreds` 决定下发给子进程的 auth 与 env；子进程经 mock-acp-agent 回写 authDump 与 envDump。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-spawn-credentials.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+密钥不得以明文出现在子进程 env 中，`expectNoSecretInEnv` 守护该约束。宿主解析降级时发出 toast 并回落。

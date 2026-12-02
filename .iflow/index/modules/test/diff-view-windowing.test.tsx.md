@@ -1,36 +1,11 @@
-# 模块 test/diff-view-windowing.test.tsx
-
-- 路径: test/diff-view-windowing.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/diff-view-windowing.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom tests that `DiffView` keeps DOM row count bounded on whole-file diffs while absolute row indices stay correct.
 
 ## Coupled files
-
-- ../webview/src/components/DiffView (test/diff-view-windowing.test.tsx:5)
-- react (test/diff-view-windowing.test.tsx:3)
-- react-dom/client (test/diff-view-windowing.test.tsx:4)
-- vitest (test/diff-view-windowing.test.tsx:2)
+`webview/src/components/DiffView`, `webview/src/store`, `webview/src/i18n`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/DiffView | test/diff-view-windowing.test.tsx:5
-- react | test/diff-view-windowing.test.tsx:3
-- react-dom/client | test/diff-view-windowing.test.tsx:4
-- vitest | test/diff-view-windowing.test.tsx:2
+Mocks store `useChat` and `t`, renders `DiffView`, and reads `[data-diff-row]` indices plus buttons to toggle collapse.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/diff-view-windowing.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Folded diffs keep original prefix behavior. Windowed rows preserve true line text and numbering.

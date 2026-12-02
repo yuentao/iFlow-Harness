@@ -1,40 +1,11 @@
-# 模块 test/qq-outbound-recovery.test.ts
-
-- 路径: test/qq-outbound-recovery.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-outbound-recovery.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+回归测试：验证占位答复后真实最终答复可补投、中间正文节流后可补发两个出站内容丢失缺陷。
 
 ## Coupled files
-
-- ../shared/qq-task.js (test/qq-outbound-recovery.test.ts:35)
-- ../src/qq/adapter/types.js (test/qq-outbound-recovery.test.ts:19)
-- ../src/qq/config.js (test/qq-outbound-recovery.test.ts:20)
-- ../src/qq/service.js (test/qq-outbound-recovery.test.ts:21)
-- ../src/qq/store.js (test/qq-outbound-recovery.test.ts:29)
-- vitest (test/qq-outbound-recovery.test.ts:18)
+`src/qq/service.ts`, `src/qq/store.ts`, `src/qq/config.ts`, `src/qq/adapter/types.ts`, `shared/qq-task.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/qq-task.js | test/qq-outbound-recovery.test.ts:35
-- ../src/qq/adapter/types.js | test/qq-outbound-recovery.test.ts:19
-- ../src/qq/config.js | test/qq-outbound-recovery.test.ts:20
-- ../src/qq/service.js | test/qq-outbound-recovery.test.ts:21
-- ../src/qq/store.js | test/qq-outbound-recovery.test.ts:29
-- vitest | test/qq-outbound-recovery.test.ts:18
+导出无；依赖 `QQ_MAIN_FINAL_EMPTY_NOTICE`、`QQ_PROGRESS_REFRESH_MIN_INTERVAL_MS` 与内存 MemoryStore 夹具。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-outbound-recovery.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+占位投递后真实最终答复仍有一次二次投递。中间正文被节流/指纹去重压掉后可补发。不触碰入站、待审核队列、接管冻结语义。

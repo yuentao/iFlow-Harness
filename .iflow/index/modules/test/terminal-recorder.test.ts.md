@@ -1,40 +1,16 @@
-# 模块 test/terminal-recorder.test.ts
-
-- 路径: test/terminal-recorder.test.ts
-- 符号数: 0
+# test/terminal-recorder.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/terminal-recorder.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `TerminalRecorder` 的输出采集、上限截断、记录数上限、命令提取与终端打开、报告构建。
 
 ## Coupled files
-
-- ../shared/context-source.js (test/terminal-recorder.test.ts:17)
-- ../shared/session-state.js (test/terminal-recorder.test.ts:16)
-- ../src/panel/terminal.js (test/terminal-recorder.test.ts:2)
-- ./vscode-stub.js (test/terminal-recorder.test.ts:18)
-- vitest (test/terminal-recorder.test.ts:1)
-- vscode (test/terminal-recorder.test.ts:15)
+- `src/panel/terminal.ts`
+- `shared/context-source.ts`
+- `shared/session-state.ts`
+- `test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/context-source.js | test/terminal-recorder.test.ts:17
-- ../shared/session-state.js | test/terminal-recorder.test.ts:16
-- ../src/panel/terminal.js | test/terminal-recorder.test.ts:2
-- ./vscode-stub.js | test/terminal-recorder.test.ts:18
-- vitest | test/terminal-recorder.test.ts:1
-- vscode | test/terminal-recorder.test.ts:15
+以可控异步迭代流伪造 `ShellExecution`，断言 `snapshot()`、`TERMINAL_RECORD_MAX`、`TERMINAL_OUTPUT_MAX_CHARS` 与 `buildTerminalReport`、`extractRerunnableCommand` 的输出。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/terminal-recorder.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+输出超过 `TERMINAL_OUTPUT_MAX_CHARS` 被截断；记录数受 `TERMINAL_RECORD_MAX` 限制；测试结束后需重置 recorder 单例。

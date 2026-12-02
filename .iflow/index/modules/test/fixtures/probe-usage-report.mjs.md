@@ -1,32 +1,12 @@
-# 模块 test/fixtures/probe-usage-report.mjs
-
-- 路径: test/fixtures/probe-usage-report.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-usage-report.mjs` 静态提取生成；语义摘要待 LLM 补全。
+End-to-end probe of the acp-usage-report refactor against the vendored CLI bundle: verifies `usage.lastRequestInputTokens` is reported and suppressed by `IFLOW_USAGE_REPORT=0`.
 
 ## Coupled files
-
-- node:child_process (test/fixtures/probe-usage-report.mjs:7)
-- node:readline (test/fixtures/probe-usage-report.mjs:8)
+`test/fixtures/probe-restore-concurrency.mjs`
+`test/fixtures/probe-web-search.mjs`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:child_process | test/fixtures/probe-usage-report.mjs:7
-- node:readline | test/fixtures/probe-usage-report.mjs:8
+Hardcoded `ENTRY` bundle path and `CWD`. Spawns the CLI with `--experimental-acp --stream`, sends `session/new` and `session/prompt` ("Reply with exactly: ok"). Requires credentials in `~/.iflow/settings.json`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-usage-report.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Default env must yield a numeric `lastRequestInputTokens` greater than 0; `IFLOW_USAGE_REPORT=0` must omit the field (upstream byte-identical).

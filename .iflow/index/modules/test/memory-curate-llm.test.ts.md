@@ -1,36 +1,12 @@
-# 模块 test/memory-curate-llm.test.ts
-
-- 路径: test/memory-curate-llm.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-curate-llm.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+纯字符串 fixture 单元测试 `src/memory/curate-llm.js` 的提示词构建、JSON 解析、动作转换与分块。
 
 ## Coupled files
-
-- ../src/memory/curate-llm.js (test/memory-curate-llm.test.ts:4)
-- node:fs (test/memory-curate-llm.test.ts:1)
-- node:url (test/memory-curate-llm.test.ts:2)
-- vitest (test/memory-curate-llm.test.ts:3)
+`src/memory/curate-llm.js`
+`prompts/memory-curate.md`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/curate-llm.js | test/memory-curate-llm.test.ts:4
-- node:fs | test/memory-curate-llm.test.ts:1
-- node:url | test/memory-curate-llm.test.ts:2
-- vitest | test/memory-curate-llm.test.ts:3
+覆盖 `buildMergePrompt`、`parseMergeResponse`、`suggestionsToActions`、`chunkFacts`、`MAX_MERGE_FACTS`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-curate-llm.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+模板缺少 `{{facts}}` 时抛错。空事实列表插入 `(none)` 占位。`$&`、`$1` 不被当作替换模式。不调真实模型、不碰临时目录。

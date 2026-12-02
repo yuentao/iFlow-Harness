@@ -1,11 +1,11 @@
 ## Responsibility
-管理编辑前文件快照、工具差异定位合成、VS Code diff 预览及按 hunk/turn 回退。
+工具编辑差异的定位、展示、还原与逐 hunk 回退，供面板 diff 视图使用。
 
 ## Coupled files
-引用 shared/ 与 src/acp/ 下相对导入，完整源文件路径未在树中列出。
+`src/panel/panel.ts`, `shared/hunks.ts`, `shared/turn-changes.ts`, `shared/messages.ts`, `src/acp/jsonrpc.ts`
 
 ## Contract
-导出 ToolDiffService 类与 ToolDiffServiceDeps 注入接口。
+导出 `ToolDiffService` 与 `ToolDiffServiceDeps`；依赖 `computeHunks`/`replayHunks`、`collectTurnToolBlocks`、`snapshotEditDiff`。
 
 ## Invariants
-目录搜索跳过 .git、node_modules、dist、.iflow 等构建与隐藏目录。
+文件定位优先 preSnapshot；回退按 hunk 逐条重放，仅最新轮次允许评审。

@@ -1,46 +1,15 @@
-# 模块 test/memory-curate-entry.test.tsx
-
-- 路径: test/memory-curate-entry.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/memory-curate-entry.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom 测试「整理记忆」两个主动入口（记忆页按钮与 Composer `/memory-curate`）及移除多余按钮的回归锁。
 
 ## Coupled files
-
-- ../shared/messages (test/memory-curate-entry.test.tsx:9)
-- ../webview/src/components/Composer (test/memory-curate-entry.test.tsx:7)
-- ../webview/src/components/MemoryCard (test/memory-curate-entry.test.tsx:8)
-- ../webview/src/components/ui (test/memory-curate-entry.test.tsx:54)
-- node:fs (test/memory-curate-entry.test.tsx:2)
-- node:path (test/memory-curate-entry.test.tsx:3)
-- react (test/memory-curate-entry.test.tsx:4)
-- react-dom/client (test/memory-curate-entry.test.tsx:5)
-- vitest (test/memory-curate-entry.test.tsx:6)
+`webview/src/components/Composer.tsx`
+`webview/src/components/MemoryCard.tsx`
+`shared/messages.ts`
+`webview/src/store.ts`
+`webview/src/i18n.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/memory-curate-entry.test.tsx:9
-- ../webview/src/components/Composer | test/memory-curate-entry.test.tsx:7
-- ../webview/src/components/MemoryCard | test/memory-curate-entry.test.tsx:8
-- ../webview/src/components/ui | test/memory-curate-entry.test.tsx:54
-- node:fs | test/memory-curate-entry.test.tsx:2
-- node:path | test/memory-curate-entry.test.tsx:3
-- react | test/memory-curate-entry.test.tsx:4
-- react-dom/client | test/memory-curate-entry.test.tsx:5
-- vitest | test/memory-curate-entry.test.tsx:6
+断言两条入口复用同一 host 通道 `curateMemoryNow`。断言回包 `memoryCurated` 携带 requestId、旧回包不结束新一轮 loading。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/memory-curate-entry.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`/memory-curated`、`/mem` 等前缀不得触发整理。测试读 `MemoryCard.tsx` 与 `i18n.ts` 源码做断言。

@@ -1,40 +1,11 @@
-# 模块 test/qqbot-host.test.ts
-
-- 路径: test/qqbot-host.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qqbot-host.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+纯逻辑单测锚点（M3-C），覆盖 QQBot 分流、setEventCallback 接缝、扫码回调到 webview 消息映射、凭据落盘与内联 QR PNG 渲染；不打网络、不 spawn、不 import vscode。
 
 ## Coupled files
-
-- ../shared/messages.js (test/qqbot-host.test.ts:8)
-- ../src/panel/qqbot-host.js (test/qqbot-host.test.ts:12)
-- ../src/qq/adapter/types.js (test/qqbot-host.test.ts:10)
-- ../src/qq/config.js (test/qqbot-host.test.ts:9)
-- ../src/qq/qqbot/bind.js (test/qqbot-host.test.ts:11)
-- vitest (test/qqbot-host.test.ts:7)
+`src/panel/qqbot-host.js` 是被测导出源。`src/qq/config.js` 提供 `QQ_SECRET_KEYS`，`src/qq/adapter/types.js` 提供 `InboundMessage`/`OutboundMessage`，`src/qq/qqbot/bind.js` 提供 `QqBotQrProtocolLike`/`QqBotCredentials`，`shared/messages.js` 提供 `isQrDataUrl`/`QR_DATA_URL_PREFIX`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/qqbot-host.test.ts:8
-- ../src/panel/qqbot-host.js | test/qqbot-host.test.ts:12
-- ../src/qq/adapter/types.js | test/qqbot-host.test.ts:10
-- ../src/qq/config.js | test/qqbot-host.test.ts:9
-- ../src/qq/qqbot/bind.js | test/qqbot-host.test.ts:11
-- vitest | test/qqbot-host.test.ts:7
+导入 `createQqChannelDispatch`、`deliverViaQqBotAdapter`、`createQqBotBindRuntime`、`readQqBotCredentials`、`storeQqBotCredentials`、`renderQrPng`、`sanitizeQrLoginMessage`、`qrReadyMessage`、`qrProgressMessage`、`qrFailureMessage`、`buildConfirmedQrMessage`。断言遗留 `adapter: "legacy"` 也恒走官方 QQBot 分支。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qqbot-host.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+任意 `config.adapter` 值都不改变分流结果，`kind` 恒为 `qqbot`。QR 登录消息只接受 `data:image/...` 形式的二维码；非法 URL 被 `sanitizeQrLoginMessage` 拒绝。宿主编排不得触网或加载 vscode。

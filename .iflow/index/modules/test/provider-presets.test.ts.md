@@ -1,32 +1,13 @@
-# 模块 test/provider-presets.test.ts
-
-- 路径: test/provider-presets.test.ts
-- 符号数: 0
+# test/provider-presets.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/provider-presets.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+校验 `PROVIDER_PRESETS` 的 id 与端点唯一、链接可分享、`matchProviderPreset` 归一化匹配。
 
 ## Coupled files
-
-- ../shared/provider-presets (test/provider-presets.test.ts:2)
-- vitest (test/provider-presets.test.ts:1)
+`shared/provider-presets.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/provider-presets | test/provider-presets.test.ts:2
-- vitest | test/provider-presets.test.ts:1
+导入 `PROVIDER_PRESETS` 与 `matchProviderPreset`。断言七家第三方提供商的 id 顺序与匹配行为。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/provider-presets.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+已下线的 iFlow 开放平台不在预设中且不被匹配。已保存的自定义端点不被映射或改写。

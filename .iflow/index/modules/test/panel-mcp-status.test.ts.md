@@ -1,38 +1,16 @@
-# 模块 test/panel-mcp-status.test.ts
-
-- 路径: test/panel-mcp-status.test.ts
-- 符号数: 0
+# test/panel-mcp-status.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/panel-mcp-status.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins `ChatPanel.sendMcpStatus()` synthesis: merges CLI report with broker statuses, token counts, connecting state and preserved errorKind.
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-mcp-status.test.ts:16)
-- ../src/acp/mcp-broker.js (test/panel-mcp-status.test.ts:15)
-- ../src/acp/protocol.js (test/panel-mcp-status.test.ts:14)
-- ../src/panel/panel.js (test/panel-mcp-status.test.ts:13)
-- vitest (test/panel-mcp-status.test.ts:12)
+`src/panel/panel.ts` — ChatPanel prototype under test.
+`src/acp/protocol.ts` — `McpStatusReport`, `McpToolView`.
+`src/acp/mcp-broker.ts` — `McpBrokerStatus`.
+`shared/messages.ts` — `McpStatusUi`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-mcp-status.test.ts:16
-- ../src/acp/mcp-broker.js | test/panel-mcp-status.test.ts:15
-- ../src/acp/protocol.js | test/panel-mcp-status.test.ts:14
-- ../src/panel/panel.js | test/panel-mcp-status.test.ts:13
-- vitest | test/panel-mcp-status.test.ts:12
+`harness()` builds an `Object.create(ChatPanel.prototype)` internals stub with fake `client`, `mcpBroker`, `store`, `postToWebview`; helpers `cliView`, `report`, `declaredTool` shape inputs.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-mcp-status.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+No real VS Code host is used; `lastStatus()` reads the last posted message and assertions await `setImmediate` flushes.

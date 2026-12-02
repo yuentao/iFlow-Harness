@@ -1,46 +1,15 @@
-# 模块 test/panel-efficiency-mode.test.ts
-
-- 路径: test/panel-efficiency-mode.test.ts
-- 符号数: 0
+# test/panel-efficiency-mode.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/panel-efficiency-mode.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Verifies efficiency-mode prompt injection: steady vs turbo system prompts, per-turn persistence, and suppression of hidden child-session turns.
 
 ## Coupled files
-
-- ../prompts/index.js (test/panel-efficiency-mode.test.ts:10)
-- ../src/panel/panel.js (test/panel-efficiency-mode.test.ts:7)
-- ./vscode-stub.js (test/panel-efficiency-mode.test.ts:9)
-- node:fs (test/panel-efficiency-mode.test.ts:2)
-- node:os (test/panel-efficiency-mode.test.ts:3)
-- node:path (test/panel-efficiency-mode.test.ts:4)
-- node:url (test/panel-efficiency-mode.test.ts:5)
-- vitest (test/panel-efficiency-mode.test.ts:1)
-- vscode (test/panel-efficiency-mode.test.ts:6)
+`src/panel/panel.ts` — ChatPanel under test.
+`prompts/index.ts` — `EFFICIENCY_STEADY_PROMPT`, `EFFICIENCY_TURBO_PROMPT`.
+`test/vscode-stub.ts` — `setConfigOverrides`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/panel-efficiency-mode.test.ts:10
-- ../src/panel/panel.js | test/panel-efficiency-mode.test.ts:7
-- ./vscode-stub.js | test/panel-efficiency-mode.test.ts:9
-- node:fs | test/panel-efficiency-mode.test.ts:2
-- node:os | test/panel-efficiency-mode.test.ts:3
-- node:path | test/panel-efficiency-mode.test.ts:4
-- node:url | test/panel-efficiency-mode.test.ts:5
-- vitest | test/panel-efficiency-mode.test.ts:1
-- vscode | test/panel-efficiency-mode.test.ts:6
+Uses `makeContext` / `makeWatchers`, stubs `promptWithRetry` into `calls`, and sends `sendPrompt`, `regenerate`, and `p.sendPrompt` with hidden flags.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-efficiency-mode.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`textsOf(call)` collects prompt block text; mode state is held in the fake workspace/global memento map.

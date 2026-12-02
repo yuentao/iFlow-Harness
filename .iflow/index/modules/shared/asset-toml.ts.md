@@ -1,11 +1,12 @@
+# shared/asset-toml.ts
+
 ## Responsibility
-无外部依赖的命令 .toml 极简读取器，提取 description 与 prompt 字段。
+极简、无依赖的 command `.toml` 读取器：仅解析 `description = "…"` 与三引号 `prompt = """…"""` 两个字段。
 
 ## Coupled files
-无已验证同仓路径（仅导入 ./messages.js 的 AssetContentFields）。
 
 ## Contract
-导出 parseCommandToml(text)，返回含 description 与 prompt 的 AssetContentFields。
+- `parseCommandToml(text)`: 返回 `AssetContentFields`（`description`、`prompt`，缺失为 `null`）。
+- 非通用 TOML 解析器；坏输入不抛异常，只返回 `null`。
 
 ## Invariants
-仅匹配行首键；先屏蔽 """…""" 再匹配 description；非法或非字符串输入不抛错，缺省返回 null。

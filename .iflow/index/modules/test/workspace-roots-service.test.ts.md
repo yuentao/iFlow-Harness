@@ -1,40 +1,11 @@
-# 模块 test/workspace-roots-service.test.ts
-
-- 路径: test/workspace-roots-service.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/workspace-roots-service.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Direct unit tests for `WorkspaceRootsService`. Uses fake deps only: no ChatPanel, no disk. Locks panel.ts wiring at source level.
 
 ## Coupled files
-
-- ../shared/messages.js (test/workspace-roots-service.test.ts:16)
-- ../src/panel/workspace-roots-service.js (test/workspace-roots-service.test.ts:21)
-- node:fs (test/workspace-roots-service.test.ts:12)
-- node:path (test/workspace-roots-service.test.ts:13)
-- node:url (test/workspace-roots-service.test.ts:14)
-- vitest (test/workspace-roots-service.test.ts:15)
+`test/workspace-roots-service.test.ts` reads `src/panel/panel.ts` and `src/panel/workspace-roots-service.ts`. Imports types from `shared/messages.ts`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/workspace-roots-service.test.ts:16
-- ../src/panel/workspace-roots-service.js | test/workspace-roots-service.test.ts:21
-- node:fs | test/workspace-roots-service.test.ts:12
-- node:path | test/workspace-roots-service.test.ts:13
-- node:url | test/workspace-roots-service.test.ts:14
-- vitest | test/workspace-roots-service.test.ts:15
+Pins first VSCode root at index 0 (cwd anchor). Pins the `applied` three-state rule. Pins `add_dirs` cwd sourcing. Pins 'empty selection means full roots' normalization.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/workspace-roots-service.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`src/panel/workspace-roots-service.ts` must not import `src/panel/panel.ts`. `src/panel/panel.ts` must delegate to the service. Storage key is `iflow.sessionRoots`.

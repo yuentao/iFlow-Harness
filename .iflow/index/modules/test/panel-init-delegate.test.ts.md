@@ -1,50 +1,16 @@
-# 模块 test/panel-init-delegate.test.ts
-
-- 路径: test/panel-init-delegate.test.ts
-- 符号数: 0
+# test/panel-init-delegate.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/panel-init-delegate.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Covers `/init` index delegation: progress events, skip timer, re-entry guard, dirty-memory handling and injected AGENTS.md writes.
 
 ## Coupled files
-
-- ../src/memory/init-index.js (test/panel-init-delegate.test.ts:582)
-- ../src/panel/panel.js (test/panel-init-delegate.test.ts:8)
-- ./rm-temp-dir.js (test/panel-init-delegate.test.ts:11)
-- ./vscode-stub.js (test/panel-init-delegate.test.ts:10)
-- node:child_process (test/panel-init-delegate.test.ts:5)
-- node:fs (test/panel-init-delegate.test.ts:2)
-- node:os (test/panel-init-delegate.test.ts:3)
-- node:path (test/panel-init-delegate.test.ts:4)
-- node:url (test/panel-init-delegate.test.ts:6)
-- vitest (test/panel-init-delegate.test.ts:1)
-- vscode (test/panel-init-delegate.test.ts:7)
+`src/panel/panel.ts` — ChatPanel under test.
+`src/memory/init-index.ts` — `runIndexGeneration` (mocked via `vi.hoisted`).
+`test/vscode-stub.ts` — `setConfigOverrides`, `setWorkspaceFolders`, `resetWorkspaceFoldersStub`.
+`test/rm-temp-dir.ts` — temp dir cleanup.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/memory/init-index.js | test/panel-init-delegate.test.ts:582
-- ../src/panel/panel.js | test/panel-init-delegate.test.ts:8
-- ./rm-temp-dir.js | test/panel-init-delegate.test.ts:11
-- ./vscode-stub.js | test/panel-init-delegate.test.ts:10
-- node:child_process | test/panel-init-delegate.test.ts:5
-- node:fs | test/panel-init-delegate.test.ts:2
-- node:os | test/panel-init-delegate.test.ts:3
-- node:path | test/panel-init-delegate.test.ts:4
-- node:url | test/panel-init-delegate.test.ts:6
-- vitest | test/panel-init-delegate.test.ts:1
-- vscode | test/panel-init-delegate.test.ts:7
+Mocks `runIndexGeneration`, captures posted `initIndexProgress` messages, and drives `handleWebviewMessage` with `/init`; `nodeIndexFs`, `emittingIndex`, `git` helpers build fixtures.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-init-delegate.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Temp repos are created with `fs.mkdtempSync` under `os.tmpdir()`; assertions read `p.initIndexRunId`, `p.initIndexSkipTimer` and AGENTS.md contents.

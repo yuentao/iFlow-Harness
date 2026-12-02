@@ -1,32 +1,11 @@
-# 模块 test/wire-log.test.ts
-
-- 路径: test/wire-log.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/wire-log.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests for wire-log redaction, frame formatting and ring-buffer dump ordering.
 
 ## Coupled files
-
-- ../src/panel/wire-log.js (test/wire-log.test.ts:2)
-- vitest (test/wire-log.test.ts:1)
+`src/panel/wire-log.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/wire-log.js | test/wire-log.test.ts:2
-- vitest | test/wire-log.test.ts:1
+Covers `redactWireValue` (credential keys at any depth, value-shaped secrets, no in-place mutation), `wireFrameLine` (parsed and unparseable payloads), `WireRingBuffer` (size cap, line cap, oldest-first NDJSON, clear).
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/wire-log.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Credential keys render as `«redacted»`. Plain numbers/strings/arrays untouched. Dump is oldest-first.

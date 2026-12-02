@@ -1,11 +1,11 @@
 ## Responsibility
-将文件路径规范化为跨平台一致的绝对路径比较键。
+Produces a comparison key for filesystem paths, never used for filesystem access.
 
 ## Coupled files
-仅依赖 Node 内置模块 node:path，无仓库内文件依赖。
+Imports `node:path`. Used by host residue-cleanup and worktree matching code.
 
 ## Contract
-导出 normalizePathKey(target: string): string。
+Exports `normalizePathKey(target)`: resolves the path, converts separators to `/`, and lowercases on Windows.
 
 ## Invariants
-返回值仅用于比较不可访问文件系统；统一反斜杠为 /，win32 平台额外转为小写。
+Windows case-insensitive normalization prevents the same directory being treated as two different keys.

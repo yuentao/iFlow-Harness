@@ -1,11 +1,13 @@
 ## Responsibility
-QQ 桥接配置的宿主读取、作用域优先级裁剪、值校验归整与密钥补全。
+QQ 设置的宿主侧读写与补丁应用。合并作用域、检测被遮蔽的工作区覆盖、强制类型转换并生成缺失密钥。
 
 ## Coupled files
-无（当前摘要未包含完整 import 路径）。
+`src/qq/service.ts`
+`src/qq/qqbot/bind.ts`
+`src/qq/qqbot/protocol-client.ts`
 
 ## Contract
-导出 readQqSettings、applyQqSettingsPatch、ensureBridgeSecrets、createVscodeQqSettingsIo。
+导出 `QQ_SETTING_KEYS` 与 `QqSettingKey`、`QqSettingScopes`、`QqSettingsIo`、`QqSecretStorageLike`、`pickQqSettingValue`、`readEffectiveQqSettings`、`findShadowedWorkspaceKeys`、`createShadowedOverrideNotice`、`readQqSettings`、`applyQqSettingsPatch`、`ensureBridgeSecrets`、`createVscodeQqSettingsIo`。
 
 ## Invariants
-枚举仅认预设值、整数按范围钳制、不合法补丁记入 ignored；检测工作区覆盖提示。
+`QQ_SETTING_KEYS` 是键的唯一来源，白名单外条目被忽略。枚举与整数按 `REMOTE_POLICIES`、`RESULT_DETAILS` 与 `RANGES` 强制转换。secret 经 `QqSecretStorageLike` 读取，缺失时由 `ensureBridgeSecrets` 生成。

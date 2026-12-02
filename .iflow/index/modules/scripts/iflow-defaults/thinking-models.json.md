@@ -1,13 +1,11 @@
-# scripts/iflow-defaults/thinking-models.json
-
 ## Responsibility
-定义思考模型的请求参数改写规则模板配置。
+思考模型规则配置模板。定义支持思考的模型、请求参数改写及推理等级。
 
 ## Coupled files
-被 scripts/vendor-cli.mjs 同步。
+- `scripts/vendor-cli.mjs`
 
 ## Contract
-含 description、version 与按 pattern 匹配的 models 规则数组。
+JSON 条目含 `pattern`、`supportsThinking`、`thinkingRequest`（`delete`/`set`）、`nonThinkingRequest`、`maxThinkingTokens`、`supportedReasoningLevels`、`setNested`。
 
 ## Invariants
-节选截断，仅见 glm-、qwen3.8-、Qwen3.8-、^claude- 局部字段。
+- 实际生效副本由 `scripts/vendor-cli.mjs` 同步到 vendor 默认目录。

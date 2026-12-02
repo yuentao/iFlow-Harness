@@ -1,11 +1,12 @@
 ## Responsibility
-编译模型元数据（上下文窗口、输入输出价格、思考支持）的提示词模板。
+Prompt template that instructs the model to compile model metadata (context window, prices, thinking support) from numbered sources into one JSON object.
 
 ## Coupled files
-无直接耦合文件（独立提示词模板）。
+`prompts/system-prompt.md`
+`prompts/super-agent-task.md`
 
 ## Contract
-接收 {{ids}}、{{sources}}、{{maxEntries}}，输出含 models 数组的单 JSON 对象。
+Placeholders `{{maxEntries}}`, `{{ids}}`, `{{sources}}`. Output is a single JSON object with key `models`; each item carries `name`, optional `contextWindow`, `inputPrice`, `outputPrice`, `supportsThinking`, and required `source`.
 
 ## Invariants
-仅采信 [SOURCES] 数值；name 原样复制；价格为 USD/1M tokens 且不换算币种。
+Facts may come only from `[SOURCES]`. Never convert currencies. Never guess a number. `name` must be copied verbatim from the API profile id list. One entry per model maximum.

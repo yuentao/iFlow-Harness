@@ -1,30 +1,13 @@
-# 模块 webview/src/assets/iflow.svg
-
-- 路径: webview/src/assets/iflow.svg
-- 符号数: 0
+# webview/src/assets/iflow.svg
 
 ## Responsibility
-
-- 由源文件 `webview/src/assets/iflow.svg` 静态提取生成；语义摘要待 LLM 补全。
+Static SVG asset (the iFlow logo) bundled with the webview.
 
 ## Coupled files
-
-- webview/src/assets/iflow.svg
+`webview/src/App.tsx`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- (none)
+Single `<svg>` element, viewBox 0 0 160 160, fill `#675cff`; no scripts, no external references.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/assets/iflow.svg` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Self-contained vector asset; referenced only as an import by webview UI code.

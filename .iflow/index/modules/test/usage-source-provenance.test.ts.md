@@ -1,32 +1,11 @@
-# 模块 test/usage-source-provenance.test.ts
-
-- 路径: test/usage-source-provenance.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/usage-source-provenance.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+U1 用量来源标注的运行时契约测试：来源枚举、`emptySessionUsage` 向后兼容、完整标注快照往返。
 
 ## Coupled files
-
-- ../shared/messages.js (test/usage-source-provenance.test.ts:2)
-- vitest (test/usage-source-provenance.test.ts:1)
+- `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/usage-source-provenance.test.ts:2
-- vitest | test/usage-source-provenance.test.ts:1
+以 `UsageNumberSource`、`ModelMetadataSource` 数组字面量断言枚举全集；对 `SessionUsageUi` 使用 `toMatchObject`/属性断言。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/usage-source-provenance.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`emptySessionUsage()` 不含 `sources`/`capturedAt`/`sourceUrl`；旧布尔字段 `estimated`、`usageAuthoritative` 形状不变；数值字段往返无损。

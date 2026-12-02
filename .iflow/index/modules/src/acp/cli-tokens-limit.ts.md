@@ -1,11 +1,12 @@
 ## Responsibility
-解析并缓存内核配置中的 tokens limit，生成 `IFLOW_TOKENS_LIMIT` 环境变量。
+解析 CLI 的 tokens limit，来源含模型覆盖、Kernel settings 与当前 profile，输出 `IFLOW_TOKENS_LIMIT` 环境变量。
 
 ## Coupled files
-`src/acp/api-profiles.ts` (调用 `invalidateKernelTokensLimitsCache`)。
+`src/acp/models-query.ts`
+`src/acp/api-profiles.ts`
 
 ## Contract
-导出 resolveCliTokensLimit、resolveSuperCliTokensLimit、readKernelTokensLimits 与 invalidateKernelTokensLimitsCache。
+`resolveCliTokensLimit` 按 lookup key 合并 overrides、settings 与 profile 限额；`invalidateKernelTokensLimitsCache` 清缓存。
 
 ## Invariants
-`readKernelTokensLimits` 按文件 `mtimeMs` 与 `size` 缓存快照；`src/acp/api-profiles.ts` 写入后调用缓存失效函数。
+`readKernelTokensLimits` 按 mtime/size 快照缓存。仅正值限额被采用。

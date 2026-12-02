@@ -1,32 +1,10 @@
-# 模块 test/super-auto-turn-map.test.ts
-
-- 路径: test/super-auto-turn-map.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-auto-turn-map.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+回归 Super Agent 宿主自动回合队列：5 种 kind 的判空、仲裁选择与轮转游标。
 
 ## Coupled files
 
-- ../src/panel/super-agent-host.js (test/super-auto-turn-map.test.ts:9)
-- vitest (test/super-auto-turn-map.test.ts:8)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/panel/super-agent-host.js | test/super-auto-turn-map.test.ts:9
-- vitest | test/super-auto-turn-map.test.ts:8
+通过 SUPER_AUTO_TURN_PRIORITY 与 SUPER_AUTO_TURN_HANDLERS 映射，对 pending 队列打桩并断言被调用的 drain。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-auto-turn-map.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+reports、actionReceipts、delegated、corrections 四种队列按 mainSessionId 判空；merges 只判非空。

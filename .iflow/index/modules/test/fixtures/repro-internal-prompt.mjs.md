@@ -1,38 +1,11 @@
-# 模块 test/fixtures/repro-internal-prompt.mjs
-
-- 路径: test/fixtures/repro-internal-prompt.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/repro-internal-prompt.mjs` 静态提取生成；语义摘要待 LLM 补全。
+Repro for the enhance-prompt "internal prompt timeout": exercises the direct OpenAI-compatible path via `streamChatCompletion` with the same profile resolution and ceiling/idle/salvage semantics as panel `runInternalPrompt`.
 
 ## Coupled files
-
-- ../../dist/src/acp/complete.js (test/fixtures/repro-internal-prompt.mjs:16)
-- node:fs (test/fixtures/repro-internal-prompt.mjs:12)
-- node:os (test/fixtures/repro-internal-prompt.mjs:13)
-- node:path (test/fixtures/repro-internal-prompt.mjs:14)
-- node:url (test/fixtures/repro-internal-prompt.mjs:15)
+`test/fixtures/repro-approval-timeout.mjs`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../../dist/src/acp/complete.js | test/fixtures/repro-internal-prompt.mjs:16
-- node:fs | test/fixtures/repro-internal-prompt.mjs:12
-- node:os | test/fixtures/repro-internal-prompt.mjs:13
-- node:path | test/fixtures/repro-internal-prompt.mjs:14
-- node:url | test/fixtures/repro-internal-prompt.mjs:15
+Reads `~/.iflow/settings.json` apiProfiles; flags `--profile=<name>` and `--plain`. Timeout `180_000`ms, idle `90_000`ms. Exits 2 when the profile lacks baseUrl/apiKey.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/repro-internal-prompt.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Settles `complete`, `timeout` or `stalled` reasons with non-empty text are salvageable. File mentions are stripped before the rewrite request is sent.

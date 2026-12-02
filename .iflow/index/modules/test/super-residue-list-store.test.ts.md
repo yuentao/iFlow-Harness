@@ -1,34 +1,11 @@
-# 模块 test/super-residue-list-store.test.ts
-
-- 路径: test/super-residue-list-store.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-residue-list-store.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖残留清单新协议（`requestSuperResidueList` ↔ `superResidueList` ↔ `superResidueHandle`）的 store 侧闭环，无 DOM。
 
 ## Coupled files
-
-- ../shared/messages (test/super-residue-list-store.test.ts:14)
-- ../webview/src/store (test/super-residue-list-store.test.ts:28)
-- vitest (test/super-residue-list-store.test.ts:13)
+`webview/src/store.ts`、`shared/messages.ts`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/super-residue-list-store.test.ts:14
-- ../webview/src/store | test/super-residue-list-store.test.ts:28
-- vitest | test/super-residue-list-store.test.ts:13
+请求带自增 requestId，回包只在 requestId 配对时入库；批量处置原样回传一次性 confirmToken 并立刻换发新清单；令牌缺失时提示并重新请求。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-residue-list-store.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+迟到的旧清单被丢弃。绝不发送注定被宿主拒绝的处置消息。确认框回答且看板请求过清单时刷新一次。

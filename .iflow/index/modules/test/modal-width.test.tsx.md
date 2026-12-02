@@ -1,40 +1,11 @@
-# 模块 test/modal-width.test.tsx
-
-- 路径: test/modal-width.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/modal-width.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+模态框宽度分层（400/560/680px）的 CSS 契约测试。
 
 ## Coupled files
-
-- ../webview/src/components/ui (test/modal-width.test.tsx:7)
-- node:fs (test/modal-width.test.tsx:2)
-- node:path (test/modal-width.test.tsx:3)
-- react (test/modal-width.test.tsx:4)
-- react-dom/client (test/modal-width.test.tsx:5)
-- vitest (test/modal-width.test.tsx:6)
+`webview/src/styles.css`, `webview/src/components/ui.tsx`, `webview/src/components/SettingsModal.tsx`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/ui | test/modal-width.test.tsx:7
-- node:fs | test/modal-width.test.tsx:2
-- node:path | test/modal-width.test.tsx:3
-- react | test/modal-width.test.tsx:4
-- react-dom/client | test/modal-width.test.tsx:5
-- vitest | test/modal-width.test.tsx:6
+读取 `styles.css` 与 `ui.tsx` 源码断言 `--modal-w*` 变量与 `.auth-modal` 规则；渲染 `ModalShell` 与 `ConfirmDialog` 观察类名。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/modal-width.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+宽档清单 `WIDE_DIALOGS` 含四个对话框；窄档为 `MemoryQuickAdd.tsx` 与 `ProfileSwitchCard.tsx`。jsdom 环境且补 `scrollIntoView`/`ResizeObserver` 桩。

@@ -1,54 +1,11 @@
-# 模块 test/panel-dispose.test.ts
-
-- 路径: test/panel-dispose.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/panel-dispose.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+验证 ChatPanel.dispose 取消在途 connect、拒绝后续调用并释放 AcpClient 与子进程。
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-dispose.test.ts:13)
-- ../src/acp/client.js (test/panel-dispose.test.ts:10)
-- ../src/acp/models-query.js (test/panel-dispose.test.ts:11)
-- ../src/panel/panel.js (test/panel-dispose.test.ts:9)
-- ./rm-temp-dir.js (test/panel-dispose.test.ts:7)
-- ./vscode-stub.js (test/panel-dispose.test.ts:8)
-- node:fs (test/panel-dispose.test.ts:5)
-- node:fs/promises (test/panel-dispose.test.ts:4)
-- node:os (test/panel-dispose.test.ts:3)
-- node:path (test/panel-dispose.test.ts:2)
-- node:url (test/panel-dispose.test.ts:6)
-- vitest (test/panel-dispose.test.ts:1)
-- vscode (test/panel-dispose.test.ts:14)
+`src/panel/panel.ts`, `src/acp/client.ts`, `src/acp/models-query.ts`, `shared/messages.ts`, `test/rm-temp-dir.ts`, `test/vscode-stub.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-dispose.test.ts:13
-- ../src/acp/client.js | test/panel-dispose.test.ts:10
-- ../src/acp/models-query.js | test/panel-dispose.test.ts:11
-- ../src/panel/panel.js | test/panel-dispose.test.ts:9
-- ./rm-temp-dir.js | test/panel-dispose.test.ts:7
-- ./vscode-stub.js | test/panel-dispose.test.ts:8
-- node:fs | test/panel-dispose.test.ts:5
-- node:fs/promises | test/panel-dispose.test.ts:4
-- node:os | test/panel-dispose.test.ts:3
-- node:path | test/panel-dispose.test.ts:2
-- node:url | test/panel-dispose.test.ts:6
-- vitest | test/panel-dispose.test.ts:1
-- vscode | test/panel-dispose.test.ts:14
+`DisposedError` 拒绝挂起连接；`mock-acp-agent.mjs` 的 `hang_initialize` 模式用于卡住握手。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-dispose.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+dispose 先杀进程再 settle；`setConfigOverrides` 预置 nodePath 加速 spawn。

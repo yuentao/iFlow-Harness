@@ -1,44 +1,11 @@
-# 模块 test/mcp-broker.test.ts
-
-- 路径: test/mcp-broker.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/mcp-broker.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+End-to-end tests of `McpBroker` against the fixture server and HTTP upstreams: remote proxy entries, token auth, stdio spawn, tool listing/calls, disposal and status changes.
 
 ## Coupled files
-
-- ../src/acp/mcp-broker.js (test/mcp-broker.test.ts:22)
-- node:child_process (test/mcp-broker.test.ts:16)
-- node:fs (test/mcp-broker.test.ts:17)
-- node:http (test/mcp-broker.test.ts:21)
-- node:os (test/mcp-broker.test.ts:18)
-- node:path (test/mcp-broker.test.ts:19)
-- node:url (test/mcp-broker.test.ts:20)
-- vitest (test/mcp-broker.test.ts:15)
+`src/acp/mcp-broker.ts`, `test/fixtures/fake-mcp-server.mjs`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/mcp-broker.js | test/mcp-broker.test.ts:22
-- node:child_process | test/mcp-broker.test.ts:16
-- node:fs | test/mcp-broker.test.ts:17
-- node:http | test/mcp-broker.test.ts:21
-- node:os | test/mcp-broker.test.ts:18
-- node:path | test/mcp-broker.test.ts:19
-- node:url | test/mcp-broker.test.ts:20
-- vitest | test/mcp-broker.test.ts:15
+Imports `McpBroker` from `src/acp/mcp-broker.js` and `normalizeBrokerServers`. Uses `MCP_BROKER_TOKEN_HEADER` and posts JSON-RPC over `fetch`. Covers `start`, `statuses`, `prewarm` and tool calls through `childSession`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/mcp-broker.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Remote entries carry a token header; missing or wrong tokens yield JSON-RPC errors. Stdio spawns are logged to `spawns.log`; disposal kills the child by pid. HTTP upstreams see one init per session, and status changes fire `onChange`.

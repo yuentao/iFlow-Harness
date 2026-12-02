@@ -1,32 +1,11 @@
-# 模块 test/super-task-text.test.ts
-
-- 路径: test/super-task-text.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-task-text.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+钉住 `webview/src/components/super-task-text` 的任务书正文解析规则：块类型、行内枚举切分、行内代码标记与折叠预览。
 
 ## Coupled files
-
-- ../webview/src/components/super-task-text (test/super-task-text.test.ts:13)
-- vitest (test/super-task-text.test.ts:12)
+`webview/src/components/super-task-text`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/super-task-text | test/super-task-text.test.ts:13
-- vitest | test/super-task-text.test.ts:12
+导入 `parseSuperTaskText`、`splitSuperTaskInlines`、`previewSuperTaskBlocks`。断言块 kind、文本拼接、code 行内片段与预览截断。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-task-text.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+空文本无块。空行分段、行首项目符号与编号项成独立项。同行 `(1)(2)(3)` 切分编号项。URL 不被误标为行内代码。预览按块截断不切半句。

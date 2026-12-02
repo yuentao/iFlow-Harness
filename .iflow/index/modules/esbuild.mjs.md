@@ -1,11 +1,13 @@
+# esbuild.mjs
+
 ## Responsibility
-将扩展宿主入口打包为 CJS 产物，并复制系统通知二进制文件。
+构建脚本：用 esbuild 将扩展宿主打为 CJS 单文件，并复制通知二进制到 vendor 目录。
 
 ## Coupled files
-打包入口 src/extension.ts；注释关联 package.json、.vscodeignore 与 src/acp/os-notify.ts。
+`src/extension.ts`, `package.json`, `.vscodeignore`, `src/acp/os-notify.ts`
 
 ## Contract
-使用 esbuild 生成 bundle 与 sourcemap，并将 .md 作为 text 内联。
+入口 `src/extension.ts`，输出 `dist/extension.cjs`，format `cjs`、platform `node`、target `node20`、`minify` 与 `keepNames` 开启。`.md` 以 text loader 内联。
 
 ## Invariants
-保持函数类名与 vscode 外部依赖；缺少通知二进制源目录则抛错中止。
+`external: ["vscode"]`。复制 `node_modules/node-notifier/vendor` 至 `vendor/os-notify/`，缺失则抛错提示先 `npm ci`。

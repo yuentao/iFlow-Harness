@@ -1,32 +1,13 @@
-# 模块 webview/src/store/handlers/settings.ts
-
-- 路径: webview/src/store/handlers/settings.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/handlers/settings.ts` 静态提取生成；语义摘要待 LLM 补全。
+Handles the settings and model-metadata domain: default workspace, host settings mirror, UI scale, theme migration, context-window overrides and model metadata state.
 
 ## Coupled files
-
-- ../runtime (webview/src/store/handlers/settings.ts:1)
-- ./context (webview/src/store/handlers/settings.ts:2)
+`webview/src/store/runtime.ts`
+`webview/src/store/handlers/context.ts`
+`webview/src/store/handlers/index.ts`
 
 ## Contract
-
-### 关键导出
-
-- handleSettingsMessage | const | export const handleSettingsMessage: HostMessageHandler = (ctx, msg) => {
-
-### 显著依赖
-
-- ../runtime | webview/src/store/handlers/settings.ts:1
-- ./context | webview/src/store/handlers/settings.ts:2
+`handleSettingsMessage: HostMessageHandler` claims `defaultWorkspacePicked`, `hostSettings`, `contextWindowOverrides`, `modelMetadataState`. Applies `applyUiScale(uiFontSize, uiDensity)` and `superProfilePointerCleared`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/handlers/settings.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+The one-shot `iflow-theme` localStorage migration hands the legacy value to the host once and removes the key. `localStorage` access is wrapped in try/catch.

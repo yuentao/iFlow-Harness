@@ -1,35 +1,11 @@
-# 模块 webview/src/components/composersuggestions.tsx
-
-- 路径: webview/src/components/ComposerSuggestions.tsx
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerSuggestions.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Turn-end next-step suggestions: loading pill in the chips slot plus candidate-word chips from one dedicated model call.
 
 ## Coupled files
-
-- ../i18n (webview/src/components/ComposerSuggestions.tsx:2)
-- ./ui (webview/src/components/ComposerSuggestions.tsx:3)
-- lucide-react (webview/src/components/ComposerSuggestions.tsx:1)
+Uses `CANVAS_CHIP`, `ICON_INLINE`, `IconButton` from `webview/src/components/ui` and `t` from `webview/src/i18n`.
 
 ## Contract
-
-### 关键导出
-
-- ComposerSuggestions | function | export function ComposerSuggestions({
-- ComposerSuggestionsProps | interface | export interface ComposerSuggestionsProps {
-
-### 显著依赖
-
-- ../i18n | webview/src/components/ComposerSuggestions.tsx:2
-- ./ui | webview/src/components/ComposerSuggestions.tsx:3
-- lucide-react | webview/src/components/ComposerSuggestions.tsx:1
+Props: `suggestions`, `suggestionsLoading`, `suggestionsHidden`, `remoteTakeover`, `onDismiss`, `onApply(value)`. Exports `ComposerSuggestionsProps` and `ComposerSuggestions`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerSuggestions.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Chip row is hidden when `suggestionsHidden` or `remoteTakeover`. Loading pill only shows while no suggestions exist. Only the close button (or host clearing on send) retires the row.

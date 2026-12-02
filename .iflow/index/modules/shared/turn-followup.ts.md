@@ -1,11 +1,11 @@
 ## Responsibility
-构造回合后续任务提示词、校验标题语言重试并解析响应。
+构建并解析标题、下一步、记忆等 followup 任务提示，包含标题语言校验与重试解析。
 
 ## Coupled files
-无已索引耦合文件。
+无
 
 ## Contract
-导出 `buildFollowupPrompt`、`buildTitleRetryPrompt`、`resolveFollowupTitle`、`parseFollowupResponse` 及相关类型。
+`buildFollowupPrompt(input, options)` 按传入 kind 拼装 section。`buildTitleRetryPrompt(request, locale)` 生成重试提示。
 
 ## Invariants
-支持 `zh-cn`、`zh-tw`、`ja`、`ko`、`ru`、`ar`、`en` 标题语言脚本检查与重试；CJK 标题约束 8 到 20 字。
+标题语言校验仅对非 `en` 的 `TitleLocale` 生效，按字符脚本判定；解析器容忍被截断的 JSON 响应。

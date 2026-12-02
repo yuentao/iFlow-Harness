@@ -1,36 +1,11 @@
-# 模块 webview/src/components/errorboundary.tsx
-
-- 路径: webview/src/components/ErrorBoundary.tsx
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ErrorBoundary.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Render-phase error boundary that keeps the React tree alive, logs stacks and self-heals when `resetKey` changes or the user presses 重试.
 
 ## Coupled files
-
-- ../i18n (webview/src/components/ErrorBoundary.tsx:3)
-- ./ui (webview/src/components/ErrorBoundary.tsx:4)
-- lucide-react (webview/src/components/ErrorBoundary.tsx:2)
-- react (webview/src/components/ErrorBoundary.tsx:1)
+Uses `Button`, `ICON_DISPLAY`, `ICON_INLINE` from `webview/src/components/ui` and `t` from `webview/src/i18n`. Mounted by webview root and inline card callers.
 
 ## Contract
-
-### 关键导出
-
-- ErrorBoundary | class | export class ErrorBoundary extends Component<Props, State> {
-
-### 显著依赖
-
-- ../i18n | webview/src/components/ErrorBoundary.tsx:3
-- ./ui | webview/src/components/ErrorBoundary.tsx:4
-- lucide-react | webview/src/components/ErrorBoundary.tsx:2
-- react | webview/src/components/ErrorBoundary.tsx:1
+Class `ErrorBoundary extends Component<Props, State>`; `Props` has `children`, optional `resetKey`, optional `variant` (`"page"` | `"inline"`). `getDerivedStateFromError` and `componentDidCatch` are implemented.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ErrorBoundary.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Same-error retries and logs are throttled to one per `RETRY_COOLDOWN_MS`/`LOG_THROTTLE_MS`. A healed render or manual 重试 bypasses the throttle. `variant` picks the full-screen or inline fallback.

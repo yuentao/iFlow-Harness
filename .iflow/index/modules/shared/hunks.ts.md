@@ -1,11 +1,12 @@
 ## Responsibility
-基于行级 LCS 计算结构化文本差异块并支持按 hunk 选择性保留或回退重放。
+结构化工具 diff 的逐 hunk 保留/回退（纯函数）；同时为 DiffView 提供行级 LCS 对齐。
 
 ## Coupled files
-引入 DiffHunkUi 类型；供扩展宿主与 webview 共用。
+`shared/messages.ts`
 
 ## Contract
-导出 HUNK_MAX、DiffOp、diffRows、computeHunks 与 replayHunks。
+导出 `HUNK_MAX`、`diffRows`、`computeHunks`、`replayHunks`。`computeHunks` 超过阈值时返回 `null`。
 
 ## Invariants
-超 4_000_000 单元格时退化为全删全增；超过 HUNK_MAX(200) 块时返回 null；从 oldText 确定性重放。
+回放只从完整 `oldText` 出发叠加保留 hunk，不做磁盘内容模糊补丁。
+UI 渲染与回放共用同一 `diffRows`，避免 hunk 头与行错位。

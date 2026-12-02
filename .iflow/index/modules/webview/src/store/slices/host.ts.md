@@ -1,30 +1,11 @@
-# 模块 webview/src/store/slices/host.ts
-
-- 路径: webview/src/store/slices/host.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/slices/host.ts` 静态提取生成；语义摘要待 LLM 补全。
+Transport/dispatcher slice type for the store: `send` debounce and `applyHostMessage` ingress dispatcher.
 
 ## Coupled files
-
-- ../../../../shared/messages (webview/src/store/slices/host.ts:1)
+`shared/messages`
 
 ## Contract
-
-### 关键导出
-
-- HostSlice | interface | export interface HostSlice {
-
-### 显著依赖
-
-- ../../../../shared/messages | webview/src/store/slices/host.ts:1
+Exports `HostSlice` interface with `applyHostMessage(msg: HostToWebview)` and `send(msg: WebviewToHost)`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/slices/host.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+Both members stay implemented in the root store, closing over the resolved `vscode` host API and the ordered handler chain.

@@ -1,13 +1,11 @@
-# prompts/enhance.md
-
 ## Responsibility
-Prompt template for rewriting a user request into clearer, structured text without executing it.
+Prompt template asking the model to rewrite the user's request more clearly while preserving meaning and language.
 
 ## Coupled files
-None explicitly referenced in provided inputs.
+None confirmed from inputs.
 
 ## Contract
-Accepts {{request}}; outputs only the rewritten request text without quotes or explanation.
+Interpolates `{{request}}`. Output is only the rewritten request, with no tools, no quotes and no explanation.
 
 ## Invariants
-No tool calls, file reads, or answers; treats embedded file paths as plain text.
+Paths in the request are plain text to rewrite, never opened; the rewrite keeps the original language.

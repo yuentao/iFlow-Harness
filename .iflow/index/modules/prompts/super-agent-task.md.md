@@ -1,11 +1,12 @@
 ## Responsibility
-隔离工作树中子会话独立执行任务的提示词模板。
+Brief handed to a delegated child session: task title, description, attachments, execution context and dependency rules.
 
 ## Coupled files
-无直接引用的仓库源码文件（输入摘要末尾有截断）。
+`prompts/system-prompt-child.md`
+`prompts/system-prompt.md`
 
 ## Contract
-提供 {{title}}、{{task}}、{{attachments}}、{{isolation}}、{{retry}} 占位符与执行规范。
+Placeholders `{{title}}`, `{{task}}`, `{{attachments}}`, `{{attachmentFailures}}`, `{{isolation}}`, `{{retry}}`. Host may inject a wave/dependency block below the task description.
 
 ## Invariants
-仅在自身工作目录操作；禁止向主工作区链接或复制 node_modules；禁用破坏性 git 命令。
+Child works only inside its working directory. Destructive git commands are forbidden in the main workspace. Integration authorization covers `git merge --no-ff` and conflict resolution only. Child cannot dispatch further child sessions.

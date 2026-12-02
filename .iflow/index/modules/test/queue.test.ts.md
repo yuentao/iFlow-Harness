@@ -1,34 +1,11 @@
-# 模块 test/queue.test.ts
-
-- 路径: test/queue.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/queue.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+M2 P0-3 队列 reducers 的纯逻辑单测，固定入队、删除、移动、出队与清空的行为。
 
 ## Coupled files
-
-- ../shared/messages.js (test/queue.test.ts:11)
-- ../shared/queue.js (test/queue.test.ts:2)
-- vitest (test/queue.test.ts:1)
+被测函数来自 `shared/queue.js`：`QUEUE_MAX`、`enqueuePrompt`、`removeQueued`、`moveQueued`、`peekQueued`、`shiftQueued`、`clearQueue`。`shared/messages.js` 提供 `QueuedPromptUi` 类型。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/queue.test.ts:11
-- ../shared/queue.js | test/queue.test.ts:2
-- vitest | test/queue.test.ts:1
+断言 enqueue 遵守 `QUEUE_MAX` 且溢出项不入队，所有 reducer 为不可变（输入数组不变），`moveQueued` 两端 clamp、未知 id 为内容相等的 no-op。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/queue.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+reducer 不修改入参数组。宿主编排接线（流式 sendPrompt 入队、settle 派发等）不在本文件，由 `test/panel-queue.test.ts` 覆盖。

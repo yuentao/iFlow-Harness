@@ -1,34 +1,11 @@
-# 模块 test/qq-config.test.ts
-
-- 路径: test/qq-config.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/qq-config.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+`normalizeQqConfig`/`validateQqConfig`/`checkQqStartupGate`/`isWorkspaceCompatible` 与 `QQ_SECRET_KEYS` 的单元测试，锁住默认值、键忽略、数值规整与启动门禁。
 
 ## Coupled files
-
-- ../src/qq/config.js (test/qq-config.test.ts:3)
-- node:path (test/qq-config.test.ts:1)
-- vitest (test/qq-config.test.ts:2)
+`src/qq/config.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/qq/config.js | test/qq-config.test.ts:3
-- node:path | test/qq-config.test.ts:1
-- vitest | test/qq-config.test.ts:2
+导入 `QQ_SECRET_KEYS`、`checkQqStartupGate`、`isWorkspaceCompatible`、`normalizeQqConfig`、`validateQqConfig` 及类型 `QqConfig`、`QqConfigIssue`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/qq-config.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`DEFAULTS` 独立抄写一份，实现悄悄改默认值即失败。已移除的 `adapter`/`endpoint`/`bridgePort` 键被忽略且不产生 warning。

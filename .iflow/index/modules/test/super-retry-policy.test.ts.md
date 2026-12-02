@@ -1,32 +1,11 @@
-# 模块 test/super-retry-policy.test.ts
-
-- 路径: test/super-retry-policy.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-retry-policy.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+覆盖 `shouldRetrySuperFailure` 的失败重试决策约束。
 
 ## Coupled files
-
-- ../shared/super-agent.js (test/super-retry-policy.test.ts:8)
-- vitest (test/super-retry-policy.test.ts:7)
+`shared/super-agent.ts`。
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent.js | test/super-retry-policy.test.ts:8
-- vitest | test/super-retry-policy.test.ts:7
+仅当 `retryable` 且 `attempts < maxAttempts` 时重试；四类失败 × 上限边界全覆盖。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-retry-policy.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+`terminal`、`blocked`、`interrupted` 在任何次数下都不重试。上限为 0 或负数、非有限数入参一律不重试。

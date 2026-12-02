@@ -1,40 +1,17 @@
-# 模块 webview/src/components/profileswitchcard.tsx
-
-- 路径: webview/src/components/ProfileSwitchCard.tsx
-- 符号数: 1
+# webview/src/components/ProfileSwitchCard.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/ProfileSwitchCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+配置切换选择对话框：自定义居中模态替代原生 showWarningMessage，供用户选择当前对话在切换后的处理方式。
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ProfileSwitchCard.tsx:3)
-- ../i18n (webview/src/components/ProfileSwitchCard.tsx:5)
-- ../store (webview/src/components/ProfileSwitchCard.tsx:4)
-- ./ui (webview/src/components/ProfileSwitchCard.tsx:6)
-- lucide-react (webview/src/components/ProfileSwitchCard.tsx:2)
-- react (webview/src/components/ProfileSwitchCard.tsx:1)
+- `webview/src/components/ui.tsx`
+- `webview/src/store.ts`
+- `shared/messages.ts`
+- `webview/src/i18n.ts`
 
 ## Contract
-
-### 关键导出
-
-- ProfileSwitchCard | function | export function ProfileSwitchCard({ pending }: { pending: PendingProfileSwitchUi }) {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ProfileSwitchCard.tsx:3
-- ../i18n | webview/src/components/ProfileSwitchCard.tsx:5
-- ../store | webview/src/components/ProfileSwitchCard.tsx:4
-- ./ui | webview/src/components/ProfileSwitchCard.tsx:6
-- lucide-react | webview/src/components/ProfileSwitchCard.tsx:2
-- react | webview/src/components/ProfileSwitchCard.tsx:1
+- 导出 `ProfileSwitchCard({ pending }: { pending: PendingProfileSwitchUi })`。
+- 通过 `useChat` 的 `send` 发送 `respondProfileSwitch` 消息，携带 `id` 与 `keepSession`。
+- 取消时调用 `useChat.getState().clearPending()`。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ProfileSwitchCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`

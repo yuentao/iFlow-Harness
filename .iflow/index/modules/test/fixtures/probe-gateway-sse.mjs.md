@@ -1,38 +1,11 @@
-# 模块 test/fixtures/probe-gateway-sse.mjs
-
-- 路径: test/fixtures/probe-gateway-sse.mjs
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/probe-gateway-sse.mjs` 静态提取生成；语义摘要待 LLM 补全。
+Direct gateway SSE probe bypassing the CLI: prints every SSE event's delta keys, finish_reason and `[DONE]` for the enhance template.
 
 ## Coupled files
-
-- node:fs (test/fixtures/probe-gateway-sse.mjs:4)
-- node:http (test/fixtures/probe-gateway-sse.mjs:6)
-- node:https (test/fixtures/probe-gateway-sse.mjs:7)
-- node:os (test/fixtures/probe-gateway-sse.mjs:5)
-- node:path (test/fixtures/probe-gateway-sse.mjs:8)
+`~/.iflow/settings.json`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- node:fs | test/fixtures/probe-gateway-sse.mjs:4
-- node:http | test/fixtures/probe-gateway-sse.mjs:6
-- node:https | test/fixtures/probe-gateway-sse.mjs:7
-- node:os | test/fixtures/probe-gateway-sse.mjs:5
-- node:path | test/fixtures/probe-gateway-sse.mjs:8
+Reads current API profile from `~/.iflow/settings.json`. POSTs `/chat/completions` with `stream:true`. Accepts `--profile=` and `--draft=`; `--plain` selects a default draft. API key is never printed.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/probe-gateway-sse.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+Imports `node:fs`, `node:os`, `node:http`, `node:https`, `node:path`. Uses `profile.baseUrl`, `profile.modelName`, `profile.apiKey`.

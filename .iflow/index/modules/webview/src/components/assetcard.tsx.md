@@ -1,50 +1,13 @@
-# 模块 webview/src/components/assetcard.tsx
-
-- 路径: webview/src/components/AssetCard.tsx
-- 符号数: 1
+# webview/src/components/AssetCard.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/AssetCard.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Settings section for listing, previewing, editing, creating, generating and deleting assets (commands, agents, skills) with conflict detection and refresh.
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/AssetCard.tsx:3)
-- ../format (webview/src/components/AssetCard.tsx:13)
-- ../i18n (webview/src/components/AssetCard.tsx:12)
-- ../store (webview/src/components/AssetCard.tsx:10)
-- ../use-host-message (webview/src/components/AssetCard.tsx:11)
-- ./Markdown (webview/src/components/AssetCard.tsx:14)
-- ./settings-header-context (webview/src/components/AssetCard.tsx:17)
-- ./settings-types (webview/src/components/AssetCard.tsx:16)
-- ./ui (webview/src/components/AssetCard.tsx:15)
-- lucide-react (webview/src/components/AssetCard.tsx:2)
-- react (webview/src/components/AssetCard.tsx:1)
+`webview/src/store.ts`, `webview/src/use-host-message.ts`, `webview/src/i18n.ts`, `webview/src/format.ts`, `webview/src/components/Markdown.tsx`, `webview/src/components/ui.tsx`, `webview/src/components/settings-types.ts`, `shared/messages.ts`.
 
 ## Contract
-
-### 关键导出
-
-- AssetSection | function | export function AssetSection({ busy: _, onHeader }: { busy: boolean; onHeader?: SectionHeaderSetter }) {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/AssetCard.tsx:3
-- ../format | webview/src/components/AssetCard.tsx:13
-- ../i18n | webview/src/components/AssetCard.tsx:12
-- ../store | webview/src/components/AssetCard.tsx:10
-- ../use-host-message | webview/src/components/AssetCard.tsx:11
-- ./Markdown | webview/src/components/AssetCard.tsx:14
-- ./settings-header-context | webview/src/components/AssetCard.tsx:17
-- ./settings-types | webview/src/components/AssetCard.tsx:16
-- ./ui | webview/src/components/AssetCard.tsx:15
-- lucide-react | webview/src/components/AssetCard.tsx:2
-- react | webview/src/components/AssetCard.tsx:1
+Exports `AssetSection({ busy, onHeader })`; sends `saveAsset`, `createAsset`, `generateAsset`, delete and list requests; uses `useSettingsHeader` for section header.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/AssetCard.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Request ids increase monotonically via `nextRequestId`. Edit requests track `hash` for conflict detection. Deleting requires `ConfirmDialog`. `asset name` must match `ASSET_NAME_RE`.

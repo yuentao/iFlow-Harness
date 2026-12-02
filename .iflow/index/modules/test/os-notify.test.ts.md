@@ -1,34 +1,11 @@
-# 模块 test/os-notify.test.ts
-
-- 路径: test/os-notify.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/os-notify.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Pins text sanitising and platform-specific notifier argv construction in `src/acp/os-notify.js`.
 
 ## Coupled files
-
-- ../src/acp/os-notify.js (test/os-notify.test.ts:3)
-- node:path (test/os-notify.test.ts:2)
-- vitest (test/os-notify.test.ts:1)
+`src/acp/os-notify.js` — the only module under test. `node:path` supplies `join`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/os-notify.js | test/os-notify.test.ts:3
-- node:path | test/os-notify.test.ts:2
-- vitest | test/os-notify.test.ts:1
+Covers `sanitizeNotifyText`, `buildTerminalNotifierArgs`, `buildSnoreToastArgs`, `buildOsascriptNotificationScript`, `darwinTerminalNotifierPath`, `windowsSnoreToastPath`, `MAX_NOTIFY_CHARS`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/os-notify.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+ANSI escapes are stripped. Body caps at `MAX_NOTIFY_CHARS` with an ellipsis. terminal-notifier argv ends with the branded click-through URL.

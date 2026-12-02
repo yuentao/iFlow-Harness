@@ -1,38 +1,12 @@
-# 模块 test/super-board-ux.test.tsx
-
-- 路径: test/super-board-ux.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-board-ux.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+jsdom UX 回归（P1-1/P1-2/P2-1..P2-6）：needsAction 可见性、确认/忙态色调、术语、窄屏收缩、排队耗时口径、重试 tooltip。
 
 ## Coupled files
-
-- ../shared/super-agent (test/super-board-ux.test.tsx:12)
-- ../webview/src/components/SuperAgentBoard (test/super-board-ux.test.tsx:13)
-- react (test/super-board-ux.test.tsx:9)
-- react-dom/client (test/super-board-ux.test.tsx:10)
-- vitest (test/super-board-ux.test.tsx:11)
+`webview/src/components/SuperAgentBoard.tsx`
+`shared/super-agent.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent | test/super-board-ux.test.tsx:12
-- ../webview/src/components/SuperAgentBoard | test/super-board-ux.test.tsx:13
-- react | test/super-board-ux.test.tsx:9
-- react-dom/client | test/super-board-ux.test.tsx:10
-- vitest | test/super-board-ux.test.tsx:11
+与 super-board-surface 共用 store/i18n mock；通过 alertdialog aria-label 定位确认框，断言 textContent 与 aria-label。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-board-ux.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+语义断言不依赖像素；合并/中断确认框标签为「合并超流体分支」「中断超流体」。

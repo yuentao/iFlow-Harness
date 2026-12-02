@@ -1,32 +1,8 @@
-# 模块 test/init-index-prompt-contract.test.ts
-
-- 路径: test/init-index-prompt-contract.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/init-index-prompt-contract.test.ts` 静态提取生成；语义摘要待 LLM 补全。
-
+Verifies the `init-index` and `init-index-incremental` prompts keep the root structure, backticked reference format and host-generated symbols/deps statements.
 ## Coupled files
-
-- ../prompts/index.js (test/init-index-prompt-contract.test.ts:2)
-- vitest (test/init-index-prompt-contract.test.ts:1)
-
+`prompts/index.js`
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../prompts/index.js | test/init-index-prompt-contract.test.ts:2
-- vitest | test/init-index-prompt-contract.test.ts:1
-
+`loadPrompt(name)` returns the prompt text; assertions use `toContain` and `toMatch` over `INIT_PROMPTS`.
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/init-index-prompt-contract.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Legacy `@modules/<id>.md`, `@groups/<dir>.md`, `@symbols.md` and `@deps.md` forms must be absent from both prompts.

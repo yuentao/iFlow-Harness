@@ -1,38 +1,11 @@
-# 模块 test/usage-source-ui.test.tsx
-
-- 路径: test/usage-source-ui.test.tsx
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/usage-source-ui.test.tsx` 静态提取生成；语义摘要待 LLM 补全。
+Front-end acceptance tests for usage-source display in `SessionUsageChip`: estimate vs. exact labels on context bar, cost and token split.
 
 ## Coupled files
-
-- ../shared/messages (test/usage-source-ui.test.tsx:16)
-- ../webview/src/components/Composer (test/usage-source-ui.test.tsx:34)
-- react (test/usage-source-ui.test.tsx:13)
-- react-dom/client (test/usage-source-ui.test.tsx:14)
-- vitest (test/usage-source-ui.test.tsx:15)
+`shared/messages.ts`, `webview/src/components/Composer.tsx`, `webview/src/store.ts`, `webview/src/i18n.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages | test/usage-source-ui.test.tsx:16
-- ../webview/src/components/Composer | test/usage-source-ui.test.tsx:34
-- react | test/usage-source-ui.test.tsx:13
-- react-dom/client | test/usage-source-ui.test.tsx:14
-- vitest | test/usage-source-ui.test.tsx:15
+Renders the chip via `createRoot`; asserts prefix characters (`≈`, `≥`, `?`) and tooltip source/link/time lines.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/usage-source-ui.test.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Mocks `webview/src/store` and `webview/src/i18n`. JSDOM environment. Missing data must render as unknown, never authoritative.

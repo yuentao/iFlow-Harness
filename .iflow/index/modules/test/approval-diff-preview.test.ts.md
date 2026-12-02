@@ -1,46 +1,11 @@
-# 模块 test/approval-diff-preview.test.ts
-
-- 路径: test/approval-diff-preview.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/approval-diff-preview.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Tests `ChatPanel` approval previews, including diff locations and oversized preview payloads.
 
 ## Coupled files
-
-- ../shared/messages.js (test/approval-diff-preview.test.ts:9)
-- ../src/acp/protocol.js (test/approval-diff-preview.test.ts:8)
-- ../src/panel/panel.js (test/approval-diff-preview.test.ts:6)
-- node:fs/promises (test/approval-diff-preview.test.ts:4)
-- node:os (test/approval-diff-preview.test.ts:3)
-- node:path (test/approval-diff-preview.test.ts:2)
-- node:url (test/approval-diff-preview.test.ts:5)
-- vitest (test/approval-diff-preview.test.ts:1)
-- vscode (test/approval-diff-preview.test.ts:10)
+`src/panel/panel.js`, `src/acp/protocol.js`, `shared/messages.js`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/approval-diff-preview.test.ts:9
-- ../src/acp/protocol.js | test/approval-diff-preview.test.ts:8
-- ../src/panel/panel.js | test/approval-diff-preview.test.ts:6
-- node:fs/promises | test/approval-diff-preview.test.ts:4
-- node:os | test/approval-diff-preview.test.ts:3
-- node:path | test/approval-diff-preview.test.ts:2
-- node:url | test/approval-diff-preview.test.ts:5
-- vitest | test/approval-diff-preview.test.ts:1
-- vscode | test/approval-diff-preview.test.ts:10
+Builds a fake `vscode.ExtensionContext`, watchers and `PanelServices`, then drives `shownApproval` and reads `pendingApproval` from `getState()`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/approval-diff-preview.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Preview payloads above 256 KiB are exercised (`256 * 1024 + 1`). Temp storage directories are created per test and removed afterwards.

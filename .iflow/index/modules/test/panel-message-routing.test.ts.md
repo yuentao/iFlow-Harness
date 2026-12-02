@@ -1,40 +1,15 @@
-# 模块 test/panel-message-routing.test.ts
-
-- 路径: test/panel-message-routing.test.ts
-- 符号数: 0
+# test/panel-message-routing.test.ts
 
 ## Responsibility
-
-- 由源文件 `test/panel-message-routing.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Equivalence and exhaustiveness guard for the webview→host router: route-table keys must equal `WebviewToHost` types and the pre-refactor switch case list.
 
 ## Coupled files
-
-- ../shared/messages.js (test/panel-message-routing.test.ts:21)
-- ../src/panel/panel-routes.js (test/panel-message-routing.test.ts:22)
-- node:fs (test/panel-message-routing.test.ts:18)
-- node:path (test/panel-message-routing.test.ts:19)
-- node:url (test/panel-message-routing.test.ts:20)
-- vitest (test/panel-message-routing.test.ts:17)
+`src/panel/panel-routes.ts` — `WEBVIEW_ROUTES`, `WEBVIEW_ROUTE_TYPES`, `assertAllWebviewTypesRouted`.
+`src/panel/panel.ts` — source text parsed by `methodBody` / `caseLabels`.
+`shared/messages.ts` — `WebviewToHost`.
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/panel-message-routing.test.ts:21
-- ../src/panel/panel-routes.js | test/panel-message-routing.test.ts:22
-- node:fs | test/panel-message-routing.test.ts:18
-- node:path | test/panel-message-routing.test.ts:19
-- node:url | test/panel-message-routing.test.ts:20
-- vitest | test/panel-message-routing.test.ts:17
+Reads `panel.ts` from disk, extracts each `private async <method>(msg: WebviewToHost)` body, and compares sorted case labels with `EXPECTED_CASES` and `DOMAIN_CASES`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/panel-message-routing.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Static type assertions (`assertListComplete`, `assertSetCodeContextNotWebviewToHost`) must compile; new or renamed message types require explicit list updates.

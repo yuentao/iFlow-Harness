@@ -1,13 +1,11 @@
-# scripts/iflow-defaults/output-token-limits.json
-
 ## Responsibility
-定义模型输出 token 下限与按正则匹配的分模型限额配置。
+输出 token 上限配置模板。定义默认上限及按模型名正则匹配的覆盖规则。
 
 ## Coupled files
-被 scripts/vendor-cli.mjs 同步。
+- `scripts/vendor-cli.mjs`
 
 ## Contract
-含 version(1.0.0)、mode(floor)、defaultLimit(65536) 与 modelLimits。
+JSON 字段：`version`、`mode`（`floor`）、`defaultLimit`（65536）、`modelLimits`（`pattern` + `limit` 数组）。
 
 ## Invariants
-qwen3 规则下限 65536，qwen2.5 规则下限 32768。
+- 实际生效副本由 `scripts/vendor-cli.mjs` 同步到 vendor 默认目录。

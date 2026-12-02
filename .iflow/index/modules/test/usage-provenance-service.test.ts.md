@@ -1,36 +1,13 @@
-# 模块 test/usage-provenance-service.test.ts
-
-- 路径: test/usage-provenance-service.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/usage-provenance-service.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+`UsageProvenanceService` 的直接单测，不使用 ChatPanel、VSCode 或磁盘。
 
 ## Coupled files
-
-- ../shared/model-metadata.js (test/usage-provenance-service.test.ts:13)
-- ../src/acp/cli-tokens-limit.js (test/usage-provenance-service.test.ts:12)
-- ../src/panel/usage-provenance-service.js (test/usage-provenance-service.test.ts:14)
-- vitest (test/usage-provenance-service.test.ts:11)
+- `src/panel/usage-provenance-service.ts`
+- `shared/model-metadata.ts`
+- `src/acp/cli-tokens-limit.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/model-metadata.js | test/usage-provenance-service.test.ts:13
-- ../src/acp/cli-tokens-limit.js | test/usage-provenance-service.test.ts:12
-- ../src/panel/usage-provenance-service.js | test/usage-provenance-service.test.ts:14
-- vitest | test/usage-provenance-service.test.ts:11
+`harness` 提供仅含读回调的 `UsageProvenanceServiceDeps`，并统计 `settingReads`/`kernelReads`/`modelReads` 读取次数。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/usage-provenance-service.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+AI stamp map 在 `recordAiMetadataStamp` 与 `resolveUsageContext` 间共享；设置缓存仅显式失效；deps 无写入面。

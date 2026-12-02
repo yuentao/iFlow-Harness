@@ -1,38 +1,11 @@
-# 模块 webview/src/components/composermentionmenu.tsx
-
-- 路径: webview/src/components/ComposerMentionMenu.tsx
-- 符号数: 3
-
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerMentionMenu.tsx` 静态提取生成；语义摘要待 LLM 补全。
+@-mention popup listing source-action rows (@problems/@git/@terminal/@url) then file/folder hits. Renders nothing while `mentionQuery` is null.
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ComposerMentionMenu.tsx:3)
-- ../i18n (webview/src/components/ComposerMentionMenu.tsx:4)
-- lucide-react (webview/src/components/ComposerMentionMenu.tsx:2)
-- react (webview/src/components/ComposerMentionMenu.tsx:1)
+`webview/src/components/Composer.tsx` owns the textarea keyboard navigation and `mentionActiveRef` scrolling. Uses `shared/messages` types and `webview/src/i18n`.
 
 ## Contract
-
-### 关键导出
-
-- ComposerMentionMenu | function | export function ComposerMentionMenu({
-- ComposerMentionMenuProps | interface | export interface ComposerMentionMenuProps {
-- MentionSourceAction | interface | export interface MentionSourceAction {
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ComposerMentionMenu.tsx:3
-- ../i18n | webview/src/components/ComposerMentionMenu.tsx:4
-- lucide-react | webview/src/components/ComposerMentionMenu.tsx:2
-- react | webview/src/components/ComposerMentionMenu.tsx:1
+Props: `mentionQuery`, `sourceActions`, `mentionKind`, `mentionHits`, `mentionIndex`, `mentionActiveRef`, `mentionSearching`, `onSource(kind)`, `onHit(path)`. Also exports `MentionSourceAction` and `ComposerMentionMenuProps`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerMentionMenu.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Source rows precede hit rows in `mentionIndex` order. Row buttons use `onMouseDown` preventDefault so textarea focus is kept. Directory hits render the parent dir from `hit.path`.

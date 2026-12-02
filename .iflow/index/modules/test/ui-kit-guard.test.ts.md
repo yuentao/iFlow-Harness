@@ -1,40 +1,15 @@
-# 模块 test/ui-kit-guard.test.ts
-
-- 路径: test/ui-kit-guard.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/ui-kit-guard.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+UI kit 控件物种守卫：扫描 `webview/src` 源码与 `styles.css`，禁止原生表单控件与主题外颜色类。
 
 ## Coupled files
-
-- ../webview/src/components/ui (test/ui-kit-guard.test.ts:7)
-- node:fs (test/ui-kit-guard.test.ts:2)
-- node:path (test/ui-kit-guard.test.ts:3)
-- react (test/ui-kit-guard.test.ts:4)
-- react-dom/client (test/ui-kit-guard.test.ts:5)
-- vitest (test/ui-kit-guard.test.ts:6)
+- `webview/src/components/ui.tsx`
+- `webview/src/components/Composer.tsx`
+- `webview/src/components/ApprovalCard.tsx`
+- `webview/src/components/SettingsModal.tsx`
+- `webview/src/styles.css`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../webview/src/components/ui | test/ui-kit-guard.test.ts:7
-- node:fs | test/ui-kit-guard.test.ts:2
-- node:path | test/ui-kit-guard.test.ts:3
-- react | test/ui-kit-guard.test.ts:4
-- react-dom/client | test/ui-kit-guard.test.ts:5
-- vitest | test/ui-kit-guard.test.ts:6
+`codeOnly` 去注释后按行匹配；白名单仅放行 `ui.tsx` 与 `Composer.tsx`；另有下拉菜单、`TextInput`、`ModalShell`、密码显隐等组件的 jsdom 行为断言。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/ui-kit-guard.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+主题颜色集合外的前缀类（`bg-`、`text-`、`border-` 等）报违规；`resize-*` 仅在两个白名单文件中允许；`--border` 亮度受控。

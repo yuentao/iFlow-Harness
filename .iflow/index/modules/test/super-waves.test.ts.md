@@ -1,36 +1,11 @@
-# 模块 test/super-waves.test.ts
-
-- 路径: test/super-waves.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-waves.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+钉住共享层（`shared/super-agent.ts` + `shared/messages.ts`）纯逻辑契约：波次计算、校验错误分层、诊断事件追加/截断/终态粘性、看板投影裁剪与归档往返。
 
 ## Coupled files
-
-- ../shared/messages.js (test/super-waves.test.ts:36)
-- ../shared/super-agent.js (test/super-waves.test.ts:15)
-- ../shared/super-tool-call.js (test/super-waves.test.ts:35)
-- vitest (test/super-waves.test.ts:14)
+`shared/super-agent.ts`, `shared/super-tool-call.ts`, `shared/messages.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/messages.js | test/super-waves.test.ts:36
-- ../shared/super-agent.js | test/super-waves.test.ts:15
-- ../shared/super-tool-call.js | test/super-waves.test.ts:35
-- vitest | test/super-waves.test.ts:14
+导入 `planSuperWaves`、`applySuperDiagnostic`、`applySuperFailure`、`toPersistedSuperSession`、`fromPersistedSuperSession`、`toSuperBoardSession`、`superArchiveFingerprint` 等及超时常量。
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-waves.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+块级错误整块拒绝，条级错误只丢这一条。诊断事件有数量上限与截断。失败/完成终态保持粘性。

@@ -1,32 +1,11 @@
-# 模块 test/super-agent-guard.test.ts
-
-- 路径: test/super-agent-guard.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/super-agent-guard.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Unit table tests for the child-session shell and file-write guard classifications in `shared/super-agent-guard.ts`.
 
 ## Coupled files
-
-- ../shared/super-agent-guard.js (test/super-agent-guard.test.ts:2)
-- vitest (test/super-agent-guard.test.ts:1)
+`shared/super-agent-guard.ts`
 
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../shared/super-agent-guard.js | test/super-agent-guard.test.ts:2
-- vitest | test/super-agent-guard.test.ts:1
+Covers `classifyChildShellCommand` (inline deny, script inspection, `node_modules` symlink, `--prefix` installs, merge-state git pushes, read-only searches), `classifyChildToolCall`, `classifyChildFileWrite`, `extractShellCommand`, `isShellToolCall` and `pickChildPermissionOption`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/super-agent-guard.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Path probes normalize Windows separators and case before matching. Deny/allow tables pair each command with its exact verdict.

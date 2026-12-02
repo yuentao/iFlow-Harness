@@ -1,32 +1,10 @@
-# 模块 test/jsonrpc-rpc-fixes.test.ts
-
-- 路径: test/jsonrpc-rpc-fixes.test.ts
-- 符号数: 0
-
 ## Responsibility
-
-- 由源文件 `test/jsonrpc-rpc-fixes.test.ts` 静态提取生成；语义摘要待 LLM 补全。
+Regression tests for inbound reply write failure fallback and frame limits in the ACP JSON-RPC layer.
 
 ## Coupled files
 
-- ../src/acp/jsonrpc.js (test/jsonrpc-rpc-fixes.test.ts:2)
-- vitest (test/jsonrpc-rpc-fixes.test.ts:1)
-
 ## Contract
-
-### 关键导出
-
-- (none)
-
-### 显著依赖
-
-- ../src/acp/jsonrpc.js | test/jsonrpc-rpc-fixes.test.ts:2
-- vitest | test/jsonrpc-rpc-fixes.test.ts:1
+Uses `JsonRpcPeer` and `NdjsonParser` with an 8 MiB `FRAME_LIMIT`. Covers inbound tracking, write-throw rejection of pending outbound, oversized frames and multibyte payloads. Closes timeouts.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/jsonrpc-rpc-fixes.test.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../symbols.md`
-`../../deps.md`
+Inbound tracking clears after a successful reply. A throwing write leaves no dangling inbound request. Oversized frames emit errors without crashing the parser.

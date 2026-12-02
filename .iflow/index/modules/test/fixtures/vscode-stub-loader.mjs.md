@@ -1,31 +1,12 @@
-# 模块 test/fixtures/vscode-stub-loader.mjs
-
-- 路径: test/fixtures/vscode-stub-loader.mjs
-- 符号数: 2
-
 ## Responsibility
-
-- 由源文件 `test/fixtures/vscode-stub-loader.mjs` 静态提取生成；语义摘要待 LLM 补全。
+Node-side `vscode` module stand-in that also acts as an ESM resolve hook, redirecting the bare specifier "vscode" to itself and exporting `l10n`.
 
 ## Coupled files
-
-- test/fixtures/vscode-stub-loader.mjs
+`test/vscode-stub.ts`
+`test/fixtures/probe-super-agent.mjs`
 
 ## Contract
-
-### 关键导出
-
-- l10n | const | export const l10n = {
-- resolve | function | export function resolve(specifier, context, nextResolve) {
-
-### 显著依赖
-
-- (none)
+Exports `resolve(specifier, context, nextResolve)` and `l10n.t(message, ...args)`. Register via `node:module` `register(new URL("./vscode-stub-loader.mjs", import.meta.url).href)`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `test/fixtures/vscode-stub-loader.mjs` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../symbols.md`
-`../../../deps.md`
+`l10n.t` is identity when no args; otherwise replaces `{N}` placeholders by index, leaving unknown indices literal.

@@ -1,11 +1,11 @@
 ## Responsibility
-声明扩展宿主与 webview 间共享的会话、消息块、审批、用量及认证 UI 类型与辅助函数。
+Shared webview/host message protocol types for blocks, session state, usage, auth, approvals and injected context, plus pure parsing helpers.
 
 ## Coupled files
-大纲未展示完整 import 路径；由扩展与 webview 消息协议共享。
+Consumes `SessionModeState` and other protocol types via imports. Used by `src/` host panel and `webview/` client code.
 
 ## Contract
-导出 Block、SessionState、SessionUsageUi、AuthUiState 等接口及 validateAuthForm、initialSessionState。
+Exports block and session interfaces (`Block`, `SessionState`, `SessionUsageUi`, `AuthUiState`, `PendingApprovalUi`, …), `splitSystemPromptSections`, `splitReportedContextSections`, `extractCorePrompt`, `validateAuthForm`, `initialSessionState`, `emptySessionUsage`, `withoutPlanModes`, `MAX_TOOL_OUTPUT_DISPLAY_CHARS`.
 
 ## Invariants
-MAX_TOOL_OUTPUT_DISPLAY_CHARS 为 64 * 1024；SessionSnapshotTail 省略 blocks 字段。
+Type-only module boundary between host and webview. `MAX_TOOL_OUTPUT_DISPLAY_CHARS` caps rendered tool output at 64 KiB.

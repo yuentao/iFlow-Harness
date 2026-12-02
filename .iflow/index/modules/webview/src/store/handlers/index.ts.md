@@ -1,42 +1,11 @@
-# 模块 webview/src/store/handlers/index.ts
-
-- 路径: webview/src/store/handlers/index.ts
-- 符号数: 1
-
 ## Responsibility
-
-- 由源文件 `webview/src/store/handlers/index.ts` 静态提取生成；语义摘要待 LLM 补全。
+Exports the ordered `hostMessageHandlers` array that dispatches host messages to handler functions.
 
 ## Coupled files
-
-- ./context (webview/src/store/handlers/index.ts:1)
-- ./qq (webview/src/store/handlers/index.ts:2)
-- ./session (webview/src/store/handlers/index.ts:3)
-- ./settings (webview/src/store/handlers/index.ts:4)
-- ./super (webview/src/store/handlers/index.ts:5)
-- ./toast (webview/src/store/handlers/index.ts:6)
-- ./ui (webview/src/store/handlers/index.ts:7)
+`webview/src/store/handlers/context.ts`, `webview/src/store/handlers/session.ts`, `webview/src/store/handlers/super.ts`, `webview/src/store/handlers/qq.ts`, `webview/src/store/handlers/settings.ts`, `webview/src/store/handlers/ui.ts`, `webview/src/store/handlers/toast.ts`
 
 ## Contract
-
-### 关键导出
-
-- hostMessageHandlers | const | export const hostMessageHandlers: HostMessageHandler[] = [
-
-### 显著依赖
-
-- ./context | webview/src/store/handlers/index.ts:1
-- ./qq | webview/src/store/handlers/index.ts:2
-- ./session | webview/src/store/handlers/index.ts:3
-- ./settings | webview/src/store/handlers/index.ts:4
-- ./super | webview/src/store/handlers/index.ts:5
-- ./toast | webview/src/store/handlers/index.ts:6
-- ./ui | webview/src/store/handlers/index.ts:7
+Exports `hostMessageHandlers: HostMessageHandler[]` in order session → super → qq → settings → ui → toast. Handles message types defined by `HostMessageHandler`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/store/handlers/index.ts` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../../symbols.md`
-`../../../../../deps.md`
+Handler order mirrors the original `applyHostMessage` if-chain. Message types are disjoint, so order documents intent rather than correctness.

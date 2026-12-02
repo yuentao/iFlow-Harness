@@ -1,11 +1,8 @@
 ## Responsibility
-调度记忆整理任务：按周期或总 token 超预算触发 runMaintenance，并持久化调度状态。
-
+Schedules memory curation by interval or token-budget capacity, with cooldown, failure cap, and cross-process lock.
 ## Coupled files
-依赖 src/memory/files.ts 与 src/memory/maintenance.ts。
-
+`src/memory/maintenance.ts`, `src/memory/files.ts`, `shared/memory-curate.ts`
 ## Contract
-导出 MaintenanceScheduler、capacityCooldownMs、loadState、saveState、SchedulerState。
-
+Exports `MAX_CONSECUTIVE_FAILURES`, `DEFAULT_TICK_MINUTES`, `DEFAULT_TOTAL_TOKEN_BUDGET`, `MIN_CAPACITY_COOLDOWN_MS`, `capacityCooldownMs`, `SchedulerState`, `MaintenanceSchedulerOptions`, `loadState`, `saveState`, `MaintenanceScheduler`.
 ## Invariants
-连续失败达 MAX_CONSECUTIVE_FAILURES(3) 停用；容量触发受 MIN_CAPACITY_COOLDOWN_MS 冷却限制；定时器需 unref。
+Interval timers are `unref()`-ed. `start()` is idempotent. Capacity cooldown is `max(6h, intervalDays/4)`. `runNow("manual")` bypasses gates.

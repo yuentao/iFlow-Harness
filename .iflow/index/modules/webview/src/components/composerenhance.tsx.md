@@ -1,38 +1,13 @@
-# 模块 webview/src/components/composerenhance.tsx
-
-- 路径: webview/src/components/ComposerEnhance.tsx
-- 符号数: 3
+# webview/src/components/ComposerEnhance.tsx
 
 ## Responsibility
-
-- 由源文件 `webview/src/components/ComposerEnhance.tsx` 静态提取生成；语义摘要待 LLM 补全。
+`useComposerEnhance` hook implementing the Enhance Prompt wand: hands the draft to the host, fills the rewrite back in, and supports undo/cancel.
 
 ## Coupled files
-
-- ../../../shared/messages (webview/src/components/ComposerEnhance.tsx:2)
-- ../i18n (webview/src/components/ComposerEnhance.tsx:3)
-- ../use-host-message (webview/src/components/ComposerEnhance.tsx:4)
-- react (webview/src/components/ComposerEnhance.tsx:1)
+`shared/messages.ts`, `webview/src/i18n.ts`, `webview/src/use-host-message.ts`, `webview/src/components/Composer.tsx`.
 
 ## Contract
-
-### 关键导出
-
-- ComposerEnhanceParams | interface | export interface ComposerEnhanceParams {
-- ComposerEnhanceState | interface | export interface ComposerEnhanceState {
-- useComposerEnhance | function | export function useComposerEnhance({
-
-### 显著依赖
-
-- ../../../shared/messages | webview/src/components/ComposerEnhance.tsx:2
-- ../i18n | webview/src/components/ComposerEnhance.tsx:3
-- ../use-host-message | webview/src/components/ComposerEnhance.tsx:4
-- react | webview/src/components/ComposerEnhance.tsx:1
+Exports `ComposerEnhanceParams`, `ComposerEnhanceState`, `useComposerEnhance`. Sends `enhancePrompt` and `cancelEnhance` host messages keyed by `enhanceSeq`.
 
 ## Invariants
-
-- 静态骨架仅含可验证事实；细节见符号与依赖索引。
-- `webview/src/components/ComposerEnhance.tsx` 的模块 ID 由仓库相对路径确定，行号不参与。
-
-`../../../../symbols.md`
-`../../../../deps.md`
+Re-clicking the wand cancels in-flight work. Replies whose draft changed since `enhanceSnapshot` are discarded. Submitting or switching sessions cancels the request.

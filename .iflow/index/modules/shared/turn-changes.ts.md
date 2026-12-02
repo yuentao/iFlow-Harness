@@ -1,11 +1,12 @@
 ## Responsibility
-按轮次收集、分组并统计工具文件变更与可审查状态。
+在会话块序列上按轮次聚合同一物理文件的 diff，导出 `turnsWithChanges`、`collectTurnToolBlocks`、`collectTurnChanges` 等。
 
 ## Coupled files
-无已索引耦合文件。
+`shared/hunks.ts`
+`shared/messages.ts`
 
 ## Contract
-导出 `turnChangeKey`、`turnsWithChanges`、`collectTurnToolBlocks`、`collectTurnChanges`、`isLatestTurn`、`canReviewTurn`。
+`turnChangeKey(block)` 在 wire diff 只有 basename 时优先用 basename 匹配的 tool location。
 
 ## Invariants
-`turnChangeKey` 优先匹配同 basename 的 location 路径；嵌套 `subagent` 含 diff 也计入变更轮次。
+`collectTurnChanges` 用 `diffRows` 计算 additions/deletions。`hasRecordedDiff` 递归遍历 subagent entries。
