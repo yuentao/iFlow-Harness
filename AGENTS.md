@@ -4,10 +4,10 @@
 
 ## 1. 项目定位
 
-- 这是一个 VSCode 扩展：`package.json` 的 `name` 为 `iflow-harness`、`version` 为 `3.14.0`、`publisher` 为 `yuantao`、`license` 为 `MIT`；`displayName` 不是字面量而是 l10n 键 `%iflow.displayName%`（由 `l10n` / `package.nls*.json` 解析）。激活事件 `activationEvents: ["onStartupFinished"]`，入口 `main: "./dist/extension.cjs"`，清单 `l10n: "./l10n"`（`package.json`）。
+- 这是一个 VSCode 扩展：`package.json` 的 `name` 为 `iflow-harness`、`version` 为 `3.14.1`、`publisher` 为 `yuantao`、`license` 为 `MIT`；`displayName` 不是字面量而是 l10n 键 `%iflow.displayName%`（由 `l10n` / `package.nls*.json` 解析）。激活事件 `activationEvents: ["onStartupFinished"]`，入口 `main: "./dist/extension.cjs"`，清单 `l10n: "./l10n"`（`package.json`）。
 - 用途：把 iFlow 内核的 agent 能力图形化接入编辑器——通过 ACP（Agent Client Protocol）驱动内置裁剪 CLI 子进程，以 NDJSON 分帧的 JSON-RPC 2.0 双向通信，在编辑器标签页完成对话、工具审批、Diff 回退、轮级回滚、会话持久化与恢复。**会话状态只保存在 Extension Host，面板是它的投影**（`README.md`「架构」段、`shared/session-state.ts` 文件头）。
 - 前置条件：VSCode `^1.90.0`（`package.json` 的 `engines.vscode`，`@types/vscode` 固定为 `1.90.0`）；无需单独安装 iFlow CLI——执行体固定为随包分发的内置裁剪 CLI（`vendor/iflow-cli`，默认源自仓库内 `vendor/iflow-fork` 快照），缺失即报错，不探测 PATH、不回退本机 CLI；需要可用的 OpenAI 兼容 API 端点（baseUrl + apiKey + modelName）。官方 OAuth 登录已由打包期 loader 剥离——`scripts/vendor-cli.mjs` 的 `PATCH_LOADERS` 在 vendoring 时注入 `oauth-strip-loader.cjs`、`telemetry-strip-loader.cjs`、`internal-host-strip-loader.cjs`（锚点必须唯一 + round-trip 校验，缺失或不唯一即硬失败）（`README.md`「前置要求」「亮点」、`scripts/vendor-cli.mjs`）。`vendor/iflow-fork/bundle/` 当前共有 20 个 `*loader.cjs`；其中由 `PATCH_LOADERS` 在 vendoring 时改写 bundle 的只有上述 3 个，其余 loader 文件随快照存在（目录清单、`scripts/vendor-cli.mjs`）。
-- 版本唯一人工源是 `CHANGELOG.md` 顶部 `## [x.y.z] - 日期` 段（当前顶部为 `## [3.14.0] - 2026-11-29`）：`package.json` 当前 `version` 与之一致；release 流程由 `scripts/read-changelog.mjs` 用 `/^##\s+\[?(\d+\.\d+\.\d+)\]?[^\n]*\n\n?/m` 从 CHANGELOG 顶部读出版本与摘要写入 `GITHUB_OUTPUT`（脚本内无硬编码版本号），再由 `.github/workflows/release.yml` 的 `Write version into package.json` 步骤从 `steps.changelog.outputs.version` 动态写入 `package.json`（`scripts/read-changelog.mjs`、`.github/workflows/release.yml`、`CHANGELOG.md`）。
+- 版本唯一人工源是 `CHANGELOG.md` 顶部 `## [x.y.z] - 日期` 段（当前顶部为 `## [3.14.1] - 2026-12-02`）：`package.json` 当前 `version` 与之一致；release 流程由 `scripts/read-changelog.mjs` 用 `/^##\s+\[?(\d+\.\d+\.\d+)\]?[^\n]*\n\n?/m` 从 CHANGELOG 顶部读出版本与摘要写入 `GITHUB_OUTPUT`（脚本内无硬编码版本号），再由 `.github/workflows/release.yml` 的 `Write version into package.json` 步骤从 `steps.changelog.outputs.version` 动态写入 `package.json`（`scripts/read-changelog.mjs`、`.github/workflows/release.yml`、`CHANGELOG.md`）。
 
 ## 2. 技术栈
 
@@ -49,7 +49,7 @@
 
 关于「运行」：`package.json` 的 `scripts` **没有** `dev` / `start` 脚本，未找到独立的宿主启动 npm 脚本（依据：`package.json` 的 `scripts` 全量清单）。宿主调试走 VSCode F5，但必须先 `npm run build` 并至少跑一次 `npm run vendor:cli`（`README.md`「开发与构建」）；webview 单独联调用 `webview:dev` / `webview:serve`（`package.json`）。
 
-`package.json` 的 `contributes.configuration.properties` 当前有 **59 个** `iflow.*` 设置键（按清单实际条目计数；`test/settings-declared.test.ts` 的 `ALL_KEYS` 快照同样锁 59 项）。注意 `README.md`「扩展设置」仍写「共 57 项」，该数字已落后于清单（`package.json`、`test/settings-declared.test.ts`、`README.md`）。
+`package.json` 的 `contributes.configuration.properties` 当前有 **59 个** `iflow.*` 设置键（按清单实际条目计数；`test/settings-declared.test.ts` 的 `ALL_KEYS` 快照同样锁 59 项）。`README.md`「扩展设置」的设置项计数与实现一致（59 项）（`package.json`、`test/settings-declared.test.ts`、`README.md`）。
 
 ## 4. 高层架构与关键目录
 
