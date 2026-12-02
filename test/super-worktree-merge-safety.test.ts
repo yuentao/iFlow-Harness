@@ -47,6 +47,13 @@ function makeRepo(): string {
   git(dir, "config", "user.email", "test@example.com");
   git(dir, "config", "core.autocrlf", "false");
   writeFileSync(path.join(dir, "a.txt"), "one\n", "utf8");
+  // 依赖预置按 manifest 白名单探测（见 detectDependencyDirs）：夹具要模拟
+  // Node 项目，必须有 package.json，否则 node_modules 不会被预置。
+  writeFileSync(
+    path.join(dir, "package.json"),
+    '{"name":"fixture","private":true}\n',
+    "utf8",
+  );
   writeFileSync(path.join(dir, ".gitignore"), "node_modules/\n", "utf8");
   git(dir, "add", "-A");
   git(dir, "commit", "-m", "init");
