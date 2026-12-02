@@ -65,6 +65,7 @@ import {
   readManagedIndexPointers,
   setManagedIndexBlock,
 } from "../memory/init-index.js";
+import { IFLOW_GIT_IDENTITY_ENV } from "../../shared/super-git-identity.js";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -946,10 +947,12 @@ export type WorktreeGitRunner = (
   cwd: string,
   args: string[],
   timeoutMs: number,
+  /** 为扩展自己发起的提交/合并注入 bot 身份 env（不写任何 git config）。 */
+  options?: { identity?: boolean },
 ) => Promise<{ stdout: string; stderr: string }>;
 
-const defaultGitRunner: WorktreeGitRunner = (cwd, args, timeoutMs) =>
-  git(cwd, args, { timeoutMs });
+const defaultGitRunner: WorktreeGitRunner = (cwd, args, timeoutMs, options) =>
+  git(cwd, args, { timeoutMs, identity: options?.identity });
 
 /**
  * 合并 / 预演的可注入 git 接缝（仅供单测；生产代码一律不传）。
@@ -1314,16 +1317,11 @@ export async function commitWorktree(options: {
   if (files === 0) return { committed: false, files: 0 };
   try {
     await git(options.worktreePath, ["add", "-A"]);
-    // 显式身份：子会话的提交不能依赖用户全局 git 配置是否存在。
-    await git(options.worktreePath, [
-      "-c",
-      "user.name=iFlow Harness",
-      "-c",
-      "user.email=iflow-harness@local",
-      "commit",
-      "-m",
-      options.message,
-    ]);
+    // 显式身份：只在子进程 env 上覆盖，不写用户全局/仓库 config（详见
+    // shared/super-git-identity.ts 的说明）。
+    await git(options.worktreePath, ["commit", "-m", options.message], {
+      identity: true,
+    });
     return { committed: true, files };
   } catch (error) {
     return { committed: false, files, error: errorMessage(error) };
@@ -1767,10 +1765,12 @@ export async function mergeBranch(options: {
     .then((r) => r.stdout.trim())
     .catch(() => "");
   try {
+    // 合并会产生提交：作者与提交者都必须是产品 bot，而不是用户个人身份。
     await d.run(
       options.repoRoot,
       ["merge", "--no-ff", "--no-edit", options.branch],
       GIT_TIMEOUT_MS,
+      { identity: true },
     );
     return { ok: true };
   } catch (error) {
@@ -2765,7 +2765,7 @@ export async function listWorktrees(repoRoot: string): Promise<{ path: string; b
 async function git(
   cwd: string,
   args: string[],
-  options?: { timeoutMs?: number },
+  options?: { timeoutMs?: number; identity?: boolean },
 ): Promise<{ stdout: string; stderr: string }> {
   const result = await execFileAsync("git", args, {
     cwd,
@@ -2773,6 +2773,11 @@ async function git(
     windowsHide: true,
     maxBuffer: GIT_MAX_BUFFER,
     encoding: "utf8",
+    // 只影响本次子进程：spawn 的 env 覆盖用户级 GIT_* 变量，但不碰 git config，
+    // 也不影响用户手动执行的 git 命令。
+    ...(options?.identity
+      ? { env: { ...process.env, ...IFLOW_GIT_IDENTITY_ENV } }
+      : {}),
   });
   return { stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
