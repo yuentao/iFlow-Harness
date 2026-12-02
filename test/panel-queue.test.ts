@@ -10,6 +10,7 @@ import type { PanelServices } from "../src/panel/panel.js";
 import { setConfigOverrides } from "./vscode-stub.js";
 import { AGENT_ATTACHMENT_HEADER } from "../shared/messages.js";
 import type { QueuedPromptUi, SessionState } from "../shared/messages.js";
+import { QUEUE_MAX } from "../shared/queue.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -81,6 +82,7 @@ type PanelInternals = {
     contexts?: unknown,
     options?: { internal?: boolean; delegateOnBusy?: boolean; hidden?: boolean; imageCaptions?: string[] },
   ) => Promise<boolean>;
+  enqueuePrompt: (text: string) => void;
   promptWithRetry: (client: unknown, sessionId: string, prompt: unknown) => Promise<{ stopReason: string }>;
   persistActiveTranscript: () => Promise<void>;
   touchActiveSession: () => Promise<void>;
@@ -124,11 +126,11 @@ async function rmStorageDir(dir: string): Promise<void> {
 /**
  * 主会话车道 / Super Agent 派发接线。
  *
- * Enter while streaming 不再入本地队列（shared/queue.ts 的入队路径已下线）：
- * 整条消息（含附件）改道给子会话（独立 CLI 进程 + worktree）。当前回合内不写
- * 用户块、不碰主会话 CLI；回合结束后由宿主把那条消息以 hidden 回合补投回主
- * 会话，与子会话汇报 / 合并请求共用同一条车道。另覆盖汇报投递、等待心跳、
- * 队列动作（resume/sendNow/edit/clear）与整份状态替换时清空队列。
+ * Enter while streaming 入宿主侧本地队列（shared/queue.ts 的入队路径已恢复）：
+ * 整条消息（含附件/图片说明）留在队列里，主会话回合结束后由 dispatchQueue
+ * 以普通用户回合依序投出；真实用户消息绝不改道子会话。另覆盖汇报投递、
+ * 等待心跳、队列动作（resume/sendNow/edit/delete/move/clear）、满队列拒绝、
+ * 失败暂停与整份状态替换时清空队列。模型主动调用的 super-agent 派发不在此列。
  */
 describe("ChatPanel message queue (P0-3 wiring)", () => {
   let panel: ChatPanel;
@@ -198,39 +200,34 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
     expect(revert).toHaveBeenCalledWith("q-session", "u", "src/a.ts");
   });
 
-  it("Enter while streaming dispatches a child session: no queue, no CLI call", async () => {
+  it("Enter while streaming enqueues: no child session, no user block, no CLI call", async () => {
     const first = send("first turn");
     await flush();
     expect(p.store.getState().status).toBe("streaming");
     const blocksBefore = p.store.getState().blocks.length;
-    const spawn = vi.fn((_spec: { title: string; task: string }) => ({ id: "super-1" }));
-    Object.assign(p, { getSuperAgent: () => ({ spawn }) });
 
-    await send("delegate this");
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(spawn.mock.calls[0]?.[0]).toMatchObject({ title: "delegate this", task: "delegate this" });
-    expect(queue()).toHaveLength(0); // no local queue entry
-    expect(p.store.getState().blocks.length).toBe(blocksBefore); // not appended
+    await send("queued second");
+    expect(queue().map((q) => q.text)).toEqual(["queued second"]);
+    expect((p as any).pendingDelegatedUserTurns).toHaveLength(0); // 真实用户消息不再改道子会话
+    expect(p.store.getState().blocks.length).toBe(blocksBefore); // not appended mid-turn
     expect(calls).toHaveLength(1); // CLI untouched WHILE the main turn runs
     calls[0]!.resolve({ stopReason: "end_turn" });
     await first;
     await flush();
 
-    // 本回合收尾后，那条被改道的消息才补投成主会话的下一个 hidden 回合：
-    // 主会话全程不并发，子会话也只派发一次（补投不会二次派发）。
+    // 回合收尾后队列头作为普通用户回合投出（不是 hidden 补投，也不派子会话）。
     expect(calls).toHaveLength(2);
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(p.store.getState().blocks.filter((b) => b.kind === "user")).toHaveLength(1);
+    expect(calls[1]!.prompt[0]!.text).toContain("queued second");
+    expect(queue()).toHaveLength(0);
+    expect((p as any).pendingDelegatedUserTurns).toHaveLength(0);
     calls[1]!.resolve({ stopReason: "end_turn" });
     await flush();
   });
 
-  it("Enter while streaming carries the turn's attachments to the child session", async () => {
+  it("Enter while streaming keeps attachments in the queue payload, not in a child task", async () => {
     const first = send("first turn");
     await flush();
     expect(p.store.getState().status).toBe("streaming");
-    const spawn = vi.fn((_spec: unknown) => ({ id: "super-1" }));
-    Object.assign(p, { getSuperAgent: () => ({ spawn }) });
 
     await p.handleWebviewMessage({
       type: "sendPrompt",
@@ -238,35 +235,32 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
       images: [{ data: "QUJD", mimeType: "image/png" }],
       files: [{ name: "note.txt", path: "C:/tmp/note.txt" }],
     });
-    expect(spawn).toHaveBeenCalledTimes(1);
-    const spec = spawn.mock.calls[0]?.[0] as { task: string; attachments?: unknown[] };
-    // Images ride as inline blocks (they have no path), files by source path —
-    // the manager copies both into the child's own attachment dir. The name is
-    // model-facing (it lands in the child's task prompt), so it is English.
-    expect(spec.attachments).toEqual([
-      { name: "image1", data: "QUJD", mimeType: "image/png" },
-      { name: "note.txt", path: "C:/tmp/note.txt" },
-    ]);
-    // The parent tree is unreachable from the child's worktree: its path must
-    // not be quoted into the task text.
-    expect(spec.task).not.toContain("C:/tmp/note.txt");
+    const entry = queue()[0]!;
+    expect(entry.text).toBe("look at this");
+    expect(entry.attachments).toEqual(["图片1", "note.txt"]);
+    expect((p as any).pendingDelegatedUserTurns).toHaveLength(0);
+    expect(calls).toHaveLength(1); // 派发当刻不并发第二个主会话 prompt
+
     calls[0]!.resolve({ stopReason: "end_turn" });
     await first;
     await flush();
-    // 回合收尾会补投一个 hidden 回合（内容由下面的专门用例断言）；收掉它，
-    // 别留下悬空未决的 prompt。
+
+    // 出队后附件随主会话回合投出：图片块 + 文件路径清单都还在。
     expect(calls).toHaveLength(2);
+    const backfill = calls[1]!.prompt;
+    const text = backfill.map((b) => b.text ?? "").join("\n");
+    expect(text).toContain("look at this");
+    expect(text).toContain(AGENT_ATTACHMENT_HEADER);
+    expect(text).toContain("- note.txt → C:/tmp/note.txt");
+    expect(backfill).toContainEqual({ type: "image", data: "QUJD", mimeType: "image/png" });
     calls[1]!.resolve({ stopReason: "end_turn" });
     await flush();
   });
 
-  it("streaming 带图片说明：子会话附件与主会话补投都带 caption", async () => {
+  it("streaming 带图片说明：入队后出队仍带 caption", async () => {
     const sendSpy = vi.spyOn(p, "sendPrompt");
     const first = send("first turn");
     await flush();
-    const spawn = vi.fn((_spec: unknown) => ({ id: "super-1" }));
-    Object.assign(p, { getSuperAgent: () => ({ spawn }) });
-
     await p.handleWebviewMessage({
       type: "sendPrompt",
       text: "看两张图",
@@ -277,84 +271,181 @@ describe("ChatPanel message queue (P0-3 wiring)", () => {
       imageCaptions: ["报错弹窗", ""],
       files: [{ name: "note.txt", path: "C:/tmp/note.txt" }],
     });
-    expect(spawn).toHaveBeenCalledTimes(1);
-    const spec = spawn.mock.calls[0]?.[0] as { attachments?: unknown[] };
-    // 说明按序交给子会话；没有说明的图片不写空 caption 字段（不伪造内容）。
-    expect(spec.attachments).toEqual([
-      { name: "image1", data: "QUJD", mimeType: "image/png", caption: "报错弹窗" },
-      { name: "image2", data: "REVG", mimeType: "image/png" },
-      { name: "note.txt", path: "C:/tmp/note.txt" },
-    ]);
-    expect(calls).toHaveLength(1); // 派发当刻不并发第二个主会话 prompt
+    expect(queue()).toHaveLength(1);
+    expect((p as any).pendingDelegatedUserTurns).toHaveLength(0);
+    expect(calls).toHaveLength(1);
 
     calls[0]!.resolve({ stopReason: "end_turn" });
     await first;
     await flush();
 
-    // 回合结束后补投主会话：清单按序、缺说明的那张写「（无说明）」。
+    // 出队回合的清单按序：缺说明的那张写「（无说明）」，且不伪装 hidden 补投。
     expect(calls).toHaveLength(2);
-    const backfill = calls[1]!.prompt;
-    const text = backfill.map((b) => b.text ?? "").join("\n");
+    const dispatched = calls[1]!.prompt;
+    const text = dispatched.map((b) => b.text ?? "").join("\n");
     expect(text).toContain("1. 报错弹窗");
     expect(text).toContain("2. （无说明）");
-    // 补投回合的 options 也带上说明（转录里不能再造用户气泡，说明走附件清单）。
-    expect(sendSpy.mock.calls.at(-1)?.[4]).toMatchObject({
-      hidden: true,
-      delegateOnBusy: false,
-      imageCaptions: ["报错弹窗", ""],
-    });
-
+    expect(sendSpy.mock.calls.at(-1)?.[4]).toMatchObject({ imageCaptions: ["报错弹窗", ""] });
     calls[1]!.resolve({ stopReason: "end_turn" });
     await flush();
-    expect(spawn).toHaveBeenCalledTimes(1);
   });
 
-  it("streaming 带附件消息在回合结束后被补投主会话（含附件块/路径，不二次派发）", async () => {
+  it("queued 消息以普通用户回合出队（不伪装 hidden 补投、不二次派发）", async () => {
     const first = send("first turn");
     await flush();
     expect(p.store.getState().status).toBe("streaming");
-    const spawn = vi.fn((_spec: unknown) => ({ id: "super-1" }));
-    Object.assign(p, { getSuperAgent: () => ({ spawn }) });
     const sendSpy = vi.spyOn(p, "sendPrompt");
 
     await p.handleWebviewMessage({
       type: "sendPrompt",
-      text: "look at this",
+      text: "next task",
       images: [{ data: "QUJD", mimeType: "image/png" }],
       files: [{ name: "note.txt", path: "C:/tmp/note.txt" }],
     });
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(calls).toHaveLength(1); // 派发当刻绝不并发第二个主会话 prompt
+    expect(queue()).toHaveLength(1);
+    expect(calls).toHaveLength(1);
 
     calls[0]!.resolve({ stopReason: "end_turn" });
     await first;
     await flush();
 
-    // 补投成主会话的下一个 hidden 回合：原文 + 附件块 + 文件路径清单都在。
     expect(calls).toHaveLength(2);
-    const backfill = calls[1]!.prompt;
-    const text = backfill.map((b) => b.text ?? "").join("\n");
-    expect(text).toContain("[redelivered user message]");
-    expect(text).toContain("the USER typed while the main session was generating");
-    expect(text).toContain("look at this");
-    expect(text).not.toContain("[child session status report]"); // 不伪装成子会话汇报
-    expect(text).toContain(AGENT_ATTACHMENT_HEADER);
-    expect(text).toContain("- note.txt → C:/tmp/note.txt");
-    expect(backfill).toContainEqual({ type: "image", data: "QUJD", mimeType: "image/png" });
-
-    // 补投走 hidden + delegateOnBusy:false：不伪造用户气泡、绝不二次派发。
-    expect(sendSpy.mock.calls.at(-1)?.[4]).toMatchObject({
-      hidden: true,
-      delegateOnBusy: false,
-    });
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(p.store.getState().blocks.filter((b) => b.kind === "user")).toHaveLength(1);
+    const dispatched = calls[1]!.prompt;
+    const text = dispatched.map((b) => b.text ?? "").join("\n");
+    expect(text).toContain("next task");
+    expect(text).not.toContain("[redelivered user message]");
+    expect(text).not.toContain("[child session status report]");
+    expect(sendSpy.mock.calls.at(-1)?.[4] ?? {}).not.toMatchObject({ hidden: true });
+    // 真正的用户回合：转录新增用户气泡。
+    expect(p.store.getState().blocks.filter((b) => b.kind === "user")).toHaveLength(2);
+    expect((p as any).pendingDelegatedUserTurns).toHaveLength(0);
 
     calls[1]!.resolve({ stopReason: "end_turn" });
     await flush();
-    // 出队后不再重复补投。
-    expect(spawn).toHaveBeenCalledTimes(1);
     expect(calls).toHaveLength(2);
+  });
+
+  it("the settled turn dispatches the FIFO head automatically", async () => {
+    const first = send("first turn");
+    await flush();
+    await send("queued A");
+    await send("queued B");
+    calls[0]!.resolve({ stopReason: "end_turn" });
+    await first;
+    await flush();
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.prompt[0]!.text).toContain("queued A");
+    expect(queue().map((q) => q.text)).toEqual(["queued B"]);
+    calls[1]!.resolve({ stopReason: "end_turn" });
+    await flush();
+    expect(calls).toHaveLength(3);
+    expect(calls[2]!.prompt[0]!.text).toContain("queued B");
+    expect(queue()).toHaveLength(0);
+    calls[2]!.resolve({ stopReason: "end_turn" });
+    await flush();
+  });
+
+  it("a failed turn pauses the queue with a warning; resume continues", async () => {
+    const first = send("first turn");
+    await flush();
+    await send("queued A");
+    calls[0]!.reject(new Error("gateway down"));
+    await first;
+    await flush();
+    expect(p.store.getState().queuePaused).toBe(true);
+    expect(queue()).toHaveLength(1);
+    expect(calls).toHaveLength(1); // nothing sent into the broken endpoint
+    expect(toasts.some((t) => t.level === "warning" && t.message.includes("已暂停发送"))).toBe(true);
+
+    await p.handleWebviewMessage({ type: "queueAction", action: "resume" });
+    await flush();
+    expect(p.store.getState().queuePaused).toBe(false);
+    expect(calls).toHaveLength(2);
+    calls[1]!.resolve({ stopReason: "end_turn" });
+    await flush();
+    expect(queue()).toHaveLength(0);
+  });
+
+  it("sendNow marks the entry, cancels the live turn, and jumps the FIFO", async () => {
+    const cancel = vi.fn();
+    p.client = { cancel };
+    const first = send("first turn");
+    await flush();
+    await send("queued A");
+    await send("queued B");
+
+    const bId = queue()[1]!.id;
+    await p.handleWebviewMessage({ type: "queueAction", action: "sendNow", id: bId });
+    expect(cancel).toHaveBeenCalledWith("q-session"); // Steer = Stop semantics
+
+    calls[0]!.resolve({ stopReason: "cancelled" });
+    await first;
+    await flush();
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.prompt[0]!.text).toContain("queued B"); // B before A
+    expect(queue().map((q) => q.text)).toEqual(["queued A"]);
+    calls[1]!.resolve({ stopReason: "end_turn" });
+    await flush();
+  });
+
+  it("edit pops the entry back into the composer via queueEdited", async () => {
+    const posts: unknown[] = [];
+    vi.spyOn(p, "postToWebview").mockImplementation((m) => posts.push(m));
+    const first = send("first turn");
+    await flush();
+    await send("queued A");
+    const aId = queue()[0]!.id;
+
+    await p.handleWebviewMessage({ type: "queueAction", action: "edit", id: aId, requestId: 7 });
+    const reply = posts.find((m) => (m as { type?: string }).type === "queueEdited") as {
+      requestId: number;
+      text: string;
+    };
+    expect(reply.requestId).toBe(7);
+    expect(reply.text).toBe("queued A");
+    expect(queue()).toHaveLength(0);
+    calls[0]!.resolve({ stopReason: "end_turn" });
+    await first;
+    await flush();
+  });
+
+  it("delete and move act on the queue projection; clear empties it", async () => {
+    const first = send("first turn");
+    await flush();
+    await send("A");
+    await send("B");
+    await send("C");
+
+    await p.handleWebviewMessage({ type: "queueAction", action: "move", id: queue()[2]!.id, delta: -1 });
+    expect(queue().map((q) => q.text)).toEqual(["A", "C", "B"]);
+    await p.handleWebviewMessage({ type: "queueAction", action: "delete", id: queue()[0]!.id });
+    expect(queue().map((q) => q.text)).toEqual(["C", "B"]);
+    await p.handleWebviewMessage({ type: "queueAction", action: "clear" });
+    expect(queue()).toHaveLength(0);
+    calls[0]!.reject(new Error("stop test"));
+    await first;
+    await flush();
+  });
+
+  it("a wholesale state swap (new session / restore / profile switch) clears the queue", async () => {
+    const first = send("first turn");
+    await flush();
+    await send("queued A");
+    expect(queue()).toHaveLength(1);
+    // store.onStateReplaced → clearQueue (covers every wholesale replacement)
+    p.store.replaceState({ ...p.store.getState(), sessionId: "other-session" });
+    expect(queue()).toHaveLength(0);
+    calls[0]!.reject(new Error("session replaced"));
+    await first;
+    await flush();
+  });
+
+  it("QUEUE_MAX overflow is refused with a warning toast", () => {
+    for (let i = 0; i < QUEUE_MAX; i++) p.enqueuePrompt(`msg ${i}`);
+    expect(queue()).toHaveLength(QUEUE_MAX);
+    p.enqueuePrompt("overflow");
+    expect(queue()).toHaveLength(QUEUE_MAX);
+    expect(toasts.some((t) => t.level === "warning" && t.message.includes("队列已满"))).toBe(true);
   });
 
   it("child-session reports become the next main-session turn once the current one ends", async () => {

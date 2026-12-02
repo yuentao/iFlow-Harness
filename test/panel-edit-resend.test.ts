@@ -236,28 +236,21 @@ describe("ChatPanel edit & resend (P1-9 wiring)", () => {
     const first = send("first turn");
     await flush();
     // first turn still streaming…
-    const spawn = vi.fn(() => ({ id: "super-1" }));
-    Object.assign(p, { getSuperAgent: () => ({ spawn }) });
-    const second = send("second turn"); // → dispatched as a child session
+    const second = send("second turn"); // → 入队，不派子会话
     await flush();
     void second;
-    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(((p as any).store.getState().queue ?? []).map((q: { text: string }) => q.text)).toEqual(["second turn"]);
 
     await p.handleWebviewMessage({ type: "editAndResend", blockId: firstUserId(), text: "edited" });
     expect(notices.some((n) => n.includes("请先完成当前操作"))).toBe(true);
+
+    // 清掉队列，让本用例只验证编辑闸门；排队消息的出队由 panel-queue 覆盖。
+    await p.handleWebviewMessage({ type: "queueAction", action: "clear" });
     calls[0]!.resolve({ stopReason: "end_turn" });
     await first;
     await flush();
-    // 子会话自身不碰这条 CLI；但那条被改道的用户消息会在回合结束后由宿主
-    // 补投成主会话的下一个 hidden 回合（不是新的用户气泡，也不是二次派发）。
-    expect(calls).toHaveLength(2);
-    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
     expect(userTexts()).toEqual(["first turn"]);
-    const backfill = calls[1]!.prompt.map((b) => b.text ?? "").join("\n");
-    expect(backfill).toContain("[redelivered user message]");
-    expect(backfill).toContain("second turn");
-    calls[1]!.resolve({ stopReason: "end_turn" });
-    await flush();
   });
 
   it("重新生成重新携带原轮的图片块与文件清单", async () => {
