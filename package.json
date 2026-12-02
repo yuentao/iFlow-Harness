@@ -2,7 +2,7 @@
   "name": "iflow-harness",
   "displayName": "%iflow.displayName%",
   "description": "%iflow.description%",
-  "version": "3.14.1",
+  "version": "3.15.0",
   "type": "module",
   "publisher": "yuantao",
   "author": {
