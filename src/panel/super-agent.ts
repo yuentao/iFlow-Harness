@@ -45,7 +45,7 @@ import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import type { AcpClient, AcpClientCallbacks } from "../acp/client.js";
-import type { McpServer, SessionSettings } from "../acp/protocol.js";
+import type { McpServer, McpStatusReport, SessionSettings } from "../acp/protocol.js";
 import type {
   ContentBlock,
   ExitPlanModeRequest,
@@ -171,11 +171,14 @@ export const SUPER_PENDING_TIMEOUT_MS = 5 * 60_000;
  * MCP broker（不是零 MCP、也不是保留全部 server），但 CLI 侧的 MCP 工具是**后台
  * 异步注册**的 —— `startMcpDiscoveryInBackground()` 不 await，`newSession` 返回时
  * 工具可能还没挂上。紧接着发首轮 prompt，模型就会缺 MCP 工具。这里在两者之间
- * 加一次**有界**等待：轮询 `mcpStatus` 的 `discoveryState` 到 `completed`。
+ * 加一次**有界**等待：轮询 `mcpStatus`，以「有 server 已 connected 且 toolCount>0」
+ * 或 `discoveryState=completed` 为真实就绪信号（CLI 的 `discoveryState` 是死字段，
+ * 恒为 not_started，不能拿它当必须等满超时的理由）。
  *
- * 超时 / 查询失败一律只记一条降级日志后照常发送，绝不让子会话永久卡住。作为
- * 实例字段的默认值（见 {@link SuperAgentManager.mcpReadyTimeoutMs}），便于单测
- * 注入极小值验证超时路径，而不必真的等满数秒。
+ * 超时 / 查询失败一律只记一条降级日志（如实附上最后一次状态与 toolCount）后照常发送，
+ * 绝不让子会话永久卡住。作为实例字段的默认值（见
+ * {@link SuperAgentManager.mcpReadyTimeoutMs}），便于单测注入极小值验证超时路径，
+ * 而不必真的等满数秒。
  */
 export const SUPER_MCP_READY_TIMEOUT_MS = 4_000;
 
@@ -440,15 +443,38 @@ export async function awaitSuperPermissionDecision(
 }
 
 /**
- * MCP 发现是否已经稳定（工具已注册，可以安全发首轮 prompt）。
+ * MCP 就绪判定：以**真实工具注册**为准，不再依赖 CLI 的 `discoveryState`。
  *
- * 只有 `completed` 算“发现结束”。`undefined` / `"unknown"` 表示被查询的 CLI
- * 没上报发现状态（旧 bundle / 无 loader）—— 没有可等的信号，按“已就绪”立即
- * 返回，避免为一个永远不会来的状态白等满超时。`in_progress` / `not_started`
- * 才需要继续等。
+ * vendored CLI 的 `discoveryState` 是死字段（恒为 `not_started`），不能把它
+ * 当作「必须等到 completed」的信号 —— 否则每个子会话都会空等满超时。满足
+ * 以下任一条件即视为工具已就绪、可安全发首轮 prompt：
+ *  - `discoveryState` 缺失 / `"unknown"` / `"completed"`（旧语义：无信号可等，
+ *    或发现明确结束）；
+ *  - 至少一个 server `status === "connected"` 且 `toolCount > 0` —— 工具已真实
+ *    注册进会话。
+ *
+ * `connected` 但 toolCount 未知/为 0 不算就绪（工具尚未挂上），调用方继续轮询
+ * 到超时；`not_started` 本身不再构成必须等满超时的理由。`toolCount` 按可选处理
+ * （旧 bundle / 精简 fixture 可能不上报），运行时只认正数。
  */
-function mcpDiscoverySettled(state: string | undefined): boolean {
-  return state === undefined || state === "unknown" || state === "completed";
+function mcpDiscoverySettled(report: McpStatusReport): boolean {
+  const state = report.discoveryState;
+  if (state === undefined || state === "unknown" || state === "completed") return true;
+  return Object.values(report.servers ?? {}).some(
+    (server) =>
+      server?.status === "connected" &&
+      typeof server.toolCount === "number" &&
+      server.toolCount > 0,
+  );
+}
+
+/** 把一次 status 报告压成单行日志：真实状态 + 每个 server 的 toolCount / error。 */
+function mcpStatusSummary(report: McpStatusReport): string {
+  const serverEntries = Object.entries(report.servers ?? {}).map(
+    ([name, s]) =>
+      `${name}=${s.status}(tools=${typeof s.toolCount === "number" ? s.toolCount : "?"})${s.error ? `(${s.error})` : ""}`,
+  );
+  return `discoveryState=${report.discoveryState}, servers=[${serverEntries.join(", ")}]`;
 }
 
 /**
@@ -460,7 +486,8 @@ function mcpDiscoverySettled(state: string | undefined): boolean {
  *    「无指示灯」同一纪律，绝不假装就绪；
  *  - 超过 `timeoutMs` —— 整体 deadline 连“某次 mcpStatus 一直挂着”也卡住
  *    （`JsonRpcPeer.request` 默认 120s，远超这里的小上限）；
- *  - `discoveryState` 为 undefined/unknown —— 无可等信号，立即返回。
+ *  - `discoveryState` 为 undefined/unknown / 有 server 已 connected 且 toolCount>0
+ *    —— 有真实就绪信号，立即返回，不再因死字段 `not_started` 空等。
  *
  * `client` 只取 `mcpStatus` 一个方法，便于单测用极小的 FakeClient 直接验证。
  */
@@ -475,6 +502,8 @@ export async function waitForChildMcpReady(options: {
   const { client, sessionId, timeoutMs, pollMs, log, label } = options;
   let stopped = false;
   let settled = false;
+  /** 最后一次观察到的真实状态，超时降级时如实写入日志（不臆测「首轮缺工具」）。 */
+  let lastSummary = "discoveryState=undefined, servers=[]";
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, Math.max(0, timeoutMs));
@@ -485,15 +514,9 @@ export async function waitForChildMcpReady(options: {
       try {
         const report = await client.mcpStatus(sessionId);
         if (stopped) return;
-        // 记录 MCP 发现状态与每个服务器的连接状态，便于排查子会话
-        // 中 MCP 工具不可见的问题（discoveryState / servers[].status / error）。
-        const serverEntries = Object.entries(report.servers ?? {}).map(
-          ([name, s]) => `${name}=${s.status}${s.error ? `(${s.error})` : ""}`,
-        );
-        log.info(
-          `[${label}] MCP 就绪状态：discoveryState=${report.discoveryState}, servers=[${serverEntries.join(", ")}]`,
-        );
-        if (mcpDiscoverySettled(report.discoveryState)) {
+        lastSummary = mcpStatusSummary(report);
+        log.info(`[${label}] MCP 就绪状态：${lastSummary}`);
+        if (mcpDiscoverySettled(report)) {
           settled = true;
           return;
         }
@@ -511,10 +534,10 @@ export async function waitForChildMcpReady(options: {
   if (timer) clearTimeout(timer);
   if (!settled) {
     log.warn(
-      `[${label}] 等待 MCP 工具就绪超过 ${timeoutMs}ms，照常发送首轮 prompt（首轮可能缺 MCP 工具）`,
+      `[${label}] 等待 MCP 工具就绪超过 ${timeoutMs}ms，照常发送首轮 prompt（最后状态：${lastSummary}）`,
     );
   } else {
-    log.info(`[${label}] MCP 工具已就绪，继续发送首轮 prompt`);
+    log.info(`[${label}] MCP 工具已就绪，继续发送首轮 prompt（${lastSummary}）`);
   }
 }
 
