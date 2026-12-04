@@ -179,4 +179,28 @@ async function status(agent, params) {
   }
 }
 
-module.exports = { attach, record, recordError, status };
+// ---------------------------------------------------------------------------
+// Vendoring-time injection (scripts/vendor-cli.mjs PATCH_LOADERS):
+// `Rjt()` — the discovery reader handed to attach() — returns the module-level
+// `Tjt`, but the only writer used to be `EAs()`, which has ZERO call sites in
+// the CLI. Real discovery moved to `McpClientManager.discoverAllMcpTools()`,
+// which only updates its own instance field. The two patches below make that
+// live writer mirror its state into `Tjt` so the attached reader is no longer
+// a dead field. Anchors are unique in the minified bundle; vendoring fails
+// hard if they drift or the sentinels do not round-trip.
+const PATCHES = Object.freeze([
+  {
+    id: "discovery-in-progress",
+    anchor: "this.discoveryState=bE.IN_PROGRESS;",
+    replacement: "this.discoveryState=Tjt=bE.IN_PROGRESS;",
+    sentinel: "this.discoveryState=Tjt=bE.IN_PROGRESS;",
+  },
+  {
+    id: "discovery-completed",
+    anchor: "this.discoveryState=bE.COMPLETED}",
+    replacement: "this.discoveryState=Tjt=bE.COMPLETED}",
+    sentinel: "this.discoveryState=Tjt=bE.COMPLETED}",
+  },
+]);
+
+module.exports = { attach, record, recordError, status, PATCHES };
