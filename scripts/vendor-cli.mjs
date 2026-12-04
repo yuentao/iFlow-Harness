@@ -42,8 +42,9 @@
 //      它才是 CI / 运行期的默认源,是产物快照,不是 Mod 源码仓库。
 //   4. `npm run harness` 对裁剪副本跑完整 ACP 流程验收(改 PRUNE 清单尤其
 //      必须,见 AGENTS.md 陷阱 #21)。
-//   例外(净化类 Mod):`oauth-strip-loader.cjs` / `telemetry-strip-loader.cjs`
-//   的注入不写进快照,而由本脚本的 applyLoaderPatches() 在拷贝后按各自导出的
+//   例外(脚本后注入的 Mod):`oauth-strip-loader.cjs` / `telemetry-strip-loader.cjs`
+//   / `internal-host-strip-loader.cjs` / `mcp-status-loader.cjs`(与下方 PATCH_LOADERS
+//   一致)的注入不写进快照,而由本脚本的 applyLoaderPatches() 在拷贝后按各自导出的
 //   PATCHES 表做「锚点唯一 + sentinel round-trip」校验后注入;快照里的
 //   iflow.js 保持上游原文,方便核对。锚点漂移时 vendoring 直接硬失败。
 //   --force 不可省:版本号可能仍是 0.5.19-custom.12,幂等检查只比

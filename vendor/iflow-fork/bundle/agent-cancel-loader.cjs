@@ -18,9 +18,10 @@
  *   1. register(d, p.id, h) right after the parent-abort listener —
  *      process-level registry keyed by BOTH the wire agentId (`d`, what
  *      the panel sees on update.agentId) and the instanceManager id
- *      (`p.id`, what executeWithRetry receives). This is the only site
- *      that require()s the loader; every other site goes through
- *      globalThis.__iflowAgentCancel with optional chaining, so a
+ *      (`p.id`, what executeWithRetry receives). This is ONE OF TWO
+ *      require() sites in bundle/iflow.js; the other is the
+ *      `_iflow/agent/cancel` ACP case (item 3 below). All remaining sites
+ *      read globalThis.__iflowAgentCancel with optional chaining, so a
  *      missing loader is a silent no-op everywhere.
  *   2. mergedSignal(e.agentId, o) at executeAgentWithSession entry —
  *      the loop's LLM stream and tool execution run on
