@@ -12315,14 +12315,16 @@ export class ChatPanel implements vscode.Disposable {
       this.store.sendToast("warning", vscode.l10n.t("无法在模型上下文中定位该轮消息，未分叉会话；原会话未改动。"));
       return;
     }
+    const target = acpSessionFilePath(newId);
+    let createdTarget = false;
     this.historySyncBusy = true;
     this.store.setInitializing(true, "newSession");
     try {
-      const target = acpSessionFilePath(newId);
       const tmp = `${target}.${process.pid.toString(36)}.tmp`;
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(tmp, built.content, "utf8");
       await rename(tmp, target);
+      createdTarget = true;
       const cwd = this.sessionCwd ?? this.services.workspaceRoot ??
         vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? this.context.extensionUri.fsPath;
       const session = await client.loadSession({
@@ -12349,7 +12351,6 @@ export class ChatPanel implements vscode.Disposable {
       const label = own.label !== DEFAULT_SESSION_LABEL ? clampSessionLabel(own.label) : null;
       await this.recordSession(newId, label);
       await this.persistActiveTranscript(true);
-      this.postToWebview({ type: "sessionForked", sessionId: newId, userBlockId });
       void this.store.sendToast("info", vscode.l10n.t("已从此轮分叉出新会话"));
       this.log.info(
         `forked session ${newId} from ${sourceId} at ${userBlockId} ` +
@@ -12357,7 +12358,14 @@ export class ChatPanel implements vscode.Disposable {
       );
     } catch (error) {
       // The source file is never written — only the fresh-id copy exists, so
-      // a failure here cannot corrupt the original session transcript.
+      // a failure here cannot corrupt the original session transcript. Drop
+      // that orphan copy if we already created it; a cleanup failure is only
+      // logged so the original error still reaches the user via `fail`.
+      if (createdTarget) {
+        await rm(target, { force: true }).catch((cleanupError) => {
+          this.log.warn(`forkSession: failed to remove new session file ${target}: ${errorMessage(cleanupError)}`);
+        });
+      }
       fail(error);
     } finally {
       this.historySyncBusy = false;

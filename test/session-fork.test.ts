@@ -136,7 +136,6 @@ type PanelInternals = {
   sessionCwd: string | null;
   forkSession: (userBlockId: string) => Promise<void>;
   handleWebviewMessage: (msg: WebviewToHost) => Promise<void>;
-  postToWebview: (message: unknown) => void;
   ownTranscriptFilePath: (id: string) => string;
   applyMainSessionMode: (client: unknown, id: string) => Promise<void>;
   applyThinkLevel: (client: unknown, id: string, level: unknown) => Promise<void>;
@@ -156,7 +155,6 @@ describe("forkSession · 宿主服务与 wire 路由", () => {
   let storageDir: string;
   let iflowHome: string;
   let client: FakeClient;
-  let posted: unknown[];
   let toasts: { level: string; message: string }[];
 
   beforeEach(() => {
@@ -180,9 +178,7 @@ describe("forkSession · 宿主服务与 wire 路由", () => {
     p.applyThinkLevel = async () => {};
     p.recordSession = async () => {};
     p.persistActiveTranscript = async () => {};
-    posted = [];
     toasts = [];
-    p.postToWebview = (m) => posted.push(m);
     p.store.sendToast = (level, message) => toasts.push({ level, message });
 
     // Seed the source session: own transcript on disk + CLI session file.
@@ -244,7 +240,6 @@ describe("forkSession · 宿主服务与 wire 路由", () => {
       "u1",
       false,
     ]);
-    expect(posted).toContainEqual({ type: "sessionForked", sessionId: newId, userBlockId: "u2" });
     expect(toasts.some((t) => t.message.includes("已从此轮分叉出新会话"))).toBe(true);
   });
 
@@ -260,7 +255,10 @@ describe("forkSession · 宿主服务与 wire 路由", () => {
     expect(fs.readFileSync(sourceFile, "utf8")).toBe(sourceBefore);
     expect(p.store.getState().sessionId).toBe("fork-source");
     expect(toasts.some((t) => t.level === "error" && t.message.includes("load exploded"))).toBe(true);
-    expect(posted.some((m) => (m as { type?: string }).type === "sessionForked")).toBe(false);
+    // session/load failed: the fresh-id shell file created just before it must
+    // be cleaned up, while the source session file stays byte-for-byte intact.
+    const req = client.loadSession.mock.calls[0]![0] as { sessionId: string };
+    expect(fs.existsSync(acpSessionFilePath(req.sessionId))).toBe(false);
   });
 
   it("新会话可被恢复：预置文件后 session/load 复用同一 id（不产生 session/new）", async () => {
