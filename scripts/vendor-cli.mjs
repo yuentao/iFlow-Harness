@@ -11,7 +11,9 @@
 // newSession → set_mode/set_model/set_think probe → streamed prompt) with
 // `npm run harness` against the pruned copy. Everything pruned serves the
 // interactive TUI only (pseudo-terminal, devtools, terminal image rendering);
-// the ACP headless path never touches it. 182.7MB → 39.3MB.
+// the ACP headless path never touches it. Re-run `npm run harness` after any
+// PRUNE change; the actual vendored size is printed by this script each run
+// (old 182.7MB→39.3MB figures were for an earlier CLI version).
 //
 // Usage: node scripts/vendor-cli.mjs [--force]
 //        node scripts/vendor-cli.mjs (--version <v> | --from <tgz> | --from-dir <dir>) [--force]
@@ -113,6 +115,16 @@ const PRUNE_PKGS = [
   "@lydell", // wasm image decoders for the jimp chain
   "@types", // 1.6MB type declarations: never required at runtime
 ];
+
+// Precise sub-paths pruned INSIDE a package that is otherwise KEPT. Unlike
+// PRUNE_PKGS these must NOT remove the whole package: node-notifier's JS entry
+// has to stay because bundle/iflow.js does a top-level static `import` of it.
+// Only its vendored toast binaries (~5.4MB) are dead on the ACP headless path —
+// they are spawned solely by notify(), whose only caller is the interactive
+// TUI's sendTaskCompletedNotification (removed). The extension's own OS
+// notifications get their binaries from the ROOT node_modules copy via
+// esbuild.mjs → vendor/os-notify/, an entirely different copy.
+const PRUNE_NM_SUBPATHS = [path.join("node_modules", "node-notifier", "vendor")];
 
 const argv = process.argv.slice(2);
 function argValue(flag, fallback) {
@@ -452,6 +464,8 @@ try {
   const nmDir = path.join(pkgDir, "node_modules");
   if (existsSync(nmDir)) {
     for (const name of PRUNE_PKGS) rmSync(path.join(nmDir, name), { recursive: true, force: true });
+    // Keep the package, drop only its unreachable vendored binaries.
+    for (const sub of PRUNE_NM_SUBPATHS) rmSync(path.join(pkgDir, sub), { recursive: true, force: true });
   }
 
   // 3c. Apply the loader Mod injections (unique anchor + round-trip checked).
