@@ -23,6 +23,7 @@ import {
   FileText,
   FolderInput,
   Globe,
+  GitFork,
   Loader2,
   ArrowDown,
   Bot,
@@ -1350,6 +1351,16 @@ function UserMessage({
                 onClick={() => setConfirmRollback(true)}
               >
                 <History className="size-3" />
+              </button>
+            )}
+            {canDelete && block.id && (
+              <button
+                className={barBtnClass()}
+                title={t("从此轮分叉")}
+                aria-label={t("从此轮分叉")}
+                onClick={() => send({ type: "forkSession", userBlockId: block.id! })}
+              >
+                <GitFork className="size-3" />
               </button>
             )}
           </div>

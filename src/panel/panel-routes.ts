@@ -108,6 +108,7 @@ export const WEBVIEW_ROUTES = {
   openKnowledgeFile: toSession,
   regenerate: toSession,
   deleteUserMessage: toSession,
+  forkSession: toSession,
   editAndResend: toSession,
   exportSession: toSession,
   enhancePrompt: toSession,

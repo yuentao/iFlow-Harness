@@ -3495,4 +3495,73 @@ export function findCliHistoryCut(
   return { kind: "skip" };
 }
 
+/**
+ * Outcome of a "fork a new session from a user turn" cut. Pure helper —
+ * the host owns the file I/O and the ACP calls; this only computes what to
+ * keep and builds the new session file bytes, always from the SOURCE data
+ * (never a mutation of it).
+ */
+export interface ForkSessionFileCut {
+  /** Own-transcript blocks to keep: `blocks.slice(0, blockCount)` — the
+   * chosen user block and everything after it are EXCLUDED. */
+  blockCount: number;
+  /** CLI chatHistory entries to keep: `chatHistory.slice(0, cliIndex)` —
+   * the chosen user turn and everything after it are EXCLUDED. */
+  cliIndex: number;
+  /** The NEW ACP session file content, re-keyed to `newSessionId`. All other
+   * source fields (cwd / createdAt / lastActivity / …) are preserved. */
+  content: string;
+}
+
+/**
+ * Build the NEW ACP CLI session file for a fork at `userBlockId`.
+ *
+ * Semantics: the fork keeps the conversation BEFORE the chosen user turn —
+ * the new session ends on the previous assistant reply, ready for the user
+ * to send a fresh prompt. Both the own transcript and the CLI chatHistory
+ * are cut at the same point, and the cut is verified with the exact same
+ * occurrence-alignment as `findCliHistoryCut` (so an injected / compressed
+ * turn can never amputate kept context).
+ *
+ * The SOURCE session is never modified: `blocks` is only read, the parsed
+ * source file is spread into a fresh object, and `chatHistory` is sliced
+ * into a fresh array. Returns null when the user block is absent, the CLI
+ * file is malformed, or the cut cannot be verified — callers must treat that
+ * as a refusal, never as permission to fork with an uncut model context.
+ */
+export function buildForkSessionFile(
+  blocks: readonly Block[],
+  userBlockId: string,
+  rawCliSession: string,
+  newSessionId: string,
+  rewrite?: (text: string) => string,
+): ForkSessionFileCut | null {
+  const blockIndex = blocks.findIndex((b) => b.kind === "user" && b.id === userBlockId);
+  if (blockIndex < 0) return null;
+  const allUserTexts = blocks
+    .filter((b) => b.kind === "user")
+    .map((b) => b.text);
+  const targetIndex = blocks.slice(0, blockIndex).filter((b) => b.kind === "user").length;
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(rawCliSession) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  const cut = findCliHistoryCut(parsed.chatHistory, allUserTexts, targetIndex, rewrite);
+  if (cut.kind !== "truncate" || !Array.isArray(parsed.chatHistory)) return null;
+  return {
+    blockCount: blockIndex,
+    cliIndex: cut.index,
+    // Re-key to the NEW id; keep every other source field verbatim. The
+    // source file on disk still carries the OLD id — that is the whole
+    // point: the fork is a copy, never a rewrite of the original session.
+    content: JSON.stringify({
+      ...parsed,
+      sessionId: newSessionId,
+      chatHistory: parsed.chatHistory.slice(0, cut.index),
+    }),
+  };
+}
+
 export type { ToolDiffUi };
