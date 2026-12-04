@@ -2327,9 +2327,6 @@ export const QQ_LEASE_WAIT_ACTION = "qq-lease-wait";
 export const QQ_LEASE_TAKEOVER_ACTION = "qq-lease-takeover";
 
 export type HostToWebview =
-  /** Reply to a `forkSession` request: the new session is live and its
-   * transcript/CLI history are the (exclusive) prefix before `userBlockId`. */
-  | { type: "sessionForked"; sessionId: string; userBlockId: string }
   | { type: "turnChanges"; sessionId: string; userBlockId: string; requestId: string; records: TurnChangeUi[]; unavailable: boolean }
   /** A single file's turn changes were reverted; refetch the turn records. */
   | { type: "turnFileReverted"; sessionId: string; userBlockId: string; key: string }
