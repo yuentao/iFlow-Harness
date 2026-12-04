@@ -11,7 +11,9 @@
 // newSession → set_mode/set_model/set_think probe → streamed prompt) with
 // `npm run harness` against the pruned copy. Everything pruned serves the
 // interactive TUI only (pseudo-terminal, devtools, terminal image rendering);
-// the ACP headless path never touches it. 182.7MB → 39.3MB.
+// the ACP headless path never touches it. Re-run `npm run harness` after any
+// PRUNE change; the actual vendored size is printed by this script each run
+// (old 182.7MB→39.3MB figures were for an earlier CLI version).
 //
 // Usage: node scripts/vendor-cli.mjs [--force]
 //        node scripts/vendor-cli.mjs (--version <v> | --from <tgz> | --from-dir <dir>) [--force]
@@ -40,8 +42,9 @@
 //      它才是 CI / 运行期的默认源,是产物快照,不是 Mod 源码仓库。
 //   4. `npm run harness` 对裁剪副本跑完整 ACP 流程验收(改 PRUNE 清单尤其
 //      必须,见 AGENTS.md 陷阱 #21)。
-//   例外(净化类 Mod):`oauth-strip-loader.cjs` / `telemetry-strip-loader.cjs`
-//   的注入不写进快照,而由本脚本的 applyLoaderPatches() 在拷贝后按各自导出的
+//   例外(脚本后注入的 Mod):`oauth-strip-loader.cjs` / `telemetry-strip-loader.cjs`
+//   / `internal-host-strip-loader.cjs` / `mcp-status-loader.cjs`(与下方 PATCH_LOADERS
+//   一致)的注入不写进快照,而由本脚本的 applyLoaderPatches() 在拷贝后按各自导出的
 //   PATCHES 表做「锚点唯一 + sentinel round-trip」校验后注入;快照里的
 //   iflow.js 保持上游原文,方便核对。锚点漂移时 vendoring 直接硬失败。
 //   --force 不可省:版本号可能仍是 0.5.19-custom.12,幂等检查只比
@@ -113,6 +116,16 @@ const PRUNE_PKGS = [
   "@lydell", // wasm image decoders for the jimp chain
   "@types", // 1.6MB type declarations: never required at runtime
 ];
+
+// Precise sub-paths pruned INSIDE a package that is otherwise KEPT. Unlike
+// PRUNE_PKGS these must NOT remove the whole package: node-notifier's JS entry
+// has to stay because bundle/iflow.js does a top-level static `import` of it.
+// Only its vendored toast binaries (~5.4MB) are dead on the ACP headless path —
+// they are spawned solely by notify(), whose only caller is the interactive
+// TUI's sendTaskCompletedNotification (removed). The extension's own OS
+// notifications get their binaries from the ROOT node_modules copy via
+// esbuild.mjs → vendor/os-notify/, an entirely different copy.
+const PRUNE_NM_SUBPATHS = [path.join("node_modules", "node-notifier", "vendor")];
 
 const argv = process.argv.slice(2);
 function argValue(flag, fallback) {
@@ -281,6 +294,7 @@ const PATCH_LOADERS = [
   "oauth-strip-loader.cjs",
   "telemetry-strip-loader.cjs",
   "internal-host-strip-loader.cjs",
+  "mcp-status-loader.cjs",
 ];
 
 function countOccurrences(haystack, needle) {
@@ -451,6 +465,8 @@ try {
   const nmDir = path.join(pkgDir, "node_modules");
   if (existsSync(nmDir)) {
     for (const name of PRUNE_PKGS) rmSync(path.join(nmDir, name), { recursive: true, force: true });
+    // Keep the package, drop only its unreachable vendored binaries.
+    for (const sub of PRUNE_NM_SUBPATHS) rmSync(path.join(pkgDir, sub), { recursive: true, force: true });
   }
 
   // 3c. Apply the loader Mod injections (unique anchor + round-trip checked).

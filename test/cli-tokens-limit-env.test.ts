@@ -15,8 +15,7 @@ import { parseContextWindowOverrides } from "../shared/context-window.js";
 /**
  * 上下文窗口的端到端对齐：宿主解析出的窗口是 CLI 的唯一权威。
  *
- * CLI 内部 `JR(model, limit)` 的优先级是 env → context-window-loader（读
- * ~/.iflow/settings.json 顶层 tokensLimit）→ 精确模型表（**只有 9 个 gemini
+ * CLI 内部 `JR(model, limit)` 的优先级是 env → 精确模型表（**只有 9 个 gemini
  * 键**）→ 模式表（deepseek 的 default 分支只有 65k）→ 兜底 128k。宿主侧把
  * 这条链收敛成自己的五档权威（user override → active profile → settings 顶层
  * → 内建对照表 → 无依据不推），并用 `IFLOW_TOKENS_LIMIT` env 推给 CLI。

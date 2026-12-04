@@ -2689,6 +2689,14 @@ export type WebviewToHost =
    * via a toast instead of silently pretending. */
   | { type: "deleteUserMessage"; blockId: string }
   /**
+   * Fork a NEW session from a user turn. The host uses the same verified
+   * CLI-history cut as deleteUserMessage but writes a COPY to a fresh session
+   * id and registers/loads that new session — the SOURCE session file and
+   * transcript are left byte-for-byte untouched. `userBlockId` is the stable
+   * P4 block id of the chosen user message (no transcript on the wire).
+   */
+  | { type: "forkSession"; userBlockId: string }
+  /**
    * M4 P1-9 — edit a historical user message and re-send it (Cline semantics).
    * The host truncates the turn and everything after it (the full
    * deleteUserMessage chain: transcript + CLI chatHistory + reload), then

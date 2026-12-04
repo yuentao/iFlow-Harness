@@ -49,7 +49,7 @@ const EXPECTED_CASES = [
   "createProjectMemory", "applyMemoryCandidates", "dismissMemoryCandidates", "curateMemoryNow",
   "openMemoryFile",
   "generateKnowledge", "setKnowledgeInjection", "openKnowledgeFile", "regenerate",
-  "deleteUserMessage", "editAndResend", "exportSession", "enhancePrompt", "cancelEnhance",
+  "deleteUserMessage", "forkSession", "editAndResend", "exportSession", "enhancePrompt", "cancelEnhance",
   "toastAction", "togglePlanItem", "exportToolOutput", "initIndexSkip", "qqSettingsPatch", "qqTaskAction",
   "qqConfigAction", "qqUserAction", "qqManagedSetup", "qqTakeover",
 ] as const;
@@ -83,7 +83,7 @@ const DOMAIN_CASES = {
     "createProjectMemory", "applyMemoryCandidates", "dismissMemoryCandidates", "curateMemoryNow",
     "openMemoryFile",
     "generateKnowledge", "setKnowledgeInjection", "openKnowledgeFile", "regenerate",
-    "deleteUserMessage", "editAndResend", "exportSession", "enhancePrompt", "cancelEnhance",
+    "deleteUserMessage", "forkSession", "editAndResend", "exportSession", "enhancePrompt", "cancelEnhance",
     "toastAction", "exportToolOutput", "initIndexSkip",
   ],
   handleApprovalMessage: [
@@ -132,8 +132,8 @@ describe("阶段 8 · Webview 消息路由表穷尽性", () => {
     expect(new Set(WEBVIEW_ROUTE_TYPES).size).toBe(ALL_WEBVIEW_TYPES.length);
   });
 
-  it("89 个真实路由与逐字提取的 case 清单相等，且不含 setCodeContext", () => {
-    expect(WEBVIEW_ROUTE_TYPES).toHaveLength(89);
+  it("90 个真实路由与逐字提取的 case 清单相等，且不含 setCodeContext", () => {
+    expect(WEBVIEW_ROUTE_TYPES).toHaveLength(90);
     expect(sorted(WEBVIEW_ROUTE_TYPES)).toEqual(sorted(EXPECTED_CASES));
     // 方向修正：该 wire type 只走 Host→Webview，不再占用 WebviewToHost 路由。
     expect(WEBVIEW_ROUTE_TYPES).not.toContain("setCodeContext");

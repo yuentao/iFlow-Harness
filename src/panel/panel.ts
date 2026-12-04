@@ -11,7 +11,7 @@ import { execFile as execFileCb } from "node:child_process";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { readFile, writeFile, rm, rename } from "node:fs/promises";
+import { readFile, writeFile, rm, rename, mkdir } from "node:fs/promises";
 import { AcpClient } from "../acp/client.js";
 import {
   errorMessage,
@@ -134,6 +134,7 @@ import {
   clampSessionLabel,
   estimateMcpContextTokens,
   dropSessionUpdate,
+  buildForkSessionFile,
   extractRerunnableCommand,
   findCliHistoryCut,
   findToolBlockById,
@@ -3441,6 +3442,9 @@ export class ChatPanel implements vscode.Disposable {
         break;
       case "deleteUserMessage":
         await this.deleteUserMessage(msg.blockId);
+        break;
+      case "forkSession":
+        await this.forkSession(msg.userBlockId);
         break;
       case "editAndResend":
         await this.editAndResend(msg.blockId, msg.text);
@@ -12250,6 +12254,122 @@ export class ChatPanel implements vscode.Disposable {
       if (!this.disposed && this.store.getState() === state && this.client === client) {
         this.store.setInitializing(false);
       }
+    }
+  }
+
+  /**
+   * Fork a NEW session from a user turn — the minimal "branch here" slice.
+   *
+   * The chosen user block AND everything after it are excluded: the new
+   * session ends on the previous assistant reply, ready for a fresh prompt.
+   * The source CLI session file is only READ; the truncated copy is written
+   * under a fresh id and loaded with `session/load` (the CLI accepts any id
+   * whose file exists — no `session/new` needed, see the loader in
+   * vendor/iflow-fork/bundle/iflow.js). Every failure is reported to the user
+   * and leaves the source session byte-for-byte untouched.
+   */
+  private async forkSession(userBlockId: string): Promise<void> {
+    if (this.disposed || this.historySyncBusy) return;
+    const state = this.store.getState();
+    if (
+      state.initializing || state.replaying || state.status === "streaming" || state.status === "connecting" ||
+      state.pendingApproval || state.pendingQuestions
+    ) {
+      this.store.appendNotice(vscode.l10n.t("正在生成、连接或等待确认，请先完成当前操作后再分叉会话"));
+      return;
+    }
+    const sourceId = state.sessionId;
+    const client = this.client;
+    if (!sourceId || !client) {
+      this.store.sendToast("warning", vscode.l10n.t("会话尚未就绪，暂时无法分叉会话"));
+      return;
+    }
+    const fail = (error: unknown): void => {
+      const detail = errorMessage(error);
+      this.log.error(`forkSession failed: ${detail}`);
+      this.store.sendToast("error", vscode.l10n.t("分叉会话失败：{0}。原会话未改动。", detail));
+    };
+    let own: PersistedTranscript | null = null;
+    let raw = "";
+    try {
+      own = await this.readTranscript(sourceId);
+      raw = await readFile(acpSessionFilePath(sourceId), "utf8");
+    } catch (error) {
+      fail(error);
+      return;
+    }
+    if (!own || !own.blocks.some((b) => b.kind === "user" && b.id === userBlockId)) {
+      this.store.sendToast("warning", vscode.l10n.t("找不到该轮消息，无法分叉会话"));
+      return;
+    }
+    const newId =
+      `fork-${sourceId.replace(/[^A-Za-z0-9_-]/g, "-")}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const rewrite = (text: string): string => {
+      const mentionRoots = this.workspaceRootInfos();
+      if (mentionRoots.length <= 1) return text;
+      const mentionCwd = this.sessionCwd ?? this.services.workspaceRoot ?? mentionRoots[0]?.path ?? null;
+      return rewriteRootMentions(text, mentionRoots, mentionCwd);
+    };
+    const built = buildForkSessionFile(own.blocks, userBlockId, raw, newId, rewrite);
+    if (!built) {
+      this.store.sendToast("warning", vscode.l10n.t("无法在模型上下文中定位该轮消息，未分叉会话；原会话未改动。"));
+      return;
+    }
+    const target = acpSessionFilePath(newId);
+    let createdTarget = false;
+    this.historySyncBusy = true;
+    this.store.setInitializing(true, "newSession");
+    try {
+      const tmp = `${target}.${process.pid.toString(36)}.tmp`;
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(tmp, built.content, "utf8");
+      await rename(tmp, target);
+      createdTarget = true;
+      const cwd = this.sessionCwd ?? this.services.workspaceRoot ??
+        vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? this.context.extensionUri.fsPath;
+      const session = await client.loadSession({
+        cwd,
+        mcpServers: [],
+        sessionId: newId,
+        settings: mainSessionSettings(this.currentSessionAddDirs()),
+      });
+      if (this.disposed || this.client !== client) throw new Error("session changed during fork");
+      const blocks = own.blocks.slice(0, built.blockCount);
+      const fresh = newSessionState(state);
+      fresh.activeSessionId = newId;
+      this.store.replaceState(fresh);
+      this.store.replaceTranscript(blocks);
+      this.store.sessionStarted({
+        sessionId: newId,
+        modes: session.modes ?? state.modes,
+        commands: state.commands,
+        skills: state.skills,
+        currentModelId: state.currentModelId,
+      });
+      await this.applyMainSessionMode(client, newId);
+      await this.applyThinkLevel(client, newId, this.store.getState().thinkLevel);
+      const label = own.label !== DEFAULT_SESSION_LABEL ? clampSessionLabel(own.label) : null;
+      await this.recordSession(newId, label);
+      await this.persistActiveTranscript(true);
+      void this.store.sendToast("info", vscode.l10n.t("已从此轮分叉出新会话"));
+      this.log.info(
+        `forked session ${newId} from ${sourceId} at ${userBlockId} ` +
+        `(${blocks.length} blocks, CLI chatHistory cut at ${built.cliIndex})`,
+      );
+    } catch (error) {
+      // The source file is never written — only the fresh-id copy exists, so
+      // a failure here cannot corrupt the original session transcript. Drop
+      // that orphan copy if we already created it; a cleanup failure is only
+      // logged so the original error still reaches the user via `fail`.
+      if (createdTarget) {
+        await rm(target, { force: true }).catch((cleanupError) => {
+          this.log.warn(`forkSession: failed to remove new session file ${target}: ${errorMessage(cleanupError)}`);
+        });
+      }
+      fail(error);
+    } finally {
+      this.historySyncBusy = false;
+      if (!this.disposed) this.store.setInitializing(false);
     }
   }
 

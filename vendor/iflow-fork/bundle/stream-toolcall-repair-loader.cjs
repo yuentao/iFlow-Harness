@@ -1,7 +1,10 @@
 /**
  * stream-toolcall-repair-loader.cjs
  *
- * Repair layer for OpenAIContentGenerator.parseStreamResponse (L961).
+ * Repair layer for OpenAIContentGenerator.parseStreamResponse.
+ * Injection is a single delegation statement at the top of the method body in
+ * bundle/iflow.js; no fixed line number is recorded here because the minified
+ * bundle drifts between rebuilds (an earlier L961 annotation went stale).
  *
  * Problem solved (see empty-command-error-analysis.md):
  *   In --stream mode (forced by ACP extensions), tool_calls arrive as SSE
