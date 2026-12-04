@@ -8,13 +8,11 @@
  * resolves that window through its own `JR(model, limit)` chain. That chain
  * (probed, CLI 0.5.19 bundle) is, high → low:
  *   1. an explicit limit (the env override the host pushes),
- *   2. the Mod's `context-window-loader` → `readTokensLimit()`, i.e. the
- *      top-level `tokensLimit` of `~/.iflow/settings.json`,
- *   3. an EXACT-model-id table that holds only the nine Gemini ids — no
+ *   2. an EXACT-model-id table that holds only the nine Gemini ids — no
  *      modern id is in it at all,
- *   4. a regex pattern table whose `deepseek` row is
+ *   3. a regex pattern table whose `deepseek` row is
  *      `{pattern:/deepseek/i, limits:{v3:128000, default:65000}}`, and
- *   5. a 128000 last-resort fallback.
+ *   4. a 128000 last-resort fallback.
  *
  * So a modern id such as `auto/deepseek-v4.1-flash` matches neither the
  * exact table nor (except for its `default` branch) the pattern table and
@@ -26,8 +24,8 @@
  * overrides + the kernel's profile/settings keys), so the host's resolution is
  * pushed to the CLI as the single authority. The CLI accepts it via env
  * (`zOt()`'s `CT("tokensLimit")`, spread LAST in the settings merge), so it
- * wins over the file's top-level key, the Mod's `readTokensLimit()` and the
- * CLI's own tables — no settings.json write needed.
+ * wins over the file's top-level key and the CLI's own tables — no
+ * settings.json write needed.
  *
  * Precedence for the effective value (positive integers only), high → low:
  *   1. `user`          — `iflow.contextWindowOverrides` entry for this model
