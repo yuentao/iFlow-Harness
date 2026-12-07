@@ -25,6 +25,11 @@ export function activate(context: vscode.ExtensionContext): void {
   // iflow.warmStart; teardown rides the subscription dispose above.
   chatPanel.warmStart();
 
+  // Splash 阶段异步预热共享 MCP broker：所有 server 在扩展激活/预热期就连接好，
+  // 首次派发子会话时不必再等冷握手。fire-and-forget，不阻塞激活；失败只在
+  // 输出通道记日志，绝不影响面板可用性（复用 panel 的 superHost 单例）。
+  chatPanel.warmMcpBroker();
+
   // 无打开工作区时提前静默解析并建好默认工作区目录，让首次点击派发同步命中、
   // 不再 deferred。fire-and-forget：不阻塞激活、失败只记日志；有工作区时零 I/O。
   chatPanel.prefetchSuperWorkspace();

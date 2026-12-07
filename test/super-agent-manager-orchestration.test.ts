@@ -305,6 +305,8 @@ function makeManager(
     maxWorktrees?: number;
     /** 子会话 MCP server（首轮 prompt 前会因此等待 MCP 就绪）。 */
     childMcpServers?: () => McpServer[];
+    /** 宿主 broker 预热就绪等待（派发前 await，可注入 gate / 永不 settle）。 */
+    mcpReady?: () => Promise<void>;
     /** 建好后、交给管理器之前配置 FakeClient（如注入 mcpStatus 返回序列）。 */
     configureClient?: (client: FakeClient) => void;
     /** 效率开关档位（缺省 steady，任务书逐字节不变）。 */
@@ -329,6 +331,7 @@ function makeManager(
   const manager = new SuperAgentManager({
     repoRoot,
     childMcpServers: options.childMcpServers,
+    mcpReady: options.mcpReady,
     createClient: async (params) => {
       const planForClient = Array.isArray(plan) ? (plan[clients.length] ?? "complete") : plan;
       const client = new FakeClient(params.callbacks, planForClient);
@@ -620,6 +623,57 @@ describe("super agent · 编排", () => {
     const child = harness.clients[0]!;
     expect(child.eventLog.filter((e) => e === "mcpStatus")).toHaveLength(1);
     expect(harness.warns.some((w) => w.includes("等待 MCP 工具就绪超过"))).toBe(false);
+  }, 30000);
+
+  it("派发前 await 宿主 broker 预热；session/new 携带非空 mcpServers", async () => {
+    const repo = makeRepo();
+    const gateState: { release?: () => void } = {};
+    const gate = new Promise<void>((resolve) => { gateState.release = resolve; });
+    let readyResolved = false;
+    let createdAfterReady = false;
+    const harness = makeManager(repo, "complete", "manual", "main-1", DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS, {
+      childMcpServers: () => [
+        { name: "broker-a", type: "http", url: "http://127.0.0.1:1/mcp" } satisfies McpServer,
+      ],
+      mcpReady: async () => {
+        await gate;
+        readyResolved = true;
+      },
+      configureClient: (client) => {
+        createdAfterReady = readyResolved;
+        client.mcpStatusStates = ["completed"];
+      },
+    });
+    harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
+    // 预热未结束前不得建 client（这才是「派发前等待」的可观察证据）。
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(harness.clients).toHaveLength(0);
+    gateState.release?.();
+    await until(() => harness.sessions[0]?.status === "completed");
+    expect(createdAfterReady).toBe(true);
+
+    const request = harness.clients[0]?.newSessionRequests[0] as
+      | { mcpServers?: { name: string }[] }
+      | undefined;
+    expect(request?.mcpServers?.map((server) => server.name)).toEqual(["broker-a"]);
+  }, 30000);
+
+  it("宿主 broker 就绪超时仍继续派发并记日志（不卡死子会话）", async () => {
+    const repo = makeRepo();
+    const harness = makeManager(repo, "complete", "manual", "main-1", DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS, {
+      childMcpServers: () => [
+        { name: "broker-a", type: "http", url: "http://127.0.0.1:1/mcp" } satisfies McpServer,
+      ],
+      // 永不 settle —— 逼出总闸超时降级路径。
+      mcpReady: () => new Promise<void>(() => {}),
+    });
+    harness.manager.mcpBrokerReadyTimeoutMs = 40;
+    harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
+    await until(() => harness.sessions[0]?.status === "completed");
+    expect(harness.clients).toHaveLength(1);
+    expect(
+      harness.warns.some((w) => w.includes("等待宿主 MCP 预热超过") && w.includes("照常派发")),
+    ).toBe(true);
   }, 30000);
 
   it("超流体被推到 yolo 模式（刻意完全自主，不因审批往返停顿）", async () => {

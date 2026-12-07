@@ -186,6 +186,16 @@ export const SUPER_MCP_READY_TIMEOUT_MS = 4_000;
 export const SUPER_MCP_READY_POLL_MS = 120;
 
 /**
+ * 派发前等待宿主 broker 全部 server 预热结束的总上限（毫秒）。
+ *
+ * 与上面的 4s 兜底不同：真正决定「子会话有没有 MCP 工具」的是宿主 broker 是否在
+ * 派发前连上所有 server（见 `SuperAgentHost.awaitMcpReady`）。4s 的 `mcpStatus`
+ * 轮询只是 CLI 侧二次确认，不能成为唯一依据。激活期已 fire-and-forget 预热，
+ * 这里通常立即返回；超时只记日志并照常派发，绝不卡死子会话。
+ */
+export const SUPER_MCP_BROKER_READY_TIMEOUT_MS = 12_000;
+
+/**
  * 子会话「无进展」看门狗阈值（毫秒）：收到任意 session/update 即刷新最近进展
  * 时刻，超过这个时长没有任何进展 → 归一为 failed、回收并发槽位并上报。
  *
@@ -773,6 +783,12 @@ export interface SuperAgentDeps {
    */
   childMcpServers?: () => McpServer[];
   /**
+   * 派发前 await 宿主 broker 的全部 server 预热结束（有界、失败不阻塞）。
+   * 由宿主实现 `SuperAgentHost.awaitMcpReady` 注入；缺省视为「无需等待」，
+   * 让既有 fixture / 单测逐字节保持原行为。
+   */
+  mcpReady?: () => Promise<void>;
+  /**
    * 子会话 `session/new` 的附加 settings（工具白名单，由宿主读配置后经
    * `buildChildSessionSettings` 算出）。管理器把它与审批策略的
    * `disallowed_tools` 合并；返回 `undefined` 或未产生任何键时不带 settings，
@@ -1093,6 +1109,8 @@ export class SuperAgentManager {
    */
   mcpReadyTimeoutMs = SUPER_MCP_READY_TIMEOUT_MS;
   mcpReadyPollMs = SUPER_MCP_READY_POLL_MS;
+  /** 派发前等待宿主 broker 预热的总闸；测试可注入极小值验证超时降级。 */
+  mcpBrokerReadyTimeoutMs = SUPER_MCP_BROKER_READY_TIMEOUT_MS;
   /**
    * 运行档（收到 started 之后）的卡死看门狗无进展阈值。公开且非常量，测试注入
    * 极小值即可确定性验证超时路径；生产路径永不改写。默认
@@ -1145,6 +1163,35 @@ export class SuperAgentManager {
   private disposed = false;
 
   constructor(private readonly deps: SuperAgentDeps) {}
+
+  /**
+   * 派发前有界等待宿主 broker 预热就绪。激活期已 fire-and-forget 预热，通常
+   * 立即命中同一份 settled promise；超时 / 失败都只记日志后照常派发，绝不把
+   * 子会话卡死（首请求仍会按需触发 broker 连接）。
+   */
+  private async awaitBrokerReady(id: string): Promise<void> {
+    if (!this.deps.mcpReady) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), Math.max(0, this.mcpBrokerReadyTimeoutMs));
+      timer.unref?.();
+    });
+    try {
+      const outcome = await Promise.race([
+        this.deps.mcpReady().then(() => "ready" as const),
+        deadline,
+      ]);
+      if (outcome === "timeout") {
+        this.deps.log.warn(
+          `[${id}] 等待宿主 MCP 预热超过 ${this.mcpBrokerReadyTimeoutMs}ms，照常派发（首请求仍会按需连接）`,
+        );
+      }
+    } catch (error) {
+      this.deps.log.warn(`[${id}] 宿主 MCP 预热等待失败，照常派发：${errorMessage(error)}`);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
 
   // --- 对外 API -------------------------------------------------------------
 
@@ -2918,6 +2965,9 @@ export class SuperAgentManager {
         this.started.delete(id);
         return;
       }
+      // 主要就绪屏障：派发前等宿主 broker 预热全部 server。激活期已预热过，
+      // 通常立即返回；超时/失败只记日志后继续，下面的 mcpStatus 轮询仍作兜底。
+      await this.awaitBrokerReady(id);
       const client = await this.deps.createClient({
         cwd: isolation.path,
         allowedRoots,
@@ -2955,8 +3005,8 @@ export class SuperAgentManager {
 
       // Broker endpoints for the configured MCP servers (one shared process
       // per server across ALL children). Empty when the host has no broker
-      // (no configured servers, or broker startup failed — the CLI process
-      // is then scoped to the sentinel by the host and spawns nothing).
+      // (no configured servers, or broker startup failed — the host then omits
+      // the allowlist flag so the child CLI follows its own configuration).
       // 取一次复用：既进 session/new，也用来判断首轮 prompt 前要不要等 MCP。
       const childMcpServers = this.deps.childMcpServers?.() ?? [];
       this.deps.log.info(

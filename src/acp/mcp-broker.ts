@@ -84,6 +84,13 @@ const SERVER_CLOSE_TIMEOUT_MS = 5_000;
 const STDERR_TAIL_CHARS = 4_000;
 /** Default per-request timeout. Tool calls may legitimately run for minutes. */
 const DEFAULT_REQUEST_TIMEOUT_MS = 300_000;
+/**
+ * Bounded timeout for the splash/activation warm-up of ONE upstream server.
+ * `requestTimeoutMs` (300s) is right for tool calls but far too long for
+ * activation: a hung `npx` would otherwise keep the whole broker "not ready"
+ * for five minutes. A failed/slow server is reported but never blocks its peers.
+ */
+const DEFAULT_PREWARM_SERVER_TIMEOUT_MS = 8_000;
 
 const INITIALIZE_PARAMS = {
   protocolVersion: "2024-11-05",
@@ -123,6 +130,9 @@ export interface McpBrokerOptions {
   cwd?: string;
   log?: (level: "info" | "warn" | "error", message: string) => void;
   requestTimeoutMs?: number;
+  /** Per-server bound for warm-up (`prewarmAll`/`ready`). Defaults to
+   * {@link DEFAULT_PREWARM_SERVER_TIMEOUT_MS}; unrelated to tool-call timeout. */
+  prewarmTimeoutMs?: number;
   host?: string;
   port?: number;
   /** Fired (debounced) when a connection state/tool declaration actually
@@ -149,6 +159,15 @@ export interface McpBrokerStatus {
   /** Tool declarations cached from the shared upstream `tools/list`. This is
    * the honest source of the `≈N tokens` chip: the main session disables MCP
    * so the CLI report carries an empty `tools[]`. */
+  tools: McpToolView[];
+  error?: string;
+}
+
+/** Outcome of warming one upstream during `prewarmAll()`/`ready()`. */
+export interface McpServerReadyResult {
+  name: string;
+  /** True when handshake + `tools/list` settled successfully within the bound. */
+  ok: boolean;
   tools: McpToolView[];
   error?: string;
 }
@@ -1233,6 +1252,8 @@ export class McpBroker {
   private closed = false;
   private disposing: Promise<void> | null = null;
   private statusTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Single shared warm-up pass (in-flight or settled) for `prewarmAll`/`ready`. */
+  private warmup: Promise<McpServerReadyResult[]> | null = null;
 
   private constructor(
     private readonly configs: McpBrokerServerConfig[],
@@ -1311,18 +1332,73 @@ export class McpBroker {
   }
 
   /**
-   * Connect every upstream in the background. Failures are recorded and
-   * logged; they do NOT reject — a broken server must not block child spawns,
-   * and its failure still surfaces on the first request (and in `statuses()`).
+   * Connect every upstream in the background (legacy alias).
+   *
+   * Failures are recorded and logged; they do NOT reject — a broken server
+   * must not block child spawns, and its failure still surfaces on the first
+   * request (and in `statuses()`). The bounded implementation lives in
+   * {@link prewarmAll}; existing callers keep the same `Promise<void>` shape.
    */
   async prewarm(): Promise<void> {
-    await Promise.all(
-      this.configs.map((config) =>
-        this.ensure(config.name).catch((error: unknown) => {
-          this.options.log?.("warn", `MCP broker: ${messageOf(error)}`);
-        }),
-      ),
+    await this.prewarmAll();
+  }
+
+  /**
+   * Awaitable, bounded warm-up for ALL non-disabled servers.
+   *
+   * Every server is connected + `tools/list`-ed concurrently; each one is
+   * capped by `prewarmTimeoutMs` (8s by default) instead of the 300s
+   * tool-call timeout. `Promise.allSettled` semantics: one slow or broken
+   * upstream is reported but never blocks the others, and the returned array
+   * has exactly one entry per configured server in configuration order.
+   *
+   * Coalesced: all callers (activation warm-up + every child dispatch) share
+   * ONE in-flight/passed warm-up pass, so activation already paying the cost
+   * makes later dispatches effectively instant.
+   */
+  prewarmAll(): Promise<McpServerReadyResult[]> {
+    this.warmup ??= this.runWarmup();
+    return this.warmup;
+  }
+
+  /** Wait until the shared warm-up pass has settled for every server. */
+  ready(): Promise<McpServerReadyResult[]> {
+    return this.prewarmAll();
+  }
+
+  private async runWarmup(): Promise<McpServerReadyResult[]> {
+    const timeoutMs = this.options.prewarmTimeoutMs ?? DEFAULT_PREWARM_SERVER_TIMEOUT_MS;
+    const outcomes = await Promise.allSettled(
+      this.configs.map((config) => this.warmOne(config.name, timeoutMs)),
     );
+    return outcomes.map((outcome, index) =>
+      outcome.status === "fulfilled"
+        ? outcome.value
+        : {
+            name: this.configs[index]?.name ?? `server#${index}`,
+            ok: false,
+            tools: [],
+            error: messageOf(outcome.reason),
+          },
+    );
+  }
+
+  private async warmOne(name: string, timeoutMs: number): Promise<McpServerReadyResult> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bounded = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`预热超过 ${timeoutMs}ms`)), Math.max(0, timeoutMs));
+      timer.unref?.();
+    });
+    try {
+      await Promise.race([this.ensure(name), bounded]);
+      return { name, ok: true, tools: [...(this.upstreams.get(name)?.tools ?? [])] };
+    } catch (error) {
+      const message = messageOf(error);
+      this.options.log?.("error", `MCP broker: ${name} 预热失败：${message}`);
+      return { name, ok: false, tools: [], error: message };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   dispose(): Promise<void> {

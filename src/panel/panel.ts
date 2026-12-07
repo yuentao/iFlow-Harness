@@ -2484,6 +2484,19 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
+   * 激活期预热共享 MCP broker（extension.ts 在 warmStart 之后调用）。
+   *
+   * fire-and-forget：不 await、不阻塞激活，失败只记日志；复用同一个
+   * `superHost` 单例与其 `mcpBrokerStarting` 单例 promise，绝不新建第二份 broker。
+   * 预热过的连接在派发前 `awaitMcpReady()` 里直接命中，子会话首轮即有 MCP 工具。
+   */
+  warmMcpBroker(): void {
+    void this.superHost.awaitMcpReady().catch((error) => {
+      this.log.warn(`super agent: MCP broker 预热失败：${errorMessage(error)}`);
+    });
+  }
+
+  /**
    * A7: staged drop/paste attachments pile up under the OS temp dir with no
    * in-band cleanup (review 2026-09-19) — sweep session dirs idle for over a
    * week. Fire-and-forget once per window activation (invoked next to
