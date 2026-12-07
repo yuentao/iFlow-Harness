@@ -178,7 +178,9 @@ export const SUPER_PENDING_TIMEOUT_MS = 5 * 60_000;
  *
  * 关键语义：`connected(toolCount=0)` **不算**就绪（握手完成但 tools/list 还没
  * 挂上工具）；`disconnected(toolCount>0)` **算**就绪（HTTP 流关闭属正常，工具
- * 已注册）。`undefined/unknown` 保持兼容视为就绪，并记一条说明日志。
+ * 已注册）。`undefined/unknown` 只有在**未注入 server** 时才兼容视为就绪（并记
+ * 一条说明日志）；已注入 server 时改以每个非 disabled server 的真实工具注册
+ * 为准，缺失状态 / 空 servers 报告都不提前放行。
  *
  * 预算从 4s 上调到 20s：实测部分 server 的 tools/list 在 4s 后才返回，过早放行
  * 会让子会话首轮缺工具。轮询仍 120ms，超时 / 查询失败一律只记一条降级日志（如实
@@ -505,7 +507,9 @@ function serverSettled(server: McpStatusReport["servers"][string]): boolean {
 /**
  * MCP 就绪判定：先看 `discoveryState`，再核对每个 server 的真实工具注册。
  *
- * - `undefined` / `"unknown"`：兼容旧语义视为就绪（调用方会记一条说明日志）；
+ * - `undefined` / `"unknown"`：`expectServers=false`（无 server 配置）时兼容旧语义
+ *   视为就绪；`expectServers=true` 时**不再**仅凭状态缺失放行，必须与其余状态一样
+ *   核对每个非 disabled server 的真实工具注册；
  * - 其余（含 `"completed"` / `in_progress` / `not_started` / 未知字符串）：就绪
  *   当且仅当**所有非 disabled server** 都已 settled（见 {@link serverSettled}）。
  *
@@ -514,13 +518,23 @@ function serverSettled(server: McpStatusReport["servers"][string]): boolean {
  * error/errorKind。4 个 server 里只有 apipost 挂上 8 个工具、其余 3 个还在
  * connecting 时派发，会让子会话缺工具。发现仍在进行却一个 server 都没上报时，
  * 不能空集 vacuously 判就绪；completed 且确实没有 server 配置才算就绪。
+ *
+ * `expectServers=true`（调用方已注入 childMcpServers）时，status 报告里 servers
+ * 却为空是**矛盾**状态：CLI 还没把 server 上报出来，不能当成「无需等待」而放行，
+ * 应继续轮询 / 超时后由重建兜底。status 方法本身抛错走调用方的 `unavailable` 路径。
  */
-function mcpDiscoverySettled(report: McpStatusReport): boolean {
+function mcpDiscoverySettled(report: McpStatusReport, expectServers = false): boolean {
   const state = report.discoveryState;
-  if (state === undefined || state === "unknown") return true;
   const servers = Object.values(report.servers ?? {}).filter(
     (server) => server && server.disabled !== true,
   );
+  if (state === undefined || state === "unknown") {
+    // 注入了 server 却只拿到缺失/未知状态：不得仅凭缺失就放行；必须以真实
+    // 工具注册为准，且空 servers 与「已注入 server」矛盾 → 视为未稳定。
+    if (!expectServers) return true;
+    if (servers.length === 0) return false;
+    return servers.every(serverSettled);
+  }
   // 发现仍在进行却一个 server 都没上报时，不能空集 vacuously 判就绪；
   // completed 且确实没有 server 配置才算就绪。
   if (servers.length === 0) return state === "completed";
@@ -581,7 +595,12 @@ export interface ChildMcpReadyResult {
  *    每个未 settled server 的 status/toolCount/error 后照常建会话 / 发 prompt；
  *  - 就绪信号到达：所有非 disabled server 已 settled（见 {@link serverSettled}；
  *    `discoveryState=completed` 也必须满足此条件），或 undefined/unknown
- *    （兼容，记一条说明日志）。
+ *    （仅当 `expectServers=false` 时兼容放行；`expectServers=true` 时改以真实
+ *    工具注册为准）。
+ *
+ * `expectServers` 由调用方按 `childMcpServers.length > 0` 传入：注入了 server
+ * 时，undefined/unknown 状态与空 servers 报告都不能提前放行，必须等到稳定或
+ * 超时（超时由调用方决定是否走重建兜底）。
  *
  * `client` 只取 `mcpStatus` 一个方法，便于单测用极小的 FakeClient 直接验证。
  */
@@ -592,8 +611,10 @@ export async function waitForChildMcpReady(options: {
   pollMs: number;
   log: SuperAgentDeps["log"];
   label: string;
+  /** 调用方是否已注入 MCP server；true 时收紧 undefined/unknown 兼容放行。 */
+  expectServers?: boolean;
 }): Promise<ChildMcpReadyResult> {
-  const { client, sessionId, timeoutMs, pollMs, log, label } = options;
+  const { client, sessionId, timeoutMs, pollMs, log, label, expectServers = false } = options;
   let stopped = false;
   let settled = false;
   /** 查询接口本身不可用（抛错）—— 与「超时」区分，供调用方走重建会话兜底。 */
@@ -621,11 +642,11 @@ export async function waitForChildMcpReady(options: {
           if (!stateNoteLogged) {
             stateNoteLogged = true;
             log.info(
-              `[${label}] 未拿到有效 discoveryState（${report.discoveryState ?? "undefined"}），按兼容语义视为已就绪`,
+              `[${label}] 未拿到有效 discoveryState（${report.discoveryState ?? "undefined"}），${expectServers ? "改以每个非 disabled server 的工具注册为准" : "按兼容语义视为已就绪"}`,
             );
           }
         }
-        if (mcpDiscoverySettled(report)) {
+        if (mcpDiscoverySettled(report, expectServers)) {
           settled = true;
           return;
         }
@@ -3138,8 +3159,9 @@ export class SuperAgentManager {
       // 进不了这个会话。`_iflow/mcp/status` 传空 sessionId 时回落到 agent 启动
       // 配置，能拿到同一份全局发现状态，因此这里在 newSession 之前轮询它。
       // 没有配置任何 MCP server 时立即放行（无 broker 场景逐字节不变）；超时 /
-      // 查询失败都只记日志后照常建会话，由后置门与重建兜底，绝不永久卡住。
-      let presessionUnavailable = false;
+      // 查询失败都只记日志后照常建会话 —— 这两种情况都记为「需要重建候选」，
+      // 由后置门在观察到 settled 时真正重建一次会话，绝不让子会话永久卡住。
+      let presessionDegraded: "unavailable" | "timeout" | undefined;
       if (childMcpServers.length > 0) {
         const pre = await waitForChildMcpReady({
           client,
@@ -3148,8 +3170,11 @@ export class SuperAgentManager {
           pollMs: this.mcpReadyPollMs,
           log: this.deps.log,
           label: `${id}（建会话前）`,
+          expectServers: true,
         });
-        presessionUnavailable = pre.outcome === "unavailable";
+        if (pre.outcome === "unavailable" || pre.outcome === "timeout") {
+          presessionDegraded = pre.outcome;
+        }
       }
 
       const newSessionRequest = {
@@ -3161,9 +3186,11 @@ export class SuperAgentManager {
 
       // === 第二道保险 / 兜底：建会话后再确认一次 ==========================
       // 正常情况下主门已经稳定，这里通常一次命中即返回。若主门查询不可用
-      // （旧版 CLI / 环境不支持无 session 查询），会话可能在发现完成前就建好
-      // 并冻结 —— 后置门等到稳定后**重建一次会话**，后续 setMode/setModel/
-      // prompt 一律使用新的 sessionId，确保首轮 prompt 的工具集是完整的。
+      // （旧版 CLI / 环境不支持无 session 查询）或主门**超时**（发现尚未稳定
+      // 就建了会话，工具集可能已冻结），会话可能在发现完成前就建好 —— 后置
+      // 门等到稳定后**重建一次会话**，后续 setMode/setModel/prompt 一律使用
+      // 新的 sessionId，确保首轮 prompt 的工具集是完整的。若后置门也超时，
+      // 只记明细后照常继续（不永久阻塞），也不重建（没有「已稳定」的证据）。
       if (childMcpServers.length > 0) {
         const post = await waitForChildMcpReady({
           client,
@@ -3172,11 +3199,16 @@ export class SuperAgentManager {
           pollMs: this.mcpReadyPollMs,
           log: this.deps.log,
           label: id,
+          expectServers: true,
         });
-        if (presessionUnavailable && post.outcome === "settled") {
+        if (presessionDegraded && post.outcome === "settled") {
           const rebuilt = await client.newSession(newSessionRequest);
+          const reason =
+            presessionDegraded === "timeout"
+              ? "建会话前等待 MCP 发现超时"
+              : "建会话前无法查询 MCP 发现状态";
           this.deps.log.info(
-            `[${id}] 建会话前无法查询 MCP 发现状态，已在工具就绪后重建会话：${sessionId} → ${rebuilt.sessionId}`,
+            `[${id}] ${reason}，已在工具就绪后重建会话：${sessionId} → ${rebuilt.sessionId}`,
           );
           sessionId = rebuilt.sessionId;
         }
