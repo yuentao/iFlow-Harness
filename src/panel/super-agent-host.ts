@@ -148,11 +148,14 @@ const SUPER_ARCHIVED_REPORT_MAX_CHARS = 480;
 /**
  * 子会话派发前等待「所有 MCP server 预热结束」的总上限（毫秒）。
  *
- * broker 内部已对每个 server 设了 8s 的有界预热，这里再套一层总闸：即使
+ * broker 内部已对每个 server 设了 30s 的有界预热，这里再套一层总闸：即使
  * `ensureMcpBroker()` 本身卡住（工作区 IO / 面板回调），派发也不能被永久挡住。
  * 超时只记日志并照常派发，子 CLI 的首请求仍会按需触发连接。
+ *
+ * 从 12s 上调到 30s，与 broker 的每-server 预算对齐；测试可通过
+ * `awaitMcpReady(shortTimeout)` 注入极小值验证超时路径，不必真等 30s。
  */
-const SUPER_MCP_BROKER_READY_TIMEOUT_MS = 12_000;
+export const SUPER_MCP_BROKER_READY_TIMEOUT_MS = 30_000;
 
 /**
  * 派发前 live `/models` 查询的短超时（毫秒）。
@@ -2008,7 +2011,7 @@ export class SuperAgentHost {
    * 有界等待「broker 下所有 server 预热结束」，供激活期预热与子会话派发前调用。
    *
    * 只复用 {@link ensureMcpBroker} 的单例（绝不新建第二份 broker）。broker 内部
-   * 的 `prewarmAll()` 已经对每个 server 设了 8s 上限、单失败不阻塞其他；这里再套
+   * 的 `prewarmAll()` 已经对每个 server 设了 30s 上限、单失败不阻塞其他；这里再套
    * 一层总闸兜住 `ensureMcpBroker()` 自身卡住的情况。无论超时还是失败都只记日志
    * 后返回 —— 子 CLI 的首次请求仍会按需连接，派发永远不会被永久挡住。
    */
