@@ -2,7 +2,7 @@
   "name": "iflow-harness",
   "displayName": "%iflow.displayName%",
   "description": "%iflow.description%",
-  "version": "3.17.0",
+  "version": "3.18.0",
   "type": "module",
   "publisher": "yuantao",
   "author": {
@@ -192,10 +192,12 @@
           "type": "string",
           "enum": [
             "steady",
+            "strict",
             "turbo"
           ],
           "enumDescriptions": [
             "%iflow.configuration.efficiencyMode.steady%",
+            "%iflow.configuration.efficiencyMode.strict%",
             "%iflow.configuration.efficiencyMode.turbo%"
           ],
           "default": "steady",

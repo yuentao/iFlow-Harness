@@ -82,8 +82,26 @@ const MAX_NDJSON_FRAME_BYTES = 8 * 1024 * 1024;
 const SERVER_CLOSE_TIMEOUT_MS = 5_000;
 /** Tail of an MCP server's stderr kept for error messages. */
 const STDERR_TAIL_CHARS = 4_000;
+/** Cap on stderr text embedded in a single `[mcp-broker]` log line (~2KB). */
+const LOG_STDERR_CHARS = 2_000;
 /** Default per-request timeout. Tool calls may legitimately run for minutes. */
 const DEFAULT_REQUEST_TIMEOUT_MS = 300_000;
+/**
+ * Bounded timeout for the splash/activation warm-up of ONE upstream server.
+ * `requestTimeoutMs` (300s) is right for tool calls but far too long for
+ * activation: a hung `npx` would otherwise keep the whole broker "not ready"
+ * for five minutes. A failed/slow server is reported but never blocks its peers.
+ *
+ * Raised from 8s to 30s: real servers (npx cold start, HTTP tools/list) can take
+ * more than 8s on a loaded machine; cutting them off early made child sessions
+ * dispatch without tools. Still injectable via `prewarmTimeoutMs` for tests.
+ */
+export const DEFAULT_PREWARM_SERVER_TIMEOUT_MS = 30_000;
+/** Retry ladder for a FAILED stdio warm-up (2 retries: 1s then 3s). A timeout
+ * is never retried — a hung server still fails within the per-server bound. */
+const DEFAULT_PREWARM_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
+/** Delay before the background reconnect after an upstream death. */
+const DEFAULT_RECONNECT_DELAY_MS = 1_000;
 
 const INITIALIZE_PARAMS = {
   protocolVersion: "2024-11-05",
@@ -123,6 +141,12 @@ export interface McpBrokerOptions {
   cwd?: string;
   log?: (level: "info" | "warn" | "error", message: string) => void;
   requestTimeoutMs?: number;
+  /** Per-server bound for warm-up (`prewarmAll`/`ready`). Defaults to
+   * {@link DEFAULT_PREWARM_SERVER_TIMEOUT_MS}; unrelated to tool-call timeout. */
+  prewarmTimeoutMs?: number;
+  /** Backoff ladder for failed stdio warm-up attempts. Length = number of
+   * retries (default 2: 1s then 3s). Tests inject `[0, 0]` to stay fast. */
+  prewarmRetryDelaysMs?: readonly number[];
   host?: string;
   port?: number;
   /** Fired (debounced) when a connection state/tool declaration actually
@@ -133,6 +157,10 @@ export interface McpBrokerOptions {
    * statically imported `ws` package (bundled into the host). Tests inject a
    * local fake impl to stay fully offline. */
   webSocketImpl?: unknown;
+  /** Delay before a background reconnect after an unexpected upstream death.
+   * Defaults to 1000ms; tests may set a large value to observe only the
+   * request-triggered reconnect. */
+  reconnectDelayMs?: number;
   /** Called for upstream→broker requests (server→client). Return a result or
    * error to decide the reply, or nothing to use the generic fallback. */
   onUpstreamRequest?: (serverName: string, request: McpUpstreamRequest) => McpUpstreamReply;
@@ -149,6 +177,15 @@ export interface McpBrokerStatus {
   /** Tool declarations cached from the shared upstream `tools/list`. This is
    * the honest source of the `≈N tokens` chip: the main session disables MCP
    * so the CLI report carries an empty `tools[]`. */
+  tools: McpToolView[];
+  error?: string;
+}
+
+/** Outcome of warming one upstream during `prewarmAll()`/`ready()`. */
+export interface McpServerReadyResult {
+  name: string;
+  /** True when handshake + `tools/list` settled successfully within the bound. */
+  ok: boolean;
   tools: McpToolView[];
   error?: string;
 }
@@ -173,6 +210,14 @@ interface UpstreamClient {
   /** Register the handler for upstream→broker requests (`method` + `id`).
    * Set by the broker BEFORE `initialize()` so early requests are not lost. */
   onInboundRequest(handler: (message: JsonRpcMessage) => void): void;
+  /** Recent stderr text (stdio upstreams only) for immediate failure logs. */
+  stderrTail?: () => string;
+  /** Transport still usable? The broker re-checks this before reusing a
+   * cached client (an exited stdio child or closed socket is a zombie). */
+  isAlive(): boolean;
+  /** Fired once (set by the broker before `initialize()`) when the transport
+   * dies unexpectedly. `reason` already includes exit code/signal + stderr. */
+  onDeath?: (reason: string) => void;
   close(): Promise<void>;
 }
 
@@ -187,6 +232,8 @@ interface UpstreamState {
   /** Tool declarations from the shared upstream `tools/list`, cached once.
    * Empty until the handshake succeeds and the listing completes. */
   tools: McpToolView[];
+  /** Delayed background reconnect after an unexpected upstream death. */
+  reconnectTimer: ReturnType<typeof setTimeout> | null;
 }
 
 interface HttpRawResponse {
@@ -198,6 +245,29 @@ interface HttpRawResponse {
 function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
+}
+
+/** Marker for a request rejected because the transport was ALREADY dead
+ * (never sent). A pending request killed mid-flight by `failAll()` is NOT
+ * marked — retrying it would silently re-execute an uncertain tool call. */
+function deadTransportError(message: string): Error {
+  return Object.assign(new Error(message), { iflowDeadTransport: true });
+}
+
+function isDeadTransportError(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      (error as { iflowDeadTransport?: boolean }).iflowDeadTransport === true,
+  );
+}
+
+/** One consistent, immediately-emitted failure log line. The stderr tail is
+ * capped so a chatty upstream cannot flood the host log. */
+function formatBrokerError(name: string, reason: string, stderrTail?: string): string {
+  const tail = (stderrTail ?? "").trim();
+  const detail = tail ? `${reason}；stderr: ${tail.slice(-LOG_STDERR_CHARS)}` : reason;
+  return `[mcp-broker] ${name}: ${detail}`;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -366,49 +436,114 @@ export function normalizeBrokerServers(input: Record<string, unknown> | null | u
 }
 
 /**
+ * Injectable environment for the Windows command lookup. Tests supply a
+ * virtual `exists` (or a temp dir) so the resolution logic runs unchanged on
+ * macOS/ubuntu CI, where `process.platform !== "win32"`.
+ */
+export interface WindowsLookupEnv {
+  /** Raw PATHEXT value, e.g. ".COM;.EXE;.BAT;.CMD". */
+  pathExt: string;
+  /** Raw PATH value. */
+  pathValue: string;
+  /** PATH separator (usually ";" on Windows). */
+  delimiter: string;
+  /** Existence check for one candidate path. */
+  exists: (candidate: string) => boolean;
+}
+
+/** Result of one Windows command lookup. */
+export interface WindowsCommandLookup {
+  /** First existing candidate, or null when none was found. */
+  resolved: string | null;
+  /** Every path checked, in order — surfaced in actionable errors. */
+  candidates: string[];
+}
+
+/**
+ * Resolve a Windows stdio command the way `CreateProcess` does, but SAFER:
+ * an extensionless file (e.g. the Unix `npx` shim installed by nvmd) is
+ * NEVER accepted, because `spawn(..., {shell:false})` cannot execute it and
+ * surfaces only an opaque ENOENT. Only paths whose name already carries an
+ * extension are tried verbatim; a bare command is tried with each PATHEXT
+ * variant in every PATH directory.
+ */
+export function lookupWindowsCommand(command: string, env: WindowsLookupEnv): WindowsCommandLookup {
+  const exts = (env.pathExt || ".COM;.EXE;.BAT;.CMD")
+    .split(";")
+    .map((ext) => ext.trim().toLowerCase())
+    .filter(Boolean)
+    .map((ext) => (ext.startsWith(".") ? ext : `.${ext}`));
+  const extensions = exts.length > 0 ? exts : [".com", ".exe", ".bat", ".cmd"];
+  // A command that already carries an extension is honored as-is (original
+  // behavior). A bare `npx` must NOT match the extensionless shim that sits
+  // next to `npx.cmd` in the same directory — that was the ENOENT bug.
+  const names = path.extname(command) ? [command] : extensions.map((ext) => `${command}${ext}`);
+  const hasSeparator = command.includes("/") || command.includes("\\");
+  const dirs = hasSeparator ? [""] : env.pathValue.split(env.delimiter).filter(Boolean);
+  const candidates: string[] = [];
+  for (const dir of dirs) {
+    for (const name of names) {
+      const candidate = dir ? path.join(dir, name) : name;
+      candidates.push(candidate);
+      if (env.exists(candidate)) return { resolved: candidate, candidates };
+    }
+  }
+  return { resolved: null, candidates };
+}
+
+/** Injectable seams for {@link buildStdioSpawnSpec}; production uses real env. */
+export interface StdioSpawnSpecOptions {
+  platform: NodeJS.Platform;
+  /** COMSPEC value used to wrap `.cmd`/`.bat` (defaults to `cmd.exe`). */
+  comspec?: string;
+  lookup: (command: string) => WindowsCommandLookup;
+}
+
+/** Pure form of {@link buildStdioSpawn}, testable on any platform. */
+export function buildStdioSpawnSpec(
+  command: string,
+  args: string[],
+  options: StdioSpawnSpecOptions,
+): { command: string; args: string[] } {
+  if (options.platform !== "win32") return { command, args };
+  const { resolved, candidates } = options.lookup(command);
+  if (!resolved) {
+    const tried = candidates.length > 0 ? candidates.join("、") : "（PATH 为空，没有候选路径）";
+    const advice = path.extname(command)
+      ? `请检查该路径是否存在，或修正 PATH`
+      : `请把 command 改为 "${command}.cmd"（或 .exe/.bat），或修正 PATH/PATHEXT`;
+    throw new Error(
+      `Windows 上找不到可执行文件 "${command}"：已尝试 ${tried}；${advice}。`,
+    );
+  }
+  if (!/\.(cmd|bat)$/i.test(resolved)) return { command: resolved, args };
+  const comspec = options.comspec || "cmd.exe";
+  const line = [resolved, ...args].map(quoteWindowsArg).join(" ");
+  return { command: comspec, args: ["/d", "/s", "/c", line] };
+}
+
+/**
  * Resolve a stdio command the way `cross-spawn` does (the CLI's own MCP
  * transport uses it): on Windows a bare `npx` must become `npx.cmd` and a
  * `.cmd`/`.bat` must be launched through `cmd.exe /d /s /c`. `spawn` with
  * `shell: false` alone fails with ENOENT for every npm-installed server.
  */
 export function buildStdioSpawn(command: string, args: string[]): { command: string; args: string[] } {
-  if (process.platform !== "win32") return { command, args };
-  const resolved = resolveWindowsExecutable(command);
-  if (!resolved) return { command, args };
-  if (!/\.(cmd|bat)$/i.test(resolved)) return { command: resolved, args };
-  const comspec = process.env.ComSpec || "cmd.exe";
-  const line = [resolved, ...args].map(quoteWindowsArg).join(" ");
-  return { command: comspec, args: ["/d", "/s", "/c", line] };
+  return buildStdioSpawnSpec(command, args, {
+    platform: process.platform,
+    comspec: process.env.ComSpec || "cmd.exe",
+    lookup: (cmd) =>
+      lookupWindowsCommand(cmd, {
+        pathExt: process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD",
+        pathValue: process.env.PATH ?? "",
+        delimiter: path.delimiter,
+        exists: existsSync,
+      }),
+  });
 }
 
 function quoteWindowsArg(value: string): string {
   return /[\s"]/u.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
-
-function resolveWindowsExecutable(command: string): string | null {
-  const exts = (process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD")
-    .split(";")
-    .map((ext) => ext.trim())
-    .filter(Boolean);
-  const names: string[] = [];
-  if (path.extname(command)) names.push(command);
-  else {
-    names.push(command);
-    for (const ext of exts) names.push(`${command}${ext.toLowerCase()}`);
-  }
-  const hasSeparator = command.includes("/") || command.includes("\\");
-  if (hasSeparator) {
-    for (const name of names) if (existsSync(name)) return name;
-    return null;
-  }
-  const dirs = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
-  for (const dir of dirs) {
-    for (const name of names) {
-      const candidate = path.join(dir, name);
-      if (existsSync(candidate)) return candidate;
-    }
-  }
-  return null;
 }
 
 function killTree(child: ChildProcess): Promise<void> {
@@ -474,9 +609,11 @@ function parseJsonRpcBody(body: string, id: number | string): unknown {
 
 class StdioUpstreamClient implements UpstreamClient {
   initResult: unknown = null;
+  onDeath?: (reason: string) => void;
   private child: ChildProcess | null = null;
+  private dead = false;
   private buffer = "";
-  private stderrTail = "";
+  private stderrText = "";
   private nextId = 1;
   private inboundHandler: ((message: JsonRpcMessage) => void) | null = null;
   private readonly pending = new Map<
@@ -493,16 +630,51 @@ class StdioUpstreamClient implements UpstreamClient {
 
   async initialize(): Promise<void> {
     this.start();
-    const result = await this.request("initialize", INITIALIZE_PARAMS);
-    this.initResult = result;
-    this.notify("notifications/initialized");
+    try {
+      const result = await this.request("initialize", INITIALIZE_PARAMS);
+      this.initResult = result;
+      this.notify("notifications/initialized");
+    } catch (error) {
+      this.logFailure(`握手失败：${messageOf(error)}`);
+      throw error;
+    }
+  }
+
+  stderrTail(): string {
+    return this.stderrText;
+  }
+
+  /** A cached client is only reusable while its child is genuinely running. */
+  isAlive(): boolean {
+    const child = this.child;
+    // `exitCode`/`signalCode` are set by Node on exit (undefined in fakes);
+    // `dead` is set synchronously by our exit/error handlers.
+    return (
+      Boolean(child) &&
+      !this.dead &&
+      !child?.killed &&
+      typeof child?.exitCode !== "number" &&
+      child?.signalCode == null
+    );
+  }
+
+  /** Record a dead transport once, notify the broker, and fail in-flight work. */
+  private markDead(reason: string): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.onDeath?.(reason);
+  }
+
+  /** Emit one actionable line at the failure site — never only on exit. */
+  private logFailure(reason: string, level: "warn" | "error" = "error"): void {
+    this.log?.(level, formatBrokerError(this.config.name, reason, this.stderrText));
   }
 
   request(method: string, params: unknown): Promise<unknown> {
     const id = this.nextId++;
     return new Promise<unknown>((resolve, reject) => {
       if (!this.child?.stdin?.writable) {
-        reject(new Error(`MCP server "${this.config.name}" 进程未运行`));
+        reject(deadTransportError(`MCP server "${this.config.name}" 进程未运行`));
         return;
       }
       const timer = setTimeout(() => {
@@ -534,6 +706,9 @@ class StdioUpstreamClient implements UpstreamClient {
   async close(): Promise<void> {
     const child = this.child;
     this.child = null;
+    // Intentional shutdown is not an upstream death: mark dead for liveness
+    // but do NOT fire onDeath (no error, no reconnect).
+    this.dead = true;
     this.failAll(new Error(`MCP server "${this.config.name}" 已关闭`));
     if (child) await killTree(child);
   }
@@ -541,35 +716,62 @@ class StdioUpstreamClient implements UpstreamClient {
   private start(): void {
     const command = this.config.command;
     if (!command) throw new Error(`MCP server "${this.config.name}" 缺少 command`);
-    const spawnSpec = buildStdioSpawn(command, this.config.args);
-    const child = spawn(spawnSpec.command, spawnSpec.args, {
-      cwd: this.config.cwd ?? this.defaultCwd,
-      env: { ...process.env, ...this.config.env },
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-    });
+    let spawnSpec: { command: string; args: string[] };
+    try {
+      spawnSpec = buildStdioSpawn(command, this.config.args);
+    } catch (error) {
+      const detail = messageOf(error);
+      this.logFailure(`无法启动（command="${command}"）：${detail}`);
+      throw new Error(`MCP server "${this.config.name}" 无法启动：${detail}`);
+    }
+    let child: ChildProcess;
+    try {
+      child = spawn(spawnSpec.command, spawnSpec.args, {
+        cwd: this.config.cwd ?? this.defaultCwd,
+        env: { ...process.env, ...this.config.env },
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+      });
+    } catch (error) {
+      const detail = messageOf(error);
+      this.logFailure(`spawn 失败（command="${command}"，resolved="${spawnSpec.command}"）：${detail}`);
+      throw new Error(`MCP server "${this.config.name}" spawn 失败：${detail}`);
+    }
     this.child = child;
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk: string) => this.onData(chunk));
     child.stderr?.setEncoding("utf8");
     child.stderr?.on("data", (chunk: string) => {
-      this.stderrTail = (this.stderrTail + chunk).slice(-STDERR_TAIL_CHARS);
+      this.stderrText = (this.stderrText + chunk).slice(-STDERR_TAIL_CHARS);
     });
     // A write to a destroyed stdin pipe raises an async 'error' on the stream
     // itself (EPIPE), not on the ChildProcess 'error' event. Without a
     // listener that is an uncaught exception capable of killing the host.
     child.stdin?.on("error", (error: unknown) => {
-      this.failAll(error instanceof Error ? error : new Error(messageOf(error)));
+      const reason = `stdin 错误：${messageOf(error)}`;
+      this.logFailure(reason);
+      this.markDead(reason);
+      this.failAll(error instanceof Error ? error : new Error(reason));
     });
-    child.on("error", (error) => this.failAll(error));
+    child.on("error", (error) => {
+      const reason = `spawn 失败（command="${command}"，resolved="${spawnSpec.command}"）：${messageOf(error)}`;
+      this.logFailure(reason);
+      this.markDead(reason);
+      this.failAll(error);
+    });
     child.on("exit", (code, signal) => {
-      this.failAll(
-        new Error(
-          `MCP server "${this.config.name}" 已退出（code=${String(code)} signal=${String(signal)}）${
-            this.stderrTail ? `：${this.stderrTail.trim()}` : ""
-          }`,
-        ),
-      );
+      const detail = `code=${String(code)} signal=${String(signal)}`;
+      if (code !== 0 || signal) {
+        this.logFailure(`进程异常退出（command="${command}"，${detail}）`, "warn");
+      }
+      const tail = this.stderrText.trim();
+      const reason = `MCP server "${this.config.name}" 已退出（${detail}）${tail ? `：${tail}` : ""}`;
+      // The process is gone: drop the stale child reference, fail pending
+      // work with the REAL reason first (dropClient's close() would
+      // otherwise overwrite it with a generic "已关闭"), then notify broker.
+      if (this.child === child) this.child = null;
+      this.failAll(new Error(reason));
+      this.markDead(reason);
     });
   }
 
@@ -760,6 +962,11 @@ class HttpUpstreamClient implements UpstreamClient {
     // Intentionally a no-op: don't pretend an inbound channel exists.
   }
 
+  /** Streamable-HTTP is stateless here (no persistent socket to die). */
+  isAlive(): boolean {
+    return true;
+  }
+
   close(): Promise<void> {
     return Promise.resolve();
   }
@@ -779,7 +986,9 @@ class HttpUpstreamClient implements UpstreamClient {
 
 class SseUpstreamClient implements UpstreamClient {
   initResult: unknown = null;
+  onDeath?: (reason: string) => void;
   private endpoint: string | null = null;
+  private dead = false;
   private nextId = 1;
   private inboundHandler: ((message: JsonRpcMessage) => void) | null = null;
   private readonly pending = new Map<
@@ -795,6 +1004,17 @@ class SseUpstreamClient implements UpstreamClient {
     private readonly log?: (level: "info" | "warn" | "error", message: string) => void,
   ) {}
 
+  isAlive(): boolean {
+    return !this.dead && Boolean(this.endpoint);
+  }
+
+  private markDead(reason: string): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.endpoint = null;
+    this.onDeath?.(reason);
+  }
+
   async initialize(): Promise<void> {
     await this.openStream();
     const result = await this.request("initialize", INITIALIZE_PARAMS);
@@ -807,7 +1027,11 @@ class SseUpstreamClient implements UpstreamClient {
     return new Promise<unknown>((resolve, reject) => {
       const endpoint = this.endpoint;
       if (!endpoint) {
-        reject(new Error(`MCP server "${this.config.name}" 的 SSE 端点尚未就绪`));
+        reject(
+          this.dead
+            ? deadTransportError(`MCP server "${this.config.name}" 的 SSE 传输已关闭`)
+            : new Error(`MCP server "${this.config.name}" 的 SSE 端点尚未就绪`),
+        );
         return;
       }
       const timer = setTimeout(() => {
@@ -939,8 +1163,14 @@ class SseUpstreamClient implements UpstreamClient {
               }
             }
           });
-          response.on("end", () => finish(new Error(`MCP server "${this.config.name}" 的 SSE 流已结束`)));
-          response.on("error", (error) => finish(error));
+          response.on("end", () => {
+            if (settled) this.markDead(`MCP server "${this.config.name}" 的 SSE 流已结束`);
+            finish(new Error(`MCP server "${this.config.name}" 的 SSE 流已结束`));
+          });
+          response.on("error", (error) => {
+            if (settled) this.markDead(`MCP server "${this.config.name}" 的 SSE 流出错：${messageOf(error)}`);
+            finish(error);
+          });
         },
       );
       request.on("error", (error) => finish(error));
@@ -1025,7 +1255,9 @@ function wsFrameText(data: unknown): string | null {
 
 class WebSocketUpstreamClient implements UpstreamClient {
   initResult: unknown = null;
+  onDeath?: (reason: string) => void;
   private ws: WsLike | null = null;
+  private dead = false;
   private nextId = 1;
   private inboundHandler: ((message: JsonRpcMessage) => void) | null = null;
   private readonly pending = new Map<
@@ -1039,6 +1271,20 @@ class WebSocketUpstreamClient implements UpstreamClient {
     private readonly webSocketImpl: unknown,
   ) {}
 
+  isAlive(): boolean {
+    return (
+      !this.dead &&
+      Boolean(this.ws) &&
+      (this.ws?.readyState === undefined || this.ws?.readyState === 1)
+    );
+  }
+
+  private markDead(reason: string): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.onDeath?.(reason);
+  }
+
   async initialize(): Promise<void> {
     await this.open();
     const result = await this.request("initialize", INITIALIZE_PARAMS);
@@ -1050,7 +1296,7 @@ class WebSocketUpstreamClient implements UpstreamClient {
     const id = this.nextId++;
     return new Promise<unknown>((resolve, reject) => {
       if (!this.ws) {
-        reject(new Error(`MCP server "${this.config.name}" 的 websocket 未连接`));
+        reject(deadTransportError(`MCP server "${this.config.name}" 的 websocket 未连接`));
         return;
       }
       const timer = setTimeout(() => {
@@ -1076,6 +1322,7 @@ class WebSocketUpstreamClient implements UpstreamClient {
   }
 
   async close(): Promise<void> {
+    this.dead = true;
     this.failAll(new Error(`MCP server "${this.config.name}" 已关闭`));
     const ws = this.ws;
     this.ws = null;
@@ -1129,6 +1376,7 @@ class WebSocketUpstreamClient implements UpstreamClient {
       const fail = (error: unknown): void => {
         if (settled) return;
         settled = true;
+        this.dead = true;
         if (timer !== undefined) clearTimeout(timer);
         if (this.ws === ws) this.ws = null;
         // A failed handshake must not leak the socket: after `this.ws` is
@@ -1146,10 +1394,25 @@ class WebSocketUpstreamClient implements UpstreamClient {
       }, this.timeoutMs);
       timer.unref?.();
       attachWs(ws, "open", () => succeed());
-      attachWs(ws, "error", (arg?: unknown) => fail(arg));
+      attachWs(ws, "error", (arg?: unknown) => {
+        if (!settled) {
+          fail(arg);
+          return;
+        }
+        if (this.ws === ws) this.ws = null;
+        const reason = `MCP server "${this.config.name}" 的 websocket 出错：${messageOf(arg)}`;
+        this.markDead(reason);
+        this.failAll(new Error(reason));
+      });
       attachWs(ws, "close", (arg?: unknown) => {
-        if (!settled) fail(arg ?? new Error(`MCP server "${this.config.name}" 的 websocket 已关闭`));
-        else this.failAll(new Error(`MCP server "${this.config.name}" 的 websocket 已断开`));
+        if (!settled) {
+          fail(arg ?? new Error(`MCP server "${this.config.name}" 的 websocket 已关闭`));
+          return;
+        }
+        if (this.ws === ws) this.ws = null;
+        const reason = `MCP server "${this.config.name}" 的 websocket 已断开`;
+        this.markDead(reason);
+        this.failAll(new Error(reason));
       });
       // A fake impl may start already OPEN (readyState === 1).
       if (ws.readyState === 1) succeed();
@@ -1233,6 +1496,8 @@ export class McpBroker {
   private closed = false;
   private disposing: Promise<void> | null = null;
   private statusTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Single shared warm-up pass (in-flight or settled) for `prewarmAll`/`ready`. */
+  private warmup: Promise<McpServerReadyResult[]> | null = null;
 
   private constructor(
     private readonly configs: McpBrokerServerConfig[],
@@ -1247,6 +1512,7 @@ export class McpBroker {
         connecting: null,
         error: null,
         tools: [],
+        reconnectTimer: null,
       });
     }
   }
@@ -1281,11 +1547,13 @@ export class McpBroker {
   statuses(): McpBrokerStatus[] {
     return this.configs.map((config) => {
       const state = this.upstreams.get(config.name);
+      // A cached-but-dead client is NOT connected: no false green light.
+      const alive = Boolean(state?.client && state.client.isAlive());
       return {
         name: config.name,
         type: config.type,
-        connected: Boolean(state?.client),
-        connecting: Boolean(state?.connecting && !state?.client),
+        connected: alive,
+        connecting: Boolean(state?.connecting && !alive),
         // Copy: callers (the panel) mutate their own view objects and must not
         // be able to reach the broker's cached declarations.
         tools: [...(state?.tools ?? [])],
@@ -1311,18 +1579,100 @@ export class McpBroker {
   }
 
   /**
-   * Connect every upstream in the background. Failures are recorded and
-   * logged; they do NOT reject — a broken server must not block child spawns,
-   * and its failure still surfaces on the first request (and in `statuses()`).
+   * Connect every upstream in the background (legacy alias).
+   *
+   * Failures are recorded and logged; they do NOT reject — a broken server
+   * must not block child spawns, and its failure still surfaces on the first
+   * request (and in `statuses()`). The bounded implementation lives in
+   * {@link prewarmAll}; existing callers keep the same `Promise<void>` shape.
    */
   async prewarm(): Promise<void> {
-    await Promise.all(
-      this.configs.map((config) =>
-        this.ensure(config.name).catch((error: unknown) => {
-          this.options.log?.("warn", `MCP broker: ${messageOf(error)}`);
-        }),
-      ),
+    await this.prewarmAll();
+  }
+
+  /**
+   * Awaitable, bounded warm-up for ALL non-disabled servers.
+   *
+   * Every server is connected + `tools/list`-ed concurrently; each one is
+   * capped by `prewarmTimeoutMs` (30s by default) instead of the 300s
+   * tool-call timeout. `Promise.allSettled` semantics: one slow or broken
+   * upstream is reported but never blocks the others, and the returned array
+   * has exactly one entry per configured server in configuration order.
+   *
+   * Coalesced: all callers (activation warm-up + every child dispatch) share
+   * ONE in-flight/passed warm-up pass, so activation already paying the cost
+   * makes later dispatches effectively instant.
+   */
+  prewarmAll(): Promise<McpServerReadyResult[]> {
+    this.warmup ??= this.runWarmup();
+    return this.warmup;
+  }
+
+  /** Wait until the shared warm-up pass has settled for every server. */
+  ready(): Promise<McpServerReadyResult[]> {
+    return this.prewarmAll();
+  }
+
+  private async runWarmup(): Promise<McpServerReadyResult[]> {
+    const timeoutMs = this.options.prewarmTimeoutMs ?? DEFAULT_PREWARM_SERVER_TIMEOUT_MS;
+    const outcomes = await Promise.allSettled(
+      this.configs.map((config) => this.warmOne(config.name, timeoutMs)),
     );
+    return outcomes.map((outcome, index) =>
+      outcome.status === "fulfilled"
+        ? outcome.value
+        : {
+            name: this.configs[index]?.name ?? `server#${index}`,
+            ok: false,
+            tools: [],
+            error: messageOf(outcome.reason),
+          },
+    );
+  }
+
+  private async warmOne(name: string, timeoutMs: number): Promise<McpServerReadyResult> {
+    const config = this.upstreams.get(name)?.config;
+    const delays =
+      config?.type === "stdio"
+        ? (this.options.prewarmRetryDelaysMs ?? DEFAULT_PREWARM_RETRY_DELAYS_MS)
+        : [];
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let timedOut = false;
+      const bounded = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error(`预热超过 ${timeoutMs}ms`));
+        }, Math.max(0, timeoutMs));
+        timer.unref?.();
+      });
+      try {
+        await Promise.race([this.ensure(name), bounded]);
+        return { name, ok: true, tools: [...(this.upstreams.get(name)?.tools ?? [])] };
+      } catch (error) {
+        lastError = error;
+        const canRetry = !timedOut && !this.closed && attempt < delays.length;
+        if (!canRetry) break;
+        const delay = delays[attempt] ?? 0;
+        this.options.log?.(
+          "warn",
+          formatBrokerError(
+            name,
+            `预热失败，${delay}ms 后第 ${attempt + 2} 次尝试：${messageOf(error)}`,
+          ),
+        );
+        await new Promise<void>((resolve) => {
+          const backoff = setTimeout(resolve, Math.max(0, delay));
+          backoff.unref?.();
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    const message = messageOf(lastError);
+    this.options.log?.("error", `MCP broker: ${name} 预热失败：${message}`);
+    return { name, ok: false, tools: [], error: message };
   }
 
   dispose(): Promise<void> {
@@ -1343,6 +1693,10 @@ export class McpBroker {
     // ensure() has no `state.client` yet and would otherwise be leaked.
     const clients: UpstreamClient[] = [];
     for (const state of states) {
+      if (state.reconnectTimer) {
+        clearTimeout(state.reconnectTimer);
+        state.reconnectTimer = null;
+      }
       const settled = state.client;
       const handshaking = state.connectingClient;
       state.client = null;
@@ -1414,6 +1768,11 @@ export class McpBroker {
   private ensure(name: string): Promise<UpstreamClient> {
     const state = this.upstreams.get(name);
     if (!state) return Promise.reject(new Error(`未知的 MCP 服务器 "${name}"`));
+    // Liveness gate: NEVER reuse a cached client whose child/socket has died.
+    // Concurrent callers share the single rebuild via `state.connecting`.
+    if (state.client && !state.client.isAlive()) {
+      this.dropClient(state, name, `MCP server "${name}" 的上游连接已失效，正在重建`);
+    }
     if (state.client) return Promise.resolve(state.client);
     if (!state.connecting) {
       // Announce "connecting" right away so the card shows a blue dot during
@@ -1428,6 +1787,9 @@ export class McpBroker {
           this.options.log,
         );
         state.connectingClient = client;
+        // Death must invalidate the broker cache even after the handshake
+        // settled (this exact instance — a rebuilt one must not be cleared).
+        client.onDeath = (reason) => this.handleUpstreamDeath(name, client, reason);
         try {
           // Register BEFORE initialize: a fake server may push an inbound
           // request right after the handshake frame.
@@ -1439,7 +1801,12 @@ export class McpBroker {
           try {
             state.tools = toolViewsFromListing(await client.request("tools/list", {}));
           } catch (error) {
-            this.options.log?.("warn", `MCP broker: ${name} tools/list 失败：${messageOf(error)}`);
+            const reason = `tools/list 失败：${messageOf(error)}`;
+            this.options.log?.("warn", `MCP broker: ${name} ${reason}`);
+            this.options.log?.(
+              "error",
+              formatBrokerError(name, reason, client.stderrTail?.()),
+            );
             state.tools = [];
           }
           if (this.closed) {
@@ -1459,16 +1826,68 @@ export class McpBroker {
           throw error;
         } finally {
           if (state.connectingClient === client) state.connectingClient = null;
+          // The handshake promise is settled (success or failure): release the
+          // coalescing slot so a later death can actually rebuild the client.
+          state.connecting = null;
         }
       })()
         .catch((error: unknown) => {
           state.connecting = null;
           state.error = messageOf(error);
+          if (state.config.type !== "stdio") {
+            this.options.log?.("error", formatBrokerError(name, `连接失败：${state.error}`));
+          }
           this.scheduleStatusChange();
           throw error instanceof Error ? error : new Error(state.error);
         });
     }
     return state.connecting;
+  }
+
+  /** An upstream died: drop ONLY this instance from the cache, surface the
+   * reason, and schedule a bounded background reconnect. */
+  private handleUpstreamDeath(name: string, client: UpstreamClient, reason: string): void {
+    if (this.closed) return;
+    const state = this.upstreams.get(name);
+    if (!state) return;
+    if (state.client === client) {
+      this.dropClient(state, name, reason);
+      return;
+    }
+    // Still handshaking: `ensure()`'s catch settles the promise; just record
+    // the reason so `statuses()` stays honest in the meantime.
+    if (state.connectingClient === client) {
+      state.error = reason;
+      this.scheduleStatusChange();
+    }
+  }
+
+  /** Invalidate a cached client (dead transport) and rebuild later. Stale
+   * tool declarations are cleared so the panel never shows them as live. */
+  private dropClient(state: UpstreamState, name: string, reason: string): void {
+    const client = state.client;
+    if (client) {
+      state.client = null;
+      void client.close().catch(() => undefined);
+    }
+    state.tools = [];
+    state.error = reason;
+    this.scheduleStatusChange();
+    this.scheduleReconnect(name);
+  }
+
+  /** Delayed, coalesced background reconnect. Failures are swallowed here:
+   * the next downstream request surfaces any error via `statuses()`. */
+  private scheduleReconnect(name: string): void {
+    const state = this.upstreams.get(name);
+    if (!state || this.closed || state.reconnectTimer) return;
+    const delay = Math.max(0, this.options.reconnectDelayMs ?? DEFAULT_RECONNECT_DELAY_MS);
+    state.reconnectTimer = setTimeout(() => {
+      state.reconnectTimer = null;
+      if (this.closed || state.client || state.connecting) return;
+      void this.ensure(name).catch(() => undefined);
+    }, delay);
+    state.reconnectTimer.unref?.();
   }
 
   /**
@@ -1586,14 +2005,32 @@ export class McpBroker {
     }
     try {
       if (message.method === "ping") return { jsonrpc: "2.0", id, result: {} };
-      const client = await this.ensure(name);
+      let client = await this.ensure(name);
       if (message.method === "initialize") {
         // Stateless gateway: answer from the shared upstream handshake so the
         // second child does not re-initialize the server (MCP forbids it).
         return { jsonrpc: "2.0", id, result: client.initResult };
       }
-      const result = await client.request(message.method, message.params);
-      return { jsonrpc: "2.0", id, result };
+      try {
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: await client.request(message.method, message.params),
+        };
+      } catch (error) {
+        // Retry ONLY a request that never reached a live transport. A pending
+        // call killed by an exit has uncertain side effects and must fail
+        // honestly — no silent double execution of a tool call.
+        if (!isDeadTransportError(error)) throw error;
+        const state = this.upstreams.get(name);
+        if (state?.client === client) this.dropClient(state, name, messageOf(error));
+        client = await this.ensure(name);
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: await client.request(message.method, message.params),
+        };
+      }
     } catch (error) {
       return {
         jsonrpc: "2.0",

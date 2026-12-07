@@ -302,7 +302,7 @@ function makeManager(
     /** 建好后、交给管理器之前配置 FakeClient（如注入 mcpStatus 返回序列）。 */
     configureClient?: (client: FakeClient) => void;
     /** 效率开关档位（缺省 steady，任务书逐字节不变）。 */
-    efficiencyMode?: "steady" | "turbo";
+    efficiencyMode?: "steady" | "turbo" | "strict";
     /** 超流体独立模型解析（宿主接线；缺省 = 管理器回落到 currentModel）。 */
     spawnModel?: (spec: SuperTaskSpec) => Promise<string | null>;
     /** 子会话实际命中的具名 API Profile（宿主接线；缺省 = 不回填 profileId）。 */

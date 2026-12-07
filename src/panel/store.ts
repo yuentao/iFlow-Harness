@@ -26,6 +26,7 @@ import {
   beginCompressTurn,
   beginHiddenTurn,
   beginUserPrompt,
+  clearPendingApproval,
   clearPendingQuestions,
   closeOpenSubAgents,
   completePrompt,
@@ -422,6 +423,14 @@ export class SessionStore {
   /** Clear the question card once answered/timed out. */
   clearQuestions(id: string): boolean {
     const cleared = clearPendingQuestions(this.state, id);
+    if (cleared) this.flush();
+    return cleared;
+  }
+
+  /** Clear a legacy approval card (the main session no longer raises one, but
+   *  a stale card from an old transcript must still retract on Stop/reset). */
+  clearApproval(id: string): boolean {
+    const cleared = clearPendingApproval(this.state, id);
     if (cleared) this.flush();
     return cleared;
   }

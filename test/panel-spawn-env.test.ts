@@ -447,7 +447,7 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
     }
   }, 40000);
 
-  it("没有配置 MCP 时超流体仍退回哨兵（不伪造共享）", async () => {
+  it("没有配置 MCP 时超流体不带过滤参数（让子 CLI 按自身配置启动 server）", async () => {
     const dump = path.join(storageDir, "child-no-mcp-argv.json");
     process.env.ACP_MOCK_ARGV_DUMP = dump;
 
@@ -460,7 +460,9 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
     });
     try {
       const argv = readDumpedArgv(dump);
-      expect(allowedMcpNames(argv)).toEqual([MCP_SERVER_ALLOWLIST_SENTINEL]);
+      // broker 为空 → 不传 flag，子 CLI 保留配置内的 server；哨兵只属于主会话。
+      expect(allowedMcpNames(argv)).toEqual([]);
+      expect(argv).not.toContain(MCP_SERVER_ALLOWLIST_FLAG);
       expect(argv).toContain("--experimental-acp");
     } finally {
       await child.dispose();

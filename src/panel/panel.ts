@@ -74,6 +74,8 @@ import { resolveSuperEndpoint, resolveSuperModel, type SuperApiProfile, type Sup
 import { buildAssetGenPrompt, normalizeGeneratedAsset } from "../../shared/asset-gen.js";
 import {
   EFFICIENCY_STEADY_PROMPT,
+  EFFICIENCY_STRICT_INTERNAL_HINT,
+  EFFICIENCY_STRICT_PROMPT,
   EFFICIENCY_TURBO_PROMPT,
   loadPrompt,
   renderPrompt,
@@ -745,11 +747,20 @@ function asUiTheme(value: unknown): (typeof UI_THEMES)[number] {
 }
 
 /** `iflow.efficiencyMode` values — kept in sync with package.json / shared/messages.ts. */
-const EFFICIENCY_MODES = ["steady", "turbo"] as const;
+const EFFICIENCY_MODES = ["steady", "strict", "turbo"] as const;
 function asEfficiencyMode(value: unknown): (typeof EFFICIENCY_MODES)[number] {
   return EFFICIENCY_MODES.includes(value as (typeof EFFICIENCY_MODES)[number])
     ? (value as (typeof EFFICIENCY_MODES)[number])
     : "steady";
+}
+
+/**
+ * Strict 档下给内部任务前置一行精简纪律。刻意前置而非追加：JSON 契约任务
+ * （标题/后续/记忆整理/元数据/索引）的 `raw JSON only` 输出约束必须仍是
+ * 提示词里最后一条指令，解析口径逐字节不变。
+ */
+export function withStrictInternalHint(prompt: string, strict: boolean): string {
+  return strict ? `${EFFICIENCY_STRICT_INTERNAL_HINT}\n\n${prompt}` : prompt;
 }
 
 /** `iflow.osNotifications` values. */
@@ -1706,7 +1717,7 @@ export class ChatPanel implements vscode.Disposable {
    * 历史）。基线是 CLI 固有默认 `steady` —— turbo 的新会话首轮就注入速推
    * 块，steady 的新会话首轮不注入。条目随会话切换/重建清理，避免无限增长。
    */
-  private injectedEfficiencyMode = new Map<string, "steady" | "turbo">();
+  private injectedEfficiencyMode = new Map<string, "steady" | "strict" | "turbo">();
   /**
    * 用户按过停止的**主会话** id（null = 没有压住）。
    *
@@ -2484,6 +2495,19 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
+   * 激活期预热共享 MCP broker（extension.ts 在 warmStart 之后调用）。
+   *
+   * fire-and-forget：不 await、不阻塞激活，失败只记日志；复用同一个
+   * `superHost` 单例与其 `mcpBrokerStarting` 单例 promise，绝不新建第二份 broker。
+   * 预热过的连接在派发前 `awaitMcpReady()` 里直接命中，子会话首轮即有 MCP 工具。
+   */
+  warmMcpBroker(): void {
+    void this.superHost.awaitMcpReady().catch((error) => {
+      this.log.warn(`super agent: MCP broker 预热失败：${errorMessage(error)}`);
+    });
+  }
+
+  /**
    * A7: staged drop/paste attachments pile up under the OS temp dir with no
    * in-band cleanup (review 2026-09-19) — sweep session dirs idle for over a
    * week. Fire-and-forget once per window activation (invoked next to
@@ -3119,8 +3143,12 @@ export class ChatPanel implements vscode.Disposable {
         if (typeof msg.autoCompressOnIdle === "boolean") writes.push(["autoCompressOnIdle", msg.autoCompressOnIdle]);
         if (typeof msg.autoMemoryCapture === "boolean") writes.push(["autoMemoryCapture", msg.autoMemoryCapture]);
         if (typeof msg.autoTitle === "boolean") writes.push(["autoTitle", msg.autoTitle]);
-        // 提示词档位：只接受两个合法枚举值，其余一律忽略（配置里手改的脏值不落盘）。
-        if (msg.efficiencyMode === "steady" || msg.efficiencyMode === "turbo") {
+        // 提示词档位：只接受三个合法枚举值，其余一律忽略（配置里手改的脏值不落盘）。
+        if (
+          msg.efficiencyMode === "steady" ||
+          msg.efficiencyMode === "strict" ||
+          msg.efficiencyMode === "turbo"
+        ) {
           writes.push(["efficiencyMode", msg.efficiencyMode]);
         }
         // Timeout ceilings in seconds; 0 = 「不限制」 for all three.
@@ -4484,6 +4512,8 @@ export class ChatPanel implements vscode.Disposable {
         buildAssetGenPrompt(kind, name, requirement),
         ASSET_GEN_TIMEOUT_MS,
         ASSET_GEN_IDLE_MS,
+        undefined,
+        true,
       );
       if (this.disposed) return;
       if (!raw) {
@@ -4557,11 +4587,12 @@ export class ChatPanel implements vscode.Disposable {
    * `signal` lets a caller (enhance cancel) abort the gateway stream.
    * `opts` overrides the shared ceilings for callers that need their own
    * budget (the metadata sweep reads a large source set and needs more
-   * wall-clock than a one-line rewrite). */
+   * wall-clock than a one-line rewrite). `strictHint` is opt-in: plain-text
+   * tasks set it, JSON contract tasks leave it off. */
   private async runInternalPrompt(
     text: string,
     signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void },
-    opts?: { timeoutMs?: number; idleMs?: number },
+    opts?: { timeoutMs?: number; idleMs?: number; strictHint?: boolean },
   ): Promise<string | null> {
     if (this.disposed || this.internalPromptBusy) return null;
     this.internalPromptBusy = true;
@@ -4571,10 +4602,16 @@ export class ChatPanel implements vscode.Disposable {
         opts?.timeoutMs ?? this.internalPromptTimeoutMs,
         opts?.idleMs ?? this.internalPromptIdleMs,
         signal,
+        opts?.strictHint ?? false,
       );
     } finally {
       this.internalPromptBusy = false;
     }
+  }
+
+  /** strict 档判定（内部任务精简提示与索引工厂共用的单一读数）。 */
+  private isStrictEfficiencyMode(): boolean {
+    return asEfficiencyMode(this.readUserSetting<string>("efficiencyMode", "steady")) === "strict";
   }
 
   /** Shared body of every internal prompt: resolve the panel-owned endpoint
@@ -4585,6 +4622,8 @@ export class ChatPanel implements vscode.Disposable {
     timeoutMs: number,
     idleMs: number,
     signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void },
+    /** 仅纯文本任务在 strict 档下注入精简纪律；JSON 契约任务不传（默认 false）。 */
+    strictHint = false,
   ): Promise<string | null> {
     if (this.disposed) return null;
     // Endpoint: panel-owned credentials (SecretStorage) first — the same
@@ -4606,7 +4645,10 @@ export class ChatPanel implements vscode.Disposable {
     // so later call sites pay exactly one request. Default salvage stays off
     // (prose tasks must not promote JSON fragments from the thinking channel).
     const complete = createInternalCompletion(endpoint, model);
-    const result = await complete(text, {
+    const promptText = strictHint && this.isStrictEfficiencyMode()
+      ? withStrictInternalHint(text, true)
+      : text;
+    const result = await complete(promptText, {
       timeoutMs,
       idleMs,
       signal: {
@@ -4708,8 +4750,14 @@ export class ChatPanel implements vscode.Disposable {
           // Index enrichment expects a structured envelope, so it is the one
           // internal task that opts into reasoning salvage. Zero-diff/static-first
           // semantics stay in runIndexGeneration — only the transport changes.
+          // Strict 档前置一行精简纪律（不是追加）：`raw JSON only` 仍是提示词里
+          // 最后一条输出约束，索引解析口径逐字节不变。
           if (endpoint && model) {
-            complete = createInternalCompletion(endpoint, model, { salvageFromReasoning: true });
+            const base = createInternalCompletion(endpoint, model, { salvageFromReasoning: true });
+            const strict = this.isStrictEfficiencyMode();
+            complete = strict
+              ? (prompt, opts) => base(withStrictInternalHint(prompt, true), opts)
+              : base;
           }
         } catch {
           // 凭据/端点解析失败不得吞掉整次生成：静态索引必须先落盘，模型增强
@@ -5031,7 +5079,7 @@ export class ChatPanel implements vscode.Disposable {
       onAbort: (cancel) => {
         abortStream = cancel;
       },
-    });
+    }, { strictHint: true });
     const pending = this.pendingEnhance;
     if (pending?.requestId === requestId) this.pendingEnhance = null;
     if (this.disposed) return;
@@ -6113,6 +6161,11 @@ export class ChatPanel implements vscode.Disposable {
   private cancelCurrentTurn(): void {
     const client = this.client;
     this.cancelAllPendingQuestions(vscode.l10n.t("用户取消"));
+    // Same stop gesture must retract every pending-decision card. The main
+    // session no longer raises approval cards, but a legacy/stale slot in the
+    // state still has to go away instead of freezing the UI.
+    const staleApproval = this.store.getState().pendingApproval;
+    if (staleApproval) this.store.clearApproval(staleApproval.id);
     this.cancelSeen = true;
     this.clearPostRejectionWatchdog();
     const state = this.store.getState();
@@ -6401,10 +6454,21 @@ export class ChatPanel implements vscode.Disposable {
     pending.resolve({ answers });
   }
 
-  /** Tear down pending question cards (session reset / dispose / CLI exit). */
+  /**
+   * Tear down pending question cards (session reset / dispose / CLI exit).
+   *
+   * SETTLE + CLEAR must happen together. The old loop only resolved the
+   * CLI's `_iflow/user/questions` promise and dropped the host slot, leaving
+   * `SessionState.pendingQuestions` populated: the webview kept rendering a
+   * card whose request was already answered (user report 2026-12: click
+   * 停止生成 while a question is pending → card never retracts). Every
+   * teardown path funnels through here, so this is the root-cause layer —
+   * no webview-side hiding.
+   */
   private cancelAllPendingQuestions(reason: string): void {
-    for (const [, pending] of this.pendingQuestions) {
+    for (const [id, pending] of this.pendingQuestions) {
       clearTimeout(pending.timer);
+      this.store.clearQuestions(id);
       if (reason) this.store.appendNotice(reason);
       pending.resolve({ answers: {} });
     }
@@ -9260,10 +9324,10 @@ export class ChatPanel implements vscode.Disposable {
   /**
    * 效率开关：档位变化时，把对应的一段档位块追加到本轮 prompt 末尾。
    *
-   * 只注入一次（不是每轮）：同一会话连续多轮只带一次速推规则，切回 steady
-   * 时再带一次「已退出速推」的恢复块。新会话（Map 里没有记录）按 `steady`
-   * 基线处理 —— 这正是 CLI 默认就在跑的规则，因此 steady 会话首轮不注入
-   * （行为与开关上线前逐字节一致），turbo 会话首轮就会注入速推块。
+   * 只注入一次（不是每轮）：同一会话连续多轮只带一次档位规则，切回 steady
+   * 时再带一次恢复块。新会话（Map 里没有记录）按 `steady` 基线处理 —— 这
+   * 正是 CLI 默认就在跑的规则，因此 steady 会话首轮不注入（行为与开关上线
+   * 前逐字节一致），turbo / strict 会话首轮就注入对应档位块。
    *
    * 返回 true = 本轮追加了块（调用方据此知道这一轮带了档位规则）。
    */
@@ -9271,10 +9335,13 @@ export class ChatPanel implements vscode.Disposable {
     const mode = asEfficiencyMode(this.readUserSetting<string>("efficiencyMode", "steady"));
     const injected = this.injectedEfficiencyMode.get(sessionId) ?? "steady";
     if (injected === mode) return false;
-    prompt.push({
-      type: "text",
-      text: mode === "turbo" ? EFFICIENCY_TURBO_PROMPT : EFFICIENCY_STEADY_PROMPT,
-    });
+    const block =
+      mode === "turbo"
+        ? EFFICIENCY_TURBO_PROMPT
+        : mode === "strict"
+          ? EFFICIENCY_STRICT_PROMPT
+          : EFFICIENCY_STEADY_PROMPT;
+    prompt.push({ type: "text", text: block });
     this.injectedEfficiencyMode.set(sessionId, mode);
     return true;
   }
@@ -10515,9 +10582,9 @@ export class ChatPanel implements vscode.Disposable {
       currentModelId,
     });
     // 效率开关：新会话的「已注入档位」基线是 CLI 固有默认 `steady`（不是当前
-    // 设置值）—— 这样 turbo 的新会话首轮就注入速推块，steady 的新会话首轮
-    // 不注入（与开关上线前逐字节一致）。同时清掉旧会话的记录，避免 Map 随
-    // 会话切换无限增长。
+    // 设置值）—— 这样 turbo / strict 的新会话首轮就注入对应档位块，steady 的
+    // 新会话首轮不注入（与开关上线前逐字节一致）。同时清掉旧会话的记录，避免
+    // Map 随会话切换无限增长。
     this.injectedEfficiencyMode.clear();
     this.injectedEfficiencyMode.set(session.sessionId, "steady");
     this.applyLiveModels(modelsPromise, client, session.sessionId, cliModelId);

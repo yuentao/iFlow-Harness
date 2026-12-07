@@ -7,7 +7,7 @@ import type * as vscodeTypes from "vscode";
 import { ChatPanel } from "../src/panel/panel.js";
 import type { PanelServices } from "../src/panel/panel.js";
 import { setConfigOverrides } from "./vscode-stub.js";
-import { EFFICIENCY_STEADY_PROMPT, EFFICIENCY_TURBO_PROMPT } from "../prompts/index.js";
+import { EFFICIENCY_STEADY_PROMPT, EFFICIENCY_STRICT_PROMPT, EFFICIENCY_TURBO_PROMPT } from "../prompts/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -76,7 +76,7 @@ type PanelInternals = {
   persistActiveTranscript: () => Promise<void>;
   touchActiveSession: () => Promise<void>;
   maybeGenerateAiTitle: (id: string) => Promise<void>;
-  injectedEfficiencyMode: Map<string, "steady" | "turbo">;
+  injectedEfficiencyMode: Map<string, "steady" | "strict" | "turbo">;
   store: {
     getState: () => { sessionId: string | null; status: string; blocks: unknown[] };
     replaceState: (next: unknown) => void;
@@ -132,6 +132,10 @@ describe("ChatPanel 效率开关注入", () => {
   const send = (text: string): Promise<void> => p.handleWebviewMessage({ type: "sendPrompt", text });
   const textsOf = (call: PromptCall): string[] => call.prompt.map((b) => b.text ?? "");
 
+  it("恢复块文案不再残留 turbo", () => {
+    expect(EFFICIENCY_STEADY_PROMPT.toLowerCase()).not.toContain("turbo");
+  });
+
   it("steady 会话首轮不注入（与开关上线前逐字节一致）", async () => {
     const turn = send("做点事");
     await flush();
@@ -155,6 +159,52 @@ describe("ChatPanel 效率开关注入", () => {
     expect(texts[0]).toContain("做点事");
     calls[0]!.resolve({ stopReason: "end_turn" });
     await turn;
+  });
+
+  it("新建会话即为 strict 时首轮注入严格块", async () => {
+    setConfigOverrides({ checkpoints: false, efficiencyMode: "strict" });
+    const turn = send("做点事");
+    await flush();
+    expect(calls).toHaveLength(1);
+    const texts = textsOf(calls[0]!);
+    expect(texts.at(-1)).toBe(EFFICIENCY_STRICT_PROMPT);
+    expect(texts[0]).toContain("做点事");
+    expect(p.injectedEfficiencyMode.get("eff-session")).toBe("strict");
+    calls[0]!.resolve({ stopReason: "end_turn" });
+    await turn;
+  });
+
+  it("turbo 切 strict 再切 steady，每轮档位变化只注入对应块一次", async () => {
+    setConfigOverrides({ checkpoints: false, efficiencyMode: "turbo" });
+    const first = send("第一轮");
+    await flush();
+    expect(textsOf(calls[0]!).at(-1)).toBe(EFFICIENCY_TURBO_PROMPT);
+    calls[0]!.resolve({ stopReason: "end_turn" });
+    await first;
+    await flush();
+
+    setConfigOverrides({ checkpoints: false, efficiencyMode: "strict" });
+    const second = send("第二轮");
+    await flush();
+    expect(textsOf(calls[1]!).at(-1)).toBe(EFFICIENCY_STRICT_PROMPT);
+    calls[1]!.resolve({ stopReason: "end_turn" });
+    await second;
+    await flush();
+
+    setConfigOverrides({ checkpoints: false, efficiencyMode: "steady" });
+    const third = send("第三轮");
+    await flush();
+    expect(textsOf(calls[2]!).at(-1)).toBe(EFFICIENCY_STEADY_PROMPT);
+    calls[2]!.resolve({ stopReason: "end_turn" });
+    await third;
+    await flush();
+
+    // 恢复块同样只注入一次：第四轮不再带任何档位块。
+    const fourth = send("第四轮");
+    await flush();
+    expect(textsOf(calls[3]!)).toHaveLength(1);
+    calls[3]!.resolve({ stopReason: "end_turn" });
+    await fourth;
   });
 
   it("档位未变时连续两轮都不重复注入", async () => {

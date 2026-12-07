@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -14,12 +14,40 @@ import { classifyChildShellCommand } from "../shared/super-agent-guard.js";
 import {
   buildChildSessionSettingsForTrust,
   effectiveMcpServerNamesForTrust,
+  mcpAllowlistNoIntersection,
 } from "../shared/super-tool-policy.js";
 
 const roots: string[] = [];
 
 afterAll(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
+  for (const root of roots) {
+    // Windows: git object files are read-only; plain rmSync(force) still hits
+    // EPERM on the parent directory. Clear the bit before removing.
+    try {
+      const clearReadOnly = (dir: string): void => {
+        for (const name of readdirSync(dir)) {
+          const target = path.join(dir, name);
+          const stat = statSync(target);
+          if (stat.isDirectory()) {
+            clearReadOnly(target);
+          } else if (!(stat.mode & 0o222)) {
+            chmodSync(target, stat.mode | 0o222);
+          }
+        }
+        const self = statSync(dir);
+        if (!(self.mode & 0o222)) chmodSync(dir, self.mode | 0o222);
+      };
+      clearReadOnly(root);
+    } catch {
+      // best effort — removal below is the authoritative cleanup
+    }
+    try {
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    } catch {
+      // Windows 并行 runner 下 git 临时目录偶发被占用；清理失败不能让断言套件失败
+      // （临时目录由 OS 后续回收，与被测行为无关）。
+    }
+  }
 });
 
 function git(cwd: string, ...args: string[]): void {
@@ -91,8 +119,17 @@ describe("super agent · fullTrust 纯逻辑（工具 / MCP 白名单）", () =>
     });
     expect(effectiveMcpServerNamesForTrust(false, [], ["a", "b"])).toEqual(["a", "b"]);
     expect(effectiveMcpServerNamesForTrust(false, ["a", "x"], ["a", "b"])).toEqual(["a"]);
-    // 配了白名单但一个都不存在 → [] → buildAcpCommand 翻成哨兵（既有语义）。
-    expect(effectiveMcpServerNamesForTrust(false, ["x"], ["a", "b"])).toEqual([]);
+    // 配了白名单但一个都不存在 → 回退 broker 全量，绝不落成「零 MCP」哨兵。
+    expect(effectiveMcpServerNamesForTrust(false, ["x"], ["a", "b"])).toEqual(["a", "b"]);
+    // broker 为空 → undefined（不传过滤参数，子 CLI 按自身配置启动 server）。
+    expect(effectiveMcpServerNamesForTrust(false, [], [])).toBeUndefined();
+    expect(effectiveMcpServerNamesForTrust(false, ["a"], undefined)).toBeUndefined();
+    expect(effectiveMcpServerNamesForTrust(false, ["x"], [])).toBeUndefined();
+    // 回退判定与上面的实际列表共用同一口径，宿主据此记 warn。
+    expect(mcpAllowlistNoIntersection(["x"], ["a", "b"])).toBe(true);
+    expect(mcpAllowlistNoIntersection(["a", "x"], ["a", "b"])).toBe(false);
+    expect(mcpAllowlistNoIntersection(["x"], [])).toBe(false);
+    expect(mcpAllowlistNoIntersection([], ["a"])).toBe(false);
   });
 
   it("完全信任时忽略工具白名单：settings 为 undefined", () => {

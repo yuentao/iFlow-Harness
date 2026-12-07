@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { findCliHistoryCut } from "../shared/session-state.js";
 import { AGENT_ATTACHMENT_HEADER } from "../shared/messages.js";
-import { EFFICIENCY_STEADY_PROMPT, EFFICIENCY_TURBO_PROMPT } from "../prompts/index.js";
+import { EFFICIENCY_STEADY_PROMPT, EFFICIENCY_STRICT_PROMPT, EFFICIENCY_TURBO_PROMPT } from "../prompts/index.js";
 
 const user = (text: string) => ({ role: "user", parts: [{ text }] });
 
@@ -65,6 +65,11 @@ describe("agent attachment header · producer/consumer contract", () => {
 describe("efficiency-mode block · producer/consumer contract", () => {
   it("剥离末尾的速推块后仍能定位该轮", () => {
     const history = [user("部署服务\n\n" + EFFICIENCY_TURBO_PROMPT)];
+    expect(findCliHistoryCut(history, ["部署服务"], 0)).toEqual({ kind: "truncate", index: 0 });
+  });
+
+  it("剥离末尾的严格块后仍能定位该轮", () => {
+    const history = [user("部署服务\n\n" + EFFICIENCY_STRICT_PROMPT)];
     expect(findCliHistoryCut(history, ["部署服务"], 0)).toEqual({ kind: "truncate", index: 0 });
   });
 

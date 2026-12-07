@@ -62,6 +62,7 @@ import {
 import {
   buildChildSessionSettingsForTrust,
   effectiveMcpServerNamesForTrust,
+  mcpAllowlistNoIntersection,
 } from "../../shared/super-tool-policy.js";
 import { parseContextWindowOverrides, parseCostTable, resolveCost } from "../../shared/context-window.js";
 import { normalizePathKey } from "../../shared/path-key.js";
@@ -143,6 +144,18 @@ import { attachmentSessionDir } from "./attachments.js";
 
 /** 已归档子会话迟到结论 toast 截断长度. */
 const SUPER_ARCHIVED_REPORT_MAX_CHARS = 480;
+
+/**
+ * 子会话派发前等待「所有 MCP server 预热结束」的总上限（毫秒）。
+ *
+ * broker 内部已对每个 server 设了 30s 的有界预热，这里再套一层总闸：即使
+ * `ensureMcpBroker()` 本身卡住（工作区 IO / 面板回调），派发也不能被永久挡住。
+ * 超时只记日志并照常派发，子 CLI 的首请求仍会按需触发连接。
+ *
+ * 从 12s 上调到 30s，与 broker 的每-server 预算对齐；测试可通过
+ * `awaitMcpReady(shortTimeout)` 注入极小值验证超时路径，不必真等 30s。
+ */
+export const SUPER_MCP_BROKER_READY_TIMEOUT_MS = 30_000;
 
 /**
  * 派发前 live `/models` 查询的短超时（毫秒）。
@@ -1756,6 +1769,9 @@ export class SuperAgentHost {
       // manager asks for entries the broker (when any server is configured) is
       // already listening. Read lazily: a child spawned later still sees it.
       childMcpServers: () => this.mcpBroker?.sessionServers() ?? [],
+      // 派发前 await broker 预热（有界、失败不阻塞）。激活期已 fire-and-forget
+      // 预热过，这里通常立即命中同一份 settled promise；首派发则顺带建 broker。
+      mcpReady: () => this.awaitMcpReady(),
       // 完全信任模式：实时读，开启后子会话直接跑在主仓工作区、不收窄工具/MCP、
       // 任务书允许 push/PR/合并。缺省 false 保持既有行为逐字节不变。
       fullTrust: () => this.setting<boolean>("superAgent.fullTrust", false),
@@ -1915,11 +1931,11 @@ export class SuperAgentHost {
       // 默认关闭 = 子会话正常完成后回收工作目录（分支一律保留）。失败/中断
       // 从不回收，重试要复用现场。每次实时读，改完对下一个结束的子会话生效。
       keepWorktree: () => this.setting<boolean>("superAgent.keepWorktree", false),
-      // 效率开关：turbo 时子会话任务书前置速推规则，与主会话同档。实时读，
+      // 效率开关：turbo / strict 时子会话任务书前置对应规则，与主会话同档。实时读，
       // 改完对下一次派发生效；未知值按 steady（不注入）。
       efficiencyMode: () => {
         const mode = this.setting<string>("efficiencyMode", "steady");
-        return mode === "turbo" ? "turbo" : "steady";
+        return mode === "turbo" || mode === "strict" ? mode : "steady";
       },
       // 磁盘上最多保留多少个已结束子会话的工作目录（0 = 不限制）。
       maxWorktrees: () =>
@@ -1942,7 +1958,8 @@ export class SuperAgentHost {
    * spawned per child.
    *
    * Returns null when there is nothing to broker, or when startup itself
-   * failed — callers then scope the child to the sentinel (no MCP). A broker
+   * failed — callers then omit the allowlist flag so the child CLI follows its
+   * own configuration (never the zero-MCP sentinel). A broker
    * whose UPSTREAM fails is not a startup failure: the failure surfaces on the
    * child's first request and in the panel log, and never blocks spawning.
    */
@@ -1971,7 +1988,7 @@ export class SuperAgentHost {
         // Eager handshake so failures land in the log early instead of only on
         // the first tool call; never awaited — a slow `npx` must not delay the
         // child spawn (the child's own initialize waits on the same promise).
-        void broker.prewarm();
+        void broker.prewarmAll();
         this.log.info(
           `MCP broker listening on ${broker.baseUrl} for: ${broker.names().join(", ")}`,
         );
@@ -1988,6 +2005,40 @@ export class SuperAgentHost {
       this.mcpBrokerStarting = null;
     });
     return this.mcpBrokerStarting;
+  }
+
+  /**
+   * 有界等待「broker 下所有 server 预热结束」，供激活期预热与子会话派发前调用。
+   *
+   * 只复用 {@link ensureMcpBroker} 的单例（绝不新建第二份 broker）。broker 内部
+   * 的 `prewarmAll()` 已经对每个 server 设了 30s 上限、单失败不阻塞其他；这里再套
+   * 一层总闸兜住 `ensureMcpBroker()` 自身卡住的情况。无论超时还是失败都只记日志
+   * 后返回 —— 子 CLI 的首次请求仍会按需连接，派发永远不会被永久挡住。
+   */
+  async awaitMcpReady(timeoutMs = SUPER_MCP_BROKER_READY_TIMEOUT_MS): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bounded = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, Math.max(0, timeoutMs));
+      timer.unref?.();
+    });
+    try {
+      const broker = this.mcpBroker ?? (await this.ensureMcpBroker());
+      if (!broker) return;
+      const results = await Promise.race([broker.ready(), bounded.then(() => null)]);
+      if (results === null) {
+        this.log.warn(`MCP broker 预热超过 ${timeoutMs}ms，照常派发子会话（首次请求仍会按需连接）`);
+        return;
+      }
+      for (const result of results) {
+        if (!result.ok) {
+          this.log.warn(`MCP broker: "${result.name}" 预热未完成（${result.error ?? "未知原因"}），照常派发`);
+        }
+      }
+    } catch (error) {
+      this.log.warn(`MCP broker 就绪等待失败，照常派发：${errorMessage(error)}`);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   /**
@@ -2303,18 +2354,23 @@ export class SuperAgentHost {
     // 先认领每个配置的 server（每 server 只一份进程），子会话经 loopback
     // streamable-HTTP 连它。这里把子会话的 CLI 进程作用域收窄到 broker 的
     // server 名，用户配置里的 stdio server 因此在子会话进程里根本不会被拉起。
-    // broker 为空（没有配置 / 启动失败）时传空数组 → 哨兵 → 子会话无 MCP，
-    // 与启动失败时的 toast 一起如实暴露，绝不伪造共享。
+    // broker 为空（没有配置 / 启动失败）时不传过滤参数 → 子 CLI 按自身配置
+    // 启动 server；绝不传空数组哨兵把 MCP 静默清零（启动失败另有 toast）。
     const broker = await this.ensureMcpBroker();
     const brokerNames = broker?.names() ?? [];
     const fullTrust = this.setting<boolean>("superAgent.fullTrust", false);
     const mcpAllowlist = vscode.workspace
       .getConfiguration("iflow")
       .get<string[]>("superAgent.childMcpServerAllowlist", []);
+    if (!fullTrust && mcpAllowlistNoIntersection(mcpAllowlist, brokerNames)) {
+      this.log.warn(
+        `超流体 MCP 白名单与 broker 无交集，已回退为 broker 全量 server：allowlist=[${mcpAllowlist.join(", ")}], broker=[${brokerNames.join(", ")}]`,
+      );
+    }
     const { args } = buildAcpCommand(entry, includeDirectories, {
       // 完全信任：忽略白名单，用 broker 全量 server；broker 为空时不传该参数
-      // （绝不退化成「无 MCP」哨兵）。非完全信任时逐字沿用既有表达式，默认
-      // 行为不变。
+      // （绝不退化成「无 MCP」哨兵）。非完全信任：命中白名单才收窄，无交集
+      // 回退 broker 全量并由宿主记 warn。
       mcpServerNames: effectiveMcpServerNamesForTrust(fullTrust, mcpAllowlist, brokerNames),
     });
     // Same effective context window as the main session (see panel.ts
