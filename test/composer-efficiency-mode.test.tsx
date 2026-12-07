@@ -148,7 +148,7 @@ describe("Composer · 提示词档位（效率开关）", () => {
     render();
     // 每档单独的 title：原生 hover 即可看到说明。
     expect(option("平稳").getAttribute("title")).toContain("完整的探索与验证流程");
-    expect(option("严格").getAttribute("title")).toContain("先复现再修改");
+    expect(option("严格").getAttribute("title")).toContain("以真实证据验证结果");
     expect(option("速推").getAttribute("title")).toContain("优先快速产出");
 
     // 总说明入口：可访问名 + 聚焦后 tooltip 可见。
@@ -158,7 +158,7 @@ describe("Composer · 提示词档位（效率开关）", () => {
     const tip = document.body.querySelector<HTMLElement>('[role="tooltip"]');
     expect(tip).toBeTruthy();
     expect(tip!.textContent).toContain("完整的探索与验证流程");
-    expect(tip!.textContent).toContain("先复现再修改");
+    expect(tip!.textContent).toContain("以真实证据验证结果");
     expect(tip!.textContent).toContain("优先快速产出");
   });
 });

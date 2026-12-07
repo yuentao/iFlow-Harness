@@ -16,7 +16,7 @@ import {
   setSuperWorktreeRootForTests,
   superRepoKey,
 } from "../src/panel/worktree.js";
-import { loadPrompt } from "../prompts/index.js";
+import { loadPrompt, EFFICIENCY_STRICT_PROMPT } from "../prompts/index.js";
 import type { AcpClient, AcpClientCallbacks } from "../src/acp/client.js";
 import type { ContentBlock, McpServer } from "../src/acp/protocol.js";
 import {
@@ -292,7 +292,7 @@ function makeManager(
     /** 建好后、交给管理器之前配置 FakeClient（如注入 mcpStatus 返回序列）。 */
     configureClient?: (client: FakeClient) => void;
     /** 效率开关档位（缺省 steady，任务书逐字节不变）。 */
-    efficiencyMode?: "steady" | "turbo";
+    efficiencyMode?: "steady" | "turbo" | "strict";
     /** 超流体独立模型解析（宿主接线；缺省 = 管理器回落到 currentModel）。 */
     spawnModel?: (spec: SuperTaskSpec) => Promise<string | null>;
     /** 子会话实际命中的具名 API Profile（宿主接线；缺省 = 不回填 profileId）。 */
@@ -493,4 +493,50 @@ describe("super agent · 效率开关随主会话同档", () => {
     expect(steadyPrompt).not.toContain("Turbo mode active from this turn");
     expect(steadyPrompt.startsWith("You are a child session")).toBe(true);
   }, 30000);
+
+  it("strict 时子会话首轮 prompt 前置严格块，任务正文在其后", async () => {
+    const strictRepo = makeRepo();
+    const strictHarness = makeManager(
+      strictRepo,
+      "complete",
+      "manual",
+      "main-1",
+      DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS,
+      { keepWorktree: true, efficiencyMode: "strict" },
+    );
+    strictHarness.manager.spawn({ title: "改登录", task: "干活" });
+    await until(() => strictHarness.sessions[0]?.status === "completed");
+    const strictPrompt = strictHarness.clients[0]?.prompts[0] ?? "";
+    expect(strictPrompt.startsWith(EFFICIENCY_STRICT_PROMPT + "\n\n")).toBe(true);
+    expect(strictPrompt).toContain("Work is done only when its result is verified against the real objective");
+    expect(strictPrompt.indexOf("Work is done only when its result is verified")).toBeLessThan(
+      strictPrompt.indexOf("Task title: 改登录"),
+    );
+    expect(strictPrompt).not.toContain("Turbo mode active from this turn");
+  }, 30000);
+});
+
+describe("super agent · buildTaskPrompt 三档前缀", () => {
+  const isolation = { kind: "directory" as const, path: "/tmp/dir" };
+
+  it("strict 前置严格块，brief 紧随其后", () => {
+    const text = buildTaskPrompt("改登录", "修好 src/auth.ts", isolation, undefined, undefined, "strict");
+    expect(text.startsWith(EFFICIENCY_STRICT_PROMPT + "\n\n")).toBe(true);
+    expect(text).toContain("Task title: 改登录");
+    expect(text.indexOf(EFFICIENCY_STRICT_PROMPT)).toBe(0);
+    expect(text.indexOf("Task title: 改登录")).toBeGreaterThan(EFFICIENCY_STRICT_PROMPT.length);
+  });
+
+  it("steady 不加任何前缀", () => {
+    const text = buildTaskPrompt("改登录", "干活", isolation, undefined, undefined, "steady");
+    expect(text.startsWith("You are a child session")).toBe(true);
+    expect(text).not.toContain("Strict mode active from this turn");
+    expect(text).not.toContain("Turbo mode active from this turn");
+  });
+
+  it("turbo 行为不变：仍前置速推块", () => {
+    const text = buildTaskPrompt("改登录", "干活", isolation, undefined, undefined, "turbo");
+    expect(text.startsWith(loadPrompt("efficiency-turbo") + "\n\n")).toBe(true);
+    expect(text).toContain("Prioritize producing runnable results quickly");
+  });
 });

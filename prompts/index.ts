@@ -31,6 +31,7 @@ import assetGen from "./asset-gen.md";
 import assetGenContracts from "./asset-gen-contracts.md";
 import assetGenNouns from "./asset-gen-nouns.md";
 import efficiencySteady from "./efficiency-steady.md";
+import efficiencyStrictInternal from "./efficiency-strict-internal.md";
 import efficiencyStrict from "./efficiency-strict.md";
 import efficiencyTurbo from "./efficiency-turbo.md";
 import enhance from "./enhance.md";
@@ -61,6 +62,7 @@ const templates: Record<string, string> = {
   "asset-gen-contracts": normalize(assetGenContracts),
   "asset-gen-nouns": normalize(assetGenNouns),
   "efficiency-steady": normalize(efficiencySteady),
+  "efficiency-strict-internal": normalize(efficiencyStrictInternal),
   "efficiency-strict": normalize(efficiencyStrict),
   "efficiency-turbo": normalize(efficiencyTurbo),
   enhance: normalize(enhance),
@@ -102,7 +104,8 @@ const templates: Record<string, string> = {
  *   - `ask-selection`
  *   - `model-metadata`
  * Injected fragments (`asset-gen-contracts`, `asset-gen-nouns`,
- * `followup-keys`, `efficiency-steady`, `efficiency-strict`, `efficiency-turbo`) are likewise not
+ * `followup-keys`, `efficiency-steady`, `efficiency-strict`,
+ * `efficiency-strict-internal`, `efficiency-turbo`) are likewise not
  * standalone user-visible output.
  */
 export const USER_VISIBLE_PROMPT_TEMPLATES: readonly string[] = [
@@ -141,6 +144,7 @@ export function loadPrompt(name: string): string {
  */
 export const EFFICIENCY_TURBO_PROMPT = templates["efficiency-turbo"]!;
 export const EFFICIENCY_STRICT_PROMPT = templates["efficiency-strict"]!;
+export const EFFICIENCY_STRICT_INTERNAL_HINT = templates["efficiency-strict-internal"]!;
 export const EFFICIENCY_STEADY_PROMPT = templates["efficiency-steady"]!;
 
 /**
