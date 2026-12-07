@@ -74,6 +74,7 @@ import { resolveSuperEndpoint, resolveSuperModel, type SuperApiProfile, type Sup
 import { buildAssetGenPrompt, normalizeGeneratedAsset } from "../../shared/asset-gen.js";
 import {
   EFFICIENCY_STEADY_PROMPT,
+  EFFICIENCY_STRICT_INTERNAL_HINT,
   EFFICIENCY_STRICT_PROMPT,
   EFFICIENCY_TURBO_PROMPT,
   loadPrompt,
@@ -751,6 +752,15 @@ function asEfficiencyMode(value: unknown): (typeof EFFICIENCY_MODES)[number] {
   return EFFICIENCY_MODES.includes(value as (typeof EFFICIENCY_MODES)[number])
     ? (value as (typeof EFFICIENCY_MODES)[number])
     : "steady";
+}
+
+/**
+ * Strict 档下给内部任务前置一行精简纪律。刻意前置而非追加：JSON 契约任务
+ * （标题/后续/记忆整理/元数据/索引）的 `raw JSON only` 输出约束必须仍是
+ * 提示词里最后一条指令，解析口径逐字节不变。
+ */
+export function withStrictInternalHint(prompt: string, strict: boolean): string {
+  return strict ? `${EFFICIENCY_STRICT_INTERNAL_HINT}\n\n${prompt}` : prompt;
 }
 
 /** `iflow.osNotifications` values. */
@@ -4502,6 +4512,8 @@ export class ChatPanel implements vscode.Disposable {
         buildAssetGenPrompt(kind, name, requirement),
         ASSET_GEN_TIMEOUT_MS,
         ASSET_GEN_IDLE_MS,
+        undefined,
+        true,
       );
       if (this.disposed) return;
       if (!raw) {
@@ -4575,11 +4587,12 @@ export class ChatPanel implements vscode.Disposable {
    * `signal` lets a caller (enhance cancel) abort the gateway stream.
    * `opts` overrides the shared ceilings for callers that need their own
    * budget (the metadata sweep reads a large source set and needs more
-   * wall-clock than a one-line rewrite). */
+   * wall-clock than a one-line rewrite). `strictHint` is opt-in: plain-text
+   * tasks set it, JSON contract tasks leave it off. */
   private async runInternalPrompt(
     text: string,
     signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void },
-    opts?: { timeoutMs?: number; idleMs?: number },
+    opts?: { timeoutMs?: number; idleMs?: number; strictHint?: boolean },
   ): Promise<string | null> {
     if (this.disposed || this.internalPromptBusy) return null;
     this.internalPromptBusy = true;
@@ -4589,10 +4602,16 @@ export class ChatPanel implements vscode.Disposable {
         opts?.timeoutMs ?? this.internalPromptTimeoutMs,
         opts?.idleMs ?? this.internalPromptIdleMs,
         signal,
+        opts?.strictHint ?? false,
       );
     } finally {
       this.internalPromptBusy = false;
     }
+  }
+
+  /** strict 档判定（内部任务精简提示与索引工厂共用的单一读数）。 */
+  private isStrictEfficiencyMode(): boolean {
+    return asEfficiencyMode(this.readUserSetting<string>("efficiencyMode", "steady")) === "strict";
   }
 
   /** Shared body of every internal prompt: resolve the panel-owned endpoint
@@ -4603,6 +4622,8 @@ export class ChatPanel implements vscode.Disposable {
     timeoutMs: number,
     idleMs: number,
     signal?: { aborted: boolean; onAbort?: (cancel: () => void) => void },
+    /** 仅纯文本任务在 strict 档下注入精简纪律；JSON 契约任务不传（默认 false）。 */
+    strictHint = false,
   ): Promise<string | null> {
     if (this.disposed) return null;
     // Endpoint: panel-owned credentials (SecretStorage) first — the same
@@ -4624,7 +4645,10 @@ export class ChatPanel implements vscode.Disposable {
     // so later call sites pay exactly one request. Default salvage stays off
     // (prose tasks must not promote JSON fragments from the thinking channel).
     const complete = createInternalCompletion(endpoint, model);
-    const result = await complete(text, {
+    const promptText = strictHint && this.isStrictEfficiencyMode()
+      ? withStrictInternalHint(text, true)
+      : text;
+    const result = await complete(promptText, {
       timeoutMs,
       idleMs,
       signal: {
@@ -4726,8 +4750,14 @@ export class ChatPanel implements vscode.Disposable {
           // Index enrichment expects a structured envelope, so it is the one
           // internal task that opts into reasoning salvage. Zero-diff/static-first
           // semantics stay in runIndexGeneration — only the transport changes.
+          // Strict 档前置一行精简纪律（不是追加）：`raw JSON only` 仍是提示词里
+          // 最后一条输出约束，索引解析口径逐字节不变。
           if (endpoint && model) {
-            complete = createInternalCompletion(endpoint, model, { salvageFromReasoning: true });
+            const base = createInternalCompletion(endpoint, model, { salvageFromReasoning: true });
+            const strict = this.isStrictEfficiencyMode();
+            complete = strict
+              ? (prompt, opts) => base(withStrictInternalHint(prompt, true), opts)
+              : base;
           }
         } catch {
           // 凭据/端点解析失败不得吞掉整次生成：静态索引必须先落盘，模型增强
@@ -5049,7 +5079,7 @@ export class ChatPanel implements vscode.Disposable {
       onAbort: (cancel) => {
         abortStream = cancel;
       },
-    });
+    }, { strictHint: true });
     const pending = this.pendingEnhance;
     if (pending?.requestId === requestId) this.pendingEnhance = null;
     if (this.disposed) return;

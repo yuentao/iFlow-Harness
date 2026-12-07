@@ -132,6 +132,10 @@ describe("ChatPanel 效率开关注入", () => {
   const send = (text: string): Promise<void> => p.handleWebviewMessage({ type: "sendPrompt", text });
   const textsOf = (call: PromptCall): string[] => call.prompt.map((b) => b.text ?? "");
 
+  it("恢复块文案不再残留 turbo", () => {
+    expect(EFFICIENCY_STEADY_PROMPT.toLowerCase()).not.toContain("turbo");
+  });
+
   it("steady 会话首轮不注入（与开关上线前逐字节一致）", async () => {
     const turn = send("做点事");
     await flush();

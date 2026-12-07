@@ -1931,11 +1931,11 @@ export class SuperAgentHost {
       // 默认关闭 = 子会话正常完成后回收工作目录（分支一律保留）。失败/中断
       // 从不回收，重试要复用现场。每次实时读，改完对下一个结束的子会话生效。
       keepWorktree: () => this.setting<boolean>("superAgent.keepWorktree", false),
-      // 效率开关：turbo 时子会话任务书前置速推规则，与主会话同档。实时读，
+      // 效率开关：turbo / strict 时子会话任务书前置对应规则，与主会话同档。实时读，
       // 改完对下一次派发生效；未知值按 steady（不注入）。
       efficiencyMode: () => {
         const mode = this.setting<string>("efficiencyMode", "steady");
-        return mode === "turbo" ? "turbo" : "steady";
+        return mode === "turbo" || mode === "strict" ? mode : "steady";
       },
       // 磁盘上最多保留多少个已结束子会话的工作目录（0 = 不限制）。
       maxWorktrees: () =>
