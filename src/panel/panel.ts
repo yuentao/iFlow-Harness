@@ -6131,6 +6131,11 @@ export class ChatPanel implements vscode.Disposable {
   private cancelCurrentTurn(): void {
     const client = this.client;
     this.cancelAllPendingQuestions(vscode.l10n.t("用户取消"));
+    // Same stop gesture must retract every pending-decision card. The main
+    // session no longer raises approval cards, but a legacy/stale slot in the
+    // state still has to go away instead of freezing the UI.
+    const staleApproval = this.store.getState().pendingApproval;
+    if (staleApproval) this.store.clearApproval(staleApproval.id);
     this.cancelSeen = true;
     this.clearPostRejectionWatchdog();
     const state = this.store.getState();
@@ -6419,10 +6424,21 @@ export class ChatPanel implements vscode.Disposable {
     pending.resolve({ answers });
   }
 
-  /** Tear down pending question cards (session reset / dispose / CLI exit). */
+  /**
+   * Tear down pending question cards (session reset / dispose / CLI exit).
+   *
+   * SETTLE + CLEAR must happen together. The old loop only resolved the
+   * CLI's `_iflow/user/questions` promise and dropped the host slot, leaving
+   * `SessionState.pendingQuestions` populated: the webview kept rendering a
+   * card whose request was already answered (user report 2026-12: click
+   * 停止生成 while a question is pending → card never retracts). Every
+   * teardown path funnels through here, so this is the root-cause layer —
+   * no webview-side hiding.
+   */
   private cancelAllPendingQuestions(reason: string): void {
-    for (const [, pending] of this.pendingQuestions) {
+    for (const [id, pending] of this.pendingQuestions) {
       clearTimeout(pending.timer);
+      this.store.clearQuestions(id);
       if (reason) this.store.appendNotice(reason);
       pending.resolve({ answers: {} });
     }
