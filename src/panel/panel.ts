@@ -74,6 +74,7 @@ import { resolveSuperEndpoint, resolveSuperModel, type SuperApiProfile, type Sup
 import { buildAssetGenPrompt, normalizeGeneratedAsset } from "../../shared/asset-gen.js";
 import {
   EFFICIENCY_STEADY_PROMPT,
+  EFFICIENCY_STRICT_PROMPT,
   EFFICIENCY_TURBO_PROMPT,
   loadPrompt,
   renderPrompt,
@@ -745,7 +746,7 @@ function asUiTheme(value: unknown): (typeof UI_THEMES)[number] {
 }
 
 /** `iflow.efficiencyMode` values — kept in sync with package.json / shared/messages.ts. */
-const EFFICIENCY_MODES = ["steady", "turbo"] as const;
+const EFFICIENCY_MODES = ["steady", "strict", "turbo"] as const;
 function asEfficiencyMode(value: unknown): (typeof EFFICIENCY_MODES)[number] {
   return EFFICIENCY_MODES.includes(value as (typeof EFFICIENCY_MODES)[number])
     ? (value as (typeof EFFICIENCY_MODES)[number])
@@ -1706,7 +1707,7 @@ export class ChatPanel implements vscode.Disposable {
    * 历史）。基线是 CLI 固有默认 `steady` —— turbo 的新会话首轮就注入速推
    * 块，steady 的新会话首轮不注入。条目随会话切换/重建清理，避免无限增长。
    */
-  private injectedEfficiencyMode = new Map<string, "steady" | "turbo">();
+  private injectedEfficiencyMode = new Map<string, "steady" | "strict" | "turbo">();
   /**
    * 用户按过停止的**主会话** id（null = 没有压住）。
    *
@@ -3132,8 +3133,12 @@ export class ChatPanel implements vscode.Disposable {
         if (typeof msg.autoCompressOnIdle === "boolean") writes.push(["autoCompressOnIdle", msg.autoCompressOnIdle]);
         if (typeof msg.autoMemoryCapture === "boolean") writes.push(["autoMemoryCapture", msg.autoMemoryCapture]);
         if (typeof msg.autoTitle === "boolean") writes.push(["autoTitle", msg.autoTitle]);
-        // 提示词档位：只接受两个合法枚举值，其余一律忽略（配置里手改的脏值不落盘）。
-        if (msg.efficiencyMode === "steady" || msg.efficiencyMode === "turbo") {
+        // 提示词档位：只接受三个合法枚举值，其余一律忽略（配置里手改的脏值不落盘）。
+        if (
+          msg.efficiencyMode === "steady" ||
+          msg.efficiencyMode === "strict" ||
+          msg.efficiencyMode === "turbo"
+        ) {
           writes.push(["efficiencyMode", msg.efficiencyMode]);
         }
         // Timeout ceilings in seconds; 0 = 「不限制」 for all three.
@@ -9273,10 +9278,10 @@ export class ChatPanel implements vscode.Disposable {
   /**
    * 效率开关：档位变化时，把对应的一段档位块追加到本轮 prompt 末尾。
    *
-   * 只注入一次（不是每轮）：同一会话连续多轮只带一次速推规则，切回 steady
-   * 时再带一次「已退出速推」的恢复块。新会话（Map 里没有记录）按 `steady`
-   * 基线处理 —— 这正是 CLI 默认就在跑的规则，因此 steady 会话首轮不注入
-   * （行为与开关上线前逐字节一致），turbo 会话首轮就会注入速推块。
+   * 只注入一次（不是每轮）：同一会话连续多轮只带一次档位规则，切回 steady
+   * 时再带一次恢复块。新会话（Map 里没有记录）按 `steady` 基线处理 —— 这
+   * 正是 CLI 默认就在跑的规则，因此 steady 会话首轮不注入（行为与开关上线
+   * 前逐字节一致），turbo / strict 会话首轮就注入对应档位块。
    *
    * 返回 true = 本轮追加了块（调用方据此知道这一轮带了档位规则）。
    */
@@ -9284,10 +9289,13 @@ export class ChatPanel implements vscode.Disposable {
     const mode = asEfficiencyMode(this.readUserSetting<string>("efficiencyMode", "steady"));
     const injected = this.injectedEfficiencyMode.get(sessionId) ?? "steady";
     if (injected === mode) return false;
-    prompt.push({
-      type: "text",
-      text: mode === "turbo" ? EFFICIENCY_TURBO_PROMPT : EFFICIENCY_STEADY_PROMPT,
-    });
+    const block =
+      mode === "turbo"
+        ? EFFICIENCY_TURBO_PROMPT
+        : mode === "strict"
+          ? EFFICIENCY_STRICT_PROMPT
+          : EFFICIENCY_STEADY_PROMPT;
+    prompt.push({ type: "text", text: block });
     this.injectedEfficiencyMode.set(sessionId, mode);
     return true;
   }
@@ -10528,9 +10536,9 @@ export class ChatPanel implements vscode.Disposable {
       currentModelId,
     });
     // 效率开关：新会话的「已注入档位」基线是 CLI 固有默认 `steady`（不是当前
-    // 设置值）—— 这样 turbo 的新会话首轮就注入速推块，steady 的新会话首轮
-    // 不注入（与开关上线前逐字节一致）。同时清掉旧会话的记录，避免 Map 随
-    // 会话切换无限增长。
+    // 设置值）—— 这样 turbo / strict 的新会话首轮就注入对应档位块，steady 的
+    // 新会话首轮不注入（与开关上线前逐字节一致）。同时清掉旧会话的记录，避免
+    // Map 随会话切换无限增长。
     this.injectedEfficiencyMode.clear();
     this.injectedEfficiencyMode.set(session.sessionId, "steady");
     this.applyLiveModels(modelsPromise, client, session.sessionId, cliModelId);

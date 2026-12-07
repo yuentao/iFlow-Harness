@@ -1980,9 +1980,10 @@ export interface HostSettingsUi {
   autoMemoryCapture: boolean;
   autoTitle: boolean;
   /** 提示词档位（`iflow.efficiencyMode`）：`steady` 为默认、行为完全不变；
-   * `turbo` 额外注入「优先快速产出、减少探索」的规则。全局用户设置，
-   * 子会话跟随。注入逻辑在 host 侧按档位变化触发。 */
-  efficiencyMode: "steady" | "turbo";
+   * `turbo` 额外注入「优先快速产出、减少探索」的规则；`strict` 要求真实复现、
+   * 验证消费点与构建产物、修根因并如实报告（当前仅主会话）。
+   * 全局用户设置，子会话跟随。注入逻辑在 host 侧按档位变化触发。 */
+  efficiencyMode: "steady" | "strict" | "turbo";
   /** Wall-clock ceiling (seconds) for the turn-end memory extraction.
    * 0 = no limit. */
   memoryExtractTimeoutSeconds: number;

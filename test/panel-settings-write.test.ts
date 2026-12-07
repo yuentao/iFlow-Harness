@@ -188,7 +188,7 @@ describe("面板设置写入：效率档位 / 定期整理记忆", () => {
   });
 
   it("两个键都在 manifest 声明（缺声明时 VSCode 直接拒绝写入）", () => {
-    expect(schema["iflow.efficiencyMode"]).toMatchObject({ type: "string", enum: ["steady", "turbo"], default: "steady" });
+    expect(schema["iflow.efficiencyMode"]).toMatchObject({ type: "string", enum: ["steady", "strict", "turbo"], default: "steady" });
     expect(schema["iflow.memoryMaintenanceEnabled"]).toMatchObject({ type: "boolean", default: false });
   });
 
@@ -202,6 +202,12 @@ describe("面板设置写入：效率档位 / 定期整理记忆", () => {
     expect(writes.targets["iflow.efficiencyMode"]).toBe(vscode.ConfigurationTarget.Global);
     expect(writes.targets["iflow.memoryMaintenanceEnabled"]).toBe(vscode.ConfigurationTarget.Global);
     expect(toast).not.toHaveBeenCalledWith("warning", expect.stringContaining("设置写入失败"));
+  });
+
+  it("setHostSettings 接受 strict 档位并写入用户设置", async () => {
+    await p.handleWebviewMessage({ type: "setHostSettings", efficiencyMode: "strict" });
+    expect(writes.values["iflow.efficiencyMode"]).toBe("strict");
+    expect(writes.targets["iflow.efficiencyMode"]).toBe(vscode.ConfigurationTarget.Global);
   });
 
   it("写两个键直接返回成功，不走失败分支", async () => {

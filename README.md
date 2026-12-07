@@ -183,7 +183,7 @@
 
 | 设置项 | 默认值 | 说明 |
 |---|---|---|
-| `iflow.efficiencyMode` | `steady` | 提示词档位：`steady`（平稳，默认规则）/ `turbo`（速推，快速产出、减少探索）；含子会话，立即生效。 |
+| `iflow.efficiencyMode` | `steady` | 提示词档位：`steady`（平稳，默认规则）/ `strict`（严格，先真实复现、验证消费点与构建产物、修根因并如实报告；当前仅主会话生效）/ `turbo`（速推，快速产出、减少探索）；立即生效，`steady`/`turbo` 对子会话同步。 |
 | `iflow.language` | `""` | 内核界面语言（`""` / `zh-CN` / `en-US`），留空不干预，重启内核后生效。 |
 
 **超流体（Super Agent）**
