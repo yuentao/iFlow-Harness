@@ -171,10 +171,10 @@ export const SUPER_PENDING_TIMEOUT_MS = 5 * 60_000;
  * MCP broker（不是零 MCP、也不是保留全部 server），但 CLI 侧的 MCP 工具是**后台
  * 异步注册**的 —— `startMcpDiscoveryInBackground()` 不 await，`newSession` 返回时
  * 工具可能还没挂上。紧接着发首轮 prompt，模型就会缺 MCP 工具。这里在两者之间
- * 加一次**有界**等待：轮询 `mcpStatus`，以 `discoveryState=completed`（vendoring
- * 已把 CLI 的 discoveryState 注入成活字段，COMPLETED 在 connect+discover 全部
- * settle 后写入，是权威就绪信号），或「所有非 disabled server 均已注册工具 /
- * 已带 error」为就绪信号。
+ * 加一次**有界**等待：轮询 `mcpStatus`，以「所有非 disabled server 均已注册
+ * 工具（toolCount>0）/ 已带 error」为就绪信号。注意：`discoveryState=completed`
+ * **不再单独构成就绪** —— 内核 `discoverAllMcpTools` 吞错后无条件置 COMPLETED，
+ * 实测该死字段为 completed 时仍可能有 3 个 npx server 注册 0 工具。
  *
  * 关键语义：`connected(toolCount=0)` **不算**就绪（握手完成但 tools/list 还没
  * 挂上工具）；`disconnected(toolCount>0)` **算**就绪（HTTP 流关闭属正常，工具
@@ -482,27 +482,27 @@ function serverSettled(server: McpStatusReport["servers"][string]): boolean {
 }
 
 /**
- * MCP 就绪判定：先看权威信号 `discoveryState`，再看每个 server 的真实工具注册。
+ * MCP 就绪判定：先看 `discoveryState`，再核对每个 server 的真实工具注册。
  *
- * - `discoveryState === "completed"`：connect+discover 全部 settle，直接就绪；
  * - `undefined` / `"unknown"`：兼容旧语义视为就绪（调用方会记一条说明日志）；
- * - 其余（`in_progress` / `not_started` / 未知字符串）：就绪当且仅当**所有非
- *   disabled server** 都已 settled（见 {@link serverSettled}）。
+ * - 其余（含 `"completed"` / `in_progress` / `not_started` / 未知字符串）：就绪
+ *   当且仅当**所有非 disabled server** 都已 settled（见 {@link serverSettled}）。
  *
- * 关键收紧：不再因为「某一个 server 已有 N 个工具」就宣布整体就绪 —— 4 个
- * server 里只有 apipost 的 8 个工具挂上时，其余 3 个还在 `connecting`，此刻
- * 派发会让子会话缺工具。发现仍在进行却一个 server 都没上报时，不能空集
- * vacuously 判就绪。
+ * 关键收紧：内核 `discoverAllMcpTools` 吞错后无条件置 COMPLETED，所以 `completed`
+ * 不再是单独的权威就绪信号 —— 必须每个 server 都有 toolCount>0 或明确的
+ * error/errorKind。4 个 server 里只有 apipost 挂上 8 个工具、其余 3 个还在
+ * connecting 时派发，会让子会话缺工具。发现仍在进行却一个 server 都没上报时，
+ * 不能空集 vacuously 判就绪；completed 且确实没有 server 配置才算就绪。
  */
 function mcpDiscoverySettled(report: McpStatusReport): boolean {
   const state = report.discoveryState;
-  if (state === "completed") return true;
   if (state === undefined || state === "unknown") return true;
   const servers = Object.values(report.servers ?? {}).filter(
     (server) => server && server.disabled !== true,
   );
-  // 发现仍在进行却一个 server 都没上报时，不能空集 vacuously 判就绪。
-  if (servers.length === 0) return false;
+  // 发现仍在进行却一个 server 都没上报时，不能空集 vacuously 判就绪；
+  // completed 且确实没有 server 配置才算就绪。
+  if (servers.length === 0) return state === "completed";
   return servers.every(serverSettled);
 }
 
@@ -537,8 +537,9 @@ function unsettledServerSummary(report: McpStatusReport | undefined): string {
  *  - 超过 `timeoutMs` —— 整体 deadline 连“某次 mcpStatus 一直挂着”也卡住
  *    （`JsonRpcPeer.request` 默认 120s，远超这里的小上限）；日志列出每个
  *    未 settled server 的 status/toolCount/error 后照常发送；
- *  - 就绪信号到达：`discoveryState=completed`（权威），或 undefined/unknown
- *    （兼容，记一条说明日志），或所有非 disabled server 已 settled。
+ *  - 就绪信号到达：所有非 disabled server 已 settled（见 {@link serverSettled}；
+ *    `discoveryState=completed` 也必须满足此条件），或 undefined/unknown
+ *    （兼容，记一条说明日志）。
  *
  * `client` 只取 `mcpStatus` 一个方法，便于单测用极小的 FakeClient 直接验证。
  */
