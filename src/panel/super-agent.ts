@@ -198,8 +198,13 @@ export const SUPER_MCP_READY_POLL_MS = 120;
  * 派发前连上所有 server（见 `SuperAgentHost.awaitMcpReady`）。20s 的 `mcpStatus`
  * 轮询只是 CLI 侧二次确认，不能成为唯一依据。激活期已 fire-and-forget 预热，
  * 这里通常立即返回；超时只记日志并照常派发，绝不卡死子会话。
+ *
+ * 从 12s 上调到 30s，与宿主 `awaitMcpReady`（30s）及 broker 每-server 预热预算
+ * （`DEFAULT_PREWARM_SERVER_TIMEOUT_MS`，30s）对齐，避免慢 server（如 brightdata
+ * 冷启动）在派发前被 12s 总闸提前截断。作为实例字段的默认值（见
+ * {@link SuperAgentManager.mcpBrokerReadyTimeoutMs}），单测可注入极小值验证超时路径。
  */
-export const SUPER_MCP_BROKER_READY_TIMEOUT_MS = 12_000;
+export const SUPER_MCP_BROKER_READY_TIMEOUT_MS = 30_000;
 
 /**
  * 子会话「无进展」看门狗阈值（毫秒）：收到任意 session/update 即刷新最近进展
