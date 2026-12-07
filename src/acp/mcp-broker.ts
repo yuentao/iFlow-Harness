@@ -82,6 +82,8 @@ const MAX_NDJSON_FRAME_BYTES = 8 * 1024 * 1024;
 const SERVER_CLOSE_TIMEOUT_MS = 5_000;
 /** Tail of an MCP server's stderr kept for error messages. */
 const STDERR_TAIL_CHARS = 4_000;
+/** Cap on stderr text embedded in a single `[mcp-broker]` log line (~2KB). */
+const LOG_STDERR_CHARS = 2_000;
 /** Default per-request timeout. Tool calls may legitimately run for minutes. */
 const DEFAULT_REQUEST_TIMEOUT_MS = 300_000;
 /**
@@ -91,6 +93,9 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 300_000;
  * for five minutes. A failed/slow server is reported but never blocks its peers.
  */
 const DEFAULT_PREWARM_SERVER_TIMEOUT_MS = 8_000;
+/** Retry ladder for a FAILED stdio warm-up (2 retries: 1s then 3s). A timeout
+ * is never retried — a hung server still fails within the per-server bound. */
+const DEFAULT_PREWARM_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
 
 const INITIALIZE_PARAMS = {
   protocolVersion: "2024-11-05",
@@ -133,6 +138,9 @@ export interface McpBrokerOptions {
   /** Per-server bound for warm-up (`prewarmAll`/`ready`). Defaults to
    * {@link DEFAULT_PREWARM_SERVER_TIMEOUT_MS}; unrelated to tool-call timeout. */
   prewarmTimeoutMs?: number;
+  /** Backoff ladder for failed stdio warm-up attempts. Length = number of
+   * retries (default 2: 1s then 3s). Tests inject `[0, 0]` to stay fast. */
+  prewarmRetryDelaysMs?: readonly number[];
   host?: string;
   port?: number;
   /** Fired (debounced) when a connection state/tool declaration actually
@@ -192,6 +200,8 @@ interface UpstreamClient {
   /** Register the handler for upstream→broker requests (`method` + `id`).
    * Set by the broker BEFORE `initialize()` so early requests are not lost. */
   onInboundRequest(handler: (message: JsonRpcMessage) => void): void;
+  /** Recent stderr text (stdio upstreams only) for immediate failure logs. */
+  stderrTail?: () => string;
   close(): Promise<void>;
 }
 
@@ -217,6 +227,14 @@ interface HttpRawResponse {
 function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
+}
+
+/** One consistent, immediately-emitted failure log line. The stderr tail is
+ * capped so a chatty upstream cannot flood the host log. */
+function formatBrokerError(name: string, reason: string, stderrTail?: string): string {
+  const tail = (stderrTail ?? "").trim();
+  const detail = tail ? `${reason}；stderr: ${tail.slice(-LOG_STDERR_CHARS)}` : reason;
+  return `[mcp-broker] ${name}: ${detail}`;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -385,49 +403,114 @@ export function normalizeBrokerServers(input: Record<string, unknown> | null | u
 }
 
 /**
+ * Injectable environment for the Windows command lookup. Tests supply a
+ * virtual `exists` (or a temp dir) so the resolution logic runs unchanged on
+ * macOS/ubuntu CI, where `process.platform !== "win32"`.
+ */
+export interface WindowsLookupEnv {
+  /** Raw PATHEXT value, e.g. ".COM;.EXE;.BAT;.CMD". */
+  pathExt: string;
+  /** Raw PATH value. */
+  pathValue: string;
+  /** PATH separator (usually ";" on Windows). */
+  delimiter: string;
+  /** Existence check for one candidate path. */
+  exists: (candidate: string) => boolean;
+}
+
+/** Result of one Windows command lookup. */
+export interface WindowsCommandLookup {
+  /** First existing candidate, or null when none was found. */
+  resolved: string | null;
+  /** Every path checked, in order — surfaced in actionable errors. */
+  candidates: string[];
+}
+
+/**
+ * Resolve a Windows stdio command the way `CreateProcess` does, but SAFER:
+ * an extensionless file (e.g. the Unix `npx` shim installed by nvmd) is
+ * NEVER accepted, because `spawn(..., {shell:false})` cannot execute it and
+ * surfaces only an opaque ENOENT. Only paths whose name already carries an
+ * extension are tried verbatim; a bare command is tried with each PATHEXT
+ * variant in every PATH directory.
+ */
+export function lookupWindowsCommand(command: string, env: WindowsLookupEnv): WindowsCommandLookup {
+  const exts = (env.pathExt || ".COM;.EXE;.BAT;.CMD")
+    .split(";")
+    .map((ext) => ext.trim().toLowerCase())
+    .filter(Boolean)
+    .map((ext) => (ext.startsWith(".") ? ext : `.${ext}`));
+  const extensions = exts.length > 0 ? exts : [".com", ".exe", ".bat", ".cmd"];
+  // A command that already carries an extension is honored as-is (original
+  // behavior). A bare `npx` must NOT match the extensionless shim that sits
+  // next to `npx.cmd` in the same directory — that was the ENOENT bug.
+  const names = path.extname(command) ? [command] : extensions.map((ext) => `${command}${ext}`);
+  const hasSeparator = command.includes("/") || command.includes("\\");
+  const dirs = hasSeparator ? [""] : env.pathValue.split(env.delimiter).filter(Boolean);
+  const candidates: string[] = [];
+  for (const dir of dirs) {
+    for (const name of names) {
+      const candidate = dir ? path.join(dir, name) : name;
+      candidates.push(candidate);
+      if (env.exists(candidate)) return { resolved: candidate, candidates };
+    }
+  }
+  return { resolved: null, candidates };
+}
+
+/** Injectable seams for {@link buildStdioSpawnSpec}; production uses real env. */
+export interface StdioSpawnSpecOptions {
+  platform: NodeJS.Platform;
+  /** COMSPEC value used to wrap `.cmd`/`.bat` (defaults to `cmd.exe`). */
+  comspec?: string;
+  lookup: (command: string) => WindowsCommandLookup;
+}
+
+/** Pure form of {@link buildStdioSpawn}, testable on any platform. */
+export function buildStdioSpawnSpec(
+  command: string,
+  args: string[],
+  options: StdioSpawnSpecOptions,
+): { command: string; args: string[] } {
+  if (options.platform !== "win32") return { command, args };
+  const { resolved, candidates } = options.lookup(command);
+  if (!resolved) {
+    const tried = candidates.length > 0 ? candidates.join("、") : "（PATH 为空，没有候选路径）";
+    const advice = path.extname(command)
+      ? `请检查该路径是否存在，或修正 PATH`
+      : `请把 command 改为 "${command}.cmd"（或 .exe/.bat），或修正 PATH/PATHEXT`;
+    throw new Error(
+      `Windows 上找不到可执行文件 "${command}"：已尝试 ${tried}；${advice}。`,
+    );
+  }
+  if (!/\.(cmd|bat)$/i.test(resolved)) return { command: resolved, args };
+  const comspec = options.comspec || "cmd.exe";
+  const line = [resolved, ...args].map(quoteWindowsArg).join(" ");
+  return { command: comspec, args: ["/d", "/s", "/c", line] };
+}
+
+/**
  * Resolve a stdio command the way `cross-spawn` does (the CLI's own MCP
  * transport uses it): on Windows a bare `npx` must become `npx.cmd` and a
  * `.cmd`/`.bat` must be launched through `cmd.exe /d /s /c`. `spawn` with
  * `shell: false` alone fails with ENOENT for every npm-installed server.
  */
 export function buildStdioSpawn(command: string, args: string[]): { command: string; args: string[] } {
-  if (process.platform !== "win32") return { command, args };
-  const resolved = resolveWindowsExecutable(command);
-  if (!resolved) return { command, args };
-  if (!/\.(cmd|bat)$/i.test(resolved)) return { command: resolved, args };
-  const comspec = process.env.ComSpec || "cmd.exe";
-  const line = [resolved, ...args].map(quoteWindowsArg).join(" ");
-  return { command: comspec, args: ["/d", "/s", "/c", line] };
+  return buildStdioSpawnSpec(command, args, {
+    platform: process.platform,
+    comspec: process.env.ComSpec || "cmd.exe",
+    lookup: (cmd) =>
+      lookupWindowsCommand(cmd, {
+        pathExt: process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD",
+        pathValue: process.env.PATH ?? "",
+        delimiter: path.delimiter,
+        exists: existsSync,
+      }),
+  });
 }
 
 function quoteWindowsArg(value: string): string {
   return /[\s"]/u.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
-
-function resolveWindowsExecutable(command: string): string | null {
-  const exts = (process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD")
-    .split(";")
-    .map((ext) => ext.trim())
-    .filter(Boolean);
-  const names: string[] = [];
-  if (path.extname(command)) names.push(command);
-  else {
-    names.push(command);
-    for (const ext of exts) names.push(`${command}${ext.toLowerCase()}`);
-  }
-  const hasSeparator = command.includes("/") || command.includes("\\");
-  if (hasSeparator) {
-    for (const name of names) if (existsSync(name)) return name;
-    return null;
-  }
-  const dirs = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
-  for (const dir of dirs) {
-    for (const name of names) {
-      const candidate = path.join(dir, name);
-      if (existsSync(candidate)) return candidate;
-    }
-  }
-  return null;
 }
 
 function killTree(child: ChildProcess): Promise<void> {
@@ -495,7 +578,7 @@ class StdioUpstreamClient implements UpstreamClient {
   initResult: unknown = null;
   private child: ChildProcess | null = null;
   private buffer = "";
-  private stderrTail = "";
+  private stderrText = "";
   private nextId = 1;
   private inboundHandler: ((message: JsonRpcMessage) => void) | null = null;
   private readonly pending = new Map<
@@ -512,9 +595,23 @@ class StdioUpstreamClient implements UpstreamClient {
 
   async initialize(): Promise<void> {
     this.start();
-    const result = await this.request("initialize", INITIALIZE_PARAMS);
-    this.initResult = result;
-    this.notify("notifications/initialized");
+    try {
+      const result = await this.request("initialize", INITIALIZE_PARAMS);
+      this.initResult = result;
+      this.notify("notifications/initialized");
+    } catch (error) {
+      this.logFailure(`握手失败：${messageOf(error)}`);
+      throw error;
+    }
+  }
+
+  stderrTail(): string {
+    return this.stderrText;
+  }
+
+  /** Emit one actionable line at the failure site — never only on exit. */
+  private logFailure(reason: string, level: "warn" | "error" = "error"): void {
+    this.log?.(level, formatBrokerError(this.config.name, reason, this.stderrText));
   }
 
   request(method: string, params: unknown): Promise<unknown> {
@@ -560,19 +657,33 @@ class StdioUpstreamClient implements UpstreamClient {
   private start(): void {
     const command = this.config.command;
     if (!command) throw new Error(`MCP server "${this.config.name}" 缺少 command`);
-    const spawnSpec = buildStdioSpawn(command, this.config.args);
-    const child = spawn(spawnSpec.command, spawnSpec.args, {
-      cwd: this.config.cwd ?? this.defaultCwd,
-      env: { ...process.env, ...this.config.env },
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-    });
+    let spawnSpec: { command: string; args: string[] };
+    try {
+      spawnSpec = buildStdioSpawn(command, this.config.args);
+    } catch (error) {
+      const detail = messageOf(error);
+      this.logFailure(`无法启动（command="${command}"）：${detail}`);
+      throw new Error(`MCP server "${this.config.name}" 无法启动：${detail}`);
+    }
+    let child: ChildProcess;
+    try {
+      child = spawn(spawnSpec.command, spawnSpec.args, {
+        cwd: this.config.cwd ?? this.defaultCwd,
+        env: { ...process.env, ...this.config.env },
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+      });
+    } catch (error) {
+      const detail = messageOf(error);
+      this.logFailure(`spawn 失败（command="${command}"，resolved="${spawnSpec.command}"）：${detail}`);
+      throw new Error(`MCP server "${this.config.name}" spawn 失败：${detail}`);
+    }
     this.child = child;
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk: string) => this.onData(chunk));
     child.stderr?.setEncoding("utf8");
     child.stderr?.on("data", (chunk: string) => {
-      this.stderrTail = (this.stderrTail + chunk).slice(-STDERR_TAIL_CHARS);
+      this.stderrText = (this.stderrText + chunk).slice(-STDERR_TAIL_CHARS);
     });
     // A write to a destroyed stdin pipe raises an async 'error' on the stream
     // itself (EPIPE), not on the ChildProcess 'error' event. Without a
@@ -580,12 +691,22 @@ class StdioUpstreamClient implements UpstreamClient {
     child.stdin?.on("error", (error: unknown) => {
       this.failAll(error instanceof Error ? error : new Error(messageOf(error)));
     });
-    child.on("error", (error) => this.failAll(error));
+    child.on("error", (error) => {
+      this.logFailure(`spawn 失败（command="${command}"，resolved="${spawnSpec.command}"）：${messageOf(error)}`);
+      this.failAll(error);
+    });
     child.on("exit", (code, signal) => {
+      if (code !== 0 || signal) {
+        this.logFailure(
+          `进程异常退出（command="${command}"，code=${String(code)} signal=${String(signal)}）`,
+          "warn",
+        );
+      }
+      const tail = this.stderrText.trim();
       this.failAll(
         new Error(
           `MCP server "${this.config.name}" 已退出（code=${String(code)} signal=${String(signal)}）${
-            this.stderrTail ? `：${this.stderrTail.trim()}` : ""
+            tail ? `：${tail}` : ""
           }`,
         ),
       );
@@ -1384,21 +1505,48 @@ export class McpBroker {
   }
 
   private async warmOne(name: string, timeoutMs: number): Promise<McpServerReadyResult> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const bounded = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`预热超过 ${timeoutMs}ms`)), Math.max(0, timeoutMs));
-      timer.unref?.();
-    });
-    try {
-      await Promise.race([this.ensure(name), bounded]);
-      return { name, ok: true, tools: [...(this.upstreams.get(name)?.tools ?? [])] };
-    } catch (error) {
-      const message = messageOf(error);
-      this.options.log?.("error", `MCP broker: ${name} 预热失败：${message}`);
-      return { name, ok: false, tools: [], error: message };
-    } finally {
-      if (timer) clearTimeout(timer);
+    const config = this.upstreams.get(name)?.config;
+    const delays =
+      config?.type === "stdio"
+        ? (this.options.prewarmRetryDelaysMs ?? DEFAULT_PREWARM_RETRY_DELAYS_MS)
+        : [];
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let timedOut = false;
+      const bounded = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error(`预热超过 ${timeoutMs}ms`));
+        }, Math.max(0, timeoutMs));
+        timer.unref?.();
+      });
+      try {
+        await Promise.race([this.ensure(name), bounded]);
+        return { name, ok: true, tools: [...(this.upstreams.get(name)?.tools ?? [])] };
+      } catch (error) {
+        lastError = error;
+        const canRetry = !timedOut && !this.closed && attempt < delays.length;
+        if (!canRetry) break;
+        const delay = delays[attempt] ?? 0;
+        this.options.log?.(
+          "warn",
+          formatBrokerError(
+            name,
+            `预热失败，${delay}ms 后第 ${attempt + 2} 次尝试：${messageOf(error)}`,
+          ),
+        );
+        await new Promise<void>((resolve) => {
+          const backoff = setTimeout(resolve, Math.max(0, delay));
+          backoff.unref?.();
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     }
+    const message = messageOf(lastError);
+    this.options.log?.("error", `MCP broker: ${name} 预热失败：${message}`);
+    return { name, ok: false, tools: [], error: message };
   }
 
   dispose(): Promise<void> {
@@ -1515,7 +1663,12 @@ export class McpBroker {
           try {
             state.tools = toolViewsFromListing(await client.request("tools/list", {}));
           } catch (error) {
-            this.options.log?.("warn", `MCP broker: ${name} tools/list 失败：${messageOf(error)}`);
+            const reason = `tools/list 失败：${messageOf(error)}`;
+            this.options.log?.("warn", `MCP broker: ${name} ${reason}`);
+            this.options.log?.(
+              "error",
+              formatBrokerError(name, reason, client.stderrTail?.()),
+            );
             state.tools = [];
           }
           if (this.closed) {
@@ -1540,6 +1693,9 @@ export class McpBroker {
         .catch((error: unknown) => {
           state.connecting = null;
           state.error = messageOf(error);
+          if (state.config.type !== "stdio") {
+            this.options.log?.("error", formatBrokerError(name, `连接失败：${state.error}`));
+          }
           this.scheduleStatusChange();
           throw error instanceof Error ? error : new Error(state.error);
         });
