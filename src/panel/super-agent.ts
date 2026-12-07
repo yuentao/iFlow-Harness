@@ -460,21 +460,24 @@ export async function awaitSuperPermissionDecision(
  * 以下任一条件即视为工具已就绪、可安全发首轮 prompt：
  *  - `discoveryState` 缺失 / `"unknown"` / `"completed"`（旧语义：无信号可等，
  *    或发现明确结束）；
- *  - 至少一个 server `status === "connected"` 且 `toolCount > 0` —— 工具已真实
- *    注册进会话。
+ *  - **所有启用的 server 都已 settled**：`connected`（工具数可为 0，握手与
+ *    `tools/list` 已走完）或已带 `error`/`errorKind`（失败也是一种 settled，
+ *    不能让一个坏 server 永久拖住首轮 prompt）。
  *
- * `connected` 但 toolCount 未知/为 0 不算就绪（工具尚未挂上），调用方继续轮询
- * 到超时；`not_started` 本身不再构成必须等满超时的理由。`toolCount` 按可选处理
- * （旧 bundle / 精简 fixture 可能不上报），运行时只认正数。
+ * 关键收紧：不再因为「某一个 server 已有 N 个工具」就宣布整体就绪 —— 4 个
+ * server 里只有 apipost 的 8 个工具挂上时，其余 3 个还在 `connecting`，此刻
+ * 派发会让子会话缺工具。`disabled` 的 server 不参与判定（用户主动关闭）。
  */
 function mcpDiscoverySettled(report: McpStatusReport): boolean {
   const state = report.discoveryState;
   if (state === undefined || state === "unknown" || state === "completed") return true;
-  return Object.values(report.servers ?? {}).some(
-    (server) =>
-      server?.status === "connected" &&
-      typeof server.toolCount === "number" &&
-      server.toolCount > 0,
+  const servers = Object.values(report.servers ?? {}).filter(
+    (server) => server && server.disabled !== true,
+  );
+  // 发现仍在进行却一个 server 都没上报时，不能空集 vacuously 判就绪。
+  if (servers.length === 0) return false;
+  return servers.every(
+    (server) => server.status === "connected" || Boolean(server.error || server.errorKind),
   );
 }
 
@@ -496,8 +499,9 @@ function mcpStatusSummary(report: McpStatusReport): string {
  *    「无指示灯」同一纪律，绝不假装就绪；
  *  - 超过 `timeoutMs` —— 整体 deadline 连“某次 mcpStatus 一直挂着”也卡住
  *    （`JsonRpcPeer.request` 默认 120s，远超这里的小上限）；
- *  - `discoveryState` 为 undefined/unknown / 有 server 已 connected 且 toolCount>0
- *    —— 有真实就绪信号，立即返回，不再因死字段 `not_started` 空等。
+ *  - `discoveryState` 为 undefined/unknown / 所有启用的 server 已 settled
+ *    （connected 或带 error）—— 有真实就绪信号，立即返回，不再因死字段
+ *    `not_started` 空等，也不再因单个 server 有工具就提前宣布就绪。
  *
  * `client` 只取 `mcpStatus` 一个方法，便于单测用极小的 FakeClient 直接验证。
  */

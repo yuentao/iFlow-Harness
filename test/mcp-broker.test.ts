@@ -870,6 +870,7 @@ describe("McpBroker · 可 await 的有界预热（splash 就绪）", () => {
     expect(results[1]).toMatchObject({ name: "good", ok: true });
     expect(results[1]?.tools.map((tool) => tool.name)).toContain("good_echo");
     expect(errors.some((message) => message.includes("bad 预热失败"))).toBe(true);
+    expect(errors.some((message) => message.includes("[mcp-broker] bad: 连接失败"))).toBe(true);
     expect(broker.statuses()[1]?.connected).toBe(true);
   }, 15000);
 
@@ -891,5 +892,47 @@ describe("McpBroker · 可 await 的有界预热（splash 就绪）", () => {
     expect(results[0]).toMatchObject({ name: "slow", ok: false });
     expect(results[0]?.error).toContain("预热超过");
     expect(results[1]).toMatchObject({ name: "fast", ok: true });
+  }, 15000);
+
+  it("stdio 握手失败有界重试（2 次），立即记错误日志，statuses 带 error，且不阻塞其他 server", async () => {
+    const spawnLog = spawnLogFile(tempDir("broker-retry-"));
+    // 每次 spawn 都记一行；收到 initialize 就回一个 JSON-RPC 错误并往 stderr
+    // 写一段文本 —— 握手失败是确定的，不必等进程退出才暴露。
+    const script = [
+      `require("node:fs").appendFileSync(${JSON.stringify(spawnLog)}, "spawn\\n");`,
+      `process.stdin.on("data", () => {`,
+      `  process.stderr.write("handshake boom\\n");`,
+      `  process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32000, message: "boom" } }) + "\\n");`,
+      `});`,
+    ].join("\n");
+    const good = await startControlledUpstream({ toolName: "good_echo" });
+    const logs: string[] = [];
+    const broker = await McpBroker.start({
+      servers: {
+        flaky: { type: "stdio", command: process.execPath, args: ["-e", script] },
+        good: { type: "http", url: good.url },
+      },
+      prewarmRetryDelaysMs: [0, 0],
+      log: (level, message) => logs.push(`${level}: ${message}`),
+    });
+    cleanups.push(() => broker.dispose());
+
+    const results = await broker.prewarmAll();
+    expect(results[0]).toMatchObject({ name: "flaky", ok: false });
+    expect(results[0]?.error).toContain("boom");
+    expect(results[1]).toMatchObject({ name: "good", ok: true });
+    expect(results[1]?.tools.map((tool) => tool.name)).toContain("good_echo");
+
+    // 初次 + 2 次重试 = 3 次，之后不再无限重试。
+    expect(spawnLines(spawnLog)).toHaveLength(3);
+    expect(logs.some((line) => line.includes("[mcp-broker] flaky: 握手失败") && line.includes("MCP error -32000: boom"))).toBe(true);
+    expect(logs.some((line) => line.includes("[mcp-broker] flaky: 握手失败") && line.includes("stderr: handshake boom"))).toBe(true);
+    expect(logs.some((line) => line.includes("第 2 次尝试"))).toBe(true);
+    expect(logs.some((line) => line.includes("第 3 次尝试"))).toBe(true);
+
+    const status = broker.statuses()[0]!;
+    expect(status.connected).toBe(false);
+    expect(status.error).toContain("boom");
+    expect(broker.statuses()[1]?.connected).toBe(true);
   }, 15000);
 });

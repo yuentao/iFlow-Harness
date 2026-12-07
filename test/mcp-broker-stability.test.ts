@@ -165,8 +165,9 @@ afterEach(() => {
 describe("mcp-broker 稳定性", () => {
   it("S1: stdio 握手失败会关闭底层子进程", async () => {
     const broker = await McpBroker.start({
-      servers: { broken: { command: "fake-mcp", args: [] } },
+      servers: { broken: { command: process.execPath, args: [] } },
       requestTimeoutMs: 1_000,
+      prewarmRetryDelaysMs: [],
     });
     const warm = broker.prewarm();
     const child = mock.spawnCalls[0];
@@ -212,8 +213,9 @@ describe("mcp-broker 稳定性", () => {
   it("S2: dispose 会关闭仍在握手的 client", async () => {
     mock.respond = () => undefined; // handshake never answers on its own
     const broker = await McpBroker.start({
-      servers: { slow: { command: "fake-mcp", args: [] } },
+      servers: { slow: { command: process.execPath, args: [] } },
       requestTimeoutMs: 60_000,
+      prewarmRetryDelaysMs: [],
     });
     const warm = broker.prewarm();
     const child = mock.spawnCalls[0];
@@ -274,8 +276,9 @@ describe("mcp-broker 稳定性", () => {
     const warnings: string[] = [];
     mock.respond = () => undefined;
     const broker = await McpBroker.start({
-      servers: { stdio: { command: "fake-mcp", args: [] } },
+      servers: { stdio: { command: process.execPath, args: [] } },
       requestTimeoutMs: 2_000,
+      prewarmRetryDelaysMs: [],
       log: (level, message) => {
         if (level === "warn") warnings.push(message);
       },
@@ -318,8 +321,9 @@ describe("mcp-broker 稳定性", () => {
 
   it("L5: stdin 的异步 EPIPE 错误不会变成未捕获异常", async () => {
     const broker = await McpBroker.start({
-      servers: { stdio: { command: "fake-mcp", args: [] } },
+      servers: { stdio: { command: process.execPath, args: [] } },
       requestTimeoutMs: 2_000,
+      prewarmRetryDelaysMs: [],
     });
     const warm = broker.prewarm();
     const child = mock.spawnCalls[0];
