@@ -863,7 +863,13 @@ describe("prompt templates (prompts/)", () => {
       "These command-execution instructions apply to child sessions — the main session (the one that receives the child-session board) runs no shell commands at all; it delegates them.",
     );
     expect(text).toContain("The children do the work");
+    // 子会话彼此无直连通道，跨会话信息只能由主会话中继。
+    expect(text).toContain("no direct channel to each other");
+    expect(text).toContain("All cross-session information is relayed through you");
     expect(text).toContain("Decompose the user's task yourself, then delegate");
+    // 独立工作单元应优先在一次调用中并行派发。
+    expect(text).toContain("Prefer parallel dispatch");
+    expect(text).toContain("in one super-agent call rather than sending them one at a time");
     expect(text).toContain("Implementation work is never kept here");
     expect(text).toContain("```super-agent");
     // 派发首选内置工具：CLI 已注册 `super-agent` 工具，工具调用就是主通道。
@@ -954,6 +960,10 @@ describe("prompt templates (prompts/)", () => {
     expect(brief).toContain("## Single-level decomposition and read-only probing");
     expect(brief).toContain("each child session owns a single responsibility and its task description is self-contained");
     expect(brief).toContain("cannot see the main workspace's uncommitted changes or other child sessions' work");
+    // 子会话没有直连通道，也读不到彼此的工作副本；需要信息只能由主会话中继。
+    expect(brief).toContain("You have no direct channel to other child sessions");
+    expect(brief).toContain("no messages, no reading of their working copies");
+    expect(brief).toContain("the main session relays it into your task brief");
     expect(brief).toContain("in-process `task` subagent for read-only probing");
     expect(brief).toContain("**No nested dispatch**");
     expect(brief).toContain('only the "main session → child session" layer');

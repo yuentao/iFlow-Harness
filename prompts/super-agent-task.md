@@ -38,7 +38,7 @@ Dependencies and checks:
 
 ## Single-level decomposition and read-only probing
 
-Your task brief is produced by the main session's decomposition. The main session is required to split the user's task into finer, more independent units: each child session owns a single responsibility and its task description is self-contained — a child's worktree contains only committed content, so it cannot see the main workspace's uncommitted changes or other child sessions' work. Do not assume changes from the main session or other child sessions will appear in your working directory; treat any precondition not stated in the task brief as nonexistent and say so in your report.
+Your task brief is produced by the main session's decomposition. The main session is required to split the user's task into finer, more independent units: each child session owns a single responsibility and its task description is self-contained — a child's worktree contains only committed content, so it cannot see the main workspace's uncommitted changes or other child sessions' work. You have no direct channel to other child sessions — no messages, no reading of their working copies. If you need information from them, the main session relays it into your task brief. Do not assume changes from the main session or other child sessions will appear in your working directory; treat any precondition not stated in the task brief as nonexistent and say so in your report.
 
 Prefer the in-process `task` subagent for read-only probing (reading large files, searching code, locating implementations) over repeatedly reading whole large files yourself. Probing is only to narrow the implementation scope; implementation and verification are still carried out by yourself in your own worktree.
 
