@@ -91,8 +91,12 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 300_000;
  * `requestTimeoutMs` (300s) is right for tool calls but far too long for
  * activation: a hung `npx` would otherwise keep the whole broker "not ready"
  * for five minutes. A failed/slow server is reported but never blocks its peers.
+ *
+ * Raised from 8s to 30s: real servers (npx cold start, HTTP tools/list) can take
+ * more than 8s on a loaded machine; cutting them off early made child sessions
+ * dispatch without tools. Still injectable via `prewarmTimeoutMs` for tests.
  */
-const DEFAULT_PREWARM_SERVER_TIMEOUT_MS = 8_000;
+export const DEFAULT_PREWARM_SERVER_TIMEOUT_MS = 30_000;
 /** Retry ladder for a FAILED stdio warm-up (2 retries: 1s then 3s). A timeout
  * is never retried — a hung server still fails within the per-server bound. */
 const DEFAULT_PREWARM_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
@@ -1468,7 +1472,7 @@ export class McpBroker {
    * Awaitable, bounded warm-up for ALL non-disabled servers.
    *
    * Every server is connected + `tools/list`-ed concurrently; each one is
-   * capped by `prewarmTimeoutMs` (8s by default) instead of the 300s
+   * capped by `prewarmTimeoutMs` (30s by default) instead of the 300s
    * tool-call timeout. `Promise.allSettled` semantics: one slow or broken
    * upstream is reported but never blocks the others, and the returned array
    * has exactly one entry per configured server in configuration order.

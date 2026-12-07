@@ -12,7 +12,15 @@ import {
   SuperAgentManager,
   MAX_INLINE_IMAGE_BYTES,
   SUPER_PENDING_TIMEOUT_MS,
+  SUPER_MCP_READY_TIMEOUT_MS,
+  waitForChildMcpReady,
 } from "../src/panel/super-agent.js";
+import {
+  SuperAgentHost,
+  SUPER_MCP_BROKER_READY_TIMEOUT_MS,
+  type SuperAgentHostCallbacks,
+} from "../src/panel/super-agent-host.js";
+import { DEFAULT_PREWARM_SERVER_TIMEOUT_MS } from "../src/acp/mcp-broker.js";
 import {
   setSuperWorktreeRootForTests,
   superRepoKey,
@@ -652,7 +660,7 @@ describe("super agent · 编排", () => {
     expect(harness.warns.some((w) => w.includes("等待 MCP 工具就绪超过") && w.includes("tools=8"))).toBe(true);
   }, 30000);
 
-  it("所有启用的 server 都 settled（含 error）后立即就绪，disabled 不参与判定", async () => {
+  it("所有 server 已注册工具（含 disconnected+toolCount>0）或带 error 后立即就绪，disabled 不参与判定", async () => {
     const repo = makeRepo();
     const harness = makeManager(repo, "complete", "manual", "main-1", DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS, {
       childMcpServers: () => [
@@ -662,9 +670,11 @@ describe("super agent · 编排", () => {
         client.mcpStatusStates = ["not_started"];
         client.mcpStatusServers = {
           apipost: { status: "connected", toolCount: 8, promptCount: 0, tools: [], prompts: [] },
-          chrome: { status: "connected", toolCount: 0, promptCount: 0, tools: [], prompts: [] },
+          // HTTP 流在 tools/list 之后关闭属正常：disconnected 但工具已挂上，算就绪。
+          chrome: { status: "disconnected", toolCount: 4, promptCount: 0, tools: [], prompts: [] },
           figma: { status: "disconnected", toolCount: 0, promptCount: 0, tools: [], prompts: [], error: "spawn ENOENT" },
-          legacy: { status: "connecting", toolCount: 0, promptCount: 0, tools: [], prompts: [], disabled: true },
+          // connected 但 toolCount=0 不算就绪，所以这里必须是 disabled 才不拖住判定。
+          legacy: { status: "connected", toolCount: 0, promptCount: 0, tools: [], prompts: [], disabled: true },
         };
       },
     });
@@ -678,6 +688,59 @@ describe("super agent · 编排", () => {
     expect(child.eventLog.indexOf("prompt")).toBeGreaterThan(child.eventLog.lastIndexOf("mcpStatus"));
     expect(harness.warns.some((w) => w.includes("等待 MCP 工具就绪超过"))).toBe(false);
     expect(harness.infos.some((i) => i.includes("figma=disconnected") && i.includes("spawn ENOENT"))).toBe(true);
+  }, 30000);
+
+  it("connected 但 toolCount=0 不算就绪：超时后照常发 prompt，日志列出未就绪 server 明细", async () => {
+    const repo = makeRepo();
+    const harness = makeManager(repo, "complete", "manual", "main-1", DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS, {
+      childMcpServers: () => [
+        { name: "broker-a", type: "http", url: "http://127.0.0.1:1/mcp" } satisfies McpServer,
+      ],
+      configureClient: (client) => {
+        client.mcpStatusStates = ["not_started"];
+        client.mcpStatusServers = {
+          // 握手完成但 tools/list 尚未返回工具：不算就绪。
+          "broker-a": { status: "connected", toolCount: 0, promptCount: 0, tools: [], prompts: [] },
+        };
+      },
+    });
+    harness.manager.mcpReadyPollMs = 5;
+    harness.manager.mcpReadyTimeoutMs = 60;
+    harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
+    await until(() => harness.sessions[0]?.status === "completed");
+
+    const child = harness.clients[0]!;
+    expect(child.eventLog.filter((e) => e === "mcpStatus").length).toBeGreaterThan(1);
+    expect(child.eventLog).toContain("prompt");
+    expect(child.prompts).toHaveLength(1);
+    const timeoutWarn = harness.warns.find((w) => w.includes("等待 MCP 工具就绪超过"));
+    expect(timeoutWarn).toBeDefined();
+    expect(timeoutWarn).toContain("未就绪 server：[broker-a=connected(tools=0)]");
+  }, 30000);
+
+  it("discoveryState 缺失/unknown 兼容视为就绪，并各记一条说明日志", async () => {
+    const warns: string[] = [];
+    const infos: string[] = [];
+    const log = {
+      info: (message: string) => infos.push(message),
+      warn: (message: string) => warns.push(message),
+      error: () => {},
+    } as never;
+    for (const state of [undefined, "unknown"]) {
+      await waitForChildMcpReady({
+        client: {
+          mcpStatus: async () => ({ available: true, discoveryState: state, servers: {} }),
+        } as never,
+        sessionId: "s-1",
+        timeoutMs: 200,
+        pollMs: 5,
+        log,
+        label: "child-1",
+      });
+    }
+    expect(warns.some((w) => w.includes("等待 MCP 工具就绪超过"))).toBe(false);
+    expect(infos.some((i) => i.includes("未拿到有效 discoveryState（undefined）"))).toBe(true);
+    expect(infos.some((i) => i.includes("未拿到有效 discoveryState（unknown）"))).toBe(true);
   }, 30000);
 
   it("派发前 await 宿主 broker 预热；session/new 携带非空 mcpServers", async () => {
@@ -730,6 +793,35 @@ describe("super agent · 编排", () => {
       harness.warns.some((w) => w.includes("等待宿主 MCP 预热超过") && w.includes("照常派发")),
     ).toBe(true);
   }, 30000);
+
+  it("MCP 就绪预算常量已上调：首轮 20s、broker 每-server 30s、宿主总闸 30s", () => {
+    expect(SUPER_MCP_READY_TIMEOUT_MS).toBe(20_000);
+    expect(DEFAULT_PREWARM_SERVER_TIMEOUT_MS).toBe(30_000);
+    expect(SUPER_MCP_BROKER_READY_TIMEOUT_MS).toBe(30_000);
+  });
+
+  it("宿主 awaitMcpReady 注入短超时：记录「预热超过 N ms」并照常返回（不真等 30s）", async () => {
+    const warns: string[] = [];
+    const deps = {
+      currentMainSessionId: () => "main",
+      isDisposed: () => false,
+      getServices: () => ({ workspaceRoot: null }),
+      log: {
+        info: () => {},
+        warn: (message: string) => warns.push(message),
+        error: () => {},
+      },
+    } as unknown as SuperAgentHostCallbacks;
+    const host = new SuperAgentHost(deps);
+    // 注入永不 settle 的 broker，逼出总闸超时路径（不必真等 30s）。
+    host.mcpBroker = { ready: () => new Promise<never>(() => {}) } as never;
+    const started = Date.now();
+    await host.awaitMcpReady(40);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(
+      warns.some((w) => w.includes("MCP broker 预热超过 40ms，照常派发子会话")),
+    ).toBe(true);
+  });
 
   it("超流体被推到 yolo 模式（刻意完全自主，不因审批往返停顿）", async () => {
     const repo = makeRepo();
