@@ -100,6 +100,8 @@ export const DEFAULT_PREWARM_SERVER_TIMEOUT_MS = 30_000;
 /** Retry ladder for a FAILED stdio warm-up (2 retries: 1s then 3s). A timeout
  * is never retried — a hung server still fails within the per-server bound. */
 const DEFAULT_PREWARM_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
+/** Delay before the background reconnect after an upstream death. */
+const DEFAULT_RECONNECT_DELAY_MS = 1_000;
 
 const INITIALIZE_PARAMS = {
   protocolVersion: "2024-11-05",
@@ -155,6 +157,10 @@ export interface McpBrokerOptions {
    * statically imported `ws` package (bundled into the host). Tests inject a
    * local fake impl to stay fully offline. */
   webSocketImpl?: unknown;
+  /** Delay before a background reconnect after an unexpected upstream death.
+   * Defaults to 1000ms; tests may set a large value to observe only the
+   * request-triggered reconnect. */
+  reconnectDelayMs?: number;
   /** Called for upstream→broker requests (server→client). Return a result or
    * error to decide the reply, or nothing to use the generic fallback. */
   onUpstreamRequest?: (serverName: string, request: McpUpstreamRequest) => McpUpstreamReply;
@@ -206,6 +212,12 @@ interface UpstreamClient {
   onInboundRequest(handler: (message: JsonRpcMessage) => void): void;
   /** Recent stderr text (stdio upstreams only) for immediate failure logs. */
   stderrTail?: () => string;
+  /** Transport still usable? The broker re-checks this before reusing a
+   * cached client (an exited stdio child or closed socket is a zombie). */
+  isAlive(): boolean;
+  /** Fired once (set by the broker before `initialize()`) when the transport
+   * dies unexpectedly. `reason` already includes exit code/signal + stderr. */
+  onDeath?: (reason: string) => void;
   close(): Promise<void>;
 }
 
@@ -220,6 +232,8 @@ interface UpstreamState {
   /** Tool declarations from the shared upstream `tools/list`, cached once.
    * Empty until the handshake succeeds and the listing completes. */
   tools: McpToolView[];
+  /** Delayed background reconnect after an unexpected upstream death. */
+  reconnectTimer: ReturnType<typeof setTimeout> | null;
 }
 
 interface HttpRawResponse {
@@ -231,6 +245,21 @@ interface HttpRawResponse {
 function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
+}
+
+/** Marker for a request rejected because the transport was ALREADY dead
+ * (never sent). A pending request killed mid-flight by `failAll()` is NOT
+ * marked — retrying it would silently re-execute an uncertain tool call. */
+function deadTransportError(message: string): Error {
+  return Object.assign(new Error(message), { iflowDeadTransport: true });
+}
+
+function isDeadTransportError(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      (error as { iflowDeadTransport?: boolean }).iflowDeadTransport === true,
+  );
 }
 
 /** One consistent, immediately-emitted failure log line. The stderr tail is
@@ -580,7 +609,9 @@ function parseJsonRpcBody(body: string, id: number | string): unknown {
 
 class StdioUpstreamClient implements UpstreamClient {
   initResult: unknown = null;
+  onDeath?: (reason: string) => void;
   private child: ChildProcess | null = null;
+  private dead = false;
   private buffer = "";
   private stderrText = "";
   private nextId = 1;
@@ -613,6 +644,27 @@ class StdioUpstreamClient implements UpstreamClient {
     return this.stderrText;
   }
 
+  /** A cached client is only reusable while its child is genuinely running. */
+  isAlive(): boolean {
+    const child = this.child;
+    // `exitCode`/`signalCode` are set by Node on exit (undefined in fakes);
+    // `dead` is set synchronously by our exit/error handlers.
+    return (
+      Boolean(child) &&
+      !this.dead &&
+      !child?.killed &&
+      typeof child?.exitCode !== "number" &&
+      child?.signalCode == null
+    );
+  }
+
+  /** Record a dead transport once, notify the broker, and fail in-flight work. */
+  private markDead(reason: string): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.onDeath?.(reason);
+  }
+
   /** Emit one actionable line at the failure site — never only on exit. */
   private logFailure(reason: string, level: "warn" | "error" = "error"): void {
     this.log?.(level, formatBrokerError(this.config.name, reason, this.stderrText));
@@ -622,7 +674,7 @@ class StdioUpstreamClient implements UpstreamClient {
     const id = this.nextId++;
     return new Promise<unknown>((resolve, reject) => {
       if (!this.child?.stdin?.writable) {
-        reject(new Error(`MCP server "${this.config.name}" 进程未运行`));
+        reject(deadTransportError(`MCP server "${this.config.name}" 进程未运行`));
         return;
       }
       const timer = setTimeout(() => {
@@ -654,6 +706,9 @@ class StdioUpstreamClient implements UpstreamClient {
   async close(): Promise<void> {
     const child = this.child;
     this.child = null;
+    // Intentional shutdown is not an upstream death: mark dead for liveness
+    // but do NOT fire onDeath (no error, no reconnect).
+    this.dead = true;
     this.failAll(new Error(`MCP server "${this.config.name}" 已关闭`));
     if (child) await killTree(child);
   }
@@ -693,27 +748,30 @@ class StdioUpstreamClient implements UpstreamClient {
     // itself (EPIPE), not on the ChildProcess 'error' event. Without a
     // listener that is an uncaught exception capable of killing the host.
     child.stdin?.on("error", (error: unknown) => {
-      this.failAll(error instanceof Error ? error : new Error(messageOf(error)));
+      const reason = `stdin 错误：${messageOf(error)}`;
+      this.logFailure(reason);
+      this.markDead(reason);
+      this.failAll(error instanceof Error ? error : new Error(reason));
     });
     child.on("error", (error) => {
-      this.logFailure(`spawn 失败（command="${command}"，resolved="${spawnSpec.command}"）：${messageOf(error)}`);
+      const reason = `spawn 失败（command="${command}"，resolved="${spawnSpec.command}"）：${messageOf(error)}`;
+      this.logFailure(reason);
+      this.markDead(reason);
       this.failAll(error);
     });
     child.on("exit", (code, signal) => {
+      const detail = `code=${String(code)} signal=${String(signal)}`;
       if (code !== 0 || signal) {
-        this.logFailure(
-          `进程异常退出（command="${command}"，code=${String(code)} signal=${String(signal)}）`,
-          "warn",
-        );
+        this.logFailure(`进程异常退出（command="${command}"，${detail}）`, "warn");
       }
       const tail = this.stderrText.trim();
-      this.failAll(
-        new Error(
-          `MCP server "${this.config.name}" 已退出（code=${String(code)} signal=${String(signal)}）${
-            tail ? `：${tail}` : ""
-          }`,
-        ),
-      );
+      const reason = `MCP server "${this.config.name}" 已退出（${detail}）${tail ? `：${tail}` : ""}`;
+      // The process is gone: drop the stale child reference, fail pending
+      // work with the REAL reason first (dropClient's close() would
+      // otherwise overwrite it with a generic "已关闭"), then notify broker.
+      if (this.child === child) this.child = null;
+      this.failAll(new Error(reason));
+      this.markDead(reason);
     });
   }
 
@@ -904,6 +962,11 @@ class HttpUpstreamClient implements UpstreamClient {
     // Intentionally a no-op: don't pretend an inbound channel exists.
   }
 
+  /** Streamable-HTTP is stateless here (no persistent socket to die). */
+  isAlive(): boolean {
+    return true;
+  }
+
   close(): Promise<void> {
     return Promise.resolve();
   }
@@ -923,7 +986,9 @@ class HttpUpstreamClient implements UpstreamClient {
 
 class SseUpstreamClient implements UpstreamClient {
   initResult: unknown = null;
+  onDeath?: (reason: string) => void;
   private endpoint: string | null = null;
+  private dead = false;
   private nextId = 1;
   private inboundHandler: ((message: JsonRpcMessage) => void) | null = null;
   private readonly pending = new Map<
@@ -939,6 +1004,17 @@ class SseUpstreamClient implements UpstreamClient {
     private readonly log?: (level: "info" | "warn" | "error", message: string) => void,
   ) {}
 
+  isAlive(): boolean {
+    return !this.dead && Boolean(this.endpoint);
+  }
+
+  private markDead(reason: string): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.endpoint = null;
+    this.onDeath?.(reason);
+  }
+
   async initialize(): Promise<void> {
     await this.openStream();
     const result = await this.request("initialize", INITIALIZE_PARAMS);
@@ -951,7 +1027,11 @@ class SseUpstreamClient implements UpstreamClient {
     return new Promise<unknown>((resolve, reject) => {
       const endpoint = this.endpoint;
       if (!endpoint) {
-        reject(new Error(`MCP server "${this.config.name}" 的 SSE 端点尚未就绪`));
+        reject(
+          this.dead
+            ? deadTransportError(`MCP server "${this.config.name}" 的 SSE 传输已关闭`)
+            : new Error(`MCP server "${this.config.name}" 的 SSE 端点尚未就绪`),
+        );
         return;
       }
       const timer = setTimeout(() => {
@@ -1083,8 +1163,14 @@ class SseUpstreamClient implements UpstreamClient {
               }
             }
           });
-          response.on("end", () => finish(new Error(`MCP server "${this.config.name}" 的 SSE 流已结束`)));
-          response.on("error", (error) => finish(error));
+          response.on("end", () => {
+            if (settled) this.markDead(`MCP server "${this.config.name}" 的 SSE 流已结束`);
+            finish(new Error(`MCP server "${this.config.name}" 的 SSE 流已结束`));
+          });
+          response.on("error", (error) => {
+            if (settled) this.markDead(`MCP server "${this.config.name}" 的 SSE 流出错：${messageOf(error)}`);
+            finish(error);
+          });
         },
       );
       request.on("error", (error) => finish(error));
@@ -1169,7 +1255,9 @@ function wsFrameText(data: unknown): string | null {
 
 class WebSocketUpstreamClient implements UpstreamClient {
   initResult: unknown = null;
+  onDeath?: (reason: string) => void;
   private ws: WsLike | null = null;
+  private dead = false;
   private nextId = 1;
   private inboundHandler: ((message: JsonRpcMessage) => void) | null = null;
   private readonly pending = new Map<
@@ -1183,6 +1271,20 @@ class WebSocketUpstreamClient implements UpstreamClient {
     private readonly webSocketImpl: unknown,
   ) {}
 
+  isAlive(): boolean {
+    return (
+      !this.dead &&
+      Boolean(this.ws) &&
+      (this.ws?.readyState === undefined || this.ws?.readyState === 1)
+    );
+  }
+
+  private markDead(reason: string): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.onDeath?.(reason);
+  }
+
   async initialize(): Promise<void> {
     await this.open();
     const result = await this.request("initialize", INITIALIZE_PARAMS);
@@ -1194,7 +1296,7 @@ class WebSocketUpstreamClient implements UpstreamClient {
     const id = this.nextId++;
     return new Promise<unknown>((resolve, reject) => {
       if (!this.ws) {
-        reject(new Error(`MCP server "${this.config.name}" 的 websocket 未连接`));
+        reject(deadTransportError(`MCP server "${this.config.name}" 的 websocket 未连接`));
         return;
       }
       const timer = setTimeout(() => {
@@ -1220,6 +1322,7 @@ class WebSocketUpstreamClient implements UpstreamClient {
   }
 
   async close(): Promise<void> {
+    this.dead = true;
     this.failAll(new Error(`MCP server "${this.config.name}" 已关闭`));
     const ws = this.ws;
     this.ws = null;
@@ -1273,6 +1376,7 @@ class WebSocketUpstreamClient implements UpstreamClient {
       const fail = (error: unknown): void => {
         if (settled) return;
         settled = true;
+        this.dead = true;
         if (timer !== undefined) clearTimeout(timer);
         if (this.ws === ws) this.ws = null;
         // A failed handshake must not leak the socket: after `this.ws` is
@@ -1290,10 +1394,25 @@ class WebSocketUpstreamClient implements UpstreamClient {
       }, this.timeoutMs);
       timer.unref?.();
       attachWs(ws, "open", () => succeed());
-      attachWs(ws, "error", (arg?: unknown) => fail(arg));
+      attachWs(ws, "error", (arg?: unknown) => {
+        if (!settled) {
+          fail(arg);
+          return;
+        }
+        if (this.ws === ws) this.ws = null;
+        const reason = `MCP server "${this.config.name}" 的 websocket 出错：${messageOf(arg)}`;
+        this.markDead(reason);
+        this.failAll(new Error(reason));
+      });
       attachWs(ws, "close", (arg?: unknown) => {
-        if (!settled) fail(arg ?? new Error(`MCP server "${this.config.name}" 的 websocket 已关闭`));
-        else this.failAll(new Error(`MCP server "${this.config.name}" 的 websocket 已断开`));
+        if (!settled) {
+          fail(arg ?? new Error(`MCP server "${this.config.name}" 的 websocket 已关闭`));
+          return;
+        }
+        if (this.ws === ws) this.ws = null;
+        const reason = `MCP server "${this.config.name}" 的 websocket 已断开`;
+        this.markDead(reason);
+        this.failAll(new Error(reason));
       });
       // A fake impl may start already OPEN (readyState === 1).
       if (ws.readyState === 1) succeed();
@@ -1393,6 +1512,7 @@ export class McpBroker {
         connecting: null,
         error: null,
         tools: [],
+        reconnectTimer: null,
       });
     }
   }
@@ -1427,11 +1547,13 @@ export class McpBroker {
   statuses(): McpBrokerStatus[] {
     return this.configs.map((config) => {
       const state = this.upstreams.get(config.name);
+      // A cached-but-dead client is NOT connected: no false green light.
+      const alive = Boolean(state?.client && state.client.isAlive());
       return {
         name: config.name,
         type: config.type,
-        connected: Boolean(state?.client),
-        connecting: Boolean(state?.connecting && !state?.client),
+        connected: alive,
+        connecting: Boolean(state?.connecting && !alive),
         // Copy: callers (the panel) mutate their own view objects and must not
         // be able to reach the broker's cached declarations.
         tools: [...(state?.tools ?? [])],
@@ -1571,6 +1693,10 @@ export class McpBroker {
     // ensure() has no `state.client` yet and would otherwise be leaked.
     const clients: UpstreamClient[] = [];
     for (const state of states) {
+      if (state.reconnectTimer) {
+        clearTimeout(state.reconnectTimer);
+        state.reconnectTimer = null;
+      }
       const settled = state.client;
       const handshaking = state.connectingClient;
       state.client = null;
@@ -1642,6 +1768,11 @@ export class McpBroker {
   private ensure(name: string): Promise<UpstreamClient> {
     const state = this.upstreams.get(name);
     if (!state) return Promise.reject(new Error(`未知的 MCP 服务器 "${name}"`));
+    // Liveness gate: NEVER reuse a cached client whose child/socket has died.
+    // Concurrent callers share the single rebuild via `state.connecting`.
+    if (state.client && !state.client.isAlive()) {
+      this.dropClient(state, name, `MCP server "${name}" 的上游连接已失效，正在重建`);
+    }
     if (state.client) return Promise.resolve(state.client);
     if (!state.connecting) {
       // Announce "connecting" right away so the card shows a blue dot during
@@ -1656,6 +1787,9 @@ export class McpBroker {
           this.options.log,
         );
         state.connectingClient = client;
+        // Death must invalidate the broker cache even after the handshake
+        // settled (this exact instance — a rebuilt one must not be cleared).
+        client.onDeath = (reason) => this.handleUpstreamDeath(name, client, reason);
         try {
           // Register BEFORE initialize: a fake server may push an inbound
           // request right after the handshake frame.
@@ -1692,6 +1826,9 @@ export class McpBroker {
           throw error;
         } finally {
           if (state.connectingClient === client) state.connectingClient = null;
+          // The handshake promise is settled (success or failure): release the
+          // coalescing slot so a later death can actually rebuild the client.
+          state.connecting = null;
         }
       })()
         .catch((error: unknown) => {
@@ -1705,6 +1842,52 @@ export class McpBroker {
         });
     }
     return state.connecting;
+  }
+
+  /** An upstream died: drop ONLY this instance from the cache, surface the
+   * reason, and schedule a bounded background reconnect. */
+  private handleUpstreamDeath(name: string, client: UpstreamClient, reason: string): void {
+    if (this.closed) return;
+    const state = this.upstreams.get(name);
+    if (!state) return;
+    if (state.client === client) {
+      this.dropClient(state, name, reason);
+      return;
+    }
+    // Still handshaking: `ensure()`'s catch settles the promise; just record
+    // the reason so `statuses()` stays honest in the meantime.
+    if (state.connectingClient === client) {
+      state.error = reason;
+      this.scheduleStatusChange();
+    }
+  }
+
+  /** Invalidate a cached client (dead transport) and rebuild later. Stale
+   * tool declarations are cleared so the panel never shows them as live. */
+  private dropClient(state: UpstreamState, name: string, reason: string): void {
+    const client = state.client;
+    if (client) {
+      state.client = null;
+      void client.close().catch(() => undefined);
+    }
+    state.tools = [];
+    state.error = reason;
+    this.scheduleStatusChange();
+    this.scheduleReconnect(name);
+  }
+
+  /** Delayed, coalesced background reconnect. Failures are swallowed here:
+   * the next downstream request surfaces any error via `statuses()`. */
+  private scheduleReconnect(name: string): void {
+    const state = this.upstreams.get(name);
+    if (!state || this.closed || state.reconnectTimer) return;
+    const delay = Math.max(0, this.options.reconnectDelayMs ?? DEFAULT_RECONNECT_DELAY_MS);
+    state.reconnectTimer = setTimeout(() => {
+      state.reconnectTimer = null;
+      if (this.closed || state.client || state.connecting) return;
+      void this.ensure(name).catch(() => undefined);
+    }, delay);
+    state.reconnectTimer.unref?.();
   }
 
   /**
@@ -1822,14 +2005,32 @@ export class McpBroker {
     }
     try {
       if (message.method === "ping") return { jsonrpc: "2.0", id, result: {} };
-      const client = await this.ensure(name);
+      let client = await this.ensure(name);
       if (message.method === "initialize") {
         // Stateless gateway: answer from the shared upstream handshake so the
         // second child does not re-initialize the server (MCP forbids it).
         return { jsonrpc: "2.0", id, result: client.initResult };
       }
-      const result = await client.request(message.method, message.params);
-      return { jsonrpc: "2.0", id, result };
+      try {
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: await client.request(message.method, message.params),
+        };
+      } catch (error) {
+        // Retry ONLY a request that never reached a live transport. A pending
+        // call killed by an exit has uncertain side effects and must fail
+        // honestly — no silent double execution of a tool call.
+        if (!isDeadTransportError(error)) throw error;
+        const state = this.upstreams.get(name);
+        if (state?.client === client) this.dropClient(state, name, messageOf(error));
+        client = await this.ensure(name);
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: await client.request(message.method, message.params),
+        };
+      }
     } catch (error) {
       return {
         jsonrpc: "2.0",
