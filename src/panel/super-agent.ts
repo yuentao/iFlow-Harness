@@ -192,6 +192,27 @@ export const SUPER_MCP_READY_TIMEOUT_MS = 20_000;
 export const SUPER_MCP_READY_POLL_MS = 120;
 
 /**
+ * 子会话 `session/new` **之前**等待 CLI 自身 MCP 后台发现完成的上限（毫秒）。
+ *
+ * 真正的根因（2026-12 实机复现）：CLI 0.5.19 在 `--experimental-acp` 下把 MCP
+ * 发现改成后台异步（mcp-background-loader），ACP `initialize` 完成时 4 个 configured
+ * server 可能只挂上了 apipost 的 8 个工具；此刻 `session/new` 会把该会话的工具集
+ * **冻结**在那一刻 —— 其余 server 的工具随后进了全局 registry（`_iflow/mcp/status`
+ * 可见 33/2/31/8）也不会进入这个会话的工具列表。主会话看到的「超流体没有任何
+ * MCP 工具」就是这么来的（不是宿主 broker 没预热，也不是 CLI 没连接 server）。
+ *
+ * 因此把等待从 `session/new` **之后**移到**之前**：initialize 成功后轮询
+ * `_iflow/mcp/status`（传空 sessionId 时 Mod 回落到 agent 启动配置，能拿到同一份
+ * 全局发现状态）直到所有非 disabled server 都 toolCount>0 / 带 error（沿用
+ * {@link mcpDiscoverySettled} 的判定；实测 --experimental-acp 后台发现下
+ * discoveryState 可能永远停在 not_started，不能把它当权威就绪信号），再建会话。
+ * 轮询间隔沿用 {@link SUPER_MCP_READY_POLL_MS}（120ms），上限 30s（覆盖 npx 型
+ * server 的冷启动）。超时 / 查询不可用都只记日志后照常建会话，由后置就绪门与
+ * 「重建会话」兜底，绝不把子会话永久卡住。
+ */
+export const SUPER_MCP_PRESESSION_TIMEOUT_MS = 30_000;
+
+/**
  * 派发前等待宿主 broker 全部 server 预热结束的总上限（毫秒）。
  *
  * 与上面的 20s 兜底不同：真正决定「子会话有没有 MCP 工具」的是宿主 broker 是否在
@@ -528,15 +549,36 @@ function unsettledServerSummary(report: McpStatusReport | undefined): string {
 }
 
 /**
- * 子会话首轮 prompt 前，有界等待 MCP 工具注册完成（见
- * {@link SUPER_MCP_READY_TIMEOUT_MS} 的背景说明）。
+ * 一次 MCP 就绪等待的结果。
+ *
+ * - `settled`：已观察到稳定（含 discoveryState 缺失/unknown 的兼容语义）；
+ * - `timeout`：等满上限仍未稳定（调用方照常建会话 / 发 prompt，并记录明细）；
+ * - `unavailable`：查询接口本身不可用（Mod 缺失 / CLI 拒绝无 session 查询），
+ *   调用方据此决定是否走「建会话→等待→重建会话」兜底路径。
+ */
+export type ChildMcpReadyOutcome = "settled" | "timeout" | "unavailable";
+
+export interface ChildMcpReadyResult {
+  outcome: ChildMcpReadyOutcome;
+  /** 最后一次真实报告（超时明细用；unavailable 时为空）。 */
+  lastReport?: McpStatusReport;
+}
+
+/**
+ * 有界等待子 CLI 的 MCP 工具注册完成，返回可区分「就绪 / 超时 / 查询不可用」的结果。
+ *
+ * 同一把尺子量两个时刻（由调用方指定 sessionId）：
+ *  - 建会话**前**：传空 sessionId，命中 CLI 的全局发现状态（mcp-status-refactor
+ *    Mod 在 sessionId 查不到时回落到 agent 启动配置）—— 这是修复「会话工具集冻结」
+ *    的主门，必须等所有非 disabled server 都挂上工具再 `session/new`；
+ *  - 建会话**后**：传真实 sessionId，作为第二道保险 / 兜底路径的观察窗。
  *
  * 三条降级路径都**不阻塞**子会话，只记一条日志后返回：
- *  - `mcpStatus` 抛错（mcp-status-refactor Mod 缺失 / CLI 已拆）—— 与面板
- *    「无指示灯」同一纪律，绝不假装就绪；
- *  - 超过 `timeoutMs` —— 整体 deadline 连“某次 mcpStatus 一直挂着”也卡住
- *    （`JsonRpcPeer.request` 默认 120s，远超这里的小上限）；日志列出每个
- *    未 settled server 的 status/toolCount/error 后照常发送；
+ *  - `mcpStatus` 抛错（mcp-status-refactor Mod 缺失 / CLI 已拆 / 无 session 查询
+ *    不被支持）—— outcome=`unavailable`，绝不假装就绪；
+ *  - 超过 `timeoutMs` —— outcome=`timeout`，整体 deadline 连“某次 mcpStatus 一直
+ *    挂着”也卡住（`JsonRpcPeer.request` 默认 120s，远超这里的小上限）；日志列出
+ *    每个未 settled server 的 status/toolCount/error 后照常建会话 / 发 prompt；
  *  - 就绪信号到达：所有非 disabled server 已 settled（见 {@link serverSettled}；
  *    `discoveryState=completed` 也必须满足此条件），或 undefined/unknown
  *    （兼容，记一条说明日志）。
@@ -550,10 +592,12 @@ export async function waitForChildMcpReady(options: {
   pollMs: number;
   log: SuperAgentDeps["log"];
   label: string;
-}): Promise<void> {
+}): Promise<ChildMcpReadyResult> {
   const { client, sessionId, timeoutMs, pollMs, log, label } = options;
   let stopped = false;
   let settled = false;
+  /** 查询接口本身不可用（抛错）—— 与「超时」区分，供调用方走重建会话兜底。 */
+  let unavailable = false;
   /** 最后一次观察到的真实报告，超时降级时列出其中未 settled 的 server。 */
   let lastReport: McpStatusReport | undefined;
   /** 最后一次观察到的真实状态，日志如实写入（不臆测「首轮缺工具」）。 */
@@ -588,7 +632,8 @@ export async function waitForChildMcpReady(options: {
       } catch (error) {
         if (stopped) return;
         settled = true;
-        log.warn(`[${label}] 查询 MCP 就绪状态失败，照常发送首轮 prompt：${errorMessage(error)}`);
+        unavailable = true;
+        log.warn(`[${label}] 查询 MCP 就绪状态失败，按降级路径继续：${errorMessage(error)}`);
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, Math.max(0, pollMs)));
@@ -601,9 +646,13 @@ export async function waitForChildMcpReady(options: {
     log.warn(
       `[${label}] 等待 MCP 工具就绪超过 ${timeoutMs}ms，照常发送首轮 prompt（未就绪 server：[${unsettledServerSummary(lastReport)}]；最后状态：${lastSummary}）`,
     );
-  } else {
+  } else if (!unavailable) {
     log.info(`[${label}] MCP 工具已就绪，继续发送首轮 prompt（${lastSummary}）`);
   }
+  return {
+    outcome: unavailable ? "unavailable" : settled ? "settled" : "timeout",
+    lastReport,
+  };
 }
 
 /**
@@ -1164,6 +1213,11 @@ export class SuperAgentManager {
    */
   mcpReadyTimeoutMs = SUPER_MCP_READY_TIMEOUT_MS;
   mcpReadyPollMs = SUPER_MCP_READY_POLL_MS;
+  /**
+   * `session/new` **之前**等待 CLI 自身 MCP 后台发现的上限；测试可注入极小值
+   * 验证超时 / 兜底路径，而不必真的等满 {@link SUPER_MCP_PRESESSION_TIMEOUT_MS}。
+   */
+  mcpPresessionTimeoutMs = SUPER_MCP_PRESESSION_TIMEOUT_MS;
   /** 派发前等待宿主 broker 预热的总闸；测试可注入极小值验证超时降级。 */
   mcpBrokerReadyTimeoutMs = SUPER_MCP_BROKER_READY_TIMEOUT_MS;
   /**
@@ -3077,20 +3131,41 @@ export class SuperAgentManager {
           ? { disallowed_tools: [...policy.disallowedTools] }
           : {}),
       };
-      const { sessionId } = await client.newSession({
+      // === 主门：在子 CLI 自身 MCP 发现稳定后再建会话 ====================
+      // 实机根因（2026-12）：CLI 后台发现（mcp-background-loader）在 initialize
+      // 之后才陆续把 4 个 server 的工具挂上；如果在发现完成前 `session/new`，
+      // 该会话的工具集就**冻结**在那一刻 —— 后续 registry 里多出来的工具永远
+      // 进不了这个会话。`_iflow/mcp/status` 传空 sessionId 时回落到 agent 启动
+      // 配置，能拿到同一份全局发现状态，因此这里在 newSession 之前轮询它。
+      // 没有配置任何 MCP server 时立即放行（无 broker 场景逐字节不变）；超时 /
+      // 查询失败都只记日志后照常建会话，由后置门与重建兜底，绝不永久卡住。
+      let presessionUnavailable = false;
+      if (childMcpServers.length > 0) {
+        const pre = await waitForChildMcpReady({
+          client,
+          sessionId: "", // 无 session：命中 CLI 的全局发现状态
+          timeoutMs: this.mcpPresessionTimeoutMs,
+          pollMs: this.mcpReadyPollMs,
+          log: this.deps.log,
+          label: `${id}（建会话前）`,
+        });
+        presessionUnavailable = pre.outcome === "unavailable";
+      }
+
+      const newSessionRequest = {
         cwd: isolation.path,
         mcpServers: childMcpServers,
         ...(Object.keys(settings).length > 0 ? { settings } : {}),
-      });
-      this.apply(id, { type: "started", cliSessionId: sessionId, at: Date.now() });
+      };
+      let { sessionId } = await client.newSession(newSessionRequest);
 
-      // CLI 的 MCP 发现走后台（mcp-background-loader 的
-      // startMcpDiscoveryInBackground() 不 await），newSession 返回时工具可能
-      // 还没注册。首轮 prompt 前做一次**有界**等待，避免模型首轮缺 MCP 工具。
-      // 没配置任何 MCP server 时立即跳过（无 broker 场景与修复前逐字节同行为），
-      // 超时 / 查询失败都只记日志后照常发 prompt，绝不永久卡住子会话。
+      // === 第二道保险 / 兜底：建会话后再确认一次 ==========================
+      // 正常情况下主门已经稳定，这里通常一次命中即返回。若主门查询不可用
+      // （旧版 CLI / 环境不支持无 session 查询），会话可能在发现完成前就建好
+      // 并冻结 —— 后置门等到稳定后**重建一次会话**，后续 setMode/setModel/
+      // prompt 一律使用新的 sessionId，确保首轮 prompt 的工具集是完整的。
       if (childMcpServers.length > 0) {
-        await waitForChildMcpReady({
+        const post = await waitForChildMcpReady({
           client,
           sessionId,
           timeoutMs: this.mcpReadyTimeoutMs,
@@ -3098,7 +3173,16 @@ export class SuperAgentManager {
           log: this.deps.log,
           label: id,
         });
+        if (presessionUnavailable && post.outcome === "settled") {
+          const rebuilt = await client.newSession(newSessionRequest);
+          this.deps.log.info(
+            `[${id}] 建会话前无法查询 MCP 发现状态，已在工具就绪后重建会话：${sessionId} → ${rebuilt.sessionId}`,
+          );
+          sessionId = rebuilt.sessionId;
+        }
       }
+
+      this.apply(id, { type: "started", cliSessionId: sessionId, at: Date.now() });
 
       // 子会话推 `yolo` 是 `auto` 策略**刻意**的语义：子会话完全自主，不因审批
       // 往返而停顿。代价是 `yolo` 下内核通常**不发** `session/request_permission`，

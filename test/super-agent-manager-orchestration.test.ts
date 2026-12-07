@@ -13,6 +13,7 @@ import {
   MAX_INLINE_IMAGE_BYTES,
   SUPER_PENDING_TIMEOUT_MS,
   SUPER_MCP_READY_TIMEOUT_MS,
+  SUPER_MCP_PRESESSION_TIMEOUT_MS,
   waitForChildMcpReady,
 } from "../src/panel/super-agent.js";
 import {
@@ -126,6 +127,21 @@ class FakeClient {
   includeDirectories: string[] = [];
   /** `session/new` 的请求参数（断言子会话不传主会话的 settings）。 */
   newSessionRequests: Array<Record<string, unknown> | undefined> = [];
+  /** 每次 `session/new` 返回的 sessionId（重建会话用例断言 prompt 用新会话）。 */
+  sessionIds: string[] = [];
+  /** 每次 `mcpStatus` 传入的 sessionId（建会话前必须为空串）。 */
+  mcpStatusSessionIds: string[] = [];
+  /** 首轮 prompt 使用的 sessionId（重建会话用例断言与第二次 newSession 一致）。 */
+  promptSessionIds: string[] = [];
+  /**
+   * 自定义 `mcpStatus` 实现（精确控制建会话前 / 后的发现时序与可用性）。
+   * 设置后覆盖默认的 `mcpStatusStates` / `mcpStatusServers` 序列。
+   */
+  mcpStatusImpl?: (call: number) => Promise<{
+    available: boolean;
+    discoveryState?: string;
+    servers: Record<string, unknown>;
+  }>;
   /** Resolver for the "commit-a-gated" plan: the test opens the gate explicitly. */
   releasePrompt: (() => void) | null = null;
   /** Resolver for the "gate-session" plan: releases the pending `session/new`. */
@@ -139,12 +155,14 @@ class FakeClient {
     private readonly plan: Plan,
   ) {}
 
-  async mcpStatus(): Promise<{
+  async mcpStatus(sessionId = ""): Promise<{
     available: boolean;
     discoveryState?: string;
     servers: Record<string, unknown>;
   }> {
     this.eventLog.push("mcpStatus");
+    this.mcpStatusSessionIds.push(sessionId);
+    if (this.mcpStatusImpl) return this.mcpStatusImpl(this.mcpStatusSessionIds.length - 1);
     const state =
       this.mcpStatusStates.length > 1 ? this.mcpStatusStates.shift() : this.mcpStatusStates[0];
     return { available: true, discoveryState: state, servers: this.mcpStatusServers };
@@ -158,7 +176,9 @@ class FakeClient {
         this.releaseSession = resolve;
       });
     }
-    return { sessionId: `sub-${this.prompts.length}-${Math.random().toString(36).slice(2, 8)}` };
+    const sessionId = `sub-${this.prompts.length}-${Math.random().toString(36).slice(2, 8)}`;
+    this.sessionIds.push(sessionId);
+    return { sessionId };
   }
 
   async setMode(_sessionId: string, modeId: string): Promise<unknown> {
@@ -180,6 +200,7 @@ class FakeClient {
   }> {
     this.eventLog.push("prompt");
     this.blocks.push(request.prompt);
+    this.promptSessionIds.push(request.sessionId);
     this.prompts.push(request.prompt.map((p) => (p.type === "text" ? p.text : "")).join("\n"));
     const emit = (sessionUpdate: "agent_message_chunk" | "agent_thought_chunk", text: string): void => {
       this.callbacks.onSessionUpdate?.({
@@ -506,6 +527,7 @@ describe("super agent · 编排", () => {
     // 极小轮询间隔 / 上限：测试不等真实 4 秒，也不碰真实 CLI。
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 500;
+    harness.manager.mcpPresessionTimeoutMs = 500;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
@@ -533,6 +555,7 @@ describe("super agent · 编排", () => {
     });
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 40;
+    harness.manager.mcpPresessionTimeoutMs = 40;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
@@ -563,12 +586,14 @@ describe("super agent · 编排", () => {
     });
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 500;
+    harness.manager.mcpPresessionTimeoutMs = 500;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
     const child = harness.clients[0]!;
     // 真实工具注册信号一到就发 prompt：不再因为死字段空等满超时。
-    expect(child.eventLog.filter((e) => e === "mcpStatus")).toHaveLength(1);
+    // 建会话前主门 + 建会话后第二道保险各查一次（后者立即命中）。
+    expect(child.eventLog.filter((e) => e === "mcpStatus")).toHaveLength(2);
     expect(child.eventLog.indexOf("prompt")).toBeGreaterThan(child.eventLog.lastIndexOf("mcpStatus"));
     expect(harness.warns.some((w) => w.includes("等待 MCP 工具就绪超过"))).toBe(false);
     expect(harness.warns.some((w) => w.includes("首轮可能缺 MCP 工具"))).toBe(false);
@@ -595,6 +620,7 @@ describe("super agent · 编排", () => {
     });
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 60;
+    harness.manager.mcpPresessionTimeoutMs = 60;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
@@ -626,6 +652,7 @@ describe("super agent · 编排", () => {
     });
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 60;
+    harness.manager.mcpPresessionTimeoutMs = 60;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
@@ -658,11 +685,12 @@ describe("super agent · 编排", () => {
     });
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 500;
+    harness.manager.mcpPresessionTimeoutMs = 500;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
     const child = harness.clients[0]!;
-    expect(child.eventLog.filter((e) => e === "mcpStatus")).toHaveLength(1);
+    expect(child.eventLog.filter((e) => e === "mcpStatus")).toHaveLength(2);
     expect(child.eventLog.indexOf("prompt")).toBeGreaterThan(child.eventLog.lastIndexOf("mcpStatus"));
     expect(harness.warns.some((w) => w.includes("等待 MCP 工具就绪超过"))).toBe(false);
   }, 30000);
@@ -684,6 +712,7 @@ describe("super agent · 编排", () => {
     });
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 60;
+    harness.manager.mcpPresessionTimeoutMs = 60;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
@@ -714,11 +743,12 @@ describe("super agent · 编排", () => {
     });
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 500;
+    harness.manager.mcpPresessionTimeoutMs = 500;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
     const child = harness.clients[0]!;
-    expect(child.eventLog.filter((e) => e === "mcpStatus")).toHaveLength(1);
+    expect(child.eventLog.filter((e) => e === "mcpStatus")).toHaveLength(2);
     expect(child.eventLog.indexOf("prompt")).toBeGreaterThan(child.eventLog.lastIndexOf("mcpStatus"));
     expect(harness.warns.some((w) => w.includes("等待 MCP 工具就绪超过"))).toBe(false);
     expect(harness.infos.some((i) => i.includes("figma=disconnected") && i.includes("spawn ENOENT"))).toBe(true);
@@ -740,6 +770,7 @@ describe("super agent · 编排", () => {
     });
     harness.manager.mcpReadyPollMs = 5;
     harness.manager.mcpReadyTimeoutMs = 60;
+    harness.manager.mcpPresessionTimeoutMs = 60;
     harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
     await until(() => harness.sessions[0]?.status === "completed");
 
@@ -750,6 +781,157 @@ describe("super agent · 编排", () => {
     const timeoutWarn = harness.warns.find((w) => w.includes("等待 MCP 工具就绪超过"));
     expect(timeoutWarn).toBeDefined();
     expect(timeoutWarn).toContain("未就绪 server：[broker-a=connected(tools=0)]");
+  }, 30000);
+
+  // -------------------------------------------------------------------------
+  // 会话工具集冻结修复（建会话前 MCP 发现门）
+  // -------------------------------------------------------------------------
+  it("建会话前轮询全局发现：未稳定时 newSession 不被调用，稳定后才建（且传空 sessionId）", async () => {
+    const repo = makeRepo();
+    let stable = false;
+    const harness = makeManager(repo, "complete", "manual", "main-1", DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS, {
+      childMcpServers: () => [
+        { name: "broker-a", type: "http", url: "http://127.0.0.1:1/mcp" } satisfies McpServer,
+      ],
+      configureClient: (client) => {
+        client.mcpStatusImpl = async () => ({
+          available: true,
+          discoveryState: stable ? "completed" : "in_progress",
+          servers: {
+            "broker-a": {
+              status: stable ? "connected" : "connecting",
+              toolCount: stable ? 8 : 0,
+              promptCount: 0,
+              tools: [],
+              prompts: [],
+            },
+          },
+        });
+      },
+    });
+    harness.manager.mcpReadyPollMs = 5;
+    harness.manager.mcpPresessionTimeoutMs = 3_000;
+    harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
+    // 主门至少轮询两次时，发现仍未稳定 —— 此刻绝不能已经建好会话（否则冻结）。
+    await until(() => (harness.clients[0]?.mcpStatusSessionIds.length ?? 0) >= 2);
+    expect(harness.clients[0]?.newSessionRequests).toHaveLength(0);
+    // 建会话前查询必须传空 sessionId，命中 CLI 的全局发现状态。
+    expect(harness.clients[0]?.mcpStatusSessionIds.slice(0, 2)).toEqual(["", ""]);
+    stable = true;
+    await until(() => harness.sessions[0]?.status === "completed");
+    expect(harness.clients[0]?.newSessionRequests).toHaveLength(1);
+    expect(harness.clients[0]?.promptSessionIds).toEqual([harness.clients[0]!.sessionIds[0]]);
+  }, 30000);
+
+  it("无任何 MCP server 配置时立即建会话，根本不查询 status", async () => {
+    const repo = makeRepo();
+    const harness = makeManager(repo);
+    harness.manager.spawn({ title: "无需 MCP", task: "干活" });
+    await until(() => harness.sessions[0]?.status === "completed");
+    expect(harness.clients[0]?.newSessionRequests).toHaveLength(1);
+    expect(harness.clients[0]?.mcpStatusSessionIds).toHaveLength(0);
+    expect(harness.clients[0]?.eventLog).not.toContain("mcpStatus");
+  }, 30000);
+
+  it("建会话前查询超时：照常建会话并如实记录未稳定 server 明细", async () => {
+    const repo = makeRepo();
+    const harness = makeManager(repo, "complete", "manual", "main-1", DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS, {
+      childMcpServers: () => [
+        { name: "broker-a", type: "http", url: "http://127.0.0.1:1/mcp" } satisfies McpServer,
+      ],
+      configureClient: (client) => {
+        client.mcpStatusStates = ["in_progress"];
+        client.mcpStatusServers = {
+          "broker-a": { status: "connecting", toolCount: 0, promptCount: 0, tools: [], prompts: [] },
+        };
+      },
+    });
+    harness.manager.mcpReadyPollMs = 5;
+    harness.manager.mcpReadyTimeoutMs = 40;
+    harness.manager.mcpPresessionTimeoutMs = 40;
+    harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
+    await until(() => harness.sessions[0]?.status === "completed");
+    expect(harness.clients[0]?.newSessionRequests).toHaveLength(1);
+    expect(
+      harness.warns.some(
+        (w) =>
+          w.includes("建会话前") &&
+          w.includes("等待 MCP 工具就绪超过") &&
+          w.includes("broker-a=connecting(tools=0)"),
+      ),
+    ).toBe(true);
+  }, 30000);
+
+  it("建会话前 status 不可用：建会话→等到稳定→重建一次，首轮 prompt 只用新会话", async () => {
+    const repo = makeRepo();
+    const harness = makeManager(repo, "complete", "manual", "main-1", DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS, {
+      childMcpServers: () => [
+        { name: "broker-a", type: "http", url: "http://127.0.0.1:1/mcp" } satisfies McpServer,
+      ],
+      configureClient: (client) => {
+        let call = 0;
+        client.mcpStatusImpl = async () => {
+          call += 1;
+          // 第一次（建会话前）不可用 —— 模拟旧版 CLI / 环境不支持无 session 查询。
+          if (call === 1) throw new Error("method not found: _iflow/mcp/status (no session)");
+          return {
+            available: true,
+            discoveryState: "completed",
+            servers: {
+              "broker-a": { status: "connected", toolCount: 8, promptCount: 0, tools: [], prompts: [] },
+            },
+          };
+        };
+      },
+    });
+    harness.manager.mcpReadyPollMs = 5;
+    harness.manager.mcpPresessionTimeoutMs = 500;
+    harness.manager.mcpReadyTimeoutMs = 500;
+    harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
+    await until(() => harness.sessions[0]?.status === "completed");
+
+    const child = harness.clients[0]!;
+    expect(child.newSessionRequests).toHaveLength(2);
+    expect(child.sessionIds).toHaveLength(2);
+    // 首轮 prompt 必须用重建后的新会话，且不是原始冻结会话。
+    expect(child.promptSessionIds).toEqual([child.sessionIds[1]]);
+    expect(child.promptSessionIds[0]).not.toBe(child.sessionIds[0]);
+    expect(harness.warns.some((w) => w.includes("查询 MCP 就绪状态失败"))).toBe(true);
+    expect(harness.infos.some((i) => i.includes("已在工具就绪后重建会话"))).toBe(true);
+  }, 30000);
+
+  it("建会话前 status 不可用且后置门也超时：不重建，仍照常发 prompt", async () => {
+    const repo = makeRepo();
+    const harness = makeManager(repo, "complete", "manual", "main-1", DEFAULT_MAX_CONCURRENT_SUPER_SESSIONS, {
+      childMcpServers: () => [
+        { name: "broker-a", type: "http", url: "http://127.0.0.1:1/mcp" } satisfies McpServer,
+      ],
+      configureClient: (client) => {
+        let call = 0;
+        client.mcpStatusImpl = async () => {
+          call += 1;
+          if (call === 1) throw new Error("method not found");
+          return {
+            available: true,
+            discoveryState: "in_progress",
+            servers: {
+              "broker-a": { status: "connecting", toolCount: 0, promptCount: 0, tools: [], prompts: [] },
+            },
+          };
+        };
+      },
+    });
+    harness.manager.mcpReadyPollMs = 5;
+    harness.manager.mcpPresessionTimeoutMs = 40;
+    harness.manager.mcpReadyTimeoutMs = 40;
+    harness.manager.spawn({ title: "用 MCP", task: "调用 broker 工具" });
+    await until(() => harness.sessions[0]?.status === "completed");
+
+    const child = harness.clients[0]!;
+    // 后置门没有观察到「稳定」，没有证据表明会话被冻结，因此不重建。
+    expect(child.newSessionRequests).toHaveLength(1);
+    expect(child.promptSessionIds).toEqual([child.sessionIds[0]]);
+    expect(harness.sessions[0]?.status).toBe("completed");
   }, 30000);
 
   it("discoveryState 缺失/unknown 兼容视为就绪，并各记一条说明日志", async () => {
@@ -828,7 +1010,8 @@ describe("super agent · 编排", () => {
     ).toBe(true);
   }, 30000);
 
-  it("MCP 就绪预算常量已上调：首轮 20s、broker 每-server 30s、宿主总闸 30s", () => {
+  it("MCP 就绪预算常量已上调：建会话前 30s、首轮 20s、broker 每-server 30s、宿主总闸 30s", () => {
+    expect(SUPER_MCP_PRESESSION_TIMEOUT_MS).toBe(30_000);
     expect(SUPER_MCP_READY_TIMEOUT_MS).toBe(20_000);
     expect(DEFAULT_PREWARM_SERVER_TIMEOUT_MS).toBe(30_000);
     expect(SUPER_MCP_BROKER_READY_TIMEOUT_MS).toBe(30_000);
