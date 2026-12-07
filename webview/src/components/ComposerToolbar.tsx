@@ -43,8 +43,8 @@ export interface ComposerToolbarProps {
   currentModelName: string;
   beginPending: (kind: "model" | "think", target: string) => void;
   send: (msg: WebviewToHost) => void;
-  efficiencyMode: "steady" | "turbo";
-  updateHostSetting: (patch: { efficiencyMode: "steady" | "turbo" }) => void;
+  efficiencyMode: "steady" | "strict" | "turbo";
+  updateHostSetting: (patch: { efficiencyMode: "steady" | "strict" | "turbo" }) => void;
   qqEnabled: boolean;
   remoteTakeover: boolean;
   takeoverConfirmOpen: boolean;
@@ -386,6 +386,11 @@ export function ComposerToolbar({
                   title: t("平稳：使用默认规则，完整的探索与验证流程。"),
                 },
                 {
+                  value: "strict",
+                  label: t("严格"),
+                  title: t("严格：先复现再修改，验证消费点与构建产物，修根因并如实报告。"),
+                },
+                {
                   value: "turbo",
                   label: t("速推"),
                   title: t("速推：优先快速产出，减少探索与反复确认，只跑相关验证。"),
@@ -396,6 +401,7 @@ export function ComposerToolbar({
             />
             <HelpTip label={t("档位说明")}>
               <span className="block">{t("平稳：使用默认规则，完整的探索与验证流程。")}</span>
+              <span className="block">{t("严格：先复现再修改，验证消费点与构建产物，修根因并如实报告。")}</span>
               <span className="block">{t("速推：优先快速产出，减少探索与反复确认，只跑相关验证。")}</span>
             </HelpTip>
           </div>

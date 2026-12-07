@@ -31,6 +31,7 @@ import assetGen from "./asset-gen.md";
 import assetGenContracts from "./asset-gen-contracts.md";
 import assetGenNouns from "./asset-gen-nouns.md";
 import efficiencySteady from "./efficiency-steady.md";
+import efficiencyStrict from "./efficiency-strict.md";
 import efficiencyTurbo from "./efficiency-turbo.md";
 import enhance from "./enhance.md";
 import followup from "./followup.md";
@@ -60,6 +61,7 @@ const templates: Record<string, string> = {
   "asset-gen-contracts": normalize(assetGenContracts),
   "asset-gen-nouns": normalize(assetGenNouns),
   "efficiency-steady": normalize(efficiencySteady),
+  "efficiency-strict": normalize(efficiencyStrict),
   "efficiency-turbo": normalize(efficiencyTurbo),
   enhance: normalize(enhance),
   followup: normalize(followup),
@@ -100,7 +102,7 @@ const templates: Record<string, string> = {
  *   - `ask-selection`
  *   - `model-metadata`
  * Injected fragments (`asset-gen-contracts`, `asset-gen-nouns`,
- * `followup-keys`, `efficiency-steady`, `efficiency-turbo`) are likewise not
+ * `followup-keys`, `efficiency-steady`, `efficiency-strict`, `efficiency-turbo`) are likewise not
  * standalone user-visible output.
  */
 export const USER_VISIBLE_PROMPT_TEMPLATES: readonly string[] = [
@@ -130,7 +132,7 @@ export function loadPrompt(name: string): string {
 }
 
 /**
- * 效率开关（`iflow.efficiencyMode`）注入的两段档位块。
+ * 效率开关（`iflow.efficiencyMode`）注入的三段档位块。
  *
  * 生产方（宿主把块追加到 prompt 末尾 / 前置到子会话任务书）与消费方
  * （`shared/session-state.ts` 的 `findCliHistoryCut` 在比对 CLI 历史时从末尾
@@ -138,6 +140,7 @@ export function loadPrompt(name: string): string {
  * 记录的原文，「删除用户消息 / 编辑重发」会静默退化成只删转录。
  */
 export const EFFICIENCY_TURBO_PROMPT = templates["efficiency-turbo"]!;
+export const EFFICIENCY_STRICT_PROMPT = templates["efficiency-strict"]!;
 export const EFFICIENCY_STEADY_PROMPT = templates["efficiency-steady"]!;
 
 /**

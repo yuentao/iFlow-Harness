@@ -192,10 +192,12 @@
           "type": "string",
           "enum": [
             "steady",
+            "strict",
             "turbo"
           ],
           "enumDescriptions": [
             "%iflow.configuration.efficiencyMode.steady%",
+            "%iflow.configuration.efficiencyMode.strict%",
             "%iflow.configuration.efficiencyMode.turbo%"
           ],
           "default": "steady",

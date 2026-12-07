@@ -19,7 +19,7 @@ const mocked = vi.hoisted(() => ({
   notify: vi.fn(),
   updateHostSetting: vi.fn(),
   state: undefined as SessionState | undefined,
-  efficiencyMode: "steady" as "steady" | "turbo",
+  efficiencyMode: "steady" as "steady" | "strict" | "turbo",
 }));
 
 vi.mock("../webview/src/store", async () => {
@@ -111,6 +111,7 @@ describe("Composer · 提示词档位（效率开关）", () => {
   it("没有模型时也渲染出档位控件，默认选中「平稳」", () => {
     render();
     expect(option("平稳").getAttribute("aria-checked")).toBe("true");
+    expect(option("严格").getAttribute("aria-checked")).toBe("false");
     expect(option("速推").getAttribute("aria-checked")).toBe("false");
   });
 
@@ -118,6 +119,12 @@ describe("Composer · 提示词档位（效率开关）", () => {
     render();
     act(() => option("速推").click());
     expect(mocked.updateHostSetting).toHaveBeenCalledWith({ efficiencyMode: "turbo" });
+  });
+
+  it("点「严格」把 efficiencyMode: strict 交给宿主设置", () => {
+    render();
+    act(() => option("严格").click());
+    expect(mocked.updateHostSetting).toHaveBeenCalledWith({ efficiencyMode: "strict" });
   });
 
   it("「平稳」就是取值本身，UI 层不发额外的注入指令", () => {
@@ -137,10 +144,11 @@ describe("Composer · 提示词档位（效率开关）", () => {
     expect(wrapper.className).toContain("@max-[360px]:hidden");
   });
 
-  it("hover/聚焦档位说明入口时展示两档 tips，且每档 title 含关键词", () => {
+  it("hover/聚焦档位说明入口时展示三档 tips，且每档 title 含关键词", () => {
     render();
     // 每档单独的 title：原生 hover 即可看到说明。
     expect(option("平稳").getAttribute("title")).toContain("完整的探索与验证流程");
+    expect(option("严格").getAttribute("title")).toContain("先复现再修改");
     expect(option("速推").getAttribute("title")).toContain("优先快速产出");
 
     // 总说明入口：可访问名 + 聚焦后 tooltip 可见。
@@ -150,6 +158,7 @@ describe("Composer · 提示词档位（效率开关）", () => {
     const tip = document.body.querySelector<HTMLElement>('[role="tooltip"]');
     expect(tip).toBeTruthy();
     expect(tip!.textContent).toContain("完整的探索与验证流程");
+    expect(tip!.textContent).toContain("先复现再修改");
     expect(tip!.textContent).toContain("优先快速产出");
   });
 });
