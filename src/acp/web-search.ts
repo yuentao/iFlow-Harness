@@ -219,7 +219,12 @@ function isPublicIp(ip: string): boolean {
     if (a === 192 && b === 168) return false;
     if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT (RFC 6598)
     if (a === 192 && b === 0) return false; // IETF protocol assignments
-    if (a === 198 && (b === 18 || b === 19)) return false; // benchmarking
+    // RFC2544 benchmarking range 198.18.0.0/15 is not publicly routable, but
+    // local proxies/TUNs commonly reuse it as a fake-IP range (on this host
+    // DNS maps cn.bing.com -> 198.18.1.66). Explicitly allow it so web search
+    // keeps working in such environments — this does NOT open up LAN access:
+    // loopback/private/link-local/CGNAT/IPv6-local ranges stay rejected below.
+    if (a === 198 && (b === 18 || b === 19)) return true; // RFC2544 fake-IP
     if (a >= 224) return false; // multicast / reserved
     return true;
   }

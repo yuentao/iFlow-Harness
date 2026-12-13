@@ -256,4 +256,41 @@ describe("SSRF 防护", () => {
     await flush();
     expect(m.state.calls).toHaveLength(1);
   });
+
+  // RFC2544 基准测试段 198.18.0.0/15 不可公网路由，常被本地代理/TUN 当作
+  // fake-IP（本机 DNS 会把 cn.bing.com 解析到 198.18.1.66）。须允许检索，
+  // 但这不是放开内网访问：其它拒绝规则保持不变。
+  const fakeIpUrls = [
+    "https://198.18.1.66/",
+    "https://198.19.255.255/",
+  ];
+  for (const url of fakeIpUrls) {
+    it(`允许 RFC2544 fake-IP 段：${url}`, async () => {
+      expect(await isPublicUrl(url)).toBe(true);
+    });
+  }
+
+  it("198.18/15 相邻段按原规则处理（198.17 / 198.20 视为公网）", async () => {
+    expect(await isPublicUrl("https://198.17.255.255/")).toBe(true);
+    expect(await isPublicUrl("https://198.20.0.1/")).toBe(true);
+  });
+
+  it("域名 DNS 解析到 198.18.x 时允许且实际发出请求（两条路径一致）", async () => {
+    m.state.dnsAddress = "198.18.1.66";
+    m.state.onRequest = (call) => respond(call, { body: "bing-ok" });
+    expect(await isPublicUrl("http://cn.bing.test/search?q=x")).toBe(true);
+    expect(await fetchPageText("http://cn.bing.test/search?q=x", { timeoutMs: 5_000 })).toBe("bing-ok");
+    expect(m.state.calls).toHaveLength(1);
+  });
+
+  it("其它保留/私网段仍拒绝：CGNAT / IETF 协议分配 / 多播 / IPv6 未指定", async () => {
+    for (const url of [
+      "http://100.64.0.1/",   // CGNAT (RFC 6598)
+      "http://192.0.0.1/",    // IETF protocol assignments
+      "http://224.0.0.1/",    // multicast
+      "http://[::]/",         // IPv6 unspecified
+    ]) {
+      expect(await isPublicUrl(url)).toBe(false);
+    }
+  });
 });
