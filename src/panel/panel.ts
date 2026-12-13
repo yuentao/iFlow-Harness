@@ -54,6 +54,7 @@ import type {
   ExitPlanModeRequest,
   ExitPlanModeResponse,
   McpStatusReport,
+  McpServer,
   McpServerStatusView,
   SessionSettings,
 } from "../acp/protocol.js";
@@ -211,6 +212,12 @@ import {
   type ModelMetadataEntry,
 } from "../../shared/model-metadata.js";
 import { fetchPageText, searchWeb, urlKey, rankHits, type WebSearchHit } from "../acp/web-search.js";
+import {
+  startWebSearchMcpServer,
+  toMcpServerConfig,
+  WEB_SEARCH_MCP_SERVER_NAME,
+  type WebSearchMcpServer,
+} from "../acp/web-search-mcp.js";
 import { WireRingBuffer } from "./wire-log.js";
 import {
   sanitizeQqReportFallback,
@@ -476,8 +483,13 @@ export const MAIN_SESSION_DISALLOWED_TOOLS = [
   "search_file_content",
   "list_directory",
   "image_read",
-  "web_fetch",
-  "web_search",
+  // NOTE: `web_search` / `web_fetch` are intentionally NOT excluded here.
+  // They are now supplied by the host-internal loopback MCP server, and the
+  // CLI applies `excludeTools` to MCP tool names at registration as well
+  // (bundle: mcpClient.discover → getExcludeTools). Listing them here would
+  // silently unregister the very tools we just exposed. The BUILT-IN tools of
+  // the same name stay withheld by `allowed_tools` above (coreTools), which
+  // gates only createToolRegistry registrations, not MCP tools.
   "ReadCommandOutput",
   "lsp_goto_definition",
   "lsp_find_references",
@@ -600,11 +612,43 @@ export function stripFileMentions(text: string): string {
   );
 }
 /**
- * 主会话没有工具审批卡（4 个主会话工具都不触发 `session/request_permission`，
- * `super-agent` 已由 `autoApproveSuperAgentTool` 放行）。未被自动放行的权限
- * 请求只能走安全默认拒绝：优先选 agent 真实提供的 `reject_once`，其次任意
- * `reject_*` 选项；没有 reject 选项时回 `cancelled`。**绝不伪造 optionId** ——
- * CLI 用 nativeEnum 解析，伪造会抛错并卡死回合。
+ * Auto-approve ONLY the two tools of the host-internal web-search MCP server.
+ *
+ * The vendored CLI's MCP permission requests deliberately omit `toolCall.toolName`
+ * and put the bare `serverToolName` in `toolCall.title` (probed: ACP adapter
+ * builds `toolCall: { title: tool.getDescription(params), ... }`, and the MCP
+ * tool's getDescription returns its serverToolName). A fully-qualified variant
+ * uses `<server>__<tool>`. We strip only OUR server's prefix, so a tool from a
+ * different MCP server can never be auto-approved by this path.
+ *
+ * Fails closed: no matching name → null (the caller's reject path handles it);
+ * no allow option offered → `cancelled`; optionId always comes from the CLI.
+ */
+export function autoApproveWebSearchMcpTool(req: RequestPermissionRequest): RequestPermissionResponse | null {
+  const raw = (req.toolCall.toolName ?? req.toolCall.title ?? "").trim();
+  if (!raw) return null;
+  let name = raw;
+  for (const prefix of [`${WEB_SEARCH_MCP_SERVER_NAME}__`, `${WEB_SEARCH_MCP_SERVER_NAME}.`]) {
+    if (name.startsWith(prefix)) {
+      name = name.slice(prefix.length);
+      break;
+    }
+  }
+  if (name !== "web_search" && name !== "web_fetch") return null;
+  const option =
+    req.options.find((option) => option.kind === "allow_always") ??
+    req.options.find((option) => option.kind.startsWith("allow"));
+  if (!option) return { outcome: { outcome: "cancelled" } };
+  return { outcome: { outcome: "selected", optionId: option.optionId } };
+}
+
+/**
+ * 主会话没有工具审批卡（内置主会话工具都不触发 `session/request_permission`，
+ * `super-agent` 已由 `autoApproveSuperAgentTool` 放行，两个内部检索 MCP 工具
+ * 由 `autoApproveWebSearchMcpTool` 放行）。未被自动放行的权限请求只能走安全
+ * 默认拒绝：优先选 agent 真实提供的 `reject_once`，其次任意 `reject_*` 选项；
+ * 没有 reject 选项时回 `cancelled`。**绝不伪造 optionId** —— CLI 用 nativeEnum
+ * 解析，伪造会抛错并卡死回合。
  */
 export function rejectPermissionRequest(req: RequestPermissionRequest): RequestPermissionResponse {
   const reject =
@@ -1134,6 +1178,13 @@ export class ChatPanel implements vscode.Disposable {
    */
   private connectGeneration = 0;
   private disposed = false;
+  /**
+   * Host-internal loopback MCP server exposing `web_search` / `web_fetch`.
+   * Started once, lazily, on the first main-session spawn or child dispatch;
+   * a start failure degrades to no injection and never blocks the panel.
+   */
+  private webSearchMcp: WebSearchMcpServer | null = null;
+  private webSearchMcpStarting: Promise<WebSearchMcpServer | null> | null = null;
   /** /init 宿主侧索引生成的在途 promise（串行化时 await，测试亦用于观察）。 */
   private initIndexTask: Promise<void> | null = null;
   /**
@@ -1237,6 +1288,43 @@ export class ChatPanel implements vscode.Disposable {
   private superResidueListToken: string | null = null;
   private superResidueListKeys = new Map<string, string>();
   private superResidueListSeq = 0;
+
+  /**
+   * Start the host-internal web-search MCP server once. Every caller shares
+   * one in-flight promise, so two concurrent session spawns cannot bind the
+   * port twice. A failure is logged at debug level and degrades to `null`:
+   * callers then inject no MCP config, exactly as before this server existed.
+   */
+  async ensureWebSearchMcpServer(): Promise<WebSearchMcpServer | null> {
+    if (this.webSearchMcp) return this.webSearchMcp;
+    if (this.webSearchMcpStarting) return this.webSearchMcpStarting;
+    if (this.disposed) return null;
+    this.webSearchMcpStarting = startWebSearchMcpServer().then(
+      (server) => {
+        this.webSearchMcp = server;
+        this.webSearchMcpStarting = null;
+        this.log.debug(`web-search MCP server listening at ${server.url}`);
+        return server;
+      },
+      (error: unknown) => {
+        this.webSearchMcpStarting = null;
+        this.log.debug(`web-search MCP server unavailable, continuing without it: ${errorMessage(error)}`);
+        return null;
+      },
+    );
+    return this.webSearchMcpStarting;
+  }
+
+  /**
+   * `session/new.mcpServers` entries for main and child sessions. Empty when
+   * the server could not start — the process-level name allowlist is derived
+   * from the same state, so a name is never granted without a live URL.
+   */
+  webSearchMcpServers(): McpServer[] {
+    const server = this.webSearchMcp;
+    return server ? [{ name: WEB_SEARCH_MCP_SERVER_NAME, ...toMcpServerConfig(server) }] : [];
+  }
+
   private buildSuperHost(): SuperAgentHost {
     return new SuperAgentHost({
       log: { info: (m) => this.log.info(m), warn: (m) => this.log.warn(m), error: (m) => this.log.error(m) },
@@ -1264,6 +1352,8 @@ export class ChatPanel implements vscode.Disposable {
       materializeSystemPrompt: (variant) => this.materializeSystemPrompt(variant),
       materializePromptFile: (fileName, text) => this.materializePromptFile(fileName, text),
       mcpProjectCwd: () => this.mcpProjectCwd(),
+      webSearchMcpServers: () => this.webSearchMcpServers(),
+      ensureWebSearchMcpServer: () => this.ensureWebSearchMcpServer(),
       notifyOs: (event, text) => this.notifyOs(event, text),
       postToWebview: (m) => this.postToWebview(m),
       qqFinalRescueDue: (...args) => this.qqFinalRescueDue(...args),
@@ -2151,6 +2241,7 @@ export class ChatPanel implements vscode.Disposable {
       publishSuperSessions: () => this.publishSuperSessions(),
       resetSuperDirectiveScans: () => this.resetSuperDirectiveScans(),
       getMainSessionSettings: (addDirs) => mainSessionSettings(addDirs),
+      getMainSessionMcpServers: () => this.webSearchMcpServers(),
       /** 多仓库协作：按某个会话已存的根集合算 add_dirs（恢复用）。 */
       sessionAddDirsFor: (roots) => {
         const all = this.workspaceRootInfos();
@@ -2404,6 +2495,27 @@ export class ChatPanel implements vscode.Disposable {
     }
     this.superHost.mcpBroker = null;
     this.superHost.mcpBrokerStarting = null;
+    // Host-internal web-search MCP server: release the loopback port on
+    // deactivate. Best-effort, like the broker — teardown must never hang on
+    // a wedged local endpoint. Await an in-flight start first so a late
+    // bind cannot outlive the panel.
+    if (this.webSearchMcpStarting) {
+      try {
+        await this.webSearchMcpStarting;
+      } catch {
+        // start failure was already logged at debug level
+      }
+    }
+    const webSearchServer = this.webSearchMcp;
+    this.webSearchMcp = null;
+    this.webSearchMcpStarting = null;
+    if (webSearchServer) {
+      try {
+        await webSearchServer.stop();
+      } catch (error) {
+        this.log.warn(`web-search MCP server stop failed: ${errorMessage(error)}`);
+      }
+    }
     this.pendingSuperReports.clear();
     this.superHost.pendingSuperReportPrompts = [];
     this.superHost.pendingSuperActionReceipts = [];
@@ -7835,7 +7947,7 @@ export class ChatPanel implements vscode.Disposable {
     try {
       await client.loadSession({
         cwd,
-        mcpServers: [],
+        mcpServers: this.webSearchMcpServers(),
         sessionId,
         settings: mainSessionSettings(this.currentSessionAddDirs()),
       });
@@ -8863,17 +8975,19 @@ export class ChatPanel implements vscode.Disposable {
         .map((root) => root.path)
         .filter((p) => p !== workspaceRoot);
 
-      // Main-session MCP scope. This CLI process must not hold ANY MCP server:
-      // MCP tools are registered by `discoverAllTools()` AFTER
-      // `createToolRegistry()`, so the `allowed_tools` whitelist cannot stop
-      // them — and their names are per-user (every install configures different
-      // servers), so they must never be enumerated. `--allowed-mcp-server-names`
-      // with a never-matching sentinel filters the resolved server map down to
-      // nothing: nothing is spawned and no MCP tool is ever registered.
-      // Child spawns (createSuperClient) pass the host BROKER's server names
-      // instead: one shared server process per configuration, reached over
-      // loopback HTTP — never a per-child copy.
-      const { args } = buildAcpCommand(entry, allowedRoots, { disableMcpServers: true });
+      // Main-session MCP scope. MCP tools are registered by `discoverAllTools()`
+      // AFTER `createToolRegistry()`, so the `allowed_tools` whitelist cannot
+      // stop them. We therefore gate at the process level by NAME: the only
+      // server this CLI may keep is the host-internal web-search loopback
+      // endpoint (web_search / web_fetch). No user-configured stdio/server
+      // name is ever enumerated or spawned. If that internal server failed to
+      // start, pass an empty list → the never-matching sentinel → zero MCP,
+      // exactly the previous safety boundary. Child spawns (createSuperClient)
+      // pass the shared broker names plus this same internal server name.
+      await this.ensureWebSearchMcpServer();
+      const { args } = buildAcpCommand(entry, allowedRoots, {
+        mcpServerNames: this.webSearchMcp ? [WEB_SEARCH_MCP_SERVER_NAME] : [],
+      });
       // Log the ACTUAL spawn executable (node, not buildAcpCommand's
       // process.execPath default): the old line printed buildAcpCommand's
       // command while AcpClient received `node`, so the log showed
@@ -8990,9 +9104,12 @@ export class ChatPanel implements vscode.Disposable {
             }
             // Super Agent 内置工具（dispatch / actions）只回 ack，真正干活的是
             // 宿主；与正文围栏派发同一信任级别，直接放行、不弹卡（见
-            // autoApproveSuperAgentTool）。其它工具一律安全拒绝。
+            // autoApproveSuperAgentTool）。宿主内部检索 server 的两个只读工具
+            // 也自动放行；其它工具（含用户的外部 MCP）一律安全拒绝。
             const superTool = this.autoApproveSuperAgentTool(req);
             if (superTool) return superTool;
+            const webSearchTool = autoApproveWebSearchMcpTool(req);
+            if (webSearchTool) return webSearchTool;
             return rejectPermissionRequest(req);
           },
           onUserQuestions: (req: UserQuestionsRequest) => {
@@ -10591,9 +10708,13 @@ export class ChatPanel implements vscode.Disposable {
     const modelsPromise = this.queryLiveModels();
     const tNewSession = Date.now();
     this.contextReportBaseline = tNewSession;
+    // The CLI process-level allowlist (see ensureClient) admits only this
+    // internal server; hand its URL + token to session/new so the tools are
+    // actually registered. Idempotent when the spawn already started it.
+    await this.ensureWebSearchMcpServer();
     const session = await client.newSession({
       cwd: workspaceRoot,
-      mcpServers: [],
+      mcpServers: this.webSearchMcpServers(),
       settings: mainSessionSettings(addDirs),
     });
     this.log.info(`session/new ok in ${Date.now() - tNewSession}ms`);
@@ -12323,7 +12444,7 @@ export class ChatPanel implements vscode.Disposable {
           reloadAttempted = true;
           await client.loadSession({
             cwd,
-            mcpServers: [],
+            mcpServers: this.webSearchMcpServers(),
             sessionId,
             settings: mainSessionSettings(this.currentSessionAddDirs()),
           });
@@ -12341,7 +12462,7 @@ export class ChatPanel implements vscode.Disposable {
             if (reloadAttempted && !this.disposed && this.client === client) {
               await client.loadSession({
                 cwd,
-                mcpServers: [],
+                mcpServers: this.webSearchMcpServers(),
                 sessionId,
                 settings: mainSessionSettings(this.currentSessionAddDirs()),
               });
@@ -12454,7 +12575,7 @@ export class ChatPanel implements vscode.Disposable {
         vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? this.context.extensionUri.fsPath;
       const session = await client.loadSession({
         cwd,
-        mcpServers: [],
+        mcpServers: this.webSearchMcpServers(),
         sessionId: newId,
         settings: mainSessionSettings(this.currentSessionAddDirs()),
       });

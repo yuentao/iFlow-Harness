@@ -25,7 +25,9 @@ import type { McpServerRemote } from "./protocol.js";
  * own `x-iflow-mcp-broker` header so the two gateways cannot be confused. */
 export const WEB_SEARCH_MCP_TOKEN_HEADER = "x-iflow-web-search-token";
 
-const SERVER_NAME = "iflow-web-search";
+/** Name used in `--allowed-mcp-server-names`, `session/new.mcpServers[]` and
+ * the child allowlist. Exported so all wiring points share one name. */
+export const WEB_SEARCH_MCP_SERVER_NAME = "iflow-web-search";
 const SERVER_VERSION = "1.0.0";
 const DEFAULT_PROTOCOL_VERSION = "2025-06-18";
 /** Versions this server actually speaks; an unknown client version falls back to the default. */
@@ -240,7 +242,7 @@ async function handleMessage(message: unknown, deps: WebSearchToolDeps): Promise
         result = {
           protocolVersion,
           capabilities: { tools: {} },
-          serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+          serverInfo: { name: WEB_SEARCH_MCP_SERVER_NAME, version: SERVER_VERSION },
         };
         break;
       }

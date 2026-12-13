@@ -38,6 +38,7 @@ import { homedir } from "node:os";
 import { AcpClient, type AcpClientCallbacks } from "../acp/client.js";
 import { errorMessage } from "../acp/jsonrpc.js";
 import { buildAcpCommand, concealNodeExecutable, locateNodeExecutable } from "../acp/cli-locator.js";
+import { WEB_SEARCH_MCP_SERVER_NAME } from "../acp/web-search-mcp.js";
 import { McpBroker, normalizeBrokerServers } from "../acp/mcp-broker.js";
 import { loadCredentials, loadProfiles } from "../acp/auth.js";
 import { readKernelApiProfiles } from "../acp/api-profiles.js";
@@ -83,6 +84,7 @@ import {
 } from "../../shared/panel-constants.js";
 import { swallow } from "../../shared/swallow.js";
 import type {
+  McpServer,
   RequestPermissionRequest,
   RequestPermissionResponse,
   ToolCallBase,
@@ -283,6 +285,10 @@ export interface SuperAgentHostCallbacks {
   /** Materialise any inlined prompt template into a real file for the CLI. */
   materializePromptFile(fileName: string, text: string): Promise<string | null>;
   mcpProjectCwd(): string | null;
+  /** Host-internal web-search MCP `session/new` entries for child sessions.
+   * Optional — a host built without the panel (tests) simply gets no entry. */
+  webSearchMcpServers?: () => McpServer[];
+  ensureWebSearchMcpServer?: () => Promise<unknown>;
   notifyOs(event: OsNotifyEvent, text: string): boolean;
   postToWebview(message: unknown): void;
   qqFinalRescueDue(...args: Parameters<QqHost["qqFinalRescueDue"]>): ReturnType<QqHost["qqFinalRescueDue"]>;
@@ -1768,7 +1774,14 @@ export class SuperAgentHost {
       // createSuperClient awaits ensureMcpBroker() first, so by the time the
       // manager asks for entries the broker (when any server is configured) is
       // already listening. Read lazily: a child spawned later still sees it.
-      childMcpServers: () => this.mcpBroker?.sessionServers() ?? [],
+      // The host-internal web-search server rides the SAME session/new channel
+      // as the brokered external servers, so children get web_search/web_fetch
+      // with no extra process and no user-scoped tool names. Empty when the
+      // server failed to start (panel degrades without blocking dispatch).
+      childMcpServers: () => [
+        ...(this.deps.webSearchMcpServers?.() ?? []),
+        ...(this.mcpBroker?.sessionServers() ?? []),
+      ],
       // 派发前 await broker 预热（有界、失败不阻塞）。激活期已 fire-and-forget
       // 预热过，这里通常立即命中同一份 settled promise；首派发则顺带建 broker。
       mcpReady: () => this.awaitMcpReady(),
@@ -2358,20 +2371,29 @@ export class SuperAgentHost {
     // 启动 server；绝不传空数组哨兵把 MCP 静默清零（启动失败另有 toast）。
     const broker = await this.ensureMcpBroker();
     const brokerNames = broker?.names() ?? [];
+    // 只有确实要发 --allowed-mcp-server-names 时才把内部名字并进去：broker
+    // 为空时本来就不发 flag，CLI 保留 session/new 注入的全部 server（含本
+    // server），既拿到检索能力，又不改变「空 broker → 子 CLI 按自身配置启动」
+    // 的既有行为。flag 存在时若不并名字，CLI 的进程级过滤会把刚注入的
+    // server 丢掉，所以这种情况必须放行。
+    await this.deps.ensureWebSearchMcpServer?.();
+    const hasWebSearch = (this.deps.webSearchMcpServers?.() ?? []).length > 0;
+    const availableNames =
+      brokerNames.length > 0 && hasWebSearch ? [...brokerNames, WEB_SEARCH_MCP_SERVER_NAME] : brokerNames;
     const fullTrust = this.setting<boolean>("superAgent.fullTrust", false);
     const mcpAllowlist = vscode.workspace
       .getConfiguration("iflow")
       .get<string[]>("superAgent.childMcpServerAllowlist", []);
-    if (!fullTrust && mcpAllowlistNoIntersection(mcpAllowlist, brokerNames)) {
+    if (!fullTrust && mcpAllowlistNoIntersection(mcpAllowlist, availableNames)) {
       this.log.warn(
-        `超流体 MCP 白名单与 broker 无交集，已回退为 broker 全量 server：allowlist=[${mcpAllowlist.join(", ")}], broker=[${brokerNames.join(", ")}]`,
+        `超流体 MCP 白名单与可用 server 无交集，已回退为全量 server：allowlist=[${mcpAllowlist.join(", ")}], available=[${availableNames.join(", ")}]`,
       );
     }
     const { args } = buildAcpCommand(entry, includeDirectories, {
-      // 完全信任：忽略白名单，用 broker 全量 server；broker 为空时不传该参数
+      // 完全信任：忽略白名单，用全量 server；可用列表为空时不传该参数
       // （绝不退化成「无 MCP」哨兵）。非完全信任：命中白名单才收窄，无交集
-      // 回退 broker 全量并由宿主记 warn。
-      mcpServerNames: effectiveMcpServerNamesForTrust(fullTrust, mcpAllowlist, brokerNames),
+      // 回退全量并由宿主记 warn。内部检索 server 与外部 broker server 同列。
+      mcpServerNames: effectiveMcpServerNamesForTrust(fullTrust, mcpAllowlist, availableNames),
     });
     // Same effective context window as the main session (see panel.ts
     // spawnEnv), resolved through the very same five-tier authority chain

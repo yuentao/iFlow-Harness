@@ -11,10 +11,12 @@
  * 2026-11-17 的补充（用户实测）：机械剔除只列举了内置工具，主会话仍能调用
  * **MCP 工具**（`new_page` / `take_screenshot` / `evaluate_script`）。MCP 工具名
  * 是每个用户自己装的服务器决定的，既列不全也会误挡，所以改成结构性方案：
- * 白名单只放派发与交互所需的 5 个内置工具，MCP 服务器则在主会话的 CLI 进程
- * 层面整体移除（`buildAcpCommand` 的 `disableMcpServers`，见
- * test/panel-spawn-env.test.ts 的 argv 断言）。**任何 MCP 工具名都不进本文件，
- * 也不进 src。**
+ * 白名单只放派发与交互所需的 4 个内置工具，外部 MCP 服务器则在主会话的 CLI
+ * 进程层面按名剔除（`buildAcpCommand` 的 `mcpServerNames`，见
+ * test/acp-client.test.ts 的 argv 断言）。唯一的例外是宿主内部检索 server
+ * （`iflow-web-search`）：它按名放行并注入 `session/new.mcpServers`，让主会话
+ * 拿到 `web_search` / `web_fetch` 两个只读工具。**任何外部 MCP 工具名都不进
+ * 本文件，也不进 src。**
  *
  * 清单里的精确性要点，改注释时别丢：① `multi_edit` 在当前 CLI 版本只是声明、
  * 并未注册，属防御性条目，不能当作「已挡住它」的证据；② `lsp_goto_definition`
@@ -34,11 +36,19 @@ import { fileURLToPath } from "node:url";
 import type * as vscodeTypes from "vscode";
 import {
   ChatPanel,
+  autoApproveWebSearchMcpTool,
   MAIN_SESSION_ALLOWED_TOOLS,
   MAIN_SESSION_DISALLOWED_TOOLS,
   mainSessionSettings,
 } from "../src/panel/panel.js";
+import {
+  buildAcpCommand,
+  MCP_SERVER_ALLOWLIST_FLAG,
+  MCP_SERVER_ALLOWLIST_SENTINEL,
+} from "../src/acp/cli-locator.js";
+import { WEB_SEARCH_MCP_SERVER_NAME, WEB_SEARCH_MCP_TOKEN_HEADER } from "../src/acp/web-search-mcp.js";
 import type { PanelServices } from "../src/panel/panel.js";
+import type { McpServer } from "../src/acp/protocol.js";
 import { acpSessionFilePath } from "../src/acp/models-query.js";
 import { setConfigOverrides } from "./vscode-stub.js";
 import type { SessionState } from "../shared/messages.js";
@@ -74,8 +84,6 @@ const REQUIRED_DISALLOWED = [
   "search_file_content",
   "list_directory",
   "image_read",
-  "web_fetch",
-  "web_search",
   "ReadCommandOutput",
   "lsp_goto_definition",
   "lsp_find_references",
@@ -143,6 +151,7 @@ type PanelInternals = {
   client: FakeClient | null;
   sessionCwd: string | null;
   ensureClient: () => Promise<unknown>;
+  ensureWebSearchMcpServer: () => Promise<unknown>;
   insertInjectedContextCard: (since: number) => Promise<void>;
   collectInjectedContext: (
     fresh: boolean,
@@ -367,6 +376,81 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     // list_directory），写进清单只会静默不生效。
     expect(blocked).not.toContain("grep");
     expect(blocked).not.toContain("ls");
+  });
+
+  it("disallowed_tools 不再屏蔽宿主内部检索 MCP 的两个工具", () => {
+    // vendored CLI 把 excludeTools 同样施加到 MCP 工具名上（mcpClient.discover
+    // → getExcludeTools），留在黑名单里会让刚接进来的 server 静默失效。
+    expect(MAIN_SESSION_DISALLOWED_TOOLS).not.toContain("web_search");
+    expect(MAIN_SESSION_DISALLOWED_TOOLS).not.toContain("web_fetch");
+    // 白名单语义不变：coreTools 只管 createToolRegistry 的内置工具，MCP 工具
+    // 不经过它，所以这两个名字不进白名单，外部 MCP 工具名也不进。
+    expect(MAIN_SESSION_ALLOWED_TOOLS).not.toContain("web_search");
+    expect(MAIN_SESSION_ALLOWED_TOOLS).not.toContain("web_fetch");
+  });
+
+  it("session/new 注入宿主内部检索 MCP server（name + streamable-http url + token 头）", async () => {
+    await p.startNewSession();
+
+    const servers = lastRequest(client.newSession).mcpServers as Array<Record<string, unknown>>;
+    expect(servers).toHaveLength(1);
+    const server = servers[0]!;
+    expect(server.name).toBe(WEB_SEARCH_MCP_SERVER_NAME);
+    expect(server.type).toBe("streamable-http");
+    expect(String(server.url)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+    const headers = server.headers as Record<string, string>;
+    expect(headers[WEB_SEARCH_MCP_TOKEN_HEADER]).toBeTruthy();
+  });
+
+  it("子会话 childMcpServers 含内部检索 server（与 broker 外部 server 并存）", async () => {
+    await p.ensureWebSearchMcpServer();
+    const manager = (panel as unknown as {
+      getSuperAgent: () => { deps: { childMcpServers?: () => McpServer[] } } | null;
+    }).getSuperAgent();
+    expect(manager).toBeTruthy();
+    const servers = manager!.deps.childMcpServers?.() ?? [];
+    const internal = servers.find((s) => s.name === WEB_SEARCH_MCP_SERVER_NAME) as
+      | { name?: string; type?: string; url?: string }
+      | undefined;
+    expect(internal).toBeDefined();
+    expect(internal!.type).toBe("streamable-http");
+    expect(String(internal!.url)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+  });
+
+  it("主会话 argv 按名允许内部检索 server，且不再含无 MCP 哨兵", () => {
+    const { args } = buildAcpCommand("/virtual/entry.js", [], {
+      mcpServerNames: [WEB_SEARCH_MCP_SERVER_NAME],
+    });
+    expect(args).toContain(MCP_SERVER_ALLOWLIST_FLAG);
+    expect(args).toContain(WEB_SEARCH_MCP_SERVER_NAME);
+    expect(args).not.toContain(MCP_SERVER_ALLOWLIST_SENTINEL);
+  });
+
+  it("权限自动放行只覆盖内部检索的两个工具，其余工具仍安全拒绝", () => {
+    const options = [
+      { optionId: "allow-once", name: "Allow", kind: "allow_once" },
+      { optionId: "reject-once", name: "Reject", kind: "reject_once" },
+    ] as const;
+    const req = (toolCall: Record<string, unknown>) =>
+      ({ sessionId: "s", toolCall: { toolCallId: "c", ...toolCall }, options: [...options] }) as never;
+
+    const allow = { outcome: { outcome: "selected", optionId: "allow-once" } };
+    // CLI 的 MCP 权限请求省略 toolName，把裸 toolName 放进 title。
+    expect(autoApproveWebSearchMcpTool(req({ title: "web_search" }))).toEqual(allow);
+    expect(autoApproveWebSearchMcpTool(req({ title: "web_fetch" }))).toEqual(allow);
+    expect(autoApproveWebSearchMcpTool(req({ title: "web_search", toolName: "web_search" }))).toEqual(allow);
+    // 带本 server 前缀的完全限定名也命中。
+    expect(autoApproveWebSearchMcpTool(req({ title: `${WEB_SEARCH_MCP_SERVER_NAME}__web_fetch` }))).toEqual(allow);
+    // 其它工具的 title 名或别的 server 的同名工具一律不放行。
+    expect(autoApproveWebSearchMcpTool(req({ title: "run_shell_command" }))).toBeNull();
+    expect(autoApproveWebSearchMcpTool(req({ title: "other-server__web_search" }))).toBeNull();
+    expect(autoApproveWebSearchMcpTool(req({}))).toBeNull();
+    // 没有 allow 选项时按既有取消路径返回，绝不伪造 optionId。
+    expect(autoApproveWebSearchMcpTool({
+      sessionId: "s",
+      toolCall: { toolCallId: "c", title: "web_search" },
+      options: [{ optionId: "reject-once", name: "Reject", kind: "reject_once" }],
+    } as never)).toEqual({ outcome: { outcome: "cancelled" } });
   });
 
   it("白名单精确等于「派发 + 待办 + 提问」，多一项都要显式讨论", () => {
