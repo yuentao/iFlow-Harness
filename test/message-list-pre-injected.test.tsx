@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
- * 空状态常驻「自动注入摘要行」：宿主在会话开始前预采集的真实数据
- * （preInjectedContext）应显示在欢迎屏底注下方，默认完全展开、逐项展示
- * label / path / 字符数。不得复用消息流 InjectedChipRow 的隐藏测宽克隆 / +N
- * 溢出逻辑（会在胶囊里留下窄半圆残片）；字段为空时不渲染；消息流已有的
- * 消息流注入卡已移除，本摘要仍保留且不受影响。
+ * 空状态常驻「自动注入卡」：宿主在会话开始前预采集的真实数据
+ * （preInjectedContext）应显示在欢迎屏底注下方，静态展示全部明细，
+ * 按类别分组、两行结构（名称 + 字符数 / 压缩路径）。不再有展开/收起。
+ * 不得复用消息流 InjectedChipRow 的隐藏测宽克隆 / +N 溢出逻辑；
+ * 字段为空时不渲染；有 block 时不渲染。
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -37,7 +37,8 @@ vi.mock("../webview/src/i18n", () => ({
 let root: Root;
 let container: HTMLDivElement;
 
-const SUMMARY_TITLE = "会话开始前自动注入的内容概览";
+const CARD_TITLE = "会话开始前自动注入的内容概览";
+const NEW_KEYS = [CARD_TITLE, "会话开始前自动提供给模型的内容", "{0} · {1}"];
 
 function render(state: SessionState): void {
   store.current = {
@@ -55,12 +56,8 @@ function render(state: SessionState): void {
   act(() => root.render(<MessageList />));
 }
 
-function summaryToggle(): HTMLButtonElement | null {
-  return container.querySelector<HTMLButtonElement>(`button[title="${SUMMARY_TITLE}"]`);
-}
-
-function summaryRoot(): HTMLElement | null {
-  return summaryToggle()?.parentElement ?? null;
+function summaryCard(): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`[title="${CARD_TITLE}"]`);
 }
 
 function preState(): SessionState {
@@ -116,37 +113,40 @@ afterEach(() => {
   container.remove();
 });
 
-describe("空状态自动注入摘要行", () => {
-  it("首次渲染即完全展开，逐项 label/path/字符数直接可见（无需点击）", () => {
+describe("空状态自动注入卡", () => {
+  it("静态展示头部摘要与全部明细，没有展开/收起交互", () => {
     const state = preState();
     render(state);
-    // 空状态 blocks 仍为 0，摘要行不进 blocks。
+    // 空状态 blocks 仍为 0，卡片不进 blocks。
     expect(state.blocks.length).toBe(0);
     expect(container.querySelector(".empty-state")).toBeTruthy();
 
-    const toggle = summaryToggle();
-    expect(toggle).toBeTruthy();
-    expect(toggle!.getAttribute("aria-expanded")).toBe("true");
-    const text = toggle!.textContent ?? "";
+    const card = summaryCard();
+    expect(card).toBeTruthy();
+    // 卡片本身不是按钮，也没有折叠容器 / aria-expanded。
+    expect(card!.querySelector("button")).toBeNull();
+    expect(card!.querySelector(".collapse-wrap, .collapse-inner")).toBeNull();
+    expect(card!.querySelector("[aria-expanded]")).toBeNull();
+    const text = card!.textContent ?? "";
     expect(text).toContain("自动注入");
     // 预采集不产出系统提示词占位条目，摘要里不应出现该 chip。
     expect(text).not.toContain("系统提示词");
     expect(text).toContain("项目记忆");
     expect(text).toContain("tokens");
-    // 底注仍在摘要行之前。
+    // 直白的说明行，首次看到的人能明白这是什么。
+    expect(text).toContain("会话开始前自动提供给模型的内容");
+    // 底注仍在卡片之前。
     expect(container.textContent).toContain("输入 / 查看命令 · @ 引用文件");
 
-    // 明细默认可见：无需点击即可读到每一项的 label / path / 字符数。
-    const detail = summaryRoot()!.querySelector(".collapse-inner")!;
-    expect(detail.textContent).toContain("AGENTS.md");
-    expect(detail.textContent).toContain("/w/AGENTS.md");
-    expect(detail.textContent).toContain(`${"# rules\nline two".length} 字符`);
-    expect(summaryRoot()!.querySelector('.collapse-wrap[data-open="true"]')).toBeTruthy();
+    // 明细始终可见：无需点击即可读到每一项的 label / path / 字符数。
+    expect(card!.textContent).toContain("AGENTS.md");
+    expect(card!.textContent).toContain("w/AGENTS.md");
+    expect(card!.textContent).toContain(`${"# rules\nline two".length} 字符`);
   });
 
   it("不复用隐藏测宽克隆 / +N 溢出指示器：胶囊里没有残片节点", () => {
     render(preStateMulti());
-    const summary = summaryRoot()!;
+    const summary = summaryCard()!;
     // 旧实现复用 InjectedChipRow：一个 aria-hidden + absolute + opacity-0 的
     // 隐藏测宽克隆里重复渲染全部 chip，且可见行 overflow-hidden 会把 rounded-full
     // chip 裁成窄半圆残片。新实现两类节点都不应存在。
@@ -161,7 +161,7 @@ describe("空状态自动注入摘要行", () => {
 
   it("多个类别时 chips 可换行；tokens 为千分位 + tabular-nums", () => {
     render(preStateMulti());
-    const summary = summaryRoot()!;
+    const summary = summaryCard()!;
     const firstChip = summary.querySelector(".chip-fade")!;
     const chipWrap = firstChip.parentElement!;
     expect(chipWrap.className).toContain("flex-wrap");
@@ -171,24 +171,60 @@ describe("空状态自动注入摘要行", () => {
     expect(tokenSpan.className).toContain("tabular-nums");
   });
 
-  it("点击可收起，再点击恢复展开（首次渲染仍为展开）", () => {
-    render(preState());
-    const toggle = summaryToggle()!;
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(summaryRoot()!.textContent).toContain("AGENTS.md");
+  it("明细为两行结构：路径压缩显示，title 保留完整路径", () => {
+    const state = initialSessionState();
+    state.status = "idle";
+    const fullPath = "C:\\Users\\me\\proj\\.iflow\\AGENTS.md";
+    state.preInjectedContext = shapePreInjectedContext([
+      { kind: "context-file", label: "AGENTS.md", path: fullPath, content: "rules" },
+    ]) ?? undefined;
+    render(state);
 
-    act(() => toggle.click());
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(summaryRoot()!.textContent).not.toContain("/w/AGENTS.md");
+    const card = summaryCard()!;
+    const pathEl = [...card.querySelectorAll<HTMLElement>("div")].find((el) => el.title === fullPath);
+    expect(pathEl).toBeTruthy();
+    expect(pathEl!.textContent).toBe("…/.iflow/AGENTS.md");
+    expect(pathEl!.className).toContain("truncate");
+    expect(pathEl!.className).toContain("font-mono");
+    expect(pathEl!.className).toContain("text-ui-micro");
 
-    act(() => toggle.click());
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(summaryRoot()!.textContent).toContain("/w/AGENTS.md");
+    // 两行：第一行 名称 + 右对齐字符数，第二行 压缩路径。
+    const row = pathEl!.parentElement!;
+    expect(row.className).toContain("flex-col");
+    const nameLine = row.children[0] as HTMLElement;
+    expect(nameLine.textContent).toContain("AGENTS.md");
+    expect(nameLine.textContent).toContain(`${"rules".length} 字符`);
+    const charSpan = [...nameLine.querySelectorAll("span")].find((el) => el.textContent?.includes("字符"))!;
+    expect(charSpan.className).toContain("font-mono");
+    expect(charSpan.className).toContain("tabular-nums");
+    expect(charSpan.className).toContain("ml-auto");
+  });
+
+  it("按类别分组，组头显示类别名 + 数量，组内列出每一条", () => {
+    const state = initialSessionState();
+    state.status = "idle";
+    state.preInjectedContext = shapePreInjectedContext([
+      { kind: "system", label: "系统提示词", content: "sys" },
+      { kind: "memory", label: "全局记忆 A", content: "m1" },
+      { kind: "memory", label: "全局记忆 B", content: "m2" },
+      { kind: "context-file", label: "AGENTS.md", path: "/w/AGENTS.md", content: "rules" },
+    ]) ?? undefined;
+    render(state);
+
+    const card = summaryCard()!;
+    const groups = [...card.querySelectorAll("[data-kind]")];
+    expect(groups.map((g) => g.getAttribute("data-kind"))).toEqual(["system", "memory", "context-file"]);
+    expect(groups[0]!.textContent).toContain("系统提示词 · 1");
+    expect(groups[1]!.textContent).toContain("全局记忆 · 2");
+    expect(groups[2]!.textContent).toContain("项目记忆 · 1");
+    // 两条 memory 都归在同一组里。
+    expect(groups[1]!.textContent).toContain("全局记忆 A");
+    expect(groups[1]!.textContent).toContain("全局记忆 B");
   });
 
   it("preInjectedContext 为空 / undefined 时不渲染任何摘要", () => {
     render(initialSessionState());
-    expect(summaryToggle()).toBeNull();
+    expect(summaryCard()).toBeNull();
     expect(container.textContent).not.toContain("自动注入");
   });
 
@@ -196,13 +232,13 @@ describe("空状态自动注入摘要行", () => {
     const state = preState();
     state.blocks = [{ kind: "text", id: "b-1", text: "已有对话" }];
     render(state);
-    expect(summaryToggle()).toBeNull();
+    expect(summaryCard()).toBeNull();
   });
 
   it("新增文案已登记在 l10n 单一源", () => {
     const source = JSON.parse(
       readFileSync(path.resolve(__dirname, "..", "l10n", "source.en.json"), "utf8"),
     ) as Record<string, string>;
-    expect(source[SUMMARY_TITLE]).toBeTruthy();
+    for (const key of NEW_KEYS) expect(source[key]).toBeTruthy();
   });
 });

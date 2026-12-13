@@ -1446,18 +1446,29 @@ function CompressionCard({ block, chrome = "card" }: { block: Extract<Block, { k
 }
 
 /**
+ * Shorten a source path for the welcome card's compact second line. The full
+ * path is still carried on the row's `title`, so nothing is lost — only the
+ * noisy drive/prefix is folded into an ellipsis. Pure display helper; the wire
+ * protocol and shared item shape are untouched.
+ */
+function compactInjectedPath(path: string): string {
+  const normalized = path.replace(/\\/g, "/");
+  const parts = normalized.split("/").filter(Boolean);
+  if (parts.length <= 2) return parts.join("/") || normalized;
+  return `…/${parts.slice(-2).join("/")}`;
+}
+
+/**
  * Welcome-screen (empty state) summary of what the model will auto-inject on
  * the first prompt. The host pre-collects this from disk BEFORE the session
  * starts, so it shows real category counts + tokens rather than placeholder
  * copy. Body-free by design (see PreInjectedContextItem): the detail lists
- * each source's category / label / path / size, never the full body. Expanded
- * by default so the user sees at a glance what costs context — unlike the
- * message-flow card (removed), this row never reuses a hidden measuring clone
- * / overflow-hidden `+N` logic (that machinery left a narrow rounded sliver
- * in the empty-state pill).
+ * each source's category / label / path / size, never the full body. Static by
+ * design — every source is always visible, grouped by category, with an
+ * explicit two-line row (name + size, then a compact path). No fold affordance:
+ * the old expand/collapse said nothing about what costs context.
  */
 function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
-  const [open, setOpen] = useState(true);
   const counts = injectedCategoryCounts(value.items);
   const chips: ReactNode[] = [];
   if (counts.system > 0) chips.push(<Chip key="system" tone="info">{t("系统提示词")}</Chip>);
@@ -1465,59 +1476,79 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   if (counts.files > 0) chips.push(<Chip key="files" tone="muted">{t("项目记忆")} {counts.files}</Chip>);
   if (counts.knowledge > 0) chips.push(<Chip key="knowledge" tone="muted">{t("项目知识库")} {counts.knowledge}</Chip>);
   if (counts.mcpCarried > 0) chips.push(<Chip key="mcp" tone="muted">{t("MCP 服务器")} {counts.mcpCarried}</Chip>);
-  // A per-row category glyph (with a hover title from the existing l10n keys)
-  // says which bucket a source landed in — the label/path alone cannot.
   const category = (kind: string) => {
     switch (kind) {
-      case "system": return { Icon: SquareTerminal, title: t("系统提示词") };
-      case "memory": return { Icon: Brain, title: t("全局记忆") };
-      case "context-file": return { Icon: FileText, title: t("项目记忆") };
-      case "knowledge": return { Icon: Bookmark, title: t("项目知识库") };
-      case "mcp": return { Icon: Plug, title: t("MCP 服务器") };
-      default: return { Icon: FileText, title: t("自动注入") };
+      case "system": return { Icon: SquareTerminal, label: t("系统提示词") };
+      case "memory": return { Icon: Brain, label: t("全局记忆") };
+      case "context-file": return { Icon: FileText, label: t("项目记忆") };
+      case "knowledge": return { Icon: Bookmark, label: t("项目知识库") };
+      case "mcp": return { Icon: Plug, label: t("MCP 服务器") };
+      default: return { Icon: FileText, label: t("自动注入") };
     }
   };
+  // Group in first-seen order so every item stays visible — including any kind
+  // the host adds later (the default category renders it rather than dropping
+  // it). `from` is the knowledge import's source path; treat it like `path`.
+  const groups = new Map<string, Array<(typeof value.items)[number]>>();
+  for (const item of value.items) {
+    const list = groups.get(item.kind);
+    if (list) list.push(item);
+    else groups.set(item.kind, [item]);
+  }
   return (
-    <div className="mt-4 w-fit max-w-full rounded-lg border border-border/60 bg-card/60 px-2.5 py-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        title={t("会话开始前自动注入的内容概览")}
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-left text-ui-label text-muted-foreground hover:text-foreground"
-      >
-        <Caret open={open} />
+    <div
+      className="mt-4 w-fit max-w-full rounded-lg border border-border/60 bg-card/60 px-2.5 py-2"
+      title={t("会话开始前自动注入的内容概览")}
+    >
+      <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-ui-label">
         <Sparkles className="size-3 shrink-0 text-primary/70" />
         <span className="shrink-0 font-medium text-foreground/75">{t("自动注入")}</span>
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">{chips}</span>
         <span className="shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
           ≈ {value.tokens.toLocaleString()} tokens
         </span>
-      </button>
-      <Collapse open={open}>
-        {open && (
-          <div className="mt-2 flex max-h-64 flex-col gap-1 overflow-y-auto border-t border-border/60 pt-2">
-            {value.items.map((item, idx) => {
-              const { Icon, title } = category(item.kind);
-              return (
-                <div
-                  key={idx}
-                  className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-left text-ui-caption font-medium text-foreground/80"
-                >
-                  <span className="inline-flex shrink-0" title={title}>
-                    <Icon className="size-3 text-muted-foreground" />
-                  </span>
-                  <span className="shrink-0">{item.label}</span>
-                  {item.path && (
-                    <span className="min-w-0 truncate font-mono text-ui-micro text-muted-foreground">{item.path}</span>
-                  )}
-                  <span className="shrink-0 text-muted-foreground">{t("{0} 字符", item.chars)}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Collapse>
+      </div>
+      <p className="mt-1 text-ui-micro leading-relaxed text-muted-foreground/80">
+        {t("会话开始前自动提供给模型的内容")}
+      </p>
+      <div className="mt-2 flex flex-col gap-2 border-t border-border/60 pt-2">
+        {[...groups].map(([kind, items]) => {
+          const { Icon, label } = category(kind);
+          return (
+            <div key={kind} data-kind={kind} className="flex flex-col gap-1">
+              <div className="flex items-center gap-1.5 text-ui-caption font-medium text-muted-foreground">
+                <Icon className="size-3 shrink-0" />
+                <span>{t("{0} · {1}", label, items.length)}</span>
+              </div>
+              <div className="flex min-w-0 flex-col gap-1 pl-4">
+                {items.map((item, idx) => {
+                  const { Icon: ItemIcon } = category(item.kind);
+                  const fullPath = item.path ?? item.from;
+                  return (
+                    <div key={idx} className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex min-w-0 items-center gap-1.5 text-ui-caption font-medium text-foreground/80">
+                        <ItemIcon className="size-3 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 truncate">{item.label}</span>
+                        <span className="ml-auto shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
+                          {t("{0} 字符", item.chars)}
+                        </span>
+                      </div>
+                      {fullPath && (
+                        <div
+                          className="min-w-0 truncate pl-4 font-mono text-ui-micro text-muted-foreground"
+                          title={fullPath}
+                        >
+                          {compactInjectedPath(fullPath)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
