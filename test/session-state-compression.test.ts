@@ -13,6 +13,8 @@ import {
   parseCompressionCommand,
   COMPRESSION_COMMAND_NAMES,
   appendInjectedContext,
+  shapePreInjectedContext,
+  setPreInjectedContext,
 } from "../shared/session-state";
 import { initialSessionState, extractCorePrompt, splitSystemPromptSections, splitReportedContextSections, type Block, type SessionState } from "../shared/messages";
 import type { SessionNotification } from "../src/acp/protocol";
@@ -359,6 +361,61 @@ describe("appendInjectedContext (auto-injected context card)", () => {
     const block = state.blocks[0] as Extract<Block, { kind: "injected" }>;
     expect(block.notice).toContain("1 个项目记忆文件");
     expect(block.notice).toContain("1 个知识库文档");
+  });
+});
+
+describe("preInjectedContext (pre-session empty-state summary)", () => {
+  const collected = () => [
+    { kind: "system" as const, label: "系统提示词（本次会话没有捕获到）", content: "not captured" },
+    { kind: "context-file" as const, label: "AGENTS.md", path: "/w/AGENTS.md", content: "# rules" },
+    {
+      kind: "knowledge" as const,
+      label: "项目知识库",
+      path: "/w/.iflow/knowledge/index.md",
+      from: "/w/AGENTS.md",
+      content: "# index",
+    },
+  ];
+
+  it("shapePreInjectedContext keeps shape identical to the card but drops bodies", () => {
+    const shaped = shapePreInjectedContext(collected())!;
+    expect(shaped.items).toEqual([
+      { kind: "system", label: "系统提示词（本次会话没有捕获到）", chars: "not captured".length },
+      { kind: "context-file", label: "AGENTS.md", path: "/w/AGENTS.md", chars: "# rules".length },
+      {
+        kind: "knowledge",
+        label: "项目知识库",
+        path: "/w/.iflow/knowledge/index.md",
+        from: "/w/AGENTS.md",
+        chars: "# index".length,
+      },
+    ]);
+    // Token estimate uses the SAME estimator as the message-flow card.
+    expect(shaped.tokens).toBe(
+      estimateTokens("not captured") + estimateTokens("# rules") + estimateTokens("# index"),
+    );
+    // Bodies never enter the payload — only their measured length does.
+    expect(JSON.stringify(shaped)).not.toContain("# rules");
+    expect(JSON.stringify(shaped)).not.toContain("# index");
+  });
+
+  it("empty collection shapes to null so the empty state renders nothing", () => {
+    expect(shapePreInjectedContext([])).toBeNull();
+  });
+
+  it("setPreInjectedContext writes a non-blocks field and leaves blocks untouched", () => {
+    const state = initialSessionState();
+    beginUserPrompt(state, "hi");
+    const before = state.blocks;
+    setPreInjectedContext(state, shapePreInjectedContext(collected()));
+    expect(state.blocks).toBe(before);
+    expect(state.blocks).toHaveLength(1);
+    expect(state.blocks.some((b) => b.kind === "injected")).toBe(false);
+    expect(state.preInjectedContext?.items).toHaveLength(3);
+    // Clearing keeps the transcript too.
+    setPreInjectedContext(state, null);
+    expect(state.preInjectedContext).toBeUndefined();
+    expect(state.blocks).toBe(before);
   });
 });
 

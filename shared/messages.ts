@@ -423,6 +423,33 @@ export interface InjectedContextBlock extends BlockBase {
   tokens?: number;
 }
 
+/**
+ * One row of the pre-session injected-context summary shown on the welcome
+ * (empty) screen. Deliberately body-free: the host collects this BEFORE the
+ * first prompt (disk fallback, no CLI session yet), and the empty state only
+ * needs label / path / size. `chars` is the length of the source body the
+ * model will receive — identical to the message-flow card's "{0} 字符".
+ */
+export interface PreInjectedContextItem {
+  kind: InjectedContextItem["kind"];
+  label: string;
+  path?: string;
+  from?: string;
+  connected?: boolean;
+  scope?: InjectedContextItem["scope"];
+  chars: number;
+}
+
+/**
+ * Non-blocks projection of what the model will auto-inject once the first
+ * prompt is sent. Lives OUTSIDE `blocks` so `blocks.length === 0` still drives
+ * the empty state; rides the existing snapshot / blockPatch tail channel.
+ */
+export interface PreInjectedContext {
+  items: PreInjectedContextItem[];
+  tokens: number;
+}
+
 /** One visual segment of a system prompt (see splitSystemPromptSections). */
 export interface InjectedPromptSection {
   /** "core" = the CLI's core instruction; "memory" = global memory.md body
@@ -1063,6 +1090,12 @@ export interface QqTaskUi {
 
 export interface SessionState {
   blocks: Block[];
+  /**
+   * Pre-session auto-injected-context summary (host-collected from disk while
+   * the welcome screen is up). Intentionally NOT a block: `blocks.length === 0`
+   * must still hold so the empty state stays visible. Absent/empty = no summary.
+   */
+  preInjectedContext?: PreInjectedContext;
   status: AgentStatus;
   errorMessage: string | null;
   stopReason: StopReason | null;

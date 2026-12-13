@@ -146,6 +146,7 @@ import {
   parseEditArgs,
   renameSessionSummary,
   SESSION_LABEL_MAX,
+  shapePreInjectedContext,
   toAgentPromptText,
 } from "../../shared/session-state.js";
 import { SessionStore } from "./store.js";
@@ -1634,6 +1635,14 @@ export class ChatPanel implements vscode.Disposable {
    * report written after it is the current session's startChat output.
    */
   private contextReportBaseline = 0;
+  /**
+   * Dedupe key for the pre-session injected-context collection. Keyed by the
+   * current session id so a webview reconnect with the same session does not
+   * re-read every memory file; a new session (different id) refreshes it.
+   */
+  private preInjectedCollectKey: string | null = null;
+  /** One collection in flight at a time (double `ready` / snapshot race). */
+  private preInjectedCollecting = false;
   /** 提问卡 id 序号（审批卡已移除，仍供 `_iflow/user/questions` 使用）。 */
   private approvalSeq = 0;
   /** Awaiting user answers for `_iflow/user/questions`, keyed by card id. */
@@ -2964,6 +2973,10 @@ export class ChatPanel implements vscode.Disposable {
         // a webview that booted before the first push would show an empty list.
         postContextWindowOverrides(this.contextWindowOverridesHost());
         this.pushQqState();
+        // Pre-collect the auto-injected context for the empty-state summary.
+        // Fire-and-forget + deduped; a slow/missing memory file never delays
+        // this ready handshake. The result rides a follow-up snapshot.
+        void this.collectPreInjectedContext();
         break;
       case "sendPrompt":
         await this.sendPrompt(msg.text, msg.images, msg.files, msg.contexts, {
@@ -6998,6 +7011,9 @@ export class ChatPanel implements vscode.Disposable {
     try {
       await this.ensureClient();
       this.log.info(`CLI restarted in ${Date.now() - tRestart}ms`);
+      // Restart replaces the whole state; refresh the welcome-screen summary
+      // for the restarted session (no-op once a user block is restored).
+      this.refreshPreInjectedContext();
     } catch {
       // ensureClient already marked the error in the store.
       this.restartRestoreId = null;
@@ -9583,6 +9599,48 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
+   * Pre-collect the auto-injected-context summary for the welcome (empty)
+   * screen — BEFORE any prompt is sent, so the first paint already tells the
+   * user what the model will see. Uses the DISK FALLBACK path of
+   * collectInjectedContext (reportFresh=false): no CLI session is spawned and
+   * no mcp-status query is issued (the main session runs with MCP removed at
+   * process level — see panel-session-tools.test.ts). Missing files are
+   * tolerated: an empty collection writes null and renders nothing.
+   *
+   * Deduped by session id + an in-flight flag, so repeated `ready` / snapshot
+   * pushes never re-read the memory files. A new session (different id) or a
+   * webview reboot (new panel instance) refreshes it. Fire-and-forget: a slow
+   * or failing disk read never blocks the panel from opening.
+   */
+  private async collectPreInjectedContext(): Promise<void> {
+    if (this.disposed || this.preInjectedCollecting) return;
+    const state = this.store.getState();
+    // Only the pre-session window owns this summary; once a user block exists
+    // the real InjectedContextCard (first prompt) takes over.
+    if (state.blocks.some((b) => b.kind === "user")) return;
+    const key = state.sessionId ?? "__no-session__";
+    if (this.preInjectedCollectKey === key) return;
+    this.preInjectedCollectKey = key;
+    this.preInjectedCollecting = true;
+    try {
+      const items = await this.collectInjectedContext(false);
+      if (this.disposed) return;
+      this.store.setPreInjectedContext(shapePreInjectedContext(items));
+    } catch (error) {
+      // A missing/unreadable memory file must never break panel startup.
+      swallow(this.log, "collectPreInjectedContext", error);
+    } finally {
+      this.preInjectedCollecting = false;
+    }
+  }
+
+  /** Force a fresh pre-session summary on the next collection (new session / restart). */
+  private refreshPreInjectedContext(): void {
+    this.preInjectedCollectKey = null;
+    void this.collectPreInjectedContext();
+  }
+
+  /**
    * Collect what the model will see beyond the user's typed text. Mod report
    * first (full body, byte-exact): the reported systemPrompt is the final
    * systemInstruction, and P0e already appends the full joined hierarchical
@@ -10581,6 +10639,10 @@ export class ChatPanel implements vscode.Disposable {
       skills: meta?.availableSkills ?? [],
       currentModelId,
     });
+    // New session identity: refresh the welcome-screen injected-context
+    // summary so it reflects this session's disk state, not the previous one.
+    // Fire-and-forget; the empty state stays visible while it re-collects.
+    this.refreshPreInjectedContext();
     // 效率开关：新会话的「已注入档位」基线是 CLI 固有默认 `steady`（不是当前
     // 设置值）—— 这样 turbo / strict 的新会话首轮就注入对应档位块，steady 的
     // 新会话首轮不注入（与开关上线前逐字节一致）。同时清掉旧会话的记录，避免
