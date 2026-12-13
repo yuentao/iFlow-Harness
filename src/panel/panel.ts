@@ -9716,7 +9716,7 @@ export class ChatPanel implements vscode.Disposable {
     if (this.disposed || this.preInjectedCollecting) return;
     const state = this.store.getState();
     // Only the pre-session window owns this summary; once a user block exists
-    // the real InjectedContextCard (first prompt) takes over.
+    // the empty state is gone and there is nowhere to show it.
     if (state.blocks.some((b) => b.kind === "user")) return;
     const key = state.sessionId ?? "__no-session__";
     if (this.preInjectedCollectKey === key) return;
@@ -9757,9 +9757,7 @@ export class ChatPanel implements vscode.Disposable {
    *
    * `includeSystemPlaceholder` is false ONLY for the pre-session summary:
    * a "not captured" system row would add its placeholder text to the
-   * ≈tokens line even though the model never receives it. The message-flow
-   * card keeps the honest placeholder (default true) — its display and data
-   * are intentionally unchanged.
+   * ≈tokens line even though the model never receives it.
    */
   private async collectInjectedContext(
     reportFresh: boolean,
@@ -9854,46 +9852,6 @@ export class ChatPanel implements vscode.Disposable {
     } catch (error) {
       swallow(this.log, "exportCorePrompt.extract", error);
     }
-  }
-
-  /**
-   * Insert the injected-context card BEFORE the first user block so the user
-   * sees what the model sees the moment the request starts. The report file
-   * is written at session/new (startChat) — seconds before the user types —
-   * so the poll only covers the cold-start race and never delays a prompt
-   * meaningfully. `since` is the session-creation baseline
-   * (contextReportBaseline): the file survives session switches, so only a
-   * report written AFTER it is this session's startChat output; a stale file
-   * falls through to the disk collection rather than showing the previous
-   * session's system prompt.
-   */
-  private async insertInjectedContextCard(since: number): Promise<void> {
-    const file = this.contextReportFile();
-    const isFresh = (): boolean => {
-      try {
-        return statSync(file).mtimeMs > since;
-      } catch {
-        return false;
-      }
-    };
-    const deadline = Date.now() + 2_000;
-    while (!isFresh() && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 200));
-      if (this.disposed) return;
-    }
-    const items = await this.collectInjectedContext(isFresh());
-    if (this.disposed) return;
-    // No MCP items here on purpose. The main panel session's CLI process runs
-    // with every MCP server removed at process level (`buildAcpCommand`'s
-    // `disableMcpServers`), so it can never carry an MCP tool. Asking mcp-status
-    // only surfaced the user's configured-but-disabled servers as "N not
-    // connected" — a meaningless warning inside a card that lists what the
-    // model actually sees (2026-11-18 user report). The MCP settings card keeps
-    // the live server list and status.
-    if (items.length === 0) return;
-    // Null = the reducer skipped (card already present) — nothing to persist.
-    if (this.store.injectedContext(items) === null) return;
-    this.persistTranscriptSafely();
   }
 
   // --- Turn-level checkpoints (conversation anchors) ---------------------------
@@ -11227,20 +11185,6 @@ export class ChatPanel implements vscode.Disposable {
     // different mode than the composer shows — make the CLI follow the mode
     // the user sees before every turn.
     await this.assertModeForPrompt(client, promptSessionId);
-    // First turn of this session: show what the request auto-injects
-    // (system prompt / memory / context files) BEFORE the user bubble.
-    // Fire-and-forget — the card rides the next snapshot; a slow CLI
-    // startChat never delays the prompt. The injected-card check matters
-    // because deleting/edit-resending the first user message truncates
-    // FROM the user block — the card before it survives, and without this
-    // guard the next send would insert a duplicate.
-    const promptBlocks = this.store.getState().blocks;
-    if (
-      !promptBlocks.some((b) => b.kind === "user") &&
-      !promptBlocks.some((b) => b.kind === "injected")
-    ) {
-      void this.insertInjectedContextCard(this.contextReportBaseline);
-    }
     if (!internal) {
       this.superHost.currentTurnAttachments =
         (images?.length ?? 0) + (files?.length ?? 0) > 0

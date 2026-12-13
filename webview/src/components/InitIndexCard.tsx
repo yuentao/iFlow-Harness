@@ -44,7 +44,7 @@ function withoutCountPhrase(text: string, phrase: string): string {
  *
  * 卡片是转录的一部分，完成态也常驻显示，不再定时隐藏；失败态同样保留，
  * 因为失败需要用户看见并处理（宿主另有 toast，但转录里的记录不应消失）。
- * token 自动注入 chip 属于 InjectedContextCard，语义不变。
+ * token 自动注入 chip 归空状态预采集摘要，语义不变。
  */
 export function InitIndexCard({
   progress: progressProp,

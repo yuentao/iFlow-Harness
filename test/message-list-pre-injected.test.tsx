@@ -4,7 +4,7 @@
  * （preInjectedContext）应显示在欢迎屏底注下方，默认完全展开、逐项展示
  * label / path / 字符数。不得复用消息流 InjectedChipRow 的隐藏测宽克隆 / +N
  * 溢出逻辑（会在胶囊里留下窄半圆残片）；字段为空时不渲染；消息流已有的
- * InjectedContextCard 不受影响。
+ * 消息流注入卡已移除，本摘要仍保留且不受影响。
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

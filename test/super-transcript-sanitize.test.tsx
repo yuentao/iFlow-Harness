@@ -54,16 +54,21 @@ describe("sanitizeTranscriptBlocks", () => {
     for (const b of out) expect((b as { text: string }).text).toBe("");
   });
 
-  it("缺 entries/items 的 plan/subagent/injected 块补空数组", () => {
+  it("旧快照中的 injected 块被丢弃（消息流注入卡已移除）", () => {
     const out = sanitizeTranscriptBlocks([
       { kind: "plan", id: "p" },
       { kind: "subagent", id: "sa", agentId: "a", taskToolCallId: null, title: "t", status: "in_progress", agentType: null },
-      { kind: "injected", id: "inj", notice: "n" },
+      {
+        kind: "injected",
+        id: "inj",
+        notice: "n",
+        items: [{ kind: "system", label: "系统提示词", content: "old body" }],
+      },
     ]);
-    expect(out).toHaveLength(3);
+    expect(out).toHaveLength(2);
+    expect(out.map((b) => b.kind)).toEqual(["plan", "subagent"]);
     expect((out[0] as { entries: unknown[] }).entries).toEqual([]);
     expect((out[1] as { entries: unknown[] }).entries).toEqual([]);
-    expect((out[2] as { items: unknown[] }).items).toEqual([]);
   });
 
   it("未知 kind / null / 非对象垃圾块被丢弃", () => {
@@ -154,6 +159,10 @@ it.each([
     { kind: "bogus", id: "x" },
     { kind: "text", id: "t" },
     { kind: "subagent", id: "sa", agentId: "a", taskToolCallId: null, title: "t", status: "in_progress", agentType: null },
+  ]],
+  ["旧 injected 块（已移除的卡片）", [
+    { kind: "text", id: "t", text: "正常正文" },
+    { kind: "injected", id: "inj", notice: "n", items: [] },
   ]],
 ])("真实 store 注入 %s：查看实时进度不再白屏", (_name, blocks) => {
   const st = useChat.getState();

@@ -25,7 +25,6 @@ import {
   hasAgentAttachmentBlock,
   normalizeUserPromptText,
   withoutPlanModes,
-  injectedCategoryCounts,
   type Block,
   type InjectedContextItem,
   type PreInjectedContext,
@@ -1871,72 +1870,6 @@ export function setPreInjectedContext(state: SessionState, value: PreInjectedCon
   state.preInjectedContext = value ?? undefined;
 }
 
-/**
- * Insert the auto-injected-context card (first prompt of a session). The
- * host collects the items (acp-context-report Mod snapshot, or the disk
- * fallback when the bundled CLI carries no Mod) PLUS the MCP tool
- * declarations the request carries (mcp-status Mod, one item per server —
- * the CLI turns every connected server's tools into functionDeclarations on
- * EVERY request and the wire never reports them), and this reducer composes
- * the block with its one-line notice. Returns the inserted index for the
- * store's `mutatedFrom` incremental path, or null when the transcript
- * already carries a card.
- *
- * Idempotent by design: the card lives BEFORE the first user block, and
- * deleting/edit-resending that message truncates FROM the user block — the
- * card survives while the user blocks vanish, so the host's "no user block
- * yet" gate re-opens on the next send. Without this guard the resend inserts
- * a second card (user-reported duplicates, differing only in token count).
- * The guard also covers the fire-and-forget poll racing a concurrent insert.
- */
-export function appendInjectedContext(
-  state: SessionState,
-  items: InjectedContextItem[],
-): number | null {
-  if (state.blocks.some((b) => b.kind === "injected")) return null;
-  const parts: string[] = [];
-  const counts = injectedCategoryCounts(items);
-  if (counts.system > 0) parts.push(l10n.t("系统提示词"));
-  if (counts.memory > 0) parts.push(l10n.t("全局记忆"));
-  if (counts.files > 0) parts.push(l10n.t("{0} 个项目记忆文件", String(counts.files)));
-  if (counts.knowledge > 0) parts.push(l10n.t("{0} 个知识库文档", String(counts.knowledge)));
-  // NOTE (2026-11-18): the main panel session is spawned with all MCP servers
-  // disabled (process-level sentinel) and no longer queries mcp-status, so it
-  // does not produce MCP items in practice. This branch is intentionally kept
-  // intact: it is still covered by session-state.test.ts and may be reused when
-  // a child session's context is projected into an injected card. Do not strip
-  // it as "dead" without revisiting those call sites first.
-  if (counts.mcp > 0) {
-    const unloaded = counts.mcp - counts.mcpCarried;
-    const carried = counts.mcpCarried;
-    if (carried > 0) parts.push(l10n.t("{0} 个 MCP 服务器", String(carried)));
-    if (unloaded > 0) parts.push(l10n.t("{0} 个 MCP 服务器未连接", String(unloaded)));
-    // Scope is host-computed from the two settings files the CLI merges; naming
-    // it here is the only place the user learns a server came from the project.
-    if (counts.mcpProject > 0) parts.push(l10n.t("{0} 个来自项目配置", String(counts.mcpProject)));
-  }
-  const block: Block = {
-    kind: "injected",
-    id: nextBlockId(),
-    notice: l10n.t("这次请求还自动带上了 {0} 项内容：{1}", String(items.length), parts.join("、")),
-    items,
-    // Fixed per-request overhead the model carries before the user's text —
-    // shown on the collapsed header (and kept after payload eviction).
-    tokens: items.reduce((sum, item) => sum + estimateTokens(item.content), 0),
-  };
-  // The host inserts this card asynchronously (it polls the Mod report), so
-  // it can arrive AFTER the user block it explains. Insert before the first
-  // user block — the card always reads as "here is what the model will see",
-  // never as a post-hoc annotation of the message.
-  const firstUser = state.blocks.findIndex((b) => b.kind === "user");
-  if (firstUser === -1) {
-    state.blocks.push(block);
-    return state.blocks.length - 1;
-  }
-  state.blocks.splice(firstUser, 0, block);
-  return firstUser;
-}
-
 /** CJK-aware fallback used only if the real tokenizer fails to load. */
 function heuristicTokens(text: string): number {
   const cjk = (text.match(/[　-鿿぀-ヿ＀-￯]/g) ?? []).length;
@@ -2039,41 +1972,7 @@ function blockText(block: Block): string {
       return block.entries.map(blockText).join("\n");
     case "compression":
       return "";
-    case "injected":
-      // Fixed prefill (system prompt / memory / tool declarations), not
-      // conversation content: it is counted ONCE as a prefill term OUTSIDE the
-      // compression fold (see injectedPrefillTokens). Counting it here would
-      // drop it at a `/compress` boundary and double count it in the
-      // authoritative delta.
-      return "";
   }
-}
-
-/**
- * Fixed per-request prefill the model carries: the CLI's assembled system
- * instruction (built-in template + our override template + the joined
- * hierarchical memory + the project context files + the expanded knowledge
- * docs) and every connected MCP server's tool declarations. The
- * acp-context-report Mod hands the panel those bytes verbatim, so the card
- * measures them with the same o200k_base BPE the occupancy bar uses.
- *
- * Kept OUT of the compression fold on purpose: the system instruction and the
- * tool declarations ride on EVERY request, so `/compress` does not drop them.
- * The CLI's own post-compression `newTokenCount` is
- * `countTokens({model, contents})` (bundle: CompressManager.tryCompress —
- * contents only, no systemInstruction, no tools), so adding the prefill on
- * top of that floor does not double count.
- *
- * Host-side limit (honest by construction): the CLI's built-in tool
- * declarations and its environment part (cwd + directory listing) never reach
- * the ACP wire, so the estimate stays a LOWER bound; the kernel-reported path
- * (`lastRequestInputTokens`) contains the real total.
- */
-function injectedPrefillTokens(block: Extract<Block, { kind: "injected" }>): number {
-  if (block.tokens === undefined) {
-    block.tokens = block.items.reduce((sum, item) => sum + estimateTokens(item.content), 0);
-  }
-  return block.tokens;
 }
 
 /**
@@ -2093,10 +1992,6 @@ function injectedPrefillTokens(block: Extract<Block, { kind: "injected" }>): num
  */
 function blockTokens(block: Block): number {
   if (block.kind === "compression") return 0;
-  // The injected card's cost is a PREFILL term, not a transcript block: it is
-  // folded separately (injectedPrefillTokens) so a compression boundary does
-  // not drop it and the authoritative delta does not count it twice.
-  if (block.kind === "injected") return 0;
   if (block.kind === "subagent") {
     let sum = 0;
     for (const e of block.entries) sum += blockTokens(e);
@@ -2141,13 +2036,6 @@ function refreshSubAgentTokens(state: SessionState, agentId: string): void {
  * mutated its content. Only called from definitive change points — streaming
  * tail growth is coalesced by the store and cached lazily at turn end. */
 function recountBlockTokens(block: Block): void {
-  if (block.kind === "injected") {
-    // The injected bodies are immutable once the card is minted — keep the
-    // measured prefill total instead of zeroing it (blockText() is "" for
-    // this kind, so the generic path would wipe the prefill accounting).
-    injectedPrefillTokens(block);
-    return;
-  }
   block.tokens = block.kind === "compression" ? 0 : estimateTokens(blockText(block));
 }
 
@@ -2167,14 +2055,9 @@ function recountBlockTokens(block: Block): void {
  * still-pending card contributes 0). Transcripts without a completed
  * compression fold exactly as before.
  *
- * Prefill: the fixed per-request overhead (system prompt / memory / tool
- * declarations) is added OUTSIDE the fold — the model carries it on every
- * request, so a `/compress` does not drop it, and the CLI's post-compression
- * `newTokenCount` does not include it (bundle: countTokens takes `contents`
- * only — no systemInstruction, no tools). It counts as INPUT (it is prompt
- * text the model reads), and it is reported separately as `prefillTokens` so
- * the UI can tell "the model reads 40K of fixed instructions" apart from
- * "the conversation grew to 40K". */
+ * Prefill: the fixed per-request overhead used to be measured from the
+ * in-flow injected card; that card is gone, so `prefillTokens` / the prefill
+ * breakdown bucket remain at zero for snapshot/UI shape compatibility. */
 export function estimateSessionUsage(blocks: Block[]): SessionUsageUi {
   let inputTokens = 0;
   let outputTokens = 0;
@@ -2205,16 +2088,10 @@ export function estimateSessionUsage(blocks: Block[]): SessionUsageUi {
     else if (b.kind === "thought") breakdown.thought += t;
     else breakdown.assistant += t; // text / plan / subagent (nested kinds not split)
   }
-  // Fixed prefill — outside the fold, counted once (the injected card is a
-  // single block; the first one wins so a legacy transcript with two cards
-  // cannot inflate the number).
-  let prefillTokens = 0;
-  for (const b of blocks) {
-    if (b.kind !== "injected") continue;
-    prefillTokens = injectedPrefillTokens(b);
-    break;
-  }
-  inputTokens += prefillTokens;
+  // The fixed prefill used to come from the removed injected card; no block
+  // carries it now, so the bucket stays at zero (kept for snapshot/UI shape
+  // compatibility, and hidden by the UI when empty).
+  const prefillTokens = 0;
   breakdown.prefill = prefillTokens;
   inputTokens += contextFloor;
   const totalTokens = inputTokens + outputTokens;
