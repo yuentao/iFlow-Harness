@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fetchPageText, searchWeb } from "../src/acp/web-search.js";
+import { fetchPageText, searchWeb, __clearWebSearchCacheForTests } from "../src/acp/web-search.js";
 
 type Handler = (...args: any[]) => void;
 
@@ -8,17 +8,20 @@ type Handler = (...args: any[]) => void;
  * returns a request whose `end()` does nothing, so a fetch stays pending
  * until the test explicitly invokes the captured setTimeout callback. That
  * mirrors the old bug's dangerous case: destroy() that emits no 'error'.
+ *
+ * Engines now run in parallel, so timeouts are stored in an array (one per
+ * request) instead of a single slot.
  */
 const h = vi.hoisted(() => {
   const state: {
     handlers: Record<string, Handler[]>;
-    timeoutCb: (() => void) | null;
+    timeoutCbs: Array<() => void>;
     destroyCalls: number;
     destroyEmitsError: boolean;
     requests: number;
   } = {
     handlers: {},
-    timeoutCb: null,
+    timeoutCbs: [],
     destroyCalls: 0,
     destroyEmitsError: true,
     requests: 0,
@@ -26,7 +29,7 @@ const h = vi.hoisted(() => {
   const makeReq = () => {
     const req: any = {
       setTimeout(_ms: number, fn: () => void) {
-        state.timeoutCb = fn;
+        state.timeoutCbs.push(fn);
         return req;
       },
       on(event: string, fn: Handler) {
@@ -48,7 +51,7 @@ const h = vi.hoisted(() => {
   };
   const reset = () => {
     state.handlers = {};
-    state.timeoutCb = null;
+    state.timeoutCbs = [];
     state.destroyCalls = 0;
     state.destroyEmitsError = true;
     state.requests = 0;
@@ -68,9 +71,19 @@ vi.mock("node:https", () => ({
     return h.makeReq();
   }),
 }));
+// Keep the SSRF pre-check off the network: every hostname resolves public.
+vi.mock("node:dns/promises", () => ({
+  lookup: vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]),
+}));
 
 /** Let pending promise continuations (and one macrotask) run. */
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/** Fire every captured request timeout once. */
+const fireAllTimeouts = () => {
+  const cbs = h.state.timeoutCbs.splice(0);
+  for (const cb of cbs) cb();
+};
 
 /** Count how many times each `new Promise(...)` resolves during `run()`. */
 function withResolveCounts(
@@ -110,15 +123,19 @@ function withResolveCounts(
   return { promise, counts: () => counts.slice() };
 }
 
-beforeEach(() => h.reset());
+beforeEach(() => {
+  h.reset();
+  __clearWebSearchCacheForTests();
+});
 
 describe("web-search 超时显式 settle", () => {
   it("fetchPageText: destroy() 不产生 error 时，超时回调依然 settle 为 ''", async () => {
     h.state.destroyEmitsError = false;
-    const promise = fetchPageText("https://example.test/page", { timeoutMs: 1 });
-    expect(h.state.timeoutCb).toBeTypeOf("function");
+    const promise = fetchPageText("https://example.test/page", { timeoutMs: 5_000 });
+    await flush(); // SSRF pre-check resolves before the socket is created
+    expect(h.state.timeoutCbs).toHaveLength(1);
 
-    h.state.timeoutCb?.();
+    fireAllTimeouts();
 
     await expect(promise).resolves.toBe("");
     expect(h.state.destroyCalls).toBe(1);
@@ -126,9 +143,10 @@ describe("web-search 超时显式 settle", () => {
 
   it("fetchPageText: 超时与后续 error 事件并存时只 settle 一次", async () => {
     const { promise, counts } = withResolveCounts(() =>
-      fetchPageText("https://example.test/page", { timeoutMs: 1 }),
+      fetchPageText("https://example.test/page", { timeoutMs: 5_000 }),
     );
-    h.state.timeoutCb?.();
+    await flush();
+    fireAllTimeouts();
     // Simulate destroy()'s error event plus an extra late error: both call
     // done(null) again but must be swallowed by the settled guard.
     for (const fn of h.state.handlers["error"] ?? []) fn(new Error("late error"));
@@ -139,36 +157,30 @@ describe("web-search 超时显式 settle", () => {
     expect(h.state.destroyCalls).toBe(1);
   });
 
-  it("searchWeb: Bing 与 DDG 都超时仍 settle 为 []，保留回退链", async () => {
+  it("searchWeb: 全部引擎并行发起，超时后静默 settle 为 []", async () => {
     h.state.destroyEmitsError = false;
-    const promise = searchWeb("anything", { timeoutMs: 1 });
+    const promise = searchWeb("anything", { timeoutMs: 5_000 });
 
     await flush();
-    expect(h.state.requests).toBe(1);
-    h.state.timeoutCb?.(); // Bing
-
-    await flush();
+    // All registered engines are fired in parallel within the one budget.
     expect(h.state.requests).toBe(2);
-    h.state.timeoutCb?.(); // DuckDuckGo fallback
+    fireAllTimeouts();
 
     await expect(promise).resolves.toEqual([]);
   });
 
-  it("searchWeb: 超时与 error 事件并存时首个引擎只 settle 一次，整体回退为 []", async () => {
-    const { promise, counts } = withResolveCounts(() => searchWeb("anything", { timeoutMs: 1 }));
+  it("searchWeb: 超时与 error 事件并存时每个引擎只 settle 一次，整体回退为 []", async () => {
+    const { promise, counts } = withResolveCounts(() => searchWeb("anything", { timeoutMs: 5_000 }));
 
     await flush();
-    h.state.timeoutCb?.(); // Bing timeout -> destroy() fires 'error'
-    for (const fn of h.state.handlers["error"] ?? []) fn(new Error("late Bing error"));
-
-    await flush();
-    h.state.timeoutCb?.(); // DuckDuckGo timeout
-    for (const fn of h.state.handlers["error"] ?? []) fn(new Error("late DDG error"));
+    fireAllTimeouts();
+    for (const fn of h.state.handlers["error"] ?? []) fn(new Error("late error"));
+    for (const fn of h.state.handlers["error"] ?? []) fn(new Error("even later"));
 
     await expect(promise).resolves.toEqual([]);
-    // Only the first engine's promise is created synchronously inside
-    // withResolveCounts; the DDG promise is created after the global is
-    // restored, and its settle is proven by searchWeb resolving to [].
-    expect(counts()).toEqual([1]);
+    // Whatever promises the parallel fan-out creates, each settles once —
+    // a late duplicate resolve would show up as a count > 1.
+    expect(counts().length).toBeGreaterThan(0);
+    expect(counts().every((count) => count === 1)).toBe(true);
   });
 });

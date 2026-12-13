@@ -209,7 +209,7 @@ import {
   type MetadataSource,
   type ModelMetadataEntry,
 } from "../../shared/model-metadata.js";
-import { fetchPageText, searchWeb, type WebSearchHit } from "../acp/web-search.js";
+import { fetchPageText, searchWeb, urlKey, rankHits, type WebSearchHit } from "../acp/web-search.js";
 import { WireRingBuffer } from "./wire-log.js";
 import {
   sanitizeQqReportFallback,
@@ -5310,7 +5310,6 @@ export class ChatPanel implements vscode.Disposable {
     // measured 25 of 37 sources as duplicates of the vendor homepage — pure
     // budget waste that also dilutes the citations the model can choose.
     const claimed = new Set<string>();
-    const urlKey = (url: string): string => url.split("#")[0]!.split("?")[0]!.toLowerCase();
     const push = (title: string, url: string, body: string): void => {
       if (chars >= budget) return;
       const key = urlKey(url);
@@ -5322,29 +5321,13 @@ export class ChatPanel implements vscode.Disposable {
       chars += snippet.length + title.length + url.length;
       sources.push({ id: `S${sources.length + 1}`, title, url, snippet });
     };
-    // Hits whose title/snippet mention a requested model id are the relevant
-    // ones; among those, the pages that document prices or context windows
-    // are the ones worth reading. (This only picks WHICH pages to read — the
-    // model still extracts the values.)
-    const keys = ids.map((id) => id.toLowerCase()).filter(Boolean);
-    const mentions = (hit: WebSearchHit): boolean => {
-      const haystack = `${hit.title} ${hit.snippet}`.toLowerCase();
-      return keys.some((key) => haystack.includes(key));
-    };
-    const documentation = /pricing|price|价格|定价|计费|费用|上下文|context ?(window|length)|tokens/i;
     // The official provider site beats third-party comparison pages when both
     // match the query: the same registrable domain as the configured API
     // endpoint (api-docs.deepseek.com vs api.deepseek.com) is the strongest
-    // signal that a page is the vendor's own documentation.
+    // signal that a page is the vendor's own documentation. Scoring + stable
+    // ranking live in web-search.ts so the kernel and the panel agree.
     const endpointHost = registrableHost(endpointBaseUrl);
-    const score = (hit: WebSearchHit): number => {
-      let value = 0;
-      if (mentions(hit)) value += 2;
-      if (documentation.test(`${hit.title} ${hit.url}`)) value += 1;
-      if (endpointHost && urlKey(hit.url).includes(endpointHost)) value += 2;
-      return value;
-    };
-    const ranked = [...hits].sort((a, b) => score(b) - score(a));
+    const ranked = rankHits(hits, { keys: ids, endpointHost });
     // Dedupe the candidates only; claiming happens in push() when a page
     // actually contributes text. (Claiming up-front made push() skip every
     // successfully fetched page — the official pricing page ranked first and

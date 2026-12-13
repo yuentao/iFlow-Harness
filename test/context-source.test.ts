@@ -197,3 +197,24 @@ describe("problems / git / url formatters (P0-4)", () => {
     expect(isHttpUrl("not a url")).toBe(false);
   });
 });
+
+describe("HTML 正文抽取增强", () => {
+  it("解码十进制与十六进制数字实体", () => {
+    const html = `<body><p>A &#x4E2D; B &#20013; C &#39; D &amp; E</p></body>`;
+    expect(extractHtmlText(html)).toBe("A 中 B 中 C ' D & E");
+  });
+
+  it("未知/越界数字实体原样保留", () => {
+    expect(extractHtmlText("<body><p>&#x110000; ok</p></body>")).toBe("&#x110000; ok");
+  });
+
+  it("表格单元格与表头各自成行", () => {
+    const html = `<table><tr><td>价格 1</td><td>价格 2</td></tr><tr><th>模型</th><th>上下文</th></tr></table>`;
+    expect(extractHtmlText(html).split("\n")).toEqual(["价格 1", "价格 2", "模型", "上下文"]);
+  });
+
+  it("<pre> 内部换行保留且与相邻内容分行", () => {
+    const html = `<body><p>before</p><pre>line one\nline two</pre><p>after</p></body>`;
+    expect(extractHtmlText(html).split("\n")).toEqual(["before", "line one", "line two", "after"]);
+  });
+});
