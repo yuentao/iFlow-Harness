@@ -25,6 +25,7 @@ import {
   hasAgentAttachmentBlock,
   normalizeUserPromptText,
   withoutPlanModes,
+  injectedCategoryCounts,
   type Block,
   type InjectedContextItem,
   type PreInjectedContext,
@@ -45,6 +46,9 @@ import {
   type UsageBreakdownUi,
   type ModelMetadataSource,
 } from "./messages.js";
+// Kept for host-side callers that still import from this module; webview must
+// import these from messages.js directly so it never pulls prompts/*.md in.
+export { injectedCategoryCounts, type InjectedItemShape } from "./messages.js";
 import { classifySuperToolName, resolveSuperToolCallKind } from "./super-tool-call.js";
 import { parseSuperDelegationPayload, type SuperDirectiveAction } from "./super-agent.js";
 
@@ -1843,40 +1847,6 @@ export function parseNextStepSuggestions(raw: string, max = 3): string[] {
     }
   }
   return sanitizeSuggestions(text.split(/\r?\n/), max);
-}
-
-/** Structural subset of an injected item that the category counters need.
- * Both full InjectedContextItem and the body-free PreInjectedContextItem
- * satisfy it, so the message-flow card, its notice and the empty-state
- * summary all count categories the same way. */
-export type InjectedItemShape = Pick<
-  InjectedContextItem,
-  "kind" | "label" | "path" | "from" | "connected" | "scope"
->;
-
-/** Category counts over an injected-item list. `files` dedupes by the source
- * memory file (context-file path or a knowledge import's `from`), matching
- * the card's historical "one row per project memory file" behaviour. */
-export function injectedCategoryCounts(items: readonly InjectedItemShape[]): {
-  system: number;
-  memory: number;
-  files: number;
-  knowledge: number;
-  mcp: number;
-  mcpCarried: number;
-  mcpProject: number;
-} {
-  const system = items.filter((i) => i.kind === "system").length;
-  const memory = items.filter((i) => i.kind === "memory").length;
-  const files = new Set([
-    ...items.filter((i) => i.kind === "context-file").map((i) => i.path ?? i.label),
-    ...items.filter((i) => i.kind === "knowledge" && i.from).map((i) => i.from!),
-  ]).size;
-  const knowledge = items.filter((i) => i.kind === "knowledge").length;
-  const mcpItems = items.filter((i) => i.kind === "mcp");
-  const mcpCarried = mcpItems.filter((i) => i.connected !== false).length;
-  const mcpProject = mcpItems.filter((i) => i.scope === "project" || i.scope === "both").length;
-  return { system, memory, files, knowledge, mcp: mcpItems.length, mcpCarried, mcpProject };
 }
 
 /**
