@@ -55,7 +55,7 @@ import type {
   ToolBlock,
 } from "../../../shared/messages";
 import { MAX_TOOL_OUTPUT_DISPLAY_CHARS, splitSystemPromptSections } from "../../../shared/messages";
-import { injectedCategoryCounts } from "../../../shared/session-state";
+import { injectedCategoryCounts } from "../../../shared/messages";
 import { useShallow } from "zustand/react/shallow";
 import { useChat, type ToastItem } from "../store";
 import { t } from "../i18n";
