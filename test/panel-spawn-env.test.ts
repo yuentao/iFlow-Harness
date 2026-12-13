@@ -19,6 +19,7 @@ import * as vscode from "vscode";
 import { ChatPanel } from "../src/panel/panel.js";
 import type { PanelServices } from "../src/panel/panel.js";
 import { MCP_SERVER_ALLOWLIST_FLAG, MCP_SERVER_ALLOWLIST_SENTINEL } from "../src/acp/cli-locator.js";
+import { WEB_SEARCH_MCP_SERVER_NAME } from "../src/acp/web-search-mcp.js";
 import { loadPrompt } from "../prompts/index.js";
 import { setConfigOverrides } from "./vscode-stub.js";
 
@@ -380,16 +381,15 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
       .filter(Boolean);
   }
 
-  it("主会话的 spawn argv 带 MCP 作用域参数（哨兵不可命中任何服务器）", async () => {
+  it("主会话的 spawn argv 只按名放行宿主内部检索 server（哨兵与外部 server 都不出现）", async () => {
     const dump = path.join(storageDir, "main-argv.json");
     process.env.ACP_MOCK_ARGV_DUMP = dump;
 
     await (panel as unknown as SpawnEnvInternals).ensureClient();
 
     const argv = readDumpedArgv(dump);
-    const i = argv.indexOf(MCP_SERVER_ALLOWLIST_FLAG);
-    expect(i).toBeGreaterThan(-1);
-    expect(argv[i + 1]).toBe(MCP_SERVER_ALLOWLIST_SENTINEL);
+    expect(allowedMcpNames(argv)).toEqual([WEB_SEARCH_MCP_SERVER_NAME]);
+    expect(argv).not.toContain(MCP_SERVER_ALLOWLIST_SENTINEL);
     // 既有参数没被破坏。
     expect(argv).toContain("--experimental-acp");
     expect(argv).toContain("--stream");
@@ -420,7 +420,7 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
       });
       try {
         const argv = readDumpedArgv(dump);
-        expect(allowedMcpNames(argv)).toEqual(["demo"]);
+        expect([...allowedMcpNames(argv)].sort()).toEqual(["demo", WEB_SEARCH_MCP_SERVER_NAME].sort());
         expect(argv).not.toContain(MCP_SERVER_ALLOWLIST_SENTINEL);
         // 内置工具能力不受影响：只改 MCP 作用域，参数仍是同一套 ACP 启动方式。
         expect(argv).toContain("--experimental-acp");
@@ -460,7 +460,8 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
     });
     try {
       const argv = readDumpedArgv(dump);
-      // broker 为空 → 不传 flag，子 CLI 保留配置内的 server；哨兵只属于主会话。
+      // broker 为空 → 不传 flag，子 CLI 保留配置内的 server（含注入的内部检索
+      // server）；哨兵只属于主会话，外部 MCP 的既有行为逐字节不变。
       expect(allowedMcpNames(argv)).toEqual([]);
       expect(argv).not.toContain(MCP_SERVER_ALLOWLIST_FLAG);
       expect(argv).toContain("--experimental-acp");
@@ -511,7 +512,7 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
       const all = await spawnChild("spawn-argv-child-all", "child-allowlist-all-argv.json");
       try {
         const argv = readDumpedArgv(path.join(storageDir, "child-allowlist-all-argv.json"));
-        expect([...allowedMcpNames(argv)].sort()).toEqual(["alpha", "beta"]);
+        expect([...allowedMcpNames(argv)].sort()).toEqual(["alpha", "beta", WEB_SEARCH_MCP_SERVER_NAME].sort());
         expect(argv).not.toContain(MCP_SERVER_ALLOWLIST_SENTINEL);
       } finally {
         await all.dispose();

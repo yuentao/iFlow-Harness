@@ -37,7 +37,7 @@ import { rm, readdir } from "node:fs/promises";
 import * as vscode from "vscode";
 import type { AcpClient } from "../acp/client.js";
 import { errorMessage } from "../acp/jsonrpc.js";
-import type { NewSessionMeta, SessionSettings } from "../acp/protocol.js";
+import type { McpServer, NewSessionMeta, SessionSettings } from "../acp/protocol.js";
 import type { SessionState, SessionSummaryUi } from "../../shared/messages.js";
 import {
   beginReplay,
@@ -155,6 +155,7 @@ export interface SessionRestoreDeps {
   publishSuperSessions(): void;
   resetSuperDirectiveScans(): void;
   getMainSessionSettings(addDirs?: readonly string[] | null): SessionSettings;
+  getMainSessionMcpServers?(): McpServer[];
   /** 多仓库协作：按该会话已存的根集合算出 settings.add_dirs（null = 全量根）。 */
   sessionAddDirsFor(roots: readonly string[] | null): string[] | null;
   /** 多仓库协作：恢复后发布根子集投影（applied = 该会话真实根集合）。 */
@@ -328,7 +329,7 @@ export class SessionRestoreService {
       const tProbe = Date.now();
       const probe = await client.newSession({
         cwd: workspaceRoot,
-        mcpServers: [],
+        mcpServers: this.deps.getMainSessionMcpServers?.() ?? [],
         settings: this.deps.getMainSessionSettings(restoreAddDirs),
       });
       this.deps.log.info(`restore: probe session/new ok in ${Date.now() - tProbe}ms`);
@@ -344,7 +345,7 @@ export class SessionRestoreService {
       const tLoad = Date.now();
       const session = await client.loadSession({
         cwd: workspaceRoot,
-        mcpServers: [],
+        mcpServers: this.deps.getMainSessionMcpServers?.() ?? [],
         sessionId,
         settings: this.deps.getMainSessionSettings(restoreAddDirs),
       });
