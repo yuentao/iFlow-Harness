@@ -365,8 +365,10 @@ describe("appendInjectedContext (auto-injected context card)", () => {
 });
 
 describe("preInjectedContext (pre-session empty-state summary)", () => {
+  // 预采集（磁盘回退）只产出真实类别——全局记忆 / 项目记忆 / 知识库，
+  // 不再生成「系统提示词（本次会话没有捕获到）」占位条目（占位文本既不是
+  // 模型实际看到的成本，也不该计入摘要行的 ≈tokens）。
   const collected = () => [
-    { kind: "system" as const, label: "系统提示词（本次会话没有捕获到）", content: "not captured" },
     { kind: "context-file" as const, label: "AGENTS.md", path: "/w/AGENTS.md", content: "# rules" },
     {
       kind: "knowledge" as const,
@@ -380,7 +382,6 @@ describe("preInjectedContext (pre-session empty-state summary)", () => {
   it("shapePreInjectedContext keeps shape identical to the card but drops bodies", () => {
     const shaped = shapePreInjectedContext(collected())!;
     expect(shaped.items).toEqual([
-      { kind: "system", label: "系统提示词（本次会话没有捕获到）", chars: "not captured".length },
       { kind: "context-file", label: "AGENTS.md", path: "/w/AGENTS.md", chars: "# rules".length },
       {
         kind: "knowledge",
@@ -390,13 +391,14 @@ describe("preInjectedContext (pre-session empty-state summary)", () => {
         chars: "# index".length,
       },
     ]);
-    // Token estimate uses the SAME estimator as the message-flow card.
-    expect(shaped.tokens).toBe(
-      estimateTokens("not captured") + estimateTokens("# rules") + estimateTokens("# index"),
-    );
+    // Token estimate uses the SAME estimator as the message-flow card, and
+    // carries no placeholder system-prompt text.
+    expect(shaped.tokens).toBe(estimateTokens("# rules") + estimateTokens("# index"));
+    expect(shaped.items.some((i) => i.kind === "system")).toBe(false);
     // Bodies never enter the payload — only their measured length does.
     expect(JSON.stringify(shaped)).not.toContain("# rules");
     expect(JSON.stringify(shaped)).not.toContain("# index");
+    expect(JSON.stringify(shaped)).not.toContain("系统提示词");
   });
 
   it("empty collection shapes to null so the empty state renders nothing", () => {
@@ -411,7 +413,7 @@ describe("preInjectedContext (pre-session empty-state summary)", () => {
     expect(state.blocks).toBe(before);
     expect(state.blocks).toHaveLength(1);
     expect(state.blocks.some((b) => b.kind === "injected")).toBe(false);
-    expect(state.preInjectedContext?.items).toHaveLength(3);
+    expect(state.preInjectedContext?.items).toHaveLength(2);
     // Clearing keeps the transcript too.
     setPreInjectedContext(state, null);
     expect(state.preInjectedContext).toBeUndefined();

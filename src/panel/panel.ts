@@ -9623,7 +9623,9 @@ export class ChatPanel implements vscode.Disposable {
     this.preInjectedCollectKey = key;
     this.preInjectedCollecting = true;
     try {
-      const items = await this.collectInjectedContext(false);
+      // No placeholder system-prompt row on the pre-session path: its body
+      // would inflate the ≈tokens line with text the model never receives.
+      const items = await this.collectInjectedContext(false, false);
       if (this.disposed) return;
       this.store.setPreInjectedContext(shapePreInjectedContext(items));
     } catch (error) {
@@ -9652,19 +9654,30 @@ export class ChatPanel implements vscode.Disposable {
    * honestly marked uncapturable in fallback; we never fabricate its body.
    * Legacy `memory.md` is deliberately excluded — it is NOT loaded by the
    * current CLI (probe: test/fixtures/probe-memory.mjs).
+   *
+   * `includeSystemPlaceholder` is false ONLY for the pre-session summary:
+   * a "not captured" system row would add its placeholder text to the
+   * ≈tokens line even though the model never receives it. The message-flow
+   * card keeps the honest placeholder (default true) — its display and data
+   * are intentionally unchanged.
    */
-  private async collectInjectedContext(reportFresh: boolean): Promise<InjectedContextItem[]> {
+  private async collectInjectedContext(
+    reportFresh: boolean,
+    includeSystemPlaceholder = true,
+  ): Promise<InjectedContextItem[]> {
     const report = reportFresh ? this.readContextReport() : null;
     if (report) {
       this.exportCorePrompt(report.systemPrompt);
       return this.reportedContextItems(report.systemPrompt);
     }
     const items: InjectedContextItem[] = [];
-    items.push({
-      kind: "system",
-      label: vscode.l10n.t("系统提示词（本次会话没有捕获到）"),
-      content: vscode.l10n.t("当前内核没有提供上下文报告，无法展示系统提示词的完整内容。"),
-    });
+    if (includeSystemPlaceholder) {
+      items.push({
+        kind: "system",
+        label: vscode.l10n.t("系统提示词（本次会话没有捕获到）"),
+        content: vscode.l10n.t("当前内核没有提供上下文报告，无法展示系统提示词的完整内容。"),
+      });
+    }
     items.push(...(await this.memory.injectedContextItems()));
     return items;
   }
