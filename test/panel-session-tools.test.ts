@@ -42,6 +42,7 @@ import type { PanelServices } from "../src/panel/panel.js";
 import { acpSessionFilePath } from "../src/acp/models-query.js";
 import { setConfigOverrides } from "./vscode-stub.js";
 import type { SessionState } from "../shared/messages.js";
+import { estimateTokens, shapePreInjectedContext } from "../shared/session-state.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -143,7 +144,10 @@ type PanelInternals = {
   sessionCwd: string | null;
   ensureClient: () => Promise<unknown>;
   insertInjectedContextCard: (since: number) => Promise<void>;
-  collectInjectedContext: (fresh: boolean) => Promise<Array<Record<string, unknown>>>;
+  collectInjectedContext: (
+    fresh: boolean,
+    includeSystemPlaceholder?: boolean,
+  ) => Promise<Array<Record<string, unknown>>>;
   collectPreInjectedContext: () => Promise<void>;
   handleWebviewMessage: (msg: { type: string }) => Promise<void>;
   startNewSession: (options?: { bypassSuperWait?: boolean }) => Promise<void>;
@@ -446,8 +450,9 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
   it("webview ready 预采集空状态摘要：走磁盘回退、不 spawn CLI / 不查 mcp-status，且去重", async () => {
     const mcpStatus = vi.fn(async () => ({ available: true, servers: {} }));
     client.mcpStatus = mcpStatus;
-    const collect = vi.fn(async (_fresh: boolean) => [
-      { kind: "system", label: "系统提示词（本次会话没有捕获到）", content: "not captured" },
+    // 预采集走 collectInjectedContext(false, false)：磁盘回退且不生成系统
+    // 提示词占位条目——占位文本不是模型真正看到的成本，不能进 ≈tokens。
+    const collect = vi.fn(async (_fresh: boolean, _includePlaceholder?: boolean) => [
       { kind: "context-file", label: "AGENTS.md", path: path.join(here, "AGENTS.md"), content: "# rules" },
     ]);
     p.collectInjectedContext = collect as never;
@@ -458,14 +463,12 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(collect).toHaveBeenCalledTimes(1);
-    expect(collect).toHaveBeenCalledWith(false); // disk fallback, not the CLI report
+    expect(collect).toHaveBeenCalledWith(false, false); // disk fallback, no placeholder system prompt
     expect(mcpStatus).not.toHaveBeenCalled();
     expect(client.newSession).not.toHaveBeenCalled();
     const pre = p.store.getState().preInjectedContext;
-    expect(pre?.items.map((i) => i.label)).toEqual([
-      "系统提示词（本次会话没有捕获到）",
-      "AGENTS.md",
-    ]);
+    expect(pre?.items.map((i) => i.label)).toEqual(["AGENTS.md"]);
+    expect(pre?.items.some((i) => i.kind === "system")).toBe(false);
     expect(pre?.tokens).toBeGreaterThan(0);
     // The summary is non-blocks metadata: the empty state must stay empty.
     expect(p.store.getState().blocks).toHaveLength(0);
@@ -474,6 +477,32 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     await p.handleWebviewMessage({ type: "ready" });
     await new Promise((resolve) => setImmediate(resolve));
     expect(collect).toHaveBeenCalledTimes(1);
+  });
+
+  it("真实磁盘回退：预采集不生成系统提示词占位，≈tokens 不含占位文本，消息流卡片回退不变", async () => {
+    // 不 mock collectInjectedContext，直接在实现层检验占位生成口径。
+    // reportFresh=false 不读 context-report.json，走磁盘回退。
+    const preItems = await p.collectInjectedContext(false, false);
+    const messageFlowItems = await p.collectInjectedContext(false, true);
+
+    // 预采集路径完全没有 system 占位条目，也没有占位文案。
+    expect(preItems.some((i) => i.kind === "system")).toBe(false);
+    expect(preItems.some((i) => String(i.label).includes("系统提示词"))).toBe(false);
+
+    // 消息流卡片（首条 prompt 后）的磁盘回退默认仍带占位，展示与数据不变。
+    const placeholder = messageFlowItems.find((i) => i.kind === "system");
+    expect(placeholder).toBeDefined();
+
+    // 摘要 ≈tokens 只按真实条目计算，占位文本不再计入。
+    const withTokens = shapePreInjectedContext(messageFlowItems as never)!.tokens;
+    const preTokens = shapePreInjectedContext(preItems as never)?.tokens ?? 0;
+    expect(preTokens).toBe(withTokens - estimateTokens(String(placeholder!.content)));
+
+    // 完整预采集流程写回 store 的也是同一份无占位数据。
+    p.persistActiveTranscript = async () => {};
+    await p.collectPreInjectedContext();
+    const stored = p.store.getState().preInjectedContext;
+    expect(stored?.items.some((i) => i.kind === "system") ?? false).toBe(false);
   });
 
   it("新建会话流程中投影为 starting，结束后回到 null", async () => {

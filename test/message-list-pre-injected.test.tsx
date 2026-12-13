@@ -55,7 +55,8 @@ function preState(): SessionState {
   const state = initialSessionState();
   state.status = "idle";
   state.preInjectedContext = shapePreInjectedContext([
-    { kind: "system", label: "系统提示词（本次会话没有捕获到）", content: "not captured" },
+    // 预采集（磁盘回退）不生成「系统提示词」占位条目——占位文本既不是模型
+    // 真正看到的成本，也不该进摘要行的 ≈tokens。
     {
       kind: "context-file",
       label: "AGENTS.md",
@@ -99,7 +100,8 @@ describe("空状态自动注入摘要行", () => {
     expect(toggle!.getAttribute("aria-expanded")).toBe("false");
     const text = toggle!.textContent ?? "";
     expect(text).toContain("自动注入");
-    expect(text).toContain("系统提示词");
+    // 预采集不产出系统提示词占位条目，摘要里不应出现该 chip。
+    expect(text).not.toContain("系统提示词");
     expect(text).toContain("项目记忆");
     expect(text).toContain("tokens");
     // 底注仍在摘要行之前。
