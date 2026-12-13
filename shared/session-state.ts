@@ -27,6 +27,8 @@ import {
   withoutPlanModes,
   type Block,
   type InjectedContextItem,
+  type PreInjectedContext,
+  type PreInjectedContextItem,
   type ModelInfoUi,
   type PendingApprovalUi,
   type PendingProfileSwitchUi,
@@ -1843,6 +1845,65 @@ export function parseNextStepSuggestions(raw: string, max = 3): string[] {
   return sanitizeSuggestions(text.split(/\r?\n/), max);
 }
 
+/** Structural subset of an injected item that the category counters need.
+ * Both full InjectedContextItem and the body-free PreInjectedContextItem
+ * satisfy it, so the message-flow card, its notice and the empty-state
+ * summary all count categories the same way. */
+export type InjectedItemShape = Pick<
+  InjectedContextItem,
+  "kind" | "label" | "path" | "from" | "connected" | "scope"
+>;
+
+/** Category counts over an injected-item list. `files` dedupes by the source
+ * memory file (context-file path or a knowledge import's `from`), matching
+ * the card's historical "one row per project memory file" behaviour. */
+export function injectedCategoryCounts(items: readonly InjectedItemShape[]): {
+  system: number;
+  memory: number;
+  files: number;
+  knowledge: number;
+  mcp: number;
+  mcpCarried: number;
+  mcpProject: number;
+} {
+  const system = items.filter((i) => i.kind === "system").length;
+  const memory = items.filter((i) => i.kind === "memory").length;
+  const files = new Set([
+    ...items.filter((i) => i.kind === "context-file").map((i) => i.path ?? i.label),
+    ...items.filter((i) => i.kind === "knowledge" && i.from).map((i) => i.from!),
+  ]).size;
+  const knowledge = items.filter((i) => i.kind === "knowledge").length;
+  const mcpItems = items.filter((i) => i.kind === "mcp");
+  const mcpCarried = mcpItems.filter((i) => i.connected !== false).length;
+  const mcpProject = mcpItems.filter((i) => i.scope === "project" || i.scope === "both").length;
+  return { system, memory, files, knowledge, mcp: mcpItems.length, mcpCarried, mcpProject };
+}
+
+/**
+ * Narrow host-collected items into the body-free pre-session summary. The
+ * shaping (kind / label / path / chars) is identical to what the message-flow
+ * card renders; only the full body is dropped — this summary never shows it.
+ * Returns null for an empty collection so the webview renders nothing.
+ */
+export function shapePreInjectedContext(items: readonly InjectedContextItem[]): PreInjectedContext | null {
+  if (items.length === 0) return null;
+  const shaped: PreInjectedContextItem[] = items.map((item) => ({
+    kind: item.kind,
+    label: item.label,
+    ...(item.path ? { path: item.path } : {}),
+    ...(item.from ? { from: item.from } : {}),
+    ...(item.connected !== undefined ? { connected: item.connected } : {}),
+    ...(item.scope ? { scope: item.scope } : {}),
+    chars: item.content.length,
+  }));
+  return { items: shaped, tokens: items.reduce((sum, item) => sum + estimateTokens(item.content), 0) };
+}
+
+/** Write the non-blocks pre-session summary without touching `blocks`. */
+export function setPreInjectedContext(state: SessionState, value: PreInjectedContext | null): void {
+  state.preInjectedContext = value ?? undefined;
+}
+
 /**
  * Insert the auto-injected-context card (first prompt of a session). The
  * host collects the items (acp-context-report Mod snapshot, or the disk
@@ -1867,31 +1928,25 @@ export function appendInjectedContext(
 ): number | null {
   if (state.blocks.some((b) => b.kind === "injected")) return null;
   const parts: string[] = [];
-  if (items.some((i) => i.kind === "system")) parts.push(l10n.t("系统提示词"));
-  if (items.some((i) => i.kind === "memory")) parts.push(l10n.t("全局记忆"));
-  const fileCount = new Set([
-    ...items.filter((i) => i.kind === "context-file").map((i) => i.path ?? i.label),
-    ...items.filter((i) => i.kind === "knowledge" && i.from).map((i) => i.from!),
-  ]).size;
-  if (fileCount > 0) parts.push(l10n.t("{0} 个项目记忆文件", String(fileCount)));
-  const knowledgeCount = items.filter((i) => i.kind === "knowledge").length;
-  if (knowledgeCount > 0) parts.push(l10n.t("{0} 个知识库文档", String(knowledgeCount)));
+  const counts = injectedCategoryCounts(items);
+  if (counts.system > 0) parts.push(l10n.t("系统提示词"));
+  if (counts.memory > 0) parts.push(l10n.t("全局记忆"));
+  if (counts.files > 0) parts.push(l10n.t("{0} 个项目记忆文件", String(counts.files)));
+  if (counts.knowledge > 0) parts.push(l10n.t("{0} 个知识库文档", String(counts.knowledge)));
   // NOTE (2026-11-18): the main panel session is spawned with all MCP servers
   // disabled (process-level sentinel) and no longer queries mcp-status, so it
   // does not produce MCP items in practice. This branch is intentionally kept
   // intact: it is still covered by session-state.test.ts and may be reused when
   // a child session's context is projected into an injected card. Do not strip
   // it as "dead" without revisiting those call sites first.
-  const mcpItems = items.filter((i) => i.kind === "mcp");
-  if (mcpItems.length > 0) {
-    const unloaded = mcpItems.filter((i) => i.connected === false).length;
-    const carried = mcpItems.length - unloaded;
+  if (counts.mcp > 0) {
+    const unloaded = counts.mcp - counts.mcpCarried;
+    const carried = counts.mcpCarried;
     if (carried > 0) parts.push(l10n.t("{0} 个 MCP 服务器", String(carried)));
     if (unloaded > 0) parts.push(l10n.t("{0} 个 MCP 服务器未连接", String(unloaded)));
     // Scope is host-computed from the two settings files the CLI merges; naming
     // it here is the only place the user learns a server came from the project.
-    const projectScoped = mcpItems.filter((i) => i.scope === "project" || i.scope === "both").length;
-    if (projectScoped > 0) parts.push(l10n.t("{0} 个来自项目配置", String(projectScoped)));
+    if (counts.mcpProject > 0) parts.push(l10n.t("{0} 个来自项目配置", String(counts.mcpProject)));
   }
   const block: Block = {
     kind: "injected",

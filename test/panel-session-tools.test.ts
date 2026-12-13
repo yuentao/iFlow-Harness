@@ -143,6 +143,9 @@ type PanelInternals = {
   sessionCwd: string | null;
   ensureClient: () => Promise<unknown>;
   insertInjectedContextCard: (since: number) => Promise<void>;
+  collectInjectedContext: (fresh: boolean) => Promise<Array<Record<string, unknown>>>;
+  collectPreInjectedContext: () => Promise<void>;
+  handleWebviewMessage: (msg: { type: string }) => Promise<void>;
   startNewSession: (options?: { bypassSuperWait?: boolean }) => Promise<void>;
   restoreSession: (sessionId: string) => Promise<boolean>;
   reloadSessionUnderCreds: (
@@ -176,6 +179,7 @@ type PanelInternals = {
     getState: () => SessionState;
     sessionStarted: (meta: { sessionId: string }) => void;
     userPrompt: (text: string) => void;
+    setPreInjectedContext: (value: unknown) => void;
   };
 };
 
@@ -437,6 +441,39 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     expect(injected!.items.length).toBeGreaterThan(0);
     expect(injected!.items.some((i) => i.kind === "mcp")).toBe(false);
     expect(injected!.notice).not.toContain("MCP 服务器未连接");
+  });
+
+  it("webview ready 预采集空状态摘要：走磁盘回退、不 spawn CLI / 不查 mcp-status，且去重", async () => {
+    const mcpStatus = vi.fn(async () => ({ available: true, servers: {} }));
+    client.mcpStatus = mcpStatus;
+    const collect = vi.fn(async (_fresh: boolean) => [
+      { kind: "system", label: "系统提示词（本次会话没有捕获到）", content: "not captured" },
+      { kind: "context-file", label: "AGENTS.md", path: path.join(here, "AGENTS.md"), content: "# rules" },
+    ]);
+    p.collectInjectedContext = collect as never;
+    p.persistActiveTranscript = async () => {};
+
+    await p.handleWebviewMessage({ type: "ready" });
+    // Fire-and-forget: let the collection's microtasks settle.
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(collect).toHaveBeenCalledTimes(1);
+    expect(collect).toHaveBeenCalledWith(false); // disk fallback, not the CLI report
+    expect(mcpStatus).not.toHaveBeenCalled();
+    expect(client.newSession).not.toHaveBeenCalled();
+    const pre = p.store.getState().preInjectedContext;
+    expect(pre?.items.map((i) => i.label)).toEqual([
+      "系统提示词（本次会话没有捕获到）",
+      "AGENTS.md",
+    ]);
+    expect(pre?.tokens).toBeGreaterThan(0);
+    // The summary is non-blocks metadata: the empty state must stay empty.
+    expect(p.store.getState().blocks).toHaveLength(0);
+
+    // A second ready (webview reconnect) must not re-read the memory files.
+    await p.handleWebviewMessage({ type: "ready" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(collect).toHaveBeenCalledTimes(1);
   });
 
   it("新建会话流程中投影为 starting，结束后回到 null", async () => {

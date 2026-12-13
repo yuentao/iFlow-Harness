@@ -11,6 +11,7 @@ import type {
   InjectedContextItem,
   InitializingReason,
   NewSessionPhase,
+  PreInjectedContext,
   SessionState,
   ToastAction,
   ToolBlock,
@@ -43,6 +44,7 @@ import {
   setPendingProfileSwitch,
   setPendingQuestions,
   setPlanEntryStatus,
+  setPreInjectedContext,
   setSessions,
   setWorkspaceRoots,
 } from "../../shared/session-state.js";
@@ -178,6 +180,14 @@ export class SessionStore {
     this.noteMutationIndex(index);
     this.flush();
     return index;
+  }
+
+  /** Write the pre-session (empty-state) injected-context summary. Non-blocks
+   * metadata: it rides the snapshot / blockPatch tail and never changes
+   * `blocks.length`, so the welcome screen stays visible. */
+  setPreInjectedContext(value: PreInjectedContext | null): void {
+    setPreInjectedContext(this.state, value);
+    this.flush();
   }
 
   sessionStarted(meta: { sessionId: string; models?: SessionState["models"]; currentModelId?: string | null; commands?: SessionState["commands"]; modes?: SessionState["modes"]; skills?: SessionState["skills"] }): void {

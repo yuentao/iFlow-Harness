@@ -48,12 +48,14 @@ import {
 import type {
   Block,
   CheckpointUi,
+  PreInjectedContext,
   SessionState,
   SubAgentBlock,
   ThoughtBlock,
   ToolBlock,
 } from "../../../shared/messages";
 import { MAX_TOOL_OUTPUT_DISPLAY_CHARS, splitSystemPromptSections } from "../../../shared/messages";
+import { injectedCategoryCounts } from "../../../shared/session-state";
 import { useShallow } from "zustand/react/shallow";
 import { useChat, type ToastItem } from "../store";
 import { t } from "../i18n";
@@ -1558,28 +1560,25 @@ function InjectedContextCard({ block, chrome = "card" }: { block: Extract<Block,
   const [open, setOpen] = useState(false);
   // Pitfall #27: a many-source injected body is heavy — mount it on first open.
   const [openedOnce, setOpenedOnce] = useState(false);
-  const systemCount = block.items.filter((i) => i.kind === "system").length;
-  const memoryCount = block.items.filter((i) => i.kind === "memory").length;
-  const fileCount = new Set([
-    ...block.items.filter((i) => i.kind === "context-file").map((i) => i.path ?? i.label),
-    ...block.items.filter((i) => i.kind === "knowledge" && i.from).map((i) => i.from!),
-  ]).size;
-  const knowledgeCount = block.items.filter((i) => i.kind === "knowledge").length;
+  const counts = injectedCategoryCounts(block.items);
+  const systemCount = counts.system;
+  const memoryCount = counts.memory;
+  const fileCount = counts.files;
+  const knowledgeCount = counts.knowledge;
   // NOTE (2026-11-18): main-session injected cards no longer carry MCP items
   // (MCP is disabled at spawn, served by Super Agent child sessions via the
   // host broker), so these two chips are inert for the main panel today. Kept
   // for old persisted cards and potential child-session transcript reuse — do
   // not strip the rendering without handling those sources first.
-  const mcpItems = block.items.filter((i) => i.kind === "mcp");
-  const mcpCarried = mcpItems.filter((i) => i.connected !== false);
-  const mcpProject = mcpItems.filter((i) => i.scope === "project" || i.scope === "both").length;
+  const mcpCarried = counts.mcpCarried;
+  const mcpProject = counts.mcpProject;
   const evicted = block.evicted === true;
   const chips: ReactNode[] = [];
   if (systemCount > 0) chips.push(<Chip key="system" tone="info">{t("系统提示词")}</Chip>);
   if (memoryCount > 0) chips.push(<Chip key="memory" tone="muted">{t("全局记忆")}</Chip>);
   if (fileCount > 0) chips.push(<Chip key="files" tone="muted">{t("项目记忆")} {fileCount}</Chip>);
   if (knowledgeCount > 0) chips.push(<Chip key="knowledge" tone="muted">{t("项目知识库")} {knowledgeCount}</Chip>);
-  if (mcpCarried.length > 0) chips.push(<Chip key="mcp" tone="muted">{t("MCP 服务器")} {mcpCarried.length}</Chip>);
+  if (mcpCarried > 0) chips.push(<Chip key="mcp" tone="muted">{t("MCP 服务器")} {mcpCarried}</Chip>);
   // No "MCP 未连接 N" chip on purpose: the main panel session runs without any
   // MCP server, so an unconnected server was never injected into the request —
   // claiming a warning status here is misleading (2026-11-18 user report). The
@@ -1655,7 +1654,64 @@ function InjectedContextCard({ block, chrome = "card" }: { block: Extract<Block,
   );
 }
 
-/** The system-prompt body, visually split at the CLI's hierarchical-memory
+/**
+ * Welcome-screen (empty state) summary of what the model will auto-inject on
+ * the first prompt. The host pre-collects this from disk BEFORE the session
+ * starts, so it shows real category counts + tokens rather than placeholder
+ * copy. Body-free by design (see PreInjectedContextItem): expanding only
+ * lists each source's label / path / size, never the full body. The real
+ * InjectedContextCard in the message flow is unchanged.
+ */
+function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
+  const [open, setOpen] = useState(false);
+  const counts = injectedCategoryCounts(value.items);
+  const chips: ReactNode[] = [];
+  if (counts.system > 0) chips.push(<Chip key="system" tone="info">{t("系统提示词")}</Chip>);
+  if (counts.memory > 0) chips.push(<Chip key="memory" tone="muted">{t("全局记忆")}</Chip>);
+  if (counts.files > 0) chips.push(<Chip key="files" tone="muted">{t("项目记忆")} {counts.files}</Chip>);
+  if (counts.knowledge > 0) chips.push(<Chip key="knowledge" tone="muted">{t("项目知识库")} {counts.knowledge}</Chip>);
+  if (counts.mcpCarried > 0) chips.push(<Chip key="mcp" tone="muted">{t("MCP 服务器")} {counts.mcpCarried}</Chip>);
+  return (
+    <div className="mt-4 rounded-lg border border-border/60 bg-card/60 px-2.5 py-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        title={t("会话开始前自动注入的内容概览")}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-x-2 text-left text-ui-label text-muted-foreground hover:text-foreground"
+      >
+        <Caret open={open} />
+        <Sparkles className="size-3 shrink-0 text-primary/70" />
+        <span className="shrink-0 font-medium text-foreground/75">{t("自动注入")}</span>
+        <InjectedChipRow chips={chips} />
+        <span className="shrink-0 font-mono text-ui-micro text-muted-foreground">
+          ≈ {value.tokens.toLocaleString()} tokens
+        </span>
+      </button>
+      <Collapse open={open}>
+        {open && (
+          <div className="mt-2 flex flex-col gap-1 border-t border-border/60 pt-2">
+            {value.items.map((item, idx) => (
+              <div
+                key={idx}
+                className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-left text-ui-caption font-medium text-foreground/80"
+              >
+                <span className="shrink-0">{item.label}</span>
+                {item.path && (
+                  <span className="min-w-0 truncate font-mono text-ui-micro text-muted-foreground">{item.path}</span>
+                )}
+                <span className="shrink-0 text-muted-foreground">{t("{0} 字符", item.chars)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Collapse>
+    </div>
+  );
+}
+
+/**
+ * The system-prompt body, visually split at the CLI's hierarchical-memory
  * markers: core instruction, global memory, then one segment per inlined
  * context file. Splitting is pure display (the stored body stays verbatim).
  * The core instruction's body is NOT rendered here — only its UTF-8 byte
@@ -1952,6 +2008,7 @@ function useMessageListState() {
       pendingApproval: s.state?.pendingApproval ?? null,
       pendingQuestions: s.state?.pendingQuestions ?? null,
       pendingProfileSwitch: s.state?.pendingProfileSwitch ?? null,
+      preInjectedContext: s.state?.preInjectedContext,
     })),
   );
 }
@@ -2394,6 +2451,9 @@ function MessageListInner() {
               <p className="mt-3 text-ui-caption leading-relaxed text-muted-foreground/80">
                 {t("输入 / 查看命令 · @ 引用文件")}
               </p>
+              {state.preInjectedContext && state.preInjectedContext.items.length > 0 && (
+                <PreInjectedContextSummary value={state.preInjectedContext} />
+              )}
             </div>
           )}
           {start > 0 && (

@@ -873,6 +873,7 @@
   "显示更早 {0} 条": "Show {0} earlier steps",
   "上下文摘要": "Context summary",
   "自动注入": "Auto-injected",
+  "会话开始前自动注入的内容概览": "Overview of what is auto-injected before the session starts",
   "查看内容": "View content",
   "其余注入类别见展开详情": "Remaining injected categories — see the expanded details",
   "记忆": "Memory",
