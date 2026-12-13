@@ -46,9 +46,6 @@ import {
   type UsageBreakdownUi,
   type ModelMetadataSource,
 } from "./messages.js";
-// Kept for host-side callers that still import from this module; webview must
-// import these from messages.js directly so it never pulls prompts/*.md in.
-export { injectedCategoryCounts, type InjectedItemShape } from "./messages.js";
 import { classifySuperToolName, resolveSuperToolCallKind } from "./super-tool-call.js";
 import { parseSuperDelegationPayload, type SuperDirectiveAction } from "./super-agent.js";
 
