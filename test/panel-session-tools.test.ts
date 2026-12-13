@@ -152,13 +152,14 @@ type PanelInternals = {
   sessionCwd: string | null;
   ensureClient: () => Promise<unknown>;
   ensureWebSearchMcpServer: () => Promise<unknown>;
-  insertInjectedContextCard: (since: number) => Promise<void>;
   collectInjectedContext: (
     fresh: boolean,
     includeSystemPlaceholder?: boolean,
   ) => Promise<Array<Record<string, unknown>>>;
   collectPreInjectedContext: () => Promise<void>;
   handleWebviewMessage: (msg: { type: string }) => Promise<void>;
+  sendPrompt: (...args: unknown[]) => Promise<boolean>;
+  promptWithRetry: (...args: unknown[]) => Promise<{ stopReason: string }>;
   startNewSession: (options?: { bypassSuperWait?: boolean }) => Promise<void>;
   restoreSession: (sessionId: string) => Promise<boolean>;
   reloadSessionUnderCreds: (
@@ -498,39 +499,6 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     expect(dirs).toHaveLength(1);
   });
 
-  it("自动注入卡不再查询 mcp-status，也不带入任何 MCP 条目", async () => {
-    // 主会话的 CLI 进程在 spawn 时就移除了全部 MCP 服务器（buildAcpCommand 的
-    // disableMcpServers），因此这个「模型实际看到什么」的卡片里根本不该有 MCP
-    // 条目——把用户配置里因进程级禁用而未连接的服务器报成「N 个未连接」是误导
-    // （2026-11-18 用户实测截图）。
-    fs.writeFileSync(
-      path.join(storageDir, "context-report.json"),
-      JSON.stringify({ version: 2, systemPrompt: "You are a helpful assistant." }),
-      "utf8",
-    );
-    const servers = Object.fromEntries(
-      ["apipost-mcp", "firecrawl", "exa", "figma", "playwright-mcp"].map((name) => [
-        name,
-        { status: "disconnected", tools: [], toolCount: 0, promptCount: 0, prompts: [] },
-      ]),
-    );
-    const mcpStatus = vi.fn(async () => ({ available: true, servers }));
-    client.mcpStatus = mcpStatus;
-    p.persistActiveTranscript = async () => {};
-    p.store.sessionStarted({ sessionId: "injected-mcp" });
-
-    await p.insertInjectedContextCard(0);
-
-    expect(mcpStatus).not.toHaveBeenCalled();
-    const injected = p.store.getState().blocks.find((b) => b.kind === "injected") as
-      | Extract<SessionState["blocks"][number], { kind: "injected" }>
-      | undefined;
-    expect(injected).toBeDefined();
-    expect(injected!.items.length).toBeGreaterThan(0);
-    expect(injected!.items.some((i) => i.kind === "mcp")).toBe(false);
-    expect(injected!.notice).not.toContain("MCP 服务器未连接");
-  });
-
   it("webview ready 预采集空状态摘要：走磁盘回退、不 spawn CLI / 不查 mcp-status，且去重", async () => {
     const mcpStatus = vi.fn(async () => ({ available: true, servers: {} }));
     client.mcpStatus = mcpStatus;
@@ -563,22 +531,22 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     expect(collect).toHaveBeenCalledTimes(1);
   });
 
-  it("真实磁盘回退：预采集不生成系统提示词占位，≈tokens 不含占位文本，消息流卡片回退不变", async () => {
+  it("真实磁盘回退：预采集不生成系统提示词占位，≈tokens 不含占位文本", async () => {
     // 不 mock collectInjectedContext，直接在实现层检验占位生成口径。
     // reportFresh=false 不读 context-report.json，走磁盘回退。
     const preItems = await p.collectInjectedContext(false, false);
-    const messageFlowItems = await p.collectInjectedContext(false, true);
+    const placeholderItems = await p.collectInjectedContext(false, true);
 
     // 预采集路径完全没有 system 占位条目，也没有占位文案。
     expect(preItems.some((i) => i.kind === "system")).toBe(false);
     expect(preItems.some((i) => String(i.label).includes("系统提示词"))).toBe(false);
 
-    // 消息流卡片（首条 prompt 后）的磁盘回退默认仍带占位，展示与数据不变。
-    const placeholder = messageFlowItems.find((i) => i.kind === "system");
+    // 默认口径仍带占位（保留该参数形态，预采集结果不变）。
+    const placeholder = placeholderItems.find((i) => i.kind === "system");
     expect(placeholder).toBeDefined();
 
     // 摘要 ≈tokens 只按真实条目计算，占位文本不再计入。
-    const withTokens = shapePreInjectedContext(messageFlowItems as never)!.tokens;
+    const withTokens = shapePreInjectedContext(placeholderItems as never)!.tokens;
     const preTokens = shapePreInjectedContext(preItems as never)?.tokens ?? 0;
     expect(preTokens).toBe(withTokens - estimateTokens(String(placeholder!.content)));
 
@@ -587,6 +555,25 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     await p.collectPreInjectedContext();
     const stored = p.store.getState().preInjectedContext;
     expect(stored?.items.some((i) => i.kind === "system") ?? false).toBe(false);
+  });
+
+  it("发送首条 prompt 后 blocks 中不再出现 injected 块", async () => {
+    await p.startNewSession();
+    const state = p.store.getState();
+    state.status = "idle";
+    state.initializing = false;
+    state.replaying = false;
+    (panel as unknown as { ensureClient: () => Promise<unknown> }).ensureClient = async () => ({});
+    (panel as unknown as { touchActiveSession: () => void }).touchActiveSession = () => {};
+    (panel as unknown as { maybeAutoCompressOnIdle: () => Promise<boolean> }).maybeAutoCompressOnIdle = async () => false;
+    p.promptWithRetry = vi.fn(async () => ({ stopReason: "end_turn" }));
+    p.persistActiveTranscript = async () => {};
+
+    await p.sendPrompt("首条问题");
+
+    const kinds = p.store.getState().blocks.map((b) => (b as { kind: string }).kind);
+    expect(kinds).toContain("user");
+    expect(kinds).not.toContain("injected");
   });
 
   it("新建会话流程中投影为 starting，结束后回到 null", async () => {

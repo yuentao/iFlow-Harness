@@ -692,34 +692,6 @@ describe("evictBlockPayloads (webview long-session memory bound)", () => {
     ).toBe("some output".length + 2 + 4);
   });
 
-  it("releases injected-context bodies and counts them in the budget", () => {
-    const blocks: Block[] = [
-      {
-        kind: "injected",
-        id: "inj",
-        notice: "n",
-        tokens: 123,
-        items: [
-          { kind: "system", label: "系统提示词", content: "sys prompt body" },
-          { kind: "context-file", label: "AGENTS.md", path: "/w/AGENTS.md", content: "file body" },
-        ],
-      },
-      tool("keep"),
-    ];
-    expect(payloadChars(blocks[0]!)).toBe("sys prompt body".length + "file body".length);
-    const out = evictBlockPayloads(blocks, 1);
-    const inj = out[0] as Extract<Block, { kind: "injected" }>;
-    expect(inj.evicted).toBe(true);
-    expect(inj.items.every((i) => i.content === "")).toBe(true);
-    // The token chip on the collapsed header survives body eviction.
-    expect(inj.tokens).toBe(123);
-    // Identity survives eviction: labels/paths keep the card readable.
-    expect(inj.items[0]!.label).toBe("系统提示词");
-    expect(inj.items[1]!.path).toBe("/w/AGENTS.md");
-    expect(inj.notice).toBe("n");
-    // Idempotent: a second pass finds nothing to release.
-    expect(evictBlockPayloads(out, 1)).toBe(out);
-  });
 });
 
 describe("estimateMcpContextTokens", () => {

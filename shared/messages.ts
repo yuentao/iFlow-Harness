@@ -367,10 +367,9 @@ export interface CompressionBlock extends BlockBase {
   isPending?: boolean;
 }
 
-/** One entry of an InjectedContextBlock: a source auto-injected into the
- * session's requests, with its FULL body (the panel promises complete
- * transparency — the CLI-side acp-context-report Mod surfaces what the wire
- * never carries). */
+/** One source auto-injected into the session's requests, with its FULL body
+ * (the panel promises complete transparency — the CLI-side acp-context-report
+ * Mod surfaces what the wire never carries). */
 export interface InjectedContextItem {
   /** Source kind: the CLI's assembled system instruction, the global memory
    * body, one project memory file (AGENTS.md/IFLOW.md/...), one project
@@ -403,8 +402,7 @@ export interface InjectedContextItem {
 
 /** Structural subset of an injected item that the category counters need.
  * Both full InjectedContextItem and the body-free PreInjectedContextItem
- * satisfy it, so the message-flow card, its notice and the empty-state
- * summary all count categories the same way. */
+ * satisfy it, so the empty-state summary counts categories consistently. */
 export type InjectedItemShape = Pick<
   InjectedContextItem,
   "kind" | "label" | "path" | "from" | "connected" | "scope"
@@ -412,7 +410,7 @@ export type InjectedItemShape = Pick<
 
 /** Category counts over an injected-item list. `files` dedupes by the source
  * memory file (context-file path or a knowledge import's `from`), matching
- * the card's historical "one row per project memory file" behaviour. */
+ * the historical "one row per project memory file" behaviour. */
 export function injectedCategoryCounts(items: readonly InjectedItemShape[]): {
   system: number;
   memory: number;
@@ -433,28 +431,6 @@ export function injectedCategoryCounts(items: readonly InjectedItemShape[]): {
   const mcpCarried = mcpItems.filter((i) => i.connected !== false).length;
   const mcpProject = mcpItems.filter((i) => i.scope === "project" || i.scope === "both").length;
   return { system, memory, files, knowledge, mcp: mcpItems.length, mcpCarried, mcpProject };
-}
-
-/**
- * Auto-injected context explainer (inserted before the FIRST user prompt of
- * a session): the CLI silently prepends its system instruction, the joined
- * hierarchical memory and the context files to every request. The host
- * reads the acp-context-report Mod's snapshot (IFLOW_HARNESS_CONTEXT_FILE,
- * written at startChat — i.e. the moment the request context is assembled)
- * and inserts this card so the user always sees exactly what the model saw.
- * Folded by default; the header lists what was injected. Falls back to a
- * disk-side collection (memory.md + context files, system prompt marked
- * unavailable) when the bundled CLI carries no Mod (plain upstream CLI).
- */
-export interface InjectedContextBlock extends BlockBase {
-  kind: "injected";
-  /** One-line summary, e.g. "这次请求还自动带上了 3 项内容：系统提示词、全局记忆、1 个项目记忆文件". */
-  notice: string;
-  items: InjectedContextItem[];
-  /** Estimated tokens of ALL injected bodies (host-side BPE over the full
-   * content). Shown on the collapsed header so the user sees the fixed
-   * per-request cost without expanding; survives payload eviction. */
-  tokens?: number;
 }
 
 /**
@@ -531,8 +507,8 @@ export function splitSystemPromptSections(text: string): InjectedPromptSection[]
   return sections;
 }
 
-/** One source carried by the reported system prompt, ready for the
- * auto-injected-context card. `path` is the context-file path as reported
+/** One source carried by the reported system prompt, ready for context
+ * reporting. `path` is the context-file path as reported
  * (relative to the session cwd) or the knowledge import spec; `from` is the
  * project memory file a knowledge import was expanded into. */
 export interface ReportedContextSection {
@@ -623,7 +599,6 @@ export type Block =
   | ToolBlock
   | SubAgentBlock
   | CompressionBlock
-  | InjectedContextBlock
   | PlanBlock;
 
 // ---------------------------------------------------------------------------
@@ -1560,8 +1535,6 @@ export function payloadChars(block: Block): number {
       return block.images?.reduce((sum, url) => sum + url.length, 0) ?? 0;
     case "compression":
       return block.summary?.length ?? 0;
-    case "injected":
-      return block.items.reduce((sum, item) => sum + item.content.length, 0);
     case "subagent":
       return block.entries.reduce((sum, entry) => sum + payloadChars(entry), 0);
     default:
@@ -1570,7 +1543,7 @@ export function payloadChars(block: Block): number {
 }
 
 const VALID_BLOCK_KINDS = new Set<Block["kind"]>([
-  "user", "text", "thought", "tool", "subagent", "compression", "injected", "plan",
+  "user", "text", "thought", "tool", "subagent", "compression", "plan",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1650,11 +1623,6 @@ function coerceBlock(raw: unknown, idFallback: string): Block | null {
       if (notice === b.notice && summary === b.summary && id === b.id) return raw as unknown as Block;
       return { ...b, id, notice, summary, newTokenCount: typeof b.newTokenCount === "number" ? b.newTokenCount : null } as unknown as Block;
     }
-    case "injected": {
-      const items = Array.isArray(b.items) ? b.items : [];
-      if (items === b.items && id === b.id) return raw as unknown as Block;
-      return { ...b, id, notice: str(b.notice), items } as unknown as Block;
-    }
     default:
       return null;
   }
@@ -1728,14 +1696,6 @@ function evictOneBlock(block: Block): Block {
     case "compression": {
       if (block.summary === null) return block;
       return { ...block, summary: null, evicted: true };
-    }
-    case "injected": {
-      if (block.items.every((item) => item.content === "")) return block;
-      return {
-        ...block,
-        items: block.items.map((item) => ({ ...item, content: "" })),
-        evicted: true,
-      };
     }
     case "subagent": {
       let entriesChanged = false;

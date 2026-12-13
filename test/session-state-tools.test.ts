@@ -12,7 +12,6 @@ import {
   extractDiff,
   deleteUserMessageById,
   toAgentPromptText,
-  appendInjectedContext,
   MAX_TOOL_OUTPUT_STORE_CHARS,
 } from "../shared/session-state";
 import { initialSessionState, type Block, type ToolBlock } from "../shared/messages";
@@ -468,10 +467,11 @@ describe("tool block lookup index (upsertToolBlock)", () => {
     beginUserPrompt(state, "hello");
     applySessionUpdate(state, notify(toolCall("t1")));
     expect(state.blocks.map((b) => b.kind)).toEqual(["user", "tool"]);
-    // The injected-context card is spliced in BEFORE the first user block →
-    // every later block shifts by one (the cached position goes stale).
-    appendInjectedContext(state, [{ kind: "system", label: "系统提示词", content: "rules" }]);
-    expect(state.blocks.map((b) => b.kind)).toEqual(["injected", "user", "tool"]);
+    // A block spliced in BEFORE the first user block shifts every later
+    // block by one (the cached position goes stale). Use a plain text block
+    // now that the injected-context card is gone.
+    state.blocks.unshift({ kind: "text", id: "b-shift", text: "shift" } as Block);
+    expect(state.blocks.map((b) => b.kind)).toEqual(["text", "user", "tool"]);
     // The update must land on the ORIGINAL tool block (now at index 2).
     applySessionUpdate(state, notify(toolUpdate("t1", "done")));
     expect(state.blocks).toHaveLength(3);

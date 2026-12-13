@@ -8,7 +8,6 @@ import type {
   AuthUiState,
   Block,
   HostToWebview,
-  InjectedContextItem,
   InitializingReason,
   NewSessionPhase,
   PreInjectedContext,
@@ -19,7 +18,6 @@ import type {
 import { initialSessionState } from "../../shared/messages.js";
 import { buildSnapshotMessage } from "./snapshot-builder.js";
 import {
-  appendInjectedContext,
   appendSystemStatus,
   applySessionUpdate,
   attachSuperActionResult,
@@ -168,15 +166,6 @@ export class SessionStore {
     imageCaptions?: string[],
   ): number {
     const index = beginUserPrompt(this.state, text, images, files, origin, imageCaptions);
-    this.noteMutationIndex(index);
-    this.flush();
-    return index;
-  }
-
-  /** Insert the auto-injected-context card (first prompt of a session).
-   * Returns null when the transcript already carries a card (idempotent). */
-  injectedContext(items: InjectedContextItem[]): number | null {
-    const index = appendInjectedContext(this.state, items);
     this.noteMutationIndex(index);
     this.flush();
     return index;

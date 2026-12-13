@@ -1120,15 +1120,8 @@ describe("汇总轮正文锚点回归（QQ 空摘要 bug）", () => {
     });
   };
 
-  /** 预置一个 injected 卡（挡住异步注入卡）+ 末尾 text 锚块，返回该锚块。 */
+  /** 预置末尾 text 锚块，返回该锚块。 */
   const seedAnchor = (oldText: string): Record<string, unknown> => {
-    p.store.getState().blocks.push({
-      kind: "injected",
-      notice: "上下文",
-      items: [],
-      tokens: 0,
-      id: "b-test-injected",
-    });
     p.store.getState().blocks.push({ kind: "text", text: oldText, id: "b-test-anchor" });
     const blocks = p.store.getState().blocks;
     return blocks[blocks.length - 1]!;

@@ -2,21 +2,16 @@ import { describe, it, expect, vi } from "vitest";
 import {
   applySessionUpdate,
   beginUserPrompt,
-  completePrompt,
-  estimateSessionUsage,
   estimateTokens,
-  refreshSessionUsage,
-  deleteUserMessageById,
   beginCompressTurn,
   endCompressTurn,
   parseTranscriptJsonl,
   parseCompressionCommand,
   COMPRESSION_COMMAND_NAMES,
-  appendInjectedContext,
   shapePreInjectedContext,
   setPreInjectedContext,
 } from "../shared/session-state";
-import { initialSessionState, extractCorePrompt, splitSystemPromptSections, splitReportedContextSections, type Block, type SessionState } from "../shared/messages";
+import { initialSessionState, extractCorePrompt, splitSystemPromptSections, splitReportedContextSections, type SessionState } from "../shared/messages";
 import type { SessionNotification } from "../src/acp/protocol";
 
 // Mock the tokenizer so we can exercise the heuristic fallback. `vi.hoisted`
@@ -203,167 +198,6 @@ describe("parseCompressionCommand (vendor compress/summarize/compact)", () => {
   });
 });
 
-describe("appendInjectedContext (auto-injected context card)", () => {
-  const items = () => [
-    { kind: "system" as const, label: "系统提示词", content: "full system prompt" },
-    { kind: "memory" as const, label: "记忆", content: "joined memory" },
-    { kind: "context-file" as const, label: "AGENTS.md", path: "/w/AGENTS.md", content: "# rules" },
-  ];
-
-  it("inserts BEFORE the first user block (the card reads as pre-request context)", () => {
-    const state = initialSessionState();
-    beginUserPrompt(state, "hello");
-    const index = appendInjectedContext(state, items());
-    expect(state.blocks.map((b) => b.kind)).toEqual(["injected", "user"]);
-    expect(index).toBe(0);
-  });
-
-  it("appends when no user block exists yet", () => {
-    const state = initialSessionState();
-    const index = appendInjectedContext(state, items());
-    expect(state.blocks).toHaveLength(1);
-    expect(index).toBe(0);
-  });
-
-  it("composes the notice from the item kinds and mints a stable id", () => {
-    const state = initialSessionState();
-    appendInjectedContext(state, [
-      ...items(),
-      { kind: "knowledge" as const, label: "项目知识库", path: ".iflow/knowledge/index.md", content: "# index" },
-    ]);
-    const block = state.blocks[0] as Extract<Block, { kind: "injected" }>;
-    expect(block.id).toBeTruthy();
-    expect(block.notice).toContain("4");
-    expect(block.notice).toContain("系统提示词");
-    expect(block.notice).toContain("全局记忆");
-    expect(block.notice).toContain("1 个项目记忆文件");
-    expect(block.notice).toContain("1 个知识库文档");
-    expect(block.tokens).toBe(
-      estimateTokens("full system prompt") + estimateTokens("joined memory") + estimateTokens("# rules") +
-        estimateTokens("# index"),
-    );
-  });
-
-  it("counts injected bodies as fixed prefill, not as transcript content", () => {
-    const state = initialSessionState();
-    appendInjectedContext(state, items());
-    beginUserPrompt(state, "hi");
-    const usage = estimateSessionUsage(state.blocks);
-    const prefill =
-      estimateTokens("full system prompt") + estimateTokens("joined memory") + estimateTokens("# rules");
-    // The injected bodies are PREFILL — input the model re-reads on every
-    // request — so they count once, in their own bucket, and land in the
-    // occupancy (the estimate used to ignore them entirely, which made the
-    // bar read a few thousand tokens while the model actually read tens of
-    // thousands of instructions).
-    expect(usage.prefillTokens).toBe(prefill);
-    expect(usage.breakdown!.prefill).toBe(prefill);
-    expect(usage.inputTokens).toBe(prefill + estimateTokens("hi"));
-    expect(usage.contextUsed).toBe(usage.totalTokens);
-    // The five buckets still add up to the occupancy (prefill included).
-    const b = usage.breakdown!;
-    expect(b.user + b.assistant + b.tool + b.thought + b.prefill!).toBe(usage.totalTokens);
-  });
-
-  it("keeps the prefill outside the compression fold (the model re-reads it every request)", () => {
-    const state = initialSessionState();
-    appendInjectedContext(state, items());
-    beginUserPrompt(state, "压缩前的问题");
-    applySessionUpdate(state, notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: JSON.stringify({ type: "compression", compression: { isPending: false, originalTokenCount: 90_000, newTokenCount: 7_855, summary: "摘要" } }) } }));
-    beginUserPrompt(state, "压缩后的问题");
-    refreshSessionUsage(state);
-    const prefill =
-      estimateTokens("full system prompt") + estimateTokens("joined memory") + estimateTokens("# rules");
-    // The CLI's newTokenCount counts `contents` only (no systemInstruction,
-    // no tools — bundle: CompressManager.tryCompress), so the prefill is
-    // added on top of the floor instead of being folded into it.
-    expect(state.usage!.prefillTokens).toBe(prefill);
-    expect(state.usage!.inputTokens).toBe(7_855 + prefill + estimateTokens("压缩后的问题"));
-  });
-
-  it("does not double count the prefill when the kernel reports the occupancy", () => {
-    const state = initialSessionState();
-    appendInjectedContext(state, items());
-    beginUserPrompt(state, "hi");
-    completePrompt(state, "end_turn", null, { lastRequestInputTokens: 61_000 });
-    const prefill =
-      estimateTokens("full system prompt") + estimateTokens("joined memory") + estimateTokens("# rules");
-    // lastRequestInputTokens IS the whole request input (system prompt +
-    // tool schemas + history), so the prefill is already inside it.
-    expect(state.usage!.contextUsed).toBe(61_000);
-    expect(state.usage!.usageAuthoritative).toBe(true);
-    // The measured prefill still rides along for the breakdown.
-    expect(state.usage!.prefillTokens).toBe(prefill);
-  });
-
-  it("is idempotent: a second call skips when a card already exists", () => {
-    const state = initialSessionState();
-    appendInjectedContext(state, items());
-    expect(appendInjectedContext(state, items())).toBeNull();
-    expect(state.blocks.filter((b) => b.kind === "injected")).toHaveLength(1);
-  });
-
-  it("does not duplicate the card after deleting the first user message and re-sending", () => {
-    // The card lives BEFORE the first user block; deleteUserMessageById
-    // truncates FROM the user block, so the card survives while the user
-    // blocks vanish — the re-send must not insert a second card (user-reported
-    // duplicate injection cards).
-    const state = initialSessionState();
-    appendInjectedContext(state, items());
-    beginUserPrompt(state, "first");
-    deleteUserMessageById(state, (state.blocks[1] as { id: string }).id);
-    beginUserPrompt(state, "second");
-    expect(appendInjectedContext(state, items())).toBeNull();
-    expect(state.blocks.map((b) => b.kind)).toEqual(["injected", "user"]);
-  });
-
-  it("counts MCP servers (not their tools) in the notice", () => {
-    // The CLI puts every connected server's tools into functionDeclarations on
-    // EVERY request (the wire never reports them, the mcp-status Mod does);
-    // the card counts the server once and hides its tool-by-tool detail.
-    const declarations = '{"name":"create_api"}\n{"name":"list_api"}';
-    const projectDeclarations = '{"name":"deploy"}';
-    const withMcp = [
-      ...items(),
-      { kind: "mcp", label: "apipost-mcp", content: declarations, scope: "global" as const },
-      // Not connected when the request started: no body, 0 tokens — the
-      // reducer must not claim its tools rode the request.
-      { kind: "mcp", label: "exa", content: "", connected: false },
-      // Declared in BOTH settings files: the CLI merge lets the project entry
-      // win, so the notice has to say this server came from the project scope.
-      { kind: "mcp", label: "figma", content: projectDeclarations, scope: "both" as const },
-    ];
-    const state = initialSessionState();
-    beginUserPrompt(state, "hi");
-    appendInjectedContext(state, withMcp as never);
-    const block = state.blocks[0] as Extract<Block, { kind: "injected" }>;
-    expect(block.notice).toContain("2 个 MCP 服务器、");
-    expect(block.notice).toContain("1 个 MCP 服务器未连接");
-    expect(block.notice).toContain("1 个来自项目配置");
-    expect(block.tokens).toBe(
-      estimateTokens("full system prompt") + estimateTokens("joined memory") + estimateTokens("# rules") +
-        estimateTokens(declarations) + estimateTokens(projectDeclarations),
-    );
-  });
-
-  it("counts the host memory file of a knowledge-only body", () => {
-    const state = initialSessionState();
-    appendInjectedContext(state, [
-      { kind: "system" as const, label: "系统提示词", content: "core" },
-      {
-        kind: "knowledge" as const,
-        label: "项目知识库",
-        path: "/w/.iflow/knowledge/index.md",
-        from: "/w/AGENTS.md",
-        content: "# index",
-      },
-    ]);
-    const block = state.blocks[0] as Extract<Block, { kind: "injected" }>;
-    expect(block.notice).toContain("1 个项目记忆文件");
-    expect(block.notice).toContain("1 个知识库文档");
-  });
-});
-
 describe("preInjectedContext (pre-session empty-state summary)", () => {
   // 预采集（磁盘回退）只产出真实类别——全局记忆 / 项目记忆 / 知识库，
   // 不再生成「系统提示词（本次会话没有捕获到）」占位条目（占位文本既不是
@@ -412,7 +246,7 @@ describe("preInjectedContext (pre-session empty-state summary)", () => {
     setPreInjectedContext(state, shapePreInjectedContext(collected()));
     expect(state.blocks).toBe(before);
     expect(state.blocks).toHaveLength(1);
-    expect(state.blocks.some((b) => b.kind === "injected")).toBe(false);
+    expect(state.blocks.some((b) => (b as { kind: string }).kind === "injected")).toBe(false);
     expect(state.preInjectedContext?.items).toHaveLength(2);
     // Clearing keeps the transcript too.
     setPreInjectedContext(state, null);

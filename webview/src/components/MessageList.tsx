@@ -42,7 +42,6 @@ import {
   Wrench,
   X,
   XCircle,
-  Info,
   Zap,
 } from "lucide-react";
 import type {
@@ -54,7 +53,7 @@ import type {
   ThoughtBlock,
   ToolBlock,
 } from "../../../shared/messages";
-import { MAX_TOOL_OUTPUT_DISPLAY_CHARS, splitSystemPromptSections } from "../../../shared/messages";
+import { MAX_TOOL_OUTPUT_DISPLAY_CHARS } from "../../../shared/messages";
 import { injectedCategoryCounts } from "../../../shared/messages";
 import { useShallow } from "zustand/react/shallow";
 import { useChat, type ToastItem } from "../store";
@@ -1447,223 +1446,15 @@ function CompressionCard({ block, chrome = "card" }: { block: Extract<Block, { k
 }
 
 /**
- * Header chip row pinned to ONE line: chips that exceed the available width
- * collapse into a `+N` chip — the full breakdown lives in the expanded body,
- * so a many-source injection never balloons the header into a chip cloud.
- * Widths come from an invisible full-width clone (hidden chips would measure
- * 0 otherwise); jsdom lays nothing out (offsetWidth/clientWidth 0), so it
- * keeps every chip visible.
- */
-function InjectedChipRow({ chips }: { chips: ReactNode[] }) {
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  const measureRef = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(chips.length);
-  useEffect(() => {
-    const row = rowRef.current;
-    const measure = measureRef.current;
-    if (!row || !measure) return;
-    const compute = () => {
-      const avail = row.clientWidth;
-      const widths = Array.from(measure.children as HTMLCollectionOf<HTMLElement>).map((c) => c.offsetWidth);
-      if (avail <= 0 || widths.length !== chips.length) return;
-      const GAP = 8;
-      const fit = (limit: number) => {
-        let used = 0;
-        let k = 0;
-        for (let i = 0; i < chips.length; i++) {
-          const next = k === 0 ? (widths[i] ?? 0) : used + GAP + (widths[i] ?? 0);
-          if (next > limit) break;
-          used = next;
-          k = i + 1;
-        }
-        return k;
-      };
-      if (fit(avail) === chips.length) {
-        setVisible(chips.length);
-        return;
-      }
-      // Reserve the "+N" chip (+ gap) so the row still ends on one line.
-      setVisible(Math.max(fit(avail - 44), 1));
-    };
-    const ro = new ResizeObserver(compute);
-    ro.observe(row);
-    compute();
-    return () => ro.disconnect();
-  }, [chips.length]);
-  const hidden = Math.max(chips.length - visible, 0);
-  return (
-    <div className="relative min-w-0 flex-1">
-      <div ref={rowRef} className="flex items-center gap-x-2 overflow-hidden">
-        {chips.slice(0, visible)}
-        {hidden > 0 && (
-          <Chip tone="muted" title={t("其余注入类别见展开详情")}>
-            +{hidden}
-          </Chip>
-        )}
-      </div>
-      <div
-        ref={measureRef}
-        aria-hidden
-        className="pointer-events-none absolute left-0 top-0 flex gap-x-2 opacity-0"
-      >
-        {chips}
-      </div>
-    </div>
-  );
-}
-
-/**
- * One injected body (pitfall #27 mount discipline): short bodies stay inline;
- * taller ones fold behind a caret and mount their text only on first open, so
- * expanding a many-source card stays a compact list instead of a wall of
- * eagerly mounted panes. Same "fold only pays off once content is tall" rule
- * as the tool-output rows.
- */
-function InjectedBody({ content }: { content: string }) {
-  const [open, setOpen] = useState(false);
-  const [openedOnce, setOpenedOnce] = useState(false);
-  const pane = (
-    <pre className="mt-1 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-editor/60 px-2.5 py-2 font-mono text-ui-caption leading-relaxed text-muted-foreground">
-      {content}
-    </pre>
-  );
-  if (content.trimEnd().split("\n").length < 3) return pane;
-  return (
-    <>
-      <button
-        onClick={() => {
-          setOpenedOnce(true);
-          setOpen((v) => !v);
-        }}
-        className="mt-1 flex w-full items-center gap-1.5 text-left text-ui-caption text-muted-foreground hover:text-foreground"
-      >
-        <Caret open={open} />
-        {t("查看内容")}
-      </button>
-      <Collapse open={open}>{openedOnce && pane}</Collapse>
-    </>
-  );
-}
-
-/**
- * Auto-injected-context card (first prompt of a session): what the model
- * actually sees beyond the typed text — the assembled system instruction, the
- * joined hierarchical memory, each context file, with FULL bodies (the
- * CLI-side acp-context-report Mod surfaces them). MCP entries show only the
- * server name: their declaration bodies still feed the token estimate, but the
- * tool-by-tool detail is not surfaced here. Folded by default; the header
- * lists what was injected on ONE line (chips that don't fit collapse into
- * `+N`), and each body in the expanded list folds until opened.
- */
-function InjectedContextCard({ block, chrome = "card" }: { block: Extract<Block, { kind: "injected" }>; chrome?: BlockChrome }) {
-  const flat = chrome === "flat";
-  const [open, setOpen] = useState(false);
-  // Pitfall #27: a many-source injected body is heavy — mount it on first open.
-  const [openedOnce, setOpenedOnce] = useState(false);
-  const counts = injectedCategoryCounts(block.items);
-  const systemCount = counts.system;
-  const memoryCount = counts.memory;
-  const fileCount = counts.files;
-  const knowledgeCount = counts.knowledge;
-  // NOTE (2026-11-18): main-session injected cards no longer carry MCP items
-  // (MCP is disabled at spawn, served by Super Agent child sessions via the
-  // host broker), so these two chips are inert for the main panel today. Kept
-  // for old persisted cards and potential child-session transcript reuse — do
-  // not strip the rendering without handling those sources first.
-  const mcpCarried = counts.mcpCarried;
-  const mcpProject = counts.mcpProject;
-  const evicted = block.evicted === true;
-  const chips: ReactNode[] = [];
-  if (systemCount > 0) chips.push(<Chip key="system" tone="info">{t("系统提示词")}</Chip>);
-  if (memoryCount > 0) chips.push(<Chip key="memory" tone="muted">{t("全局记忆")}</Chip>);
-  if (fileCount > 0) chips.push(<Chip key="files" tone="muted">{t("项目记忆")} {fileCount}</Chip>);
-  if (knowledgeCount > 0) chips.push(<Chip key="knowledge" tone="muted">{t("项目知识库")} {knowledgeCount}</Chip>);
-  if (mcpCarried > 0) chips.push(<Chip key="mcp" tone="muted">{t("MCP 服务器")} {mcpCarried}</Chip>);
-  // No "MCP 未连接 N" chip on purpose: the main panel session runs without any
-  // MCP server, so an unconnected server was never injected into the request —
-  // claiming a warning status here is misleading (2026-11-18 user report). The
-  // MCP settings card owns live connection status for servers the user has set.
-  if (mcpProject > 0) chips.push(<Chip key="mcpProject" tone="info">{t("MCP 项目级")} {mcpProject}</Chip>);
-  return (
-    <div
-      className={
-        flat
-          ? "overflow-hidden rounded-sm"
-          : "stream-in card-lift overflow-hidden rounded-lg border border-border/60 bg-card shadow-card"
-      }
-    >
-      <button
-        onClick={() => {
-          setOpenedOnce(true);
-          setOpen((v) => !v);
-        }}
-        className={`flex w-full items-center gap-x-2 text-left text-ui-label text-muted-foreground hover:text-foreground ${flat ? "px-2 py-1" : "px-3 py-2"}`}
-      >
-        <Caret open={open} />
-        <span className="shrink-0 font-medium text-foreground/75">{t("自动注入")}</span>
-        {block.tokens !== undefined && (
-          <span className="shrink-0 font-mono text-ui-micro text-muted-foreground">
-            ≈ {block.tokens.toLocaleString()} tokens
-          </span>
-        )}
-        <InjectedChipRow chips={chips} />
-      </button>
-      <Collapse open={open}>
-        {openedOnce && (
-          <div className={flat ? "px-2 py-1" : "border-t border-border/60 px-3 py-2"}>
-            {evicted && (
-              <div className="mb-2 text-ui-caption opacity-60">
-                <Info className="mr-1 inline size-3" />
-                {t("内容已释放")}
-              </div>
-            )}
-            <div className="flex flex-col gap-3">
-              {block.items.map((item, idx) =>
-                item.kind === "system" && item.content ? (
-                  <SystemPromptSections key={idx} content={item.content} />
-                ) : item.kind === "mcp" ? (
-                  <div
-                    key={idx}
-                    className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui-caption font-medium text-foreground/80"
-                  >
-                    <Plug className="size-3 shrink-0 text-muted-foreground" />
-                    <span className="shrink-0">{item.label}</span>
-                    {item.scope === "both" && <Chip tone="warning">{t("项目级覆盖全局")}</Chip>}
-                    {item.scope === "project" && <Chip tone="info">{t("项目级")}</Chip>}
-                    {item.scope === "global" && <Chip tone="muted">{t("全局")}</Chip>}
-                    {item.connected === false && <Chip tone="warning">{t("这次请求没有带上")}</Chip>}
-                  </div>
-                ) : (
-                  <div key={idx} className="min-w-0">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui-caption font-medium text-foreground/80">
-                      <span className="shrink-0">{item.label}</span>
-                      {item.path && (
-                        <span className="min-w-0 truncate font-mono text-ui-micro text-muted-foreground">{item.path}</span>
-                      )}
-                      <span className="shrink-0 text-muted-foreground">{t("{0} 字符", item.content.length)}</span>
-                    </div>
-                    {item.content && <InjectedBody content={item.content} />}
-                  </div>
-                )
-              )}
-            </div>
-          </div>
-        )}
-      </Collapse>
-    </div>
-  );
-}
-
-/**
  * Welcome-screen (empty state) summary of what the model will auto-inject on
  * the first prompt. The host pre-collects this from disk BEFORE the session
  * starts, so it shows real category counts + tokens rather than placeholder
  * copy. Body-free by design (see PreInjectedContextItem): the detail lists
  * each source's category / label / path / size, never the full body. Expanded
  * by default so the user sees at a glance what costs context — unlike the
- * message-flow InjectedContextCard, this row never reuses InjectedChipRow's
- * hidden measuring clone / overflow-hidden `+N` logic (that machinery left a
- * narrow rounded sliver in the empty-state pill).
+ * message-flow card (removed), this row never reuses a hidden measuring clone
+ * / overflow-hidden `+N` logic (that machinery left a narrow rounded sliver
+ * in the empty-state pill).
  */
 function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   const [open, setOpen] = useState(true);
@@ -1727,42 +1518,6 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
           </div>
         )}
       </Collapse>
-    </div>
-  );
-}
-
-/**
- * The system-prompt body, visually split at the CLI's hierarchical-memory
- * markers: core instruction, global memory, then one segment per inlined
- * context file. Splitting is pure display (the stored body stays verbatim).
- * The core instruction's body is NOT rendered here — only its UTF-8 byte
- * size; the developer-only export channel (panel's core-prompt.md write)
- * surfaces the full text on disk for prompt iteration. */
-function SystemPromptSections({ content }: { content: string }) {
-  const sections = useMemo(() => (content ? splitSystemPromptSections(content) : []), [content]);
-  if (sections.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-3">
-      {sections.map((s, i) => (
-        <div key={i} className="min-w-0">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui-caption font-medium text-foreground/80">
-            {s.kind === "context-file" ? (
-              <>
-                <FileText className="size-3 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 truncate font-mono text-ui-micro">{s.path}</span>
-              </>
-            ) : (
-              <span className="shrink-0">{s.kind === "core" ? t("核心提示词") : t("记忆")}</span>
-            )}
-            <span className="shrink-0 text-muted-foreground">
-              {s.kind === "core"
-                ? t("{0} 字节", new TextEncoder().encode(s.content).length)
-                : t("{0} 字符", s.content.length)}
-            </span>
-          </div>
-          {s.kind !== "core" && <InjectedBody content={s.content} />}
-        </div>
-      ))}
     </div>
   );
 }
@@ -1910,8 +1665,6 @@ export const BlockView = memo(function BlockView({
       return <SubAgentCard block={block} chrome={chrome} />;
     case "compression":
       return <CompressionCard block={block} chrome={chrome} />;
-    case "injected":
-      return <InjectedContextCard block={block} chrome={chrome} />;
     case "plan":
       return <TaskList block={block} chrome={chrome} />;
   }

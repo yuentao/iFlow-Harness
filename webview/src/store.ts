@@ -469,37 +469,6 @@ function createMockHost(): HostApi {
       ],
     },
     {
-      kind: "injected",
-      notice: "这次请求还自动带上了 4 项内容：系统提示词、全局记忆、1 个项目记忆文件、1 个知识库文档",
-      tokens: 31320,
-      items: [
-        {
-          kind: "system",
-          label: "系统提示词",
-          content:
-            "You are iFlow CLI, an interactive CLI agent...\n（mock：核心提示词，完整正文由 acp-context-report Mod 捕获）",
-        },
-        {
-          kind: "memory",
-          label: "全局记忆",
-          path: "C:\\Users\\mock\\.iflow\\AGENTS.md",
-          content: "## iFlow Added Memories\n- 偏好中文回复，代码注释用英文。\n（mock：全局记忆正文）",
-        },
-        {
-          kind: "context-file",
-          label: "AGENTS.md",
-          path: "J:\\git\\iflow-harness\\AGENTS.md",
-          content: "# AGENTS.md\n\n项目概览…（mock：项目记忆正文）",
-        },
-        {
-          kind: "knowledge",
-          label: "项目知识库",
-          path: "J:\\git\\iflow-harness\\.iflow\\knowledge\\index.md",
-          content: "# 项目知识索引\n\n## 概览\n…（mock：知识库正文，由 @.iflow/knowledge/index.md 展开）",
-        },
-      ],
-    },
-    {
       kind: "compression",
       notice: "上下文已压缩：98134 → 7855 tokens",
       newTokenCount: 7855,
