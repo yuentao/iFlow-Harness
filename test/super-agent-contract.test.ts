@@ -128,6 +128,38 @@ describe("super agent · 提交契约三处对齐（SA-3）", () => {
     expect(dir).not.toContain("super-agent: <title>");
   });
 
+  it("子会话静态提示不再写死提交方式，也不残留主会话委派指令", () => {
+    // 提交契约的唯一权威是任务书按隔离档生成的 `Submitting your work`；
+    // 静态提示写死 commit 规则会与 repo（禁自建提交）/ directory（无 git）
+    // / full-trust（允许 push/PR）三档冲突。这里钉住新口径，防契约再次漂移。
+    const child = readFileSync(path.join(root, "prompts", "system-prompt-child.md"), "utf8");
+    const rules = readFileSync(path.join(root, "prompts", "super-child-memory-rules.md"), "utf8");
+    for (const text of [child, rules]) {
+      expect(text).toContain("follow the task brief's `Submitting your work` section");
+      expect(text).toContain("you have no `super-agent` tool");
+      // 无条件 commit 规则（正向与反向）都必须让位给动态契约。
+      expect(text).not.toContain("commit on your own branch");
+      expect(text).not.toContain("NEVER commit unless the user explicitly asks");
+      expect(text).not.toContain("on your own branch (`git add -A && git commit`)");
+    }
+
+    // 单层边界：不得派发 super-agent、不得再派生子会话。
+    expect(child).toContain("do not dispatch further child sessions");
+    expect(child).toContain("must not dispatch child sessions or nest a further layer");
+    expect(rules).toContain("do not spawn further child sessions");
+
+    // 旧的主会话委派指令一律清除。
+    for (const stale of [
+      "route high-volume or speculative exploration to a child session",
+      "the main session (the one that receives the child-session board) runs no shell commands at all; it delegates them",
+      "dispatch it as a child session's brief instead",
+      "do not push or open a pull request",
+    ]) {
+      expect(child, `child 提示仍残留主会话/提交旧措辞: ${stale}`).not.toContain(stale);
+      expect(rules, `子会话纪律仍残留旧措辞: ${stale}`).not.toContain(stale);
+    }
+  });
+
   it("文本口径与宿主实际提交行为一致（以代码为准）", () => {
     // 兜底提交只在 git worktree 发生：其它档 commitChildWork 直接返回未提交。
     expect(managerSource).toContain('isolation.kind !== "git_worktree"');
