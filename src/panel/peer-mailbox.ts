@@ -380,6 +380,8 @@ const PEER_SEND_TOOL = {
   name: PEER_SEND_TOOL_NAME,
   description:
     "Send a fact or a question to a sibling child session in the SAME run group (same runId). " +
+    "For toId, use the exact id: value from the peer roster ('Other tasks in this run') in your task " +
+    "prompt (its stable child-session id); the recipient must be that sibling in the same runId. " +
     "Use only to share verified findings or ask a concrete question that helps a sibling's work. " +
     "You MUST NOT use this to dispatch tasks, delegate work, or spawn child sessions — it never starts " +
     "or assigns work. You MUST NOT send secrets, API keys or credentials; content is redacted on disk. " +
@@ -394,7 +396,9 @@ const PEER_SEND_TOOL = {
     properties: {
       toId: {
         type: "string",
-        description: "Recipient child-session id (a sibling in the same runId).",
+        description:
+          "Recipient id: the exact 'id:' value from the peer roster in your task prompt " +
+          "(a stable child-session id, a sibling in the same runId).",
       },
       body: {
         type: "string",

@@ -141,6 +141,10 @@ describe("peer-mailbox loopback MCP server", () => {
     expect(desc).toMatch(/unreachable/i);
     expect(desc).toMatch(/mailbox/i);
     expect(desc).toMatch(/completed and been merged cannot be woken/i);
+    // 名册 id 语义：toId 就是任务书名册里的 id: 字段，且必须同 runId 的兄弟。
+    expect(desc).toContain("id:");
+    expect(desc).toMatch(/peer roster/i);
+    expect(desc).toMatch(/same runId/i);
     // 旧措辞（「对方尚未读取」）与超实现的「实时/立即」不得回归。
     expect(desc).not.toMatch(/does not read it yet/i);
     expect(desc).not.toMatch(/real[- ]?time|immediately|instant/i);

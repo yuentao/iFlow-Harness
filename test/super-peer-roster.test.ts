@@ -38,8 +38,9 @@ function makePeer(overrides: Partial<SuperSessionUi> & Pick<SuperSessionUi, "tit
 }
 
 describe("super agent · 启动快照同伴名册（describePeers）", () => {
-  it("同 runId 同伴渲染 title / 首句摘要 / batch / 状态，不含路径、分支、完整 task 与凭据", () => {
+  it("同 runId 同伴渲染 title / id / 首句摘要 / batch / 状态，不含路径、分支、完整 task 与凭据", () => {
     const peer = makePeer({
+      id: "super-impl-api-9f3a1c",
       title: "实现接口层",
       task: "接口层首句摘要。后续长文不该进名册，secret-credential-do-not-leak。",
       status: "running",
@@ -55,6 +56,9 @@ describe("super agent · 启动快照同伴名册（describePeers）", () => {
     });
     const roster = describePeers([peer]);
     expect(roster).toContain("实现接口层");
+    // 稳定会话 id 完整呈现，子会话靠它填 peer_send.toId。
+    expect(roster).toContain("[id: super-impl-api-9f3a1c]");
+    expect(roster).toContain("as peer_send.toId");
     expect(roster).toContain("接口层首句摘要。");
     expect(roster).toContain("[wave 1, batch 2, dependsOn: 实现数据层]");
     expect(roster).toContain("— running");
@@ -74,7 +78,27 @@ describe("super agent · 启动快照同伴名册（describePeers）", () => {
     const roster = describePeers([makePeer({ title: "T", task: long })]);
     expect(roster).not.toContain("尾巴不该出现");
     const line = roster.split("\n").find((l) => l.startsWith("- T")) ?? "";
-    expect(line).toBe(`- T — ${"头".repeat(119)}… — running`);
+    expect(line).toBe(`- T [id: super-T] — ${"头".repeat(119)}… — running`);
+  });
+
+  it("名册行含稳定会话 id 且完整不截断，供 peer_send.toId 寻址", () => {
+    const id = "super-peer-b-3f9c21";
+    const roster = describePeers([
+      makePeer({
+        id,
+        title: "Task B",
+        task: "B first sentence. secret-tail-never-in-roster.",
+        batch: 2,
+      }),
+    ]);
+    const line = roster.split("\n").find((l) => l.startsWith("- ")) ?? "";
+    expect(line).toBe(`- Task B [id: ${id}] — B first sentence. [batch 2] — running`);
+    expect(line).toContain(`[id: ${id}]`);
+    expect(line.length).toBeLessThan(SUPER_DIGEST_MAX_CHARS);
+    // id 之外仍严禁泄露 worktree 路径 / 分支 / 完整 task。
+    expect(line).not.toContain("/private/worktrees/peer-B");
+    expect(line).not.toContain("iflow/super/peer-B-secret");
+    expect(line).not.toContain("secret-tail-never-in-roster");
   });
 
   it("活跃同伴（preparing / running）排在终态之前", () => {
@@ -86,7 +110,7 @@ describe("super agent · 启动快照同伴名册（describePeers）", () => {
     const titles = roster
       .split("\n")
       .filter((l) => l.startsWith("- "))
-      .map((l) => l.slice(2).split(" — ")[0]);
+      .map((l) => l.slice(2).split(" [id:")[0]);
     expect(titles).toEqual(["Preparing", "Running", "Done"]);
   });
 
@@ -295,6 +319,18 @@ describe("super agent · prepareInner 注入同 runId 同伴快照", () => {
     // 排除自身：名册块里不应出现 A 自己的标题行。
     expect(roster).not.toContain("Task A");
     expect(a.runId).toBe("run-1");
+
+    // 名册里的 id 必须与真实会话 id 完全一致（peer_send.toId 靠它寻址）。
+    await until(() =>
+      sessions.some((s) => s.title === "Task B") && sessions.some((s) => s.title === "Task C"),
+    );
+    const sibling = sessions.find((s) => s.title === "Task B")!;
+    const otherRun = sessions.find((s) => s.title === "Task C")!;
+    expect(sibling.id).toMatch(/^super-/);
+    expect(roster).toContain(`[id: ${sibling.id}]`);
+    // 不同 runId 的同伴、以及自身，其 id 都不得进入名册。
+    expect(roster).not.toContain(`[id: ${otherRun.id}]`);
+    expect(roster).not.toContain(`[id: ${a.id}]`);
   });
 });
 
