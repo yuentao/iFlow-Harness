@@ -5,8 +5,10 @@
  * `peer_send`。消息按**收件人 id 一个文件**写进扩展存储（不是用户仓库），
  * 原子写、每收件人 seq 单调、messageId 幂等去重、落盘前 redact。
  *
- * 本阶段**刻意不做**：任务书注入、运行中投递、任何 webview 消息改动 —— 子会话
- * 暂时不会主动读信箱（阶段 2）。
+ * 本阶段（阶段 2）新增**宿主侧**读取 / 标记投递 / ack API：子会话在启动时由
+ * 宿主把待投递消息注入任务书，会话正常完成后才 ack；失败 / 重试保留待投递，
+ * 让同一批消息在下一尝试重投。**刻意不做**运行中实时推送、未读角标与任何
+ * webview 消息改动（那是 B 案）。
  *
  * 传输按 `web-search-mcp.ts` 的 loopback 惯例：仅绑 127.0.0.1、随机端口、
  * 每个请求用 header 携带的 token 鉴权（绝不记日志）。收发双方身份由 token
@@ -73,6 +75,10 @@ export interface PeerEnvelope {
   ts: number;
   /** 已 redact 的正文。 */
   body: string;
+  /** 本尝试已把该消息注入任务书（attempt 号 + 时间）；失败重试时会被下一 attempt 覆盖并重投。 */
+  delivery?: { attempt: number; at: number };
+  /** 会话正常完成后确认（幂等）；ack 过的消息不再待投递。 */
+  ack?: { attempt: number; at: number };
 }
 
 interface PeerMailboxFile {
@@ -213,6 +219,103 @@ export async function appendPeerMessage(baseDir: string, input: PeerAppendInput)
     // 目标可能被删除 / GC，跳过 len==0 的写没有意义：这里永远真写。
     await writeMailboxFile(target, payload);
     return { ok: true, envelope, deduplicated: false };
+  });
+}
+
+// --- 读取 / 标记投递 / 确认（阶段 2：宿主侧，子会话仍只有 peer_send）--------
+
+/**
+ * 按收件人读取待投递信封（seq 升序）。
+ *
+ * `ack` 过的消息永久不再待投递；带 `delivery` 的消息只要没 ack 就仍可投递 ——
+ * 传入本次 attempt 时会排除**同一 attempt 已注入过**的消息（避免同轮重复投递），
+ * 但保留上一 attempt 投递过却没确认的消息（失败 / 重试时重投）。
+ */
+export async function readPendingPeerMessages(
+  baseDir: string,
+  toId: string,
+  attempt?: number,
+): Promise<PeerEnvelope[]> {
+  const envelopes = await readPeerMailbox(baseDir, toId);
+  return envelopes
+    .filter(
+      (env) =>
+        !env.ack && (typeof attempt !== "number" || env.delivery?.attempt !== attempt),
+    )
+    .sort((a, b) => a.seq - b.seq);
+}
+
+/**
+ * 把本轮实际注入任务书的 messageId 标记为「已投递」（attempt 号 + 时间）。
+ * 同一 attempt 重复调用是 no-op；不同 attempt 会覆盖标记，使消息重新可投递。
+ * 返回按 seq 序的本次信封（供调用方渲染发件人 / 时间 / 正文）。
+ */
+export async function markPeerMessagesDelivered(
+  baseDir: string,
+  toId: string,
+  messageIds: readonly string[],
+  attempt: number,
+): Promise<PeerEnvelope[]> {
+  if (messageIds.length === 0) return [];
+  const wanted = new Set(messageIds);
+  const target = mailboxPath(baseDir, toId);
+  return withMailboxChain(target, async () => {
+    const envelopes = await readPeerMailbox(baseDir, toId);
+    const at = Date.now();
+    const marked: PeerEnvelope[] = [];
+    let changed = false;
+    const next = envelopes.map((env) => {
+      if (!wanted.has(env.messageId) || env.ack) return env;
+      if (env.delivery?.attempt === attempt) {
+        marked.push(env);
+        return env;
+      }
+      changed = true;
+      const updated: PeerEnvelope = { ...env, delivery: { attempt, at } };
+      marked.push(updated);
+      return updated;
+    });
+    if (changed) {
+      await writeMailboxFile(
+        target,
+        JSON.stringify({ version: MAILBOX_VERSION, envelopes: next } satisfies PeerMailboxFile),
+      );
+    }
+    return marked.sort((a, b) => a.seq - b.seq);
+  });
+}
+
+/**
+ * 会话正常完成时确认消息（幂等）。只确认**本 attempt 已投递**且尚未 ack 的
+ * 消息；未投递 / 别的 attempt 的 id 一律不动。返回本次新 ack 的条数。
+ */
+export async function ackPeerMessages(
+  baseDir: string,
+  toId: string,
+  messageIds: readonly string[],
+  attempt: number,
+): Promise<number> {
+  if (messageIds.length === 0) return 0;
+  const wanted = new Set(messageIds);
+  const target = mailboxPath(baseDir, toId);
+  return withMailboxChain(target, async () => {
+    const envelopes = await readPeerMailbox(baseDir, toId);
+    const at = Date.now();
+    let acked = 0;
+    let changed = false;
+    const next = envelopes.map((env) => {
+      if (!wanted.has(env.messageId) || env.ack || env.delivery?.attempt !== attempt) return env;
+      changed = true;
+      acked += 1;
+      return { ...env, ack: { attempt, at } };
+    });
+    if (changed) {
+      await writeMailboxFile(
+        target,
+        JSON.stringify({ version: MAILBOX_VERSION, envelopes: next } satisfies PeerMailboxFile),
+      );
+    }
+    return acked;
   });
 }
 
