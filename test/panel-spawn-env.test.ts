@@ -20,6 +20,7 @@ import { ChatPanel } from "../src/panel/panel.js";
 import type { PanelServices } from "../src/panel/panel.js";
 import { MCP_SERVER_ALLOWLIST_FLAG, MCP_SERVER_ALLOWLIST_SENTINEL } from "../src/acp/cli-locator.js";
 import { WEB_SEARCH_MCP_SERVER_NAME } from "../src/acp/web-search-mcp.js";
+import { PEER_SEND_MCP_SERVER_NAME } from "../src/panel/peer-mailbox.js";
 import { loadPrompt } from "../prompts/index.js";
 import { setConfigOverrides } from "./vscode-stub.js";
 
@@ -420,7 +421,9 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
       });
       try {
         const argv = readDumpedArgv(dump);
-        expect([...allowedMcpNames(argv)].sort()).toEqual(["demo", WEB_SEARCH_MCP_SERVER_NAME].sort());
+        expect([...allowedMcpNames(argv)].sort()).toEqual(
+          ["demo", WEB_SEARCH_MCP_SERVER_NAME, PEER_SEND_MCP_SERVER_NAME].sort(),
+        );
         expect(argv).not.toContain(MCP_SERVER_ALLOWLIST_SENTINEL);
         // 内置工具能力不受影响：只改 MCP 作用域，参数仍是同一套 ACP 启动方式。
         expect(argv).toContain("--experimental-acp");
@@ -512,7 +515,9 @@ describe("CLI spawn env · IFLOW_SUPER_TOOL 只给主会话", () => {
       const all = await spawnChild("spawn-argv-child-all", "child-allowlist-all-argv.json");
       try {
         const argv = readDumpedArgv(path.join(storageDir, "child-allowlist-all-argv.json"));
-        expect([...allowedMcpNames(argv)].sort()).toEqual(["alpha", "beta", WEB_SEARCH_MCP_SERVER_NAME].sort());
+        expect([...allowedMcpNames(argv)].sort()).toEqual(
+          ["alpha", "beta", WEB_SEARCH_MCP_SERVER_NAME, PEER_SEND_MCP_SERVER_NAME].sort(),
+        );
         expect(argv).not.toContain(MCP_SERVER_ALLOWLIST_SENTINEL);
       } finally {
         await all.dispose();
