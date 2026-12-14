@@ -444,16 +444,16 @@ try {
       `src/panel/peer-mailbox.ts:473 callPeerSend 仅按 sessions.find(s=>s.id===toId) 校验 → 只有内部 id 可投递`,
   );
 
-  // d2：确定性证据——名册渲染器入参类型根本不含 id（SuperPeerSnapshot =
-  // Pick<SuperSessionUi, title|task|status|wave|batch|dependsOn>，super-agent.ts:5721），
-  // 因此真实渲染结果只可能是 title/摘要/状态，无法给出 peer_send 需要的内部 id。
+  // d2：确定性证据——寻址修复后 SuperPeerSnapshot 含 id，describePeerLine 把稳定
+  // 会话 id 完整渲染为 [id: <id>]，子会话可直接把它填给 peer_send.toId。
+  const probePeerId = "super-probe-peer-b";
   const renderedRoster = describePeers([
-    { title: "同伴标题X", task: "做一个独立任务", status: "running", wave: 0 },
+    { id: probePeerId, title: "同伴标题X", task: "做一个独立任务", status: "running", wave: 0 },
   ]);
   check(
-    "d2 名册渲染输入无 id 字段（结构性无法提供 toId）",
-    renderedRoster.includes("同伴标题X") && !renderedRoster.includes("super-"),
-    `rendered="${renderedRoster.slice(0, 220)}" evidence: src/panel/super-agent.ts:5721 SuperPeerSnapshot=Pick<SuperSessionUi,title|task|status|wave|batch|dependsOn> (无 id); :5747 describePeerLine 仅 title/摘要/status`,
+    "d2 名册渲染含可寻址 id（[id: ...] 可作 peer_send.toId）",
+    renderedRoster.includes("同伴标题X") && renderedRoster.includes(`[id: ${probePeerId}]`),
+    `rendered="${renderedRoster.slice(0, 220)}" evidence: src/panel/super-agent.ts SuperPeerSnapshot=Pick<SuperSessionUi,id|title|task|status|wave|batch|dependsOn>; describePeerLine 渲染 "title [id: <id>] — 摘要 — 状态"，id 完整不截断`,
   );
 
   // e：completed ack + 失败/重试重投（ mailbox 层真实函数语义）。
