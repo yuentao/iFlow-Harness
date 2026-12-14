@@ -110,6 +110,54 @@
       </div>
     </section>
 
+    <!-- ============ 拓扑主视图：子会话协作拓扑图 ============ -->
+    <section id="topology-panel" class="topology-panel" aria-label="协作拓扑图">
+      <div class="topology-head">
+        <div class="topology-head-text">
+          <span class="topology-kicker">实时拓扑</span>
+          <h2 class="topology-title">子会话协作拓扑</h2>
+          <p class="topology-desc">
+            以主会话为中心，实时呈现各子会话节点、依赖调度、消息中转与分支合并。
+            节点颜色表示状态，连线表示协作关系；镜头自动跟随当前活跃子会话。
+          </p>
+        </div>
+        <div class="topology-controls">
+          <button id="follow-btn" class="btn btn-ghost topo-btn" type="button" aria-pressed="true">跟随视角：开</button>
+          <button id="zoom-in-btn" class="btn btn-ghost topo-btn" type="button" aria-label="放大" title="放大">＋</button>
+          <button id="zoom-out-btn" class="btn btn-ghost topo-btn" type="button" aria-label="缩小" title="缩小">－</button>
+          <button id="fit-btn" class="btn btn-ghost topo-btn" type="button">适应画布</button>
+        </div>
+      </div>
+
+      <p id="topology-hint" class="topology-hint">自动跟随当前活跃子会话视角；可拖动平移、滚轮缩放</p>
+
+      <div id="topology-viewport" class="topology-viewport" aria-label="拓扑图画布">
+        <!-- 由 app.js 注入 SVG -->
+      </div>
+
+      <div class="topo-legend" aria-label="边类型图例">
+        <span class="topo-legend-label">连线图例</span>
+        <ul class="topo-legend-list">
+          <li class="topo-legend-item">
+            <span class="topo-legend-line topo-legend-line--depends" aria-hidden="true"></span>
+            <span class="topo-legend-text"><strong>依赖</strong><small>前置完成才启动</small></span>
+          </li>
+          <li class="topo-legend-item">
+            <span class="topo-legend-line topo-legend-line--relay" aria-hidden="true"></span>
+            <span class="topo-legend-text"><strong>主会话中转</strong><small>经主会话转发</small></span>
+          </li>
+          <li class="topo-legend-item">
+            <span class="topo-legend-line topo-legend-line--merge" aria-hidden="true"></span>
+            <span class="topo-legend-text"><strong>合并</strong><small>分支合入主分支</small></span>
+          </li>
+          <li class="topo-legend-item">
+            <span class="topo-legend-line topo-legend-line--question" aria-hidden="true"></span>
+            <span class="topo-legend-text"><strong>提问与回答</strong><small>子会话向主会话提问并等待答复</small></span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
     <!-- ============ 主工作区：子会话看板 + 日志 ============ -->
     <main class="workspace">
       <section class="panel board-panel" aria-label="子会话看板">
@@ -274,6 +322,7 @@
   </div>
 
   <script src="engine.js"></script>
+  <script src="topology.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
