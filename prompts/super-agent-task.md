@@ -17,6 +17,8 @@ This task may be part of a plan whose tasks depend on each other. When it is, th
 - Every upstream task listed there has already completed successfully; the host only started this task after they finished.
 - If an upstream task failed, this task is not run at all: the host marks it as blocked and reports that instead of running it.
 - When no such block is present, this task has no upstream dependency and no wave ordering — do exactly the task above and nothing more.
+{{peerRoster}}
+{{peerMessages}}
 
 Rules:
 - Work only inside your working directory. Never read or modify files outside it, especially not the main workspace.
@@ -56,4 +58,16 @@ Child sessions can use several MCP search tools through the host-side MCP proxy 
 
 The `Submitting your work` section below is the authoritative submission contract, generated for your actual isolation mode — follow it exactly.
 {{submission}}
+
+## Structured handoff (machine-readable, required at completion)
+
+Your final reply must end with a fenced code block tagged `super-handoff` whose body is ONE JSON object. This is how the main session relays verified facts to sibling child sessions — they cannot see your worktree or your conversation, so only this block crosses between children. Put your one-paragraph human report FIRST, then the block LAST:
+
+```super-handoff
+{"summary":"<short factual outcome>","artifacts":["<file path or artifact you actually produced>"],"openItems":["<genuinely unfinished item>"],"decisions":["<key decision and its reason>"]}
+```
+
+- `summary`: a short factual summary of the outcome; `artifacts`: files/artifacts actually produced; `openItems`: genuinely unfinished work; `decisions`: key choices and why. Every field is optional — omit a field or use an empty array when there is nothing to report, and keep each string short and on one line.
+- Emit exactly one such block, at the very end, with no prose after it. A missing or malformed block is not an error — it simply means there is no structured handoff to relay — so never let this requirement block or delay finishing the task.
+
 When you finish, reply with one paragraph: what you did, the conclusion, and what is left undone. The host relays that paragraph verbatim to the main session.

@@ -54,6 +54,7 @@ import type {
   ExitPlanModeRequest,
   ExitPlanModeResponse,
   McpStatusReport,
+  McpServer,
   McpServerStatusView,
   SessionSettings,
 } from "../acp/protocol.js";
@@ -146,6 +147,7 @@ import {
   parseEditArgs,
   renameSessionSummary,
   SESSION_LABEL_MAX,
+  shapePreInjectedContext,
   toAgentPromptText,
 } from "../../shared/session-state.js";
 import { SessionStore } from "./store.js";
@@ -209,7 +211,13 @@ import {
   type MetadataSource,
   type ModelMetadataEntry,
 } from "../../shared/model-metadata.js";
-import { fetchPageText, searchWeb, type WebSearchHit } from "../acp/web-search.js";
+import { fetchPageText, searchWeb, urlKey, rankHits, type WebSearchHit } from "../acp/web-search.js";
+import {
+  startWebSearchMcpServer,
+  toMcpServerConfig,
+  WEB_SEARCH_MCP_SERVER_NAME,
+  type WebSearchMcpServer,
+} from "../acp/web-search-mcp.js";
 import { WireRingBuffer } from "./wire-log.js";
 import {
   sanitizeQqReportFallback,
@@ -475,8 +483,13 @@ export const MAIN_SESSION_DISALLOWED_TOOLS = [
   "search_file_content",
   "list_directory",
   "image_read",
-  "web_fetch",
-  "web_search",
+  // NOTE: `web_search` / `web_fetch` are intentionally NOT excluded here.
+  // They are now supplied by the host-internal loopback MCP server, and the
+  // CLI applies `excludeTools` to MCP tool names at registration as well
+  // (bundle: mcpClient.discover → getExcludeTools). Listing them here would
+  // silently unregister the very tools we just exposed. The BUILT-IN tools of
+  // the same name stay withheld by `allowed_tools` above (coreTools), which
+  // gates only createToolRegistry registrations, not MCP tools.
   "ReadCommandOutput",
   "lsp_goto_definition",
   "lsp_find_references",
@@ -599,11 +612,43 @@ export function stripFileMentions(text: string): string {
   );
 }
 /**
- * 主会话没有工具审批卡（4 个主会话工具都不触发 `session/request_permission`，
- * `super-agent` 已由 `autoApproveSuperAgentTool` 放行）。未被自动放行的权限
- * 请求只能走安全默认拒绝：优先选 agent 真实提供的 `reject_once`，其次任意
- * `reject_*` 选项；没有 reject 选项时回 `cancelled`。**绝不伪造 optionId** ——
- * CLI 用 nativeEnum 解析，伪造会抛错并卡死回合。
+ * Auto-approve ONLY the two tools of the host-internal web-search MCP server.
+ *
+ * The vendored CLI's MCP permission requests deliberately omit `toolCall.toolName`
+ * and put the bare `serverToolName` in `toolCall.title` (probed: ACP adapter
+ * builds `toolCall: { title: tool.getDescription(params), ... }`, and the MCP
+ * tool's getDescription returns its serverToolName). A fully-qualified variant
+ * uses `<server>__<tool>`. We strip only OUR server's prefix, so a tool from a
+ * different MCP server can never be auto-approved by this path.
+ *
+ * Fails closed: no matching name → null (the caller's reject path handles it);
+ * no allow option offered → `cancelled`; optionId always comes from the CLI.
+ */
+export function autoApproveWebSearchMcpTool(req: RequestPermissionRequest): RequestPermissionResponse | null {
+  const raw = (req.toolCall.toolName ?? req.toolCall.title ?? "").trim();
+  if (!raw) return null;
+  let name = raw;
+  for (const prefix of [`${WEB_SEARCH_MCP_SERVER_NAME}__`, `${WEB_SEARCH_MCP_SERVER_NAME}.`]) {
+    if (name.startsWith(prefix)) {
+      name = name.slice(prefix.length);
+      break;
+    }
+  }
+  if (name !== "web_search" && name !== "web_fetch") return null;
+  const option =
+    req.options.find((option) => option.kind === "allow_always") ??
+    req.options.find((option) => option.kind.startsWith("allow"));
+  if (!option) return { outcome: { outcome: "cancelled" } };
+  return { outcome: { outcome: "selected", optionId: option.optionId } };
+}
+
+/**
+ * 主会话没有工具审批卡（内置主会话工具都不触发 `session/request_permission`，
+ * `super-agent` 已由 `autoApproveSuperAgentTool` 放行，两个内部检索 MCP 工具
+ * 由 `autoApproveWebSearchMcpTool` 放行）。未被自动放行的权限请求只能走安全
+ * 默认拒绝：优先选 agent 真实提供的 `reject_once`，其次任意 `reject_*` 选项；
+ * 没有 reject 选项时回 `cancelled`。**绝不伪造 optionId** —— CLI 用 nativeEnum
+ * 解析，伪造会抛错并卡死回合。
  */
 export function rejectPermissionRequest(req: RequestPermissionRequest): RequestPermissionResponse {
   const reject =
@@ -1133,6 +1178,13 @@ export class ChatPanel implements vscode.Disposable {
    */
   private connectGeneration = 0;
   private disposed = false;
+  /**
+   * Host-internal loopback MCP server exposing `web_search` / `web_fetch`.
+   * Started once, lazily, on the first main-session spawn or child dispatch;
+   * a start failure degrades to no injection and never blocks the panel.
+   */
+  private webSearchMcp: WebSearchMcpServer | null = null;
+  private webSearchMcpStarting: Promise<WebSearchMcpServer | null> | null = null;
   /** /init 宿主侧索引生成的在途 promise（串行化时 await，测试亦用于观察）。 */
   private initIndexTask: Promise<void> | null = null;
   /**
@@ -1236,6 +1288,43 @@ export class ChatPanel implements vscode.Disposable {
   private superResidueListToken: string | null = null;
   private superResidueListKeys = new Map<string, string>();
   private superResidueListSeq = 0;
+
+  /**
+   * Start the host-internal web-search MCP server once. Every caller shares
+   * one in-flight promise, so two concurrent session spawns cannot bind the
+   * port twice. A failure is logged at debug level and degrades to `null`:
+   * callers then inject no MCP config, exactly as before this server existed.
+   */
+  async ensureWebSearchMcpServer(): Promise<WebSearchMcpServer | null> {
+    if (this.webSearchMcp) return this.webSearchMcp;
+    if (this.webSearchMcpStarting) return this.webSearchMcpStarting;
+    if (this.disposed) return null;
+    this.webSearchMcpStarting = startWebSearchMcpServer().then(
+      (server) => {
+        this.webSearchMcp = server;
+        this.webSearchMcpStarting = null;
+        this.log.debug(`web-search MCP server listening at ${server.url}`);
+        return server;
+      },
+      (error: unknown) => {
+        this.webSearchMcpStarting = null;
+        this.log.debug(`web-search MCP server unavailable, continuing without it: ${errorMessage(error)}`);
+        return null;
+      },
+    );
+    return this.webSearchMcpStarting;
+  }
+
+  /**
+   * `session/new.mcpServers` entries for main and child sessions. Empty when
+   * the server could not start — the process-level name allowlist is derived
+   * from the same state, so a name is never granted without a live URL.
+   */
+  webSearchMcpServers(): McpServer[] {
+    const server = this.webSearchMcp;
+    return server ? [{ name: WEB_SEARCH_MCP_SERVER_NAME, ...toMcpServerConfig(server) }] : [];
+  }
+
   private buildSuperHost(): SuperAgentHost {
     return new SuperAgentHost({
       log: { info: (m) => this.log.info(m), warn: (m) => this.log.warn(m), error: (m) => this.log.error(m) },
@@ -1263,6 +1352,8 @@ export class ChatPanel implements vscode.Disposable {
       materializeSystemPrompt: (variant) => this.materializeSystemPrompt(variant),
       materializePromptFile: (fileName, text) => this.materializePromptFile(fileName, text),
       mcpProjectCwd: () => this.mcpProjectCwd(),
+      webSearchMcpServers: () => this.webSearchMcpServers(),
+      ensureWebSearchMcpServer: () => this.ensureWebSearchMcpServer(),
       notifyOs: (event, text) => this.notifyOs(event, text),
       postToWebview: (m) => this.postToWebview(m),
       qqFinalRescueDue: (...args) => this.qqFinalRescueDue(...args),
@@ -1634,6 +1725,14 @@ export class ChatPanel implements vscode.Disposable {
    * report written after it is the current session's startChat output.
    */
   private contextReportBaseline = 0;
+  /**
+   * Dedupe key for the pre-session injected-context collection. Keyed by the
+   * current session id so a webview reconnect with the same session does not
+   * re-read every memory file; a new session (different id) refreshes it.
+   */
+  private preInjectedCollectKey: string | null = null;
+  /** One collection in flight at a time (double `ready` / snapshot race). */
+  private preInjectedCollecting = false;
   /** 提问卡 id 序号（审批卡已移除，仍供 `_iflow/user/questions` 使用）。 */
   private approvalSeq = 0;
   /** Awaiting user answers for `_iflow/user/questions`, keyed by card id. */
@@ -2142,6 +2241,7 @@ export class ChatPanel implements vscode.Disposable {
       publishSuperSessions: () => this.publishSuperSessions(),
       resetSuperDirectiveScans: () => this.resetSuperDirectiveScans(),
       getMainSessionSettings: (addDirs) => mainSessionSettings(addDirs),
+      getMainSessionMcpServers: () => this.webSearchMcpServers(),
       /** 多仓库协作：按某个会话已存的根集合算 add_dirs（恢复用）。 */
       sessionAddDirsFor: (roots) => {
         const all = this.workspaceRootInfos();
@@ -2395,6 +2495,27 @@ export class ChatPanel implements vscode.Disposable {
     }
     this.superHost.mcpBroker = null;
     this.superHost.mcpBrokerStarting = null;
+    // Host-internal web-search MCP server: release the loopback port on
+    // deactivate. Best-effort, like the broker — teardown must never hang on
+    // a wedged local endpoint. Await an in-flight start first so a late
+    // bind cannot outlive the panel.
+    if (this.webSearchMcpStarting) {
+      try {
+        await this.webSearchMcpStarting;
+      } catch {
+        // start failure was already logged at debug level
+      }
+    }
+    const webSearchServer = this.webSearchMcp;
+    this.webSearchMcp = null;
+    this.webSearchMcpStarting = null;
+    if (webSearchServer) {
+      try {
+        await webSearchServer.stop();
+      } catch (error) {
+        this.log.warn(`web-search MCP server stop failed: ${errorMessage(error)}`);
+      }
+    }
     this.pendingSuperReports.clear();
     this.superHost.pendingSuperReportPrompts = [];
     this.superHost.pendingSuperActionReceipts = [];
@@ -2964,6 +3085,10 @@ export class ChatPanel implements vscode.Disposable {
         // a webview that booted before the first push would show an empty list.
         postContextWindowOverrides(this.contextWindowOverridesHost());
         this.pushQqState();
+        // Pre-collect the auto-injected context for the empty-state summary.
+        // Fire-and-forget + deduped; a slow/missing memory file never delays
+        // this ready handshake. The result rides a follow-up snapshot.
+        void this.collectPreInjectedContext();
         break;
       case "sendPrompt":
         await this.sendPrompt(msg.text, msg.images, msg.files, msg.contexts, {
@@ -5310,7 +5435,6 @@ export class ChatPanel implements vscode.Disposable {
     // measured 25 of 37 sources as duplicates of the vendor homepage — pure
     // budget waste that also dilutes the citations the model can choose.
     const claimed = new Set<string>();
-    const urlKey = (url: string): string => url.split("#")[0]!.split("?")[0]!.toLowerCase();
     const push = (title: string, url: string, body: string): void => {
       if (chars >= budget) return;
       const key = urlKey(url);
@@ -5322,29 +5446,13 @@ export class ChatPanel implements vscode.Disposable {
       chars += snippet.length + title.length + url.length;
       sources.push({ id: `S${sources.length + 1}`, title, url, snippet });
     };
-    // Hits whose title/snippet mention a requested model id are the relevant
-    // ones; among those, the pages that document prices or context windows
-    // are the ones worth reading. (This only picks WHICH pages to read — the
-    // model still extracts the values.)
-    const keys = ids.map((id) => id.toLowerCase()).filter(Boolean);
-    const mentions = (hit: WebSearchHit): boolean => {
-      const haystack = `${hit.title} ${hit.snippet}`.toLowerCase();
-      return keys.some((key) => haystack.includes(key));
-    };
-    const documentation = /pricing|price|价格|定价|计费|费用|上下文|context ?(window|length)|tokens/i;
     // The official provider site beats third-party comparison pages when both
     // match the query: the same registrable domain as the configured API
     // endpoint (api-docs.deepseek.com vs api.deepseek.com) is the strongest
-    // signal that a page is the vendor's own documentation.
+    // signal that a page is the vendor's own documentation. Scoring + stable
+    // ranking live in web-search.ts so the kernel and the panel agree.
     const endpointHost = registrableHost(endpointBaseUrl);
-    const score = (hit: WebSearchHit): number => {
-      let value = 0;
-      if (mentions(hit)) value += 2;
-      if (documentation.test(`${hit.title} ${hit.url}`)) value += 1;
-      if (endpointHost && urlKey(hit.url).includes(endpointHost)) value += 2;
-      return value;
-    };
-    const ranked = [...hits].sort((a, b) => score(b) - score(a));
+    const ranked = rankHits(hits, { keys: ids, endpointHost });
     // Dedupe the candidates only; claiming happens in push() when a page
     // actually contributes text. (Claiming up-front made push() skip every
     // successfully fetched page — the official pricing page ranked first and
@@ -6998,6 +7106,9 @@ export class ChatPanel implements vscode.Disposable {
     try {
       await this.ensureClient();
       this.log.info(`CLI restarted in ${Date.now() - tRestart}ms`);
+      // Restart replaces the whole state; refresh the welcome-screen summary
+      // for the restarted session (no-op once a user block is restored).
+      this.refreshPreInjectedContext();
     } catch {
       // ensureClient already marked the error in the store.
       this.restartRestoreId = null;
@@ -7836,7 +7947,7 @@ export class ChatPanel implements vscode.Disposable {
     try {
       await client.loadSession({
         cwd,
-        mcpServers: [],
+        mcpServers: this.webSearchMcpServers(),
         sessionId,
         settings: mainSessionSettings(this.currentSessionAddDirs()),
       });
@@ -8864,17 +8975,19 @@ export class ChatPanel implements vscode.Disposable {
         .map((root) => root.path)
         .filter((p) => p !== workspaceRoot);
 
-      // Main-session MCP scope. This CLI process must not hold ANY MCP server:
-      // MCP tools are registered by `discoverAllTools()` AFTER
-      // `createToolRegistry()`, so the `allowed_tools` whitelist cannot stop
-      // them — and their names are per-user (every install configures different
-      // servers), so they must never be enumerated. `--allowed-mcp-server-names`
-      // with a never-matching sentinel filters the resolved server map down to
-      // nothing: nothing is spawned and no MCP tool is ever registered.
-      // Child spawns (createSuperClient) pass the host BROKER's server names
-      // instead: one shared server process per configuration, reached over
-      // loopback HTTP — never a per-child copy.
-      const { args } = buildAcpCommand(entry, allowedRoots, { disableMcpServers: true });
+      // Main-session MCP scope. MCP tools are registered by `discoverAllTools()`
+      // AFTER `createToolRegistry()`, so the `allowed_tools` whitelist cannot
+      // stop them. We therefore gate at the process level by NAME: the only
+      // server this CLI may keep is the host-internal web-search loopback
+      // endpoint (web_search / web_fetch). No user-configured stdio/server
+      // name is ever enumerated or spawned. If that internal server failed to
+      // start, pass an empty list → the never-matching sentinel → zero MCP,
+      // exactly the previous safety boundary. Child spawns (createSuperClient)
+      // pass the shared broker names plus this same internal server name.
+      await this.ensureWebSearchMcpServer();
+      const { args } = buildAcpCommand(entry, allowedRoots, {
+        mcpServerNames: this.webSearchMcp ? [WEB_SEARCH_MCP_SERVER_NAME] : [],
+      });
       // Log the ACTUAL spawn executable (node, not buildAcpCommand's
       // process.execPath default): the old line printed buildAcpCommand's
       // command while AcpClient received `node`, so the log showed
@@ -8991,9 +9104,12 @@ export class ChatPanel implements vscode.Disposable {
             }
             // Super Agent 内置工具（dispatch / actions）只回 ack，真正干活的是
             // 宿主；与正文围栏派发同一信任级别，直接放行、不弹卡（见
-            // autoApproveSuperAgentTool）。其它工具一律安全拒绝。
+            // autoApproveSuperAgentTool）。宿主内部检索 server 的两个只读工具
+            // 也自动放行；其它工具（含用户的外部 MCP）一律安全拒绝。
             const superTool = this.autoApproveSuperAgentTool(req);
             if (superTool) return superTool;
+            const webSearchTool = autoApproveWebSearchMcpTool(req);
+            if (webSearchTool) return webSearchTool;
             return rejectPermissionRequest(req);
           },
           onUserQuestions: (req: UserQuestionsRequest) => {
@@ -9583,6 +9699,50 @@ export class ChatPanel implements vscode.Disposable {
   }
 
   /**
+   * Pre-collect the auto-injected-context summary for the welcome (empty)
+   * screen — BEFORE any prompt is sent, so the first paint already tells the
+   * user what the model will see. Uses the DISK FALLBACK path of
+   * collectInjectedContext (reportFresh=false): no CLI session is spawned and
+   * no mcp-status query is issued (the main session runs with MCP removed at
+   * process level — see panel-session-tools.test.ts). Missing files are
+   * tolerated: an empty collection writes null and renders nothing.
+   *
+   * Deduped by session id + an in-flight flag, so repeated `ready` / snapshot
+   * pushes never re-read the memory files. A new session (different id) or a
+   * webview reboot (new panel instance) refreshes it. Fire-and-forget: a slow
+   * or failing disk read never blocks the panel from opening.
+   */
+  private async collectPreInjectedContext(): Promise<void> {
+    if (this.disposed || this.preInjectedCollecting) return;
+    const state = this.store.getState();
+    // Only the pre-session window owns this summary; once a user block exists
+    // the empty state is gone and there is nowhere to show it.
+    if (state.blocks.some((b) => b.kind === "user")) return;
+    const key = state.sessionId ?? "__no-session__";
+    if (this.preInjectedCollectKey === key) return;
+    this.preInjectedCollectKey = key;
+    this.preInjectedCollecting = true;
+    try {
+      // No placeholder system-prompt row on the pre-session path: its body
+      // would inflate the ≈tokens line with text the model never receives.
+      const items = await this.collectInjectedContext(false, false);
+      if (this.disposed) return;
+      this.store.setPreInjectedContext(shapePreInjectedContext(items));
+    } catch (error) {
+      // A missing/unreadable memory file must never break panel startup.
+      swallow(this.log, "collectPreInjectedContext", error);
+    } finally {
+      this.preInjectedCollecting = false;
+    }
+  }
+
+  /** Force a fresh pre-session summary on the next collection (new session / restart). */
+  private refreshPreInjectedContext(): void {
+    this.preInjectedCollectKey = null;
+    void this.collectPreInjectedContext();
+  }
+
+  /**
    * Collect what the model will see beyond the user's typed text. Mod report
    * first (full body, byte-exact): the reported systemPrompt is the final
    * systemInstruction, and P0e already appends the full joined hierarchical
@@ -9594,19 +9754,28 @@ export class ChatPanel implements vscode.Disposable {
    * honestly marked uncapturable in fallback; we never fabricate its body.
    * Legacy `memory.md` is deliberately excluded — it is NOT loaded by the
    * current CLI (probe: test/fixtures/probe-memory.mjs).
+   *
+   * `includeSystemPlaceholder` is false ONLY for the pre-session summary:
+   * a "not captured" system row would add its placeholder text to the
+   * ≈tokens line even though the model never receives it.
    */
-  private async collectInjectedContext(reportFresh: boolean): Promise<InjectedContextItem[]> {
+  private async collectInjectedContext(
+    reportFresh: boolean,
+    includeSystemPlaceholder = true,
+  ): Promise<InjectedContextItem[]> {
     const report = reportFresh ? this.readContextReport() : null;
     if (report) {
       this.exportCorePrompt(report.systemPrompt);
       return this.reportedContextItems(report.systemPrompt);
     }
     const items: InjectedContextItem[] = [];
-    items.push({
-      kind: "system",
-      label: vscode.l10n.t("系统提示词（本次会话没有捕获到）"),
-      content: vscode.l10n.t("当前内核没有提供上下文报告，无法展示系统提示词的完整内容。"),
-    });
+    if (includeSystemPlaceholder) {
+      items.push({
+        kind: "system",
+        label: vscode.l10n.t("系统提示词（本次会话没有捕获到）"),
+        content: vscode.l10n.t("当前内核没有提供上下文报告，无法展示系统提示词的完整内容。"),
+      });
+    }
     items.push(...(await this.memory.injectedContextItems()));
     return items;
   }
@@ -9683,46 +9852,6 @@ export class ChatPanel implements vscode.Disposable {
     } catch (error) {
       swallow(this.log, "exportCorePrompt.extract", error);
     }
-  }
-
-  /**
-   * Insert the injected-context card BEFORE the first user block so the user
-   * sees what the model sees the moment the request starts. The report file
-   * is written at session/new (startChat) — seconds before the user types —
-   * so the poll only covers the cold-start race and never delays a prompt
-   * meaningfully. `since` is the session-creation baseline
-   * (contextReportBaseline): the file survives session switches, so only a
-   * report written AFTER it is this session's startChat output; a stale file
-   * falls through to the disk collection rather than showing the previous
-   * session's system prompt.
-   */
-  private async insertInjectedContextCard(since: number): Promise<void> {
-    const file = this.contextReportFile();
-    const isFresh = (): boolean => {
-      try {
-        return statSync(file).mtimeMs > since;
-      } catch {
-        return false;
-      }
-    };
-    const deadline = Date.now() + 2_000;
-    while (!isFresh() && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 200));
-      if (this.disposed) return;
-    }
-    const items = await this.collectInjectedContext(isFresh());
-    if (this.disposed) return;
-    // No MCP items here on purpose. The main panel session's CLI process runs
-    // with every MCP server removed at process level (`buildAcpCommand`'s
-    // `disableMcpServers`), so it can never carry an MCP tool. Asking mcp-status
-    // only surfaced the user's configured-but-disabled servers as "N not
-    // connected" — a meaningless warning inside a card that lists what the
-    // model actually sees (2026-11-18 user report). The MCP settings card keeps
-    // the live server list and status.
-    if (items.length === 0) return;
-    // Null = the reducer skipped (card already present) — nothing to persist.
-    if (this.store.injectedContext(items) === null) return;
-    this.persistTranscriptSafely();
   }
 
   // --- Turn-level checkpoints (conversation anchors) ---------------------------
@@ -10537,9 +10666,13 @@ export class ChatPanel implements vscode.Disposable {
     const modelsPromise = this.queryLiveModels();
     const tNewSession = Date.now();
     this.contextReportBaseline = tNewSession;
+    // The CLI process-level allowlist (see ensureClient) admits only this
+    // internal server; hand its URL + token to session/new so the tools are
+    // actually registered. Idempotent when the spawn already started it.
+    await this.ensureWebSearchMcpServer();
     const session = await client.newSession({
       cwd: workspaceRoot,
-      mcpServers: [],
+      mcpServers: this.webSearchMcpServers(),
       settings: mainSessionSettings(addDirs),
     });
     this.log.info(`session/new ok in ${Date.now() - tNewSession}ms`);
@@ -10581,6 +10714,10 @@ export class ChatPanel implements vscode.Disposable {
       skills: meta?.availableSkills ?? [],
       currentModelId,
     });
+    // New session identity: refresh the welcome-screen injected-context
+    // summary so it reflects this session's disk state, not the previous one.
+    // Fire-and-forget; the empty state stays visible while it re-collects.
+    this.refreshPreInjectedContext();
     // 效率开关：新会话的「已注入档位」基线是 CLI 固有默认 `steady`（不是当前
     // 设置值）—— 这样 turbo / strict 的新会话首轮就注入对应档位块，steady 的
     // 新会话首轮不注入（与开关上线前逐字节一致）。同时清掉旧会话的记录，避免
@@ -11048,20 +11185,6 @@ export class ChatPanel implements vscode.Disposable {
     // different mode than the composer shows — make the CLI follow the mode
     // the user sees before every turn.
     await this.assertModeForPrompt(client, promptSessionId);
-    // First turn of this session: show what the request auto-injects
-    // (system prompt / memory / context files) BEFORE the user bubble.
-    // Fire-and-forget — the card rides the next snapshot; a slow CLI
-    // startChat never delays the prompt. The injected-card check matters
-    // because deleting/edit-resending the first user message truncates
-    // FROM the user block — the card before it survives, and without this
-    // guard the next send would insert a duplicate.
-    const promptBlocks = this.store.getState().blocks;
-    if (
-      !promptBlocks.some((b) => b.kind === "user") &&
-      !promptBlocks.some((b) => b.kind === "injected")
-    ) {
-      void this.insertInjectedContextCard(this.contextReportBaseline);
-    }
     if (!internal) {
       this.superHost.currentTurnAttachments =
         (images?.length ?? 0) + (files?.length ?? 0) > 0
@@ -12265,7 +12388,7 @@ export class ChatPanel implements vscode.Disposable {
           reloadAttempted = true;
           await client.loadSession({
             cwd,
-            mcpServers: [],
+            mcpServers: this.webSearchMcpServers(),
             sessionId,
             settings: mainSessionSettings(this.currentSessionAddDirs()),
           });
@@ -12283,7 +12406,7 @@ export class ChatPanel implements vscode.Disposable {
             if (reloadAttempted && !this.disposed && this.client === client) {
               await client.loadSession({
                 cwd,
-                mcpServers: [],
+                mcpServers: this.webSearchMcpServers(),
                 sessionId,
                 settings: mainSessionSettings(this.currentSessionAddDirs()),
               });
@@ -12396,7 +12519,7 @@ export class ChatPanel implements vscode.Disposable {
         vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? this.context.extensionUri.fsPath;
       const session = await client.loadSession({
         cwd,
-        mcpServers: [],
+        mcpServers: this.webSearchMcpServers(),
         sessionId: newId,
         settings: mainSessionSettings(this.currentSessionAddDirs()),
       });

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>超流体 · 多子会话协作演示</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true">
+    <span class="aurora-blob aurora-blob-1"></span>
+    <span class="aurora-blob aurora-blob-2"></span>
+    <span class="aurora-blob aurora-blob-3"></span>
+  </div>
+
+  <div class="app-shell">
+
+    <!-- ============ 顶部标题与说明 ============ -->
+    <header class="page-header">
+      <div class="header-mark" aria-hidden="true">
+        <span class="mark-core"></span>
+        <span class="mark-orbit mark-orbit-a"></span>
+        <span class="mark-orbit mark-orbit-b"></span>
+      </div>
+      <div class="header-text">
+        <h1 class="page-title">超流体 <span class="title-accent">·</span> 多子会话协作</h1>
+        <p class="page-desc">
+          主会话（Super Agent / Orchestrator）编排多个子会话协同完成任务。每个子会话在
+          <strong>独立的 git worktree 与分支</strong>中运行，彼此之间<strong>无法直接通信</strong>，
+          所有信息都必须经由主会话中转；子会话完成后由宿主自动合并分支结果。
+        </p>
+      </div>
+    </header>
+
+    <!-- ============ 状态统计区 ============ -->
+    <section id="status-summary" class="status-summary" aria-label="状态统计">
+      <div class="stat stat-queued" data-stat="queued">
+        <span class="stat-value" data-field="queued">0</span>
+        <span class="stat-label">排队中</span>
+      </div>
+      <div class="stat stat-running" data-stat="running">
+        <span class="stat-value" data-field="running">0</span>
+        <span class="stat-label">运行中</span>
+      </div>
+      <div class="stat stat-awaiting" data-stat="awaiting">
+        <span class="stat-value" data-field="awaiting">0</span>
+        <span class="stat-label">等待依赖</span>
+      </div>
+      <div class="stat stat-completed" data-stat="completed">
+        <span class="stat-value" data-field="completed">0</span>
+        <span class="stat-label">已完成</span>
+      </div>
+      <div class="stat stat-failed" data-stat="failed">
+        <span class="stat-value" data-field="failed">0</span>
+        <span class="stat-label">失败</span>
+      </div>
+      <div class="stat stat-total" data-stat="total">
+        <span class="stat-value" data-field="total">0</span>
+        <span class="stat-label">任务总数</span>
+      </div>
+    </section>
+
+    <!-- ============ 控制区：派发表单 + 播放/暂停/单步/调速/重置 ============ -->
+    <section class="control-bar" aria-label="控制台">
+      <form id="dispatch-form" class="dispatch-form" autocomplete="off">
+        <div class="field">
+          <label class="field-label" for="task-title-input">任务标题</label>
+          <input id="task-title-input" class="field-input" type="text"
+                 placeholder="例如：设计登录页布局" maxlength="120">
+        </div>
+        <div class="field field-deps">
+          <label class="field-label" for="task-deps-input">依赖任务 <span class="label-hint">（可选，逗号分隔标题 / id）</span></label>
+          <input id="task-deps-input" class="field-input" type="text"
+                 placeholder="例如：页面骨架, 状态引擎" maxlength="240">
+        </div>
+        <button id="dispatch-btn" class="btn btn-primary" type="submit">派发任务</button>
+      </form>
+
+      <div class="playback-controls">
+        <button id="run-demo-btn" class="btn btn-accent" type="button">▶ 播放演示</button>
+        <button id="pause-btn" class="btn btn-ghost" type="button" disabled>⏸ 暂停</button>
+        <button id="step-btn" class="btn btn-ghost" type="button" disabled>⏭ 单步</button>
+        <label class="speed-field" for="speed-select">
+          <span class="speed-label">速度</span>
+          <select id="speed-select" class="speed-select">
+            <option value="slow">慢速</option>
+            <option value="normal" selected>正常</option>
+            <option value="fast">快速</option>
+          </select>
+        </label>
+        <button id="reset-btn" class="btn btn-ghost" type="button">↺ 重置</button>
+      </div>
+    </section>
+
+    <!-- ============ 演示阶段横幅 + 进度（看板上方显眼位置） ============ -->
+    <section id="demo-phase" class="demo-phase" aria-label="演示阶段">
+      <div class="demo-phase-main">
+        <span class="demo-phase-kicker">演示阶段</span>
+        <h2 class="demo-phase-title" data-field="phase-title">准备就绪</h2>
+        <p class="demo-phase-desc" data-field="phase-desc">点击「播放演示」开始，或使用控制栏单步 / 调速。</p>
+      </div>
+      <div class="demo-progress">
+        <div class="demo-progress-meta">
+          <span id="demo-progress" class="demo-progress-label" role="status">阶段 0/8</span>
+          <span class="demo-progress-pct" data-field="phase-pct">0%</span>
+        </div>
+        <div class="demo-progress-track">
+          <div class="demo-progress-bar" data-field="phase-bar" style="width:0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 拓扑主视图：子会话协作拓扑图 ============ -->
+    <section id="topology-panel" class="topology-panel" aria-label="协作拓扑图">
+      <div class="topology-head">
+        <div class="topology-head-text">
+          <span class="topology-kicker">实时拓扑</span>
+          <h2 class="topology-title">子会话协作拓扑</h2>
+          <p class="topology-desc">
+            以主会话为中心，实时呈现各子会话节点、依赖调度、消息中转与分支合并。
+            节点颜色表示状态，连线表示协作关系；镜头自动跟随当前活跃子会话。
+          </p>
+        </div>
+        <div class="topology-controls">
+          <button id="follow-btn" class="btn btn-ghost topo-btn" type="button" aria-pressed="true">跟随视角：开</button>
+          <button id="zoom-in-btn" class="btn btn-ghost topo-btn" type="button" aria-label="放大" title="放大">＋</button>
+          <button id="zoom-out-btn" class="btn btn-ghost topo-btn" type="button" aria-label="缩小" title="缩小">－</button>
+          <button id="fit-btn" class="btn btn-ghost topo-btn" type="button">适应画布</button>
+        </div>
+      </div>
+
+      <p id="topology-hint" class="topology-hint">自动跟随当前活跃子会话视角；可拖动平移、滚轮缩放</p>
+
+      <div id="topology-viewport" class="topology-viewport" aria-label="拓扑图画布">
+        <!-- 由 app.js 注入 SVG -->
+      </div>
+
+      <div class="topo-legend" aria-label="边类型图例">
+        <span class="topo-legend-label">连线图例</span>
+        <ul class="topo-legend-list">
+          <li class="topo-legend-item">
+            <span class="topo-legend-line topo-legend-line--depends" aria-hidden="true"></span>
+            <span class="topo-legend-text"><strong>依赖</strong><small>前置完成才启动</small></span>
+          </li>
+          <li class="topo-legend-item">
+            <span class="topo-legend-line topo-legend-line--relay" aria-hidden="true"></span>
+            <span class="topo-legend-text"><strong>主会话中转</strong><small>经主会话转发</small></span>
+          </li>
+          <li class="topo-legend-item">
+            <span class="topo-legend-line topo-legend-line--merge" aria-hidden="true"></span>
+            <span class="topo-legend-text"><strong>合并</strong><small>分支合入主分支</small></span>
+          </li>
+          <li class="topo-legend-item">
+            <span class="topo-legend-line topo-legend-line--question" aria-hidden="true"></span>
+            <span class="topo-legend-text"><strong>提问与回答</strong><small>子会话向主会话提问并等待答复</small></span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 主工作区：子会话看板 + 日志 ============ -->
+    <main class="workspace">
+      <section class="panel board-panel" aria-label="子会话看板">
+        <div class="panel-head">
+          <h2 class="panel-title">子会话看板</h2>
+          <span class="panel-subtitle">每个卡片 = 一个独立 worktree / 分支</span>
+        </div>
+        <!-- 由 app.js 动态渲染卡片 -->
+        <div id="board" class="board"></div>
+      </section>
+
+      <aside class="side-column">
+        <section class="panel log-panel" aria-label="主会话中转消息日志">
+          <div class="panel-head">
+            <h2 class="panel-title">中转消息日志</h2>
+            <span class="panel-subtitle">子会话 ↔ 主会话 ↔ 子会话</span>
+          </div>
+          <!-- 由 app.js 动态渲染 -->
+          <div id="relay-log" class="log-list log-scroll"></div>
+        </section>
+
+        <section class="panel log-panel" aria-label="分支合并结果">
+          <div class="panel-head">
+            <h2 class="panel-title">分支合并结果</h2>
+            <span class="panel-subtitle">宿主自动合并</span>
+          </div>
+          <!-- 由 app.js 动态渲染 -->
+          <div id="merge-log" class="log-list log-scroll"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- ============ 协作方式图例（静态） ============ -->
+    <section class="collab-legend" aria-label="协作方式图例">
+      <div class="legend-head">
+        <h2 class="panel-title">八种协作方式</h2>
+        <span class="panel-subtitle">本演示覆盖的协作场景</span>
+      </div>
+      <div class="legend-grid">
+        <div class="legend-item" data-scene="fan-out">
+          <span class="legend-index">01</span>
+          <div class="legend-body">
+            <h3 class="legend-title">并行扇出</h3>
+            <p class="legend-desc">主会话一次派发多个无依赖子任务，多个 worktree 同时推进。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="fan-in">
+          <span class="legend-index">02</span>
+          <div class="legend-body">
+            <h3 class="legend-title">依赖扇入</h3>
+            <p class="legend-desc">多个子任务的结果汇聚到下游任务，依赖满足后才可启动。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="relay">
+          <span class="legend-index">03</span>
+          <div class="legend-body">
+            <h3 class="legend-title">主会话中转</h3>
+            <p class="legend-desc">子会话彼此无法直接通信，消息统一经主会话转发。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="awaiting">
+          <span class="legend-index">04</span>
+          <div class="legend-body">
+            <h3 class="legend-title">提问等待回答</h3>
+            <p class="legend-desc">子会话可向主会话提问，暂停等待答复后再继续执行。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="retry">
+          <span class="legend-index">05</span>
+          <div class="legend-body">
+            <h3 class="legend-title">失败与重试</h3>
+            <p class="legend-desc">任务失败后由主会话重新派发，在新的 worktree 中从头执行。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="conflict">
+          <span class="legend-index">06</span>
+          <div class="legend-body">
+            <h3 class="legend-title">冲突合并</h3>
+            <p class="legend-desc">分支合并出现冲突时标记 conflict，交由人工处理。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="cancel">
+          <span class="legend-index">07</span>
+          <div class="legend-body">
+            <h3 class="legend-title">取消任务</h3>
+            <p class="legend-desc">主会话可取消尚未完成的任务，及时释放并发名额。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="chain">
+          <span class="legend-index">08</span>
+          <div class="legend-body">
+            <h3 class="legend-title">依赖链验收</h3>
+            <p class="legend-desc">沿依赖链逐层校验，全部环节通过后整体才算验收完成。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 本次真实构建记录（静态） ============ -->
+    <section id="real-run" class="real-run" aria-label="本次真实构建记录">
+      <div class="real-run-head">
+        <h2 class="panel-title">本次真实构建记录</h2>
+        <p class="real-run-note">
+          以下三个任务由本次会话真实派发：它们各自在<strong>独立 worktree 分支</strong>上工作，
+          彼此<strong>无法直接通信</strong>，信息全部经由主会话中转；完成后由宿主<strong>自动合并</strong>分支。
+        </p>
+        <p class="real-run-coverage">
+          本演示覆盖上述 <strong>8 种协作方式</strong>：并行扇出、依赖扇入、主会话中转、提问等待回答、
+          失败与重试、冲突合并、取消任务、依赖链验收。完整演示约 <strong>15 秒以上</strong>，
+          可通过控制栏<strong>暂停 / 继续、单步执行、调速（慢速 / 正常 / 快速）</strong>。
+        </p>
+      </div>
+
+      <ol class="run-flow">
+        <li class="run-node" data-node="skeleton">
+          <div class="run-node-top">
+            <span class="run-index">01</span>
+            <span class="run-name">页面骨架</span>
+            <span class="run-tag">无依赖</span>
+          </div>
+          <p class="run-desc">创建静态页面结构与视觉骨架，定义 DOM 钩子与样式规范。</p>
+          <span class="run-branch">worktree · iflow/super/页面骨架</span>
+        </li>
+
+        <li class="run-arrow" aria-hidden="true"><span>→</span><small>经主会话中转</small></li>
+
+        <li class="run-node" data-node="engine">
+          <div class="run-node-top">
+            <span class="run-index">02</span>
+            <span class="run-name">状态引擎</span>
+            <span class="run-tag">无依赖</span>
+          </div>
+          <p class="run-desc">实现任务状态机与依赖调度逻辑，独立运行于自己的 worktree。</p>
+          <span class="run-branch">worktree · iflow/super/状态引擎</span>
+        </li>
+
+        <li class="run-arrow" aria-hidden="true"><span>→</span><small>经主会话中转</small></li>
+
+        <li class="run-node run-node-merge" data-node="integration">
+          <div class="run-node-top">
+            <span class="run-index">03</span>
+            <span class="run-name">交互集成</span>
+            <span class="run-tag run-tag-dep">依赖 01 + 02</span>
+          </div>
+          <p class="run-desc">在「页面骨架」与「状态引擎」完成后才能启动，集成交互并验证整体流程。</p>
+          <span class="run-branch">worktree · iflow/super/交互集成</span>
+        </li>
+      </ol>
+
+      <div class="merge-note">
+        <span class="merge-note-icon" aria-hidden="true">⤳</span>
+        <span>三个子会话互不通信 · 主会话统一中转 · 完成后宿主自动合并到主线</span>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>超流体多子会话协作 · 静态演示</span>
+      <span class="footer-dot">·</span>
+      <span>零外部依赖 · 可直接以 file:// 打开</span>
+    </footer>
+
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="topology.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

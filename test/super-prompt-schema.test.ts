@@ -48,6 +48,8 @@ const TASK_TEMPLATE_PLACEHOLDERS = [
   "attachmentFailures",
   "attachments",
   "isolation",
+  "peerMessages",
+  "peerRoster",
   "retry",
   "submission",
   "task",
@@ -61,6 +63,8 @@ const TASK_TEMPLATE_VARS: Record<string, string> = {
   attachments: "",
   attachmentFailures: "",
   isolation: "Working directory: /tmp/wt",
+  peerMessages: "",
+  peerRoster: "",
   retry: "",
   submission: 'Commit before finishing: `git add -A && git commit -m "<message describing the change>"`.',
 };

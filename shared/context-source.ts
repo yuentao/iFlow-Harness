@@ -236,30 +236,54 @@ export function extractHtmlText(html: string): string {
   return body === "" ? extractMetaFallback(html) : body;
 }
 
+/** Internal marker for a newline inside `<pre>`; survives the whitespace
+ * collapse below (it is not a whitespace character) and is restored later. */
+const PRE_NEWLINE = "\u0000";
+
 /** Tag-strip + entity-decode the document body (head/script removed first). */
 function stripHtmlBody(html: string): string {
   let text = html
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/gi, "")
+    // `<pre>` keeps its internal line breaks; table cells/headers get their
+    // own line so a pricing table doesn't collapse into one run-on line.
+    .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_match, inner: string) => `\n${inner.replace(/\r?\n/g, PRE_NEWLINE)}\n`)
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article|pre|td|th)>/gi, "\n")
     .replace(/<[^>]+>/g, "");
   text = decodeHtmlEntities(text);
   return text
     .split("\n")
+    .flatMap((line) => line.split(PRE_NEWLINE))
     .map((l) => l.replace(/\s+/g, " ").trim())
     .filter((l) => l !== "")
     .join("\n");
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  "#39": "'",
+};
+
+/** Decode named + numeric (decimal/hex) HTML entities used by real pages. */
 function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
+    const known = NAMED_ENTITIES[entity.toLowerCase()];
+    if (known !== undefined) return known;
+    const decimal = /^#(\d+)$/.exec(entity);
+    const hex = /^#x([0-9a-f]+)$/i.exec(entity);
+    const code = decimal ? Number.parseInt(decimal[1]!, 10) : hex ? Number.parseInt(hex[1]!, 16) : NaN;
+    if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
+    try {
+      return String.fromCodePoint(code);
+    } catch {
+      return match;
+    }
+  });
 }
 
 /** `<meta name|property="value" content="…">` in either attribute order. */

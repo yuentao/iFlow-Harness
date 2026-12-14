@@ -367,10 +367,9 @@ export interface CompressionBlock extends BlockBase {
   isPending?: boolean;
 }
 
-/** One entry of an InjectedContextBlock: a source auto-injected into the
- * session's requests, with its FULL body (the panel promises complete
- * transparency — the CLI-side acp-context-report Mod surfaces what the wire
- * never carries). */
+/** One source auto-injected into the session's requests, with its FULL body
+ * (the panel promises complete transparency — the CLI-side acp-context-report
+ * Mod surfaces what the wire never carries). */
 export interface InjectedContextItem {
   /** Source kind: the CLI's assembled system instruction, the global memory
    * body, one project memory file (AGENTS.md/IFLOW.md/...), one project
@@ -402,25 +401,33 @@ export interface InjectedContextItem {
 }
 
 /**
- * Auto-injected context explainer (inserted before the FIRST user prompt of
- * a session): the CLI silently prepends its system instruction, the joined
- * hierarchical memory and the context files to every request. The host
- * reads the acp-context-report Mod's snapshot (IFLOW_HARNESS_CONTEXT_FILE,
- * written at startChat — i.e. the moment the request context is assembled)
- * and inserts this card so the user always sees exactly what the model saw.
- * Folded by default; the header lists what was injected. Falls back to a
- * disk-side collection (memory.md + context files, system prompt marked
- * unavailable) when the bundled CLI carries no Mod (plain upstream CLI).
+ * One row of the pre-session injected-context summary shown on the welcome
+ * (empty) screen. Deliberately body-free: the host collects this BEFORE the
+ * first prompt (disk fallback, no CLI session yet), and the empty state only
+ * needs label / path / size. `chars` is the length of the source body the
+ * model will receive (kept for other consumers); `tokens` is the exact BPE
+ * count of that same body, computed once by the host while the full content
+ * is still attached. The wire payload carries only the counts — never the body.
  */
-export interface InjectedContextBlock extends BlockBase {
-  kind: "injected";
-  /** One-line summary, e.g. "这次请求还自动带上了 3 项内容：系统提示词、全局记忆、1 个项目记忆文件". */
-  notice: string;
-  items: InjectedContextItem[];
-  /** Estimated tokens of ALL injected bodies (host-side BPE over the full
-   * content). Shown on the collapsed header so the user sees the fixed
-   * per-request cost without expanding; survives payload eviction. */
-  tokens?: number;
+export interface PreInjectedContextItem {
+  kind: InjectedContextItem["kind"];
+  label: string;
+  path?: string;
+  from?: string;
+  connected?: boolean;
+  scope?: InjectedContextItem["scope"];
+  chars: number;
+  tokens: number;
+}
+
+/**
+ * Non-blocks projection of what the model will auto-inject once the first
+ * prompt is sent. Lives OUTSIDE `blocks` so `blocks.length === 0` still drives
+ * the empty state; rides the existing snapshot / blockPatch tail channel.
+ */
+export interface PreInjectedContext {
+  items: PreInjectedContextItem[];
+  tokens: number;
 }
 
 /** One visual segment of a system prompt (see splitSystemPromptSections). */
@@ -470,8 +477,8 @@ export function splitSystemPromptSections(text: string): InjectedPromptSection[]
   return sections;
 }
 
-/** One source carried by the reported system prompt, ready for the
- * auto-injected-context card. `path` is the context-file path as reported
+/** One source carried by the reported system prompt, ready for context
+ * reporting. `path` is the context-file path as reported
  * (relative to the session cwd) or the knowledge import spec; `from` is the
  * project memory file a knowledge import was expanded into. */
 export interface ReportedContextSection {
@@ -562,7 +569,6 @@ export type Block =
   | ToolBlock
   | SubAgentBlock
   | CompressionBlock
-  | InjectedContextBlock
   | PlanBlock;
 
 // ---------------------------------------------------------------------------
@@ -1044,6 +1050,12 @@ export interface QqTaskUi {
   updatedAt: number;
   /** 任务工作分支（隔离执行时由宿主填写）。 */
   branch?: string;
+  /**
+   * 派发该任务的子会话 id（宿主从 `QqTask.correlation.superSessionId` 透传）。
+   * 可选：旧归档没有该字段，反查时按标题 / 分支回退，行为与引入前一致。
+   * 只由宿主写入（HostToWebview 单侧），webview 不产生该值。
+   */
+  superSessionId?: string;
   /** 改动统计：文件数 / 新增行 / 删除行。 */
   changes?: number;
   additions?: number;
@@ -1063,6 +1075,12 @@ export interface QqTaskUi {
 
 export interface SessionState {
   blocks: Block[];
+  /**
+   * Pre-session auto-injected-context summary (host-collected from disk while
+   * the welcome screen is up). Intentionally NOT a block: `blocks.length === 0`
+   * must still hold so the empty state stays visible. Absent/empty = no summary.
+   */
+  preInjectedContext?: PreInjectedContext;
   status: AgentStatus;
   errorMessage: string | null;
   stopReason: StopReason | null;
@@ -1493,8 +1511,6 @@ export function payloadChars(block: Block): number {
       return block.images?.reduce((sum, url) => sum + url.length, 0) ?? 0;
     case "compression":
       return block.summary?.length ?? 0;
-    case "injected":
-      return block.items.reduce((sum, item) => sum + item.content.length, 0);
     case "subagent":
       return block.entries.reduce((sum, entry) => sum + payloadChars(entry), 0);
     default:
@@ -1503,7 +1519,7 @@ export function payloadChars(block: Block): number {
 }
 
 const VALID_BLOCK_KINDS = new Set<Block["kind"]>([
-  "user", "text", "thought", "tool", "subagent", "compression", "injected", "plan",
+  "user", "text", "thought", "tool", "subagent", "compression", "plan",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1583,11 +1599,6 @@ function coerceBlock(raw: unknown, idFallback: string): Block | null {
       if (notice === b.notice && summary === b.summary && id === b.id) return raw as unknown as Block;
       return { ...b, id, notice, summary, newTokenCount: typeof b.newTokenCount === "number" ? b.newTokenCount : null } as unknown as Block;
     }
-    case "injected": {
-      const items = Array.isArray(b.items) ? b.items : [];
-      if (items === b.items && id === b.id) return raw as unknown as Block;
-      return { ...b, id, notice: str(b.notice), items } as unknown as Block;
-    }
     default:
       return null;
   }
@@ -1661,14 +1672,6 @@ function evictOneBlock(block: Block): Block {
     case "compression": {
       if (block.summary === null) return block;
       return { ...block, summary: null, evicted: true };
-    }
-    case "injected": {
-      if (block.items.every((item) => item.content === "")) return block;
-      return {
-        ...block,
-        items: block.items.map((item) => ({ ...item, content: "" })),
-        evicted: true,
-      };
     }
     case "subagent": {
       let entriesChanged = false;

@@ -25,33 +25,61 @@ import type { SuperIntegration } from "./super-agent.js";
 export interface QqTaskSuperSessionRef {
   title: string;
   isolation: { branch?: string };
+  /**
+   * 子会话 id。有值时按 {@link QqTaskUi.superSessionId} 精确关联 —— 跨重启稳定，
+   * 重名标题 / 同题重派都不会串到别的任务。缺省表示旧调用方，走标题/分支回退。
+   */
+  id?: string;
 }
 
 /**
  * 从 QQ 任务投影里找出派发了这条子会话的那一条（没有就 undefined）。
  *
- * 宿主侧权威关联是 `QqTask.correlation.superSessionId`，但它不进 webview 的
- * `QqTaskUi` 投影；这里用两侧都已经在投影里的字段做关联：
- *  1. 标题：`panel-host.ts` 派发时把子会话标题写成 `QQ <shortId>`，从派发那一刻
- *     就存在（分支要到 worktree prepare 落地才有），是主关联；
- *  2. 分支：`task.correlation.branch` 与 `session.isolation.branch` 都来自同一次
- *     spawn 的 `spawned.branch`，作为标题被改过时的兜底。
- * 只认 `channel === "child"`：主会话渠道的任务不直接派生子会话，不能拿主会话
+ * 两级关联，互不覆盖造成错路由：
+ *  1. **稳定 id**：`session.id` 命中 `task.superSessionId`（宿主从权威关联
+ *     `QqTask.correlation.superSessionId` 透传），精确且跨重启持久；主会话渠道
+ *     派生的子会话也走这一路（任务自身的 channel 仍是 main）；
+ *  2. **旧记录回退**：只有**没有** `superSessionId` 的旧归档才允许标题/分支弱匹配
+ *     —— 标题是派发时写入的 `QQ <shortId>`，分支是 spawn 时共享的 `spawned.branch`。
+ *     带 id 的记录即使没对上也不参与回退，避免重名标题时错配给别人。
+ *     回退路径通过可选 `onFallback` 内部标记（日志/测试用，不新增用户可见文案）。
+ *
+ * 回退只认 `channel === "child"`：主会话渠道的任务不直接派生子会话，不能拿主会话
  * 自己派出的子会话来冒充远程任务。
  */
 export function findQqTaskForSuperSession(
   tasks: readonly QqTaskUi[],
   session: QqTaskSuperSessionRef,
+  /** 内部可观测回调：走了标题/分支回退时触发一次；不影响返回值。 */
+  onFallback?: () => void,
 ): QqTaskUi | undefined {
+  // 1) 稳定 id 优先（不限 channel：main 渠道派生的子会话也据此归属其主任务）。
+  if (session.id) {
+    const byId = tasks.find(
+      (task) => Boolean(task.superSessionId) && task.superSessionId === session.id,
+    );
+    if (byId) return byId;
+  }
+
+  // 2) 回退：仅「没有 superSessionId 的旧记录」，且只认 child 渠道。
   for (const task of tasks) {
-    if (task.channel !== "child") continue;
-    if (session.title === `QQ ${task.shortId}`) return task;
+    if (task.channel !== "child" || task.superSessionId) continue;
+    if (session.title === `QQ ${task.shortId}`) {
+      onFallback?.();
+      return task;
+    }
   }
   const branch = session.isolation.branch;
   if (!branch) return undefined;
-  return tasks.find(
-    (task) => task.channel === "child" && Boolean(task.branch) && task.branch === branch,
+  const byBranch = tasks.find(
+    (task) =>
+      task.channel === "child" &&
+      !task.superSessionId &&
+      Boolean(task.branch) &&
+      task.branch === branch,
   );
+  if (byBranch) onFallback?.();
+  return byBranch;
 }
 
 // ---------------------------------------------------------------------------

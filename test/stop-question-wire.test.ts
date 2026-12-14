@@ -11,6 +11,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import path from "node:path";
 import os from "node:os";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ChatPanel } from "../src/panel/panel.js";
 import { AcpClient } from "../src/acp/client.js";
@@ -161,6 +162,23 @@ describe("真实 ACP 链路：user/questions → Stop → session/cancel", () =>
 
     expect(p.store.getState().pendingQuestions).toBeNull();
     await expect(questionSettled!).resolves.toEqual({ answers: {} });
+
+    // session/cancel 与提问答案的回复都在 handleWebviewMessage 返回前就发出，
+    // 但 agent 是独立进程，把事件追加到日志是异步的：原先读完立刻断言，Windows
+    // CI 上稳定抢在落盘之前。沿用上面的 waitFor 确定性轮询等待全部 wire 事件
+    // 出现，不引入固定 sleep。
+    const expectedEvents = ["question_sent", "cancel_received", "answer_received"];
+    await waitFor(
+      () => {
+        try {
+          const text = readFileSync(dump, "utf8");
+          return expectedEvents.every((event) => text.includes(`"event":"${event}"`));
+        } catch {
+          return false;
+        }
+      },
+      "agent wire events",
+    );
 
     const raw = await readFile(dump, "utf8");
     const events = raw.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));

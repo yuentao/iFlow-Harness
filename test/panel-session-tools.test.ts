@@ -11,10 +11,12 @@
  * 2026-11-17 的补充（用户实测）：机械剔除只列举了内置工具，主会话仍能调用
  * **MCP 工具**（`new_page` / `take_screenshot` / `evaluate_script`）。MCP 工具名
  * 是每个用户自己装的服务器决定的，既列不全也会误挡，所以改成结构性方案：
- * 白名单只放派发与交互所需的 5 个内置工具，MCP 服务器则在主会话的 CLI 进程
- * 层面整体移除（`buildAcpCommand` 的 `disableMcpServers`，见
- * test/panel-spawn-env.test.ts 的 argv 断言）。**任何 MCP 工具名都不进本文件，
- * 也不进 src。**
+ * 白名单只放派发与交互所需的 4 个内置工具，外部 MCP 服务器则在主会话的 CLI
+ * 进程层面按名剔除（`buildAcpCommand` 的 `mcpServerNames`，见
+ * test/acp-client.test.ts 的 argv 断言）。唯一的例外是宿主内部检索 server
+ * （`iflow-web-search`）：它按名放行并注入 `session/new.mcpServers`，让主会话
+ * 拿到 `web_search` / `web_fetch` 两个只读工具。**任何外部 MCP 工具名都不进
+ * 本文件，也不进 src。**
  *
  * 清单里的精确性要点，改注释时别丢：① `multi_edit` 在当前 CLI 版本只是声明、
  * 并未注册，属防御性条目，不能当作「已挡住它」的证据；② `lsp_goto_definition`
@@ -34,14 +36,23 @@ import { fileURLToPath } from "node:url";
 import type * as vscodeTypes from "vscode";
 import {
   ChatPanel,
+  autoApproveWebSearchMcpTool,
   MAIN_SESSION_ALLOWED_TOOLS,
   MAIN_SESSION_DISALLOWED_TOOLS,
   mainSessionSettings,
 } from "../src/panel/panel.js";
+import {
+  buildAcpCommand,
+  MCP_SERVER_ALLOWLIST_FLAG,
+  MCP_SERVER_ALLOWLIST_SENTINEL,
+} from "../src/acp/cli-locator.js";
+import { WEB_SEARCH_MCP_SERVER_NAME, WEB_SEARCH_MCP_TOKEN_HEADER } from "../src/acp/web-search-mcp.js";
 import type { PanelServices } from "../src/panel/panel.js";
+import type { McpServer } from "../src/acp/protocol.js";
 import { acpSessionFilePath } from "../src/acp/models-query.js";
 import { setConfigOverrides } from "./vscode-stub.js";
 import type { SessionState } from "../shared/messages.js";
+import { estimateTokens, shapePreInjectedContext } from "../shared/session-state.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -73,8 +84,6 @@ const REQUIRED_DISALLOWED = [
   "search_file_content",
   "list_directory",
   "image_read",
-  "web_fetch",
-  "web_search",
   "ReadCommandOutput",
   "lsp_goto_definition",
   "lsp_find_references",
@@ -142,7 +151,15 @@ type PanelInternals = {
   client: FakeClient | null;
   sessionCwd: string | null;
   ensureClient: () => Promise<unknown>;
-  insertInjectedContextCard: (since: number) => Promise<void>;
+  ensureWebSearchMcpServer: () => Promise<unknown>;
+  collectInjectedContext: (
+    fresh: boolean,
+    includeSystemPlaceholder?: boolean,
+  ) => Promise<Array<Record<string, unknown>>>;
+  collectPreInjectedContext: () => Promise<void>;
+  handleWebviewMessage: (msg: { type: string }) => Promise<void>;
+  sendPrompt: (...args: unknown[]) => Promise<boolean>;
+  promptWithRetry: (...args: unknown[]) => Promise<{ stopReason: string }>;
   startNewSession: (options?: { bypassSuperWait?: boolean }) => Promise<void>;
   restoreSession: (sessionId: string) => Promise<boolean>;
   reloadSessionUnderCreds: (
@@ -176,6 +193,7 @@ type PanelInternals = {
     getState: () => SessionState;
     sessionStarted: (meta: { sessionId: string }) => void;
     userPrompt: (text: string) => void;
+    setPreInjectedContext: (value: unknown) => void;
   };
 };
 
@@ -361,6 +379,81 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     expect(blocked).not.toContain("ls");
   });
 
+  it("disallowed_tools 不再屏蔽宿主内部检索 MCP 的两个工具", () => {
+    // vendored CLI 把 excludeTools 同样施加到 MCP 工具名上（mcpClient.discover
+    // → getExcludeTools），留在黑名单里会让刚接进来的 server 静默失效。
+    expect(MAIN_SESSION_DISALLOWED_TOOLS).not.toContain("web_search");
+    expect(MAIN_SESSION_DISALLOWED_TOOLS).not.toContain("web_fetch");
+    // 白名单语义不变：coreTools 只管 createToolRegistry 的内置工具，MCP 工具
+    // 不经过它，所以这两个名字不进白名单，外部 MCP 工具名也不进。
+    expect(MAIN_SESSION_ALLOWED_TOOLS).not.toContain("web_search");
+    expect(MAIN_SESSION_ALLOWED_TOOLS).not.toContain("web_fetch");
+  });
+
+  it("session/new 注入宿主内部检索 MCP server（name + streamable-http url + token 头）", async () => {
+    await p.startNewSession();
+
+    const servers = lastRequest(client.newSession).mcpServers as Array<Record<string, unknown>>;
+    expect(servers).toHaveLength(1);
+    const server = servers[0]!;
+    expect(server.name).toBe(WEB_SEARCH_MCP_SERVER_NAME);
+    expect(server.type).toBe("streamable-http");
+    expect(String(server.url)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+    const headers = server.headers as Record<string, string>;
+    expect(headers[WEB_SEARCH_MCP_TOKEN_HEADER]).toBeTruthy();
+  });
+
+  it("子会话 childMcpServers 含内部检索 server（与 broker 外部 server 并存）", async () => {
+    await p.ensureWebSearchMcpServer();
+    const manager = (panel as unknown as {
+      getSuperAgent: () => { deps: { childMcpServers?: () => McpServer[] } } | null;
+    }).getSuperAgent();
+    expect(manager).toBeTruthy();
+    const servers = manager!.deps.childMcpServers?.() ?? [];
+    const internal = servers.find((s) => s.name === WEB_SEARCH_MCP_SERVER_NAME) as
+      | { name?: string; type?: string; url?: string }
+      | undefined;
+    expect(internal).toBeDefined();
+    expect(internal!.type).toBe("streamable-http");
+    expect(String(internal!.url)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+  });
+
+  it("主会话 argv 按名允许内部检索 server，且不再含无 MCP 哨兵", () => {
+    const { args } = buildAcpCommand("/virtual/entry.js", [], {
+      mcpServerNames: [WEB_SEARCH_MCP_SERVER_NAME],
+    });
+    expect(args).toContain(MCP_SERVER_ALLOWLIST_FLAG);
+    expect(args).toContain(WEB_SEARCH_MCP_SERVER_NAME);
+    expect(args).not.toContain(MCP_SERVER_ALLOWLIST_SENTINEL);
+  });
+
+  it("权限自动放行只覆盖内部检索的两个工具，其余工具仍安全拒绝", () => {
+    const options = [
+      { optionId: "allow-once", name: "Allow", kind: "allow_once" },
+      { optionId: "reject-once", name: "Reject", kind: "reject_once" },
+    ] as const;
+    const req = (toolCall: Record<string, unknown>) =>
+      ({ sessionId: "s", toolCall: { toolCallId: "c", ...toolCall }, options: [...options] }) as never;
+
+    const allow = { outcome: { outcome: "selected", optionId: "allow-once" } };
+    // CLI 的 MCP 权限请求省略 toolName，把裸 toolName 放进 title。
+    expect(autoApproveWebSearchMcpTool(req({ title: "web_search" }))).toEqual(allow);
+    expect(autoApproveWebSearchMcpTool(req({ title: "web_fetch" }))).toEqual(allow);
+    expect(autoApproveWebSearchMcpTool(req({ title: "web_search", toolName: "web_search" }))).toEqual(allow);
+    // 带本 server 前缀的完全限定名也命中。
+    expect(autoApproveWebSearchMcpTool(req({ title: `${WEB_SEARCH_MCP_SERVER_NAME}__web_fetch` }))).toEqual(allow);
+    // 其它工具的 title 名或别的 server 的同名工具一律不放行。
+    expect(autoApproveWebSearchMcpTool(req({ title: "run_shell_command" }))).toBeNull();
+    expect(autoApproveWebSearchMcpTool(req({ title: "other-server__web_search" }))).toBeNull();
+    expect(autoApproveWebSearchMcpTool(req({}))).toBeNull();
+    // 没有 allow 选项时按既有取消路径返回，绝不伪造 optionId。
+    expect(autoApproveWebSearchMcpTool({
+      sessionId: "s",
+      toolCall: { toolCallId: "c", title: "web_search" },
+      options: [{ optionId: "reject-once", name: "Reject", kind: "reject_once" }],
+    } as never)).toEqual({ outcome: { outcome: "cancelled" } });
+  });
+
   it("白名单精确等于「派发 + 待办 + 提问」，多一项都要显式讨论", () => {
     expect([...MAIN_SESSION_ALLOWED_TOOLS].sort()).toEqual([...EXPECTED_ALLOWED].sort());
     // 派发通道必须在白名单里，否则主会话一个任务都派不出去。
@@ -406,37 +499,81 @@ describe("主会话 session settings · 剔除 task 与读写执行工具", () =
     expect(dirs).toHaveLength(1);
   });
 
-  it("自动注入卡不再查询 mcp-status，也不带入任何 MCP 条目", async () => {
-    // 主会话的 CLI 进程在 spawn 时就移除了全部 MCP 服务器（buildAcpCommand 的
-    // disableMcpServers），因此这个「模型实际看到什么」的卡片里根本不该有 MCP
-    // 条目——把用户配置里因进程级禁用而未连接的服务器报成「N 个未连接」是误导
-    // （2026-11-18 用户实测截图）。
-    fs.writeFileSync(
-      path.join(storageDir, "context-report.json"),
-      JSON.stringify({ version: 2, systemPrompt: "You are a helpful assistant." }),
-      "utf8",
-    );
-    const servers = Object.fromEntries(
-      ["apipost-mcp", "firecrawl", "exa", "figma", "playwright-mcp"].map((name) => [
-        name,
-        { status: "disconnected", tools: [], toolCount: 0, promptCount: 0, prompts: [] },
-      ]),
-    );
-    const mcpStatus = vi.fn(async () => ({ available: true, servers }));
+  it("webview ready 预采集空状态摘要：走磁盘回退、不 spawn CLI / 不查 mcp-status，且去重", async () => {
+    const mcpStatus = vi.fn(async () => ({ available: true, servers: {} }));
     client.mcpStatus = mcpStatus;
+    // 预采集走 collectInjectedContext(false, false)：磁盘回退且不生成系统
+    // 提示词占位条目——占位文本不是模型真正看到的成本，不能进 ≈tokens。
+    const collect = vi.fn(async (_fresh: boolean, _includePlaceholder?: boolean) => [
+      { kind: "context-file", label: "AGENTS.md", path: path.join(here, "AGENTS.md"), content: "# rules" },
+    ]);
+    p.collectInjectedContext = collect as never;
     p.persistActiveTranscript = async () => {};
-    p.store.sessionStarted({ sessionId: "injected-mcp" });
 
-    await p.insertInjectedContextCard(0);
+    await p.handleWebviewMessage({ type: "ready" });
+    // Fire-and-forget: let the collection's microtasks settle.
+    await new Promise((resolve) => setImmediate(resolve));
 
+    expect(collect).toHaveBeenCalledTimes(1);
+    expect(collect).toHaveBeenCalledWith(false, false); // disk fallback, no placeholder system prompt
     expect(mcpStatus).not.toHaveBeenCalled();
-    const injected = p.store.getState().blocks.find((b) => b.kind === "injected") as
-      | Extract<SessionState["blocks"][number], { kind: "injected" }>
-      | undefined;
-    expect(injected).toBeDefined();
-    expect(injected!.items.length).toBeGreaterThan(0);
-    expect(injected!.items.some((i) => i.kind === "mcp")).toBe(false);
-    expect(injected!.notice).not.toContain("MCP 服务器未连接");
+    expect(client.newSession).not.toHaveBeenCalled();
+    const pre = p.store.getState().preInjectedContext;
+    expect(pre?.items.map((i) => i.label)).toEqual(["AGENTS.md"]);
+    expect(pre?.items.some((i) => i.kind === "system")).toBe(false);
+    expect(pre?.tokens).toBeGreaterThan(0);
+    // The summary is non-blocks metadata: the empty state must stay empty.
+    expect(p.store.getState().blocks).toHaveLength(0);
+
+    // A second ready (webview reconnect) must not re-read the memory files.
+    await p.handleWebviewMessage({ type: "ready" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(collect).toHaveBeenCalledTimes(1);
+  });
+
+  it("真实磁盘回退：预采集不生成系统提示词占位，≈tokens 不含占位文本", async () => {
+    // 不 mock collectInjectedContext，直接在实现层检验占位生成口径。
+    // reportFresh=false 不读 context-report.json，走磁盘回退。
+    const preItems = await p.collectInjectedContext(false, false);
+    const placeholderItems = await p.collectInjectedContext(false, true);
+
+    // 预采集路径完全没有 system 占位条目，也没有占位文案。
+    expect(preItems.some((i) => i.kind === "system")).toBe(false);
+    expect(preItems.some((i) => String(i.label).includes("系统提示词"))).toBe(false);
+
+    // 默认口径仍带占位（保留该参数形态，预采集结果不变）。
+    const placeholder = placeholderItems.find((i) => i.kind === "system");
+    expect(placeholder).toBeDefined();
+
+    // 摘要 ≈tokens 只按真实条目计算，占位文本不再计入。
+    const withTokens = shapePreInjectedContext(placeholderItems as never)!.tokens;
+    const preTokens = shapePreInjectedContext(preItems as never)?.tokens ?? 0;
+    expect(preTokens).toBe(withTokens - estimateTokens(String(placeholder!.content)));
+
+    // 完整预采集流程写回 store 的也是同一份无占位数据。
+    p.persistActiveTranscript = async () => {};
+    await p.collectPreInjectedContext();
+    const stored = p.store.getState().preInjectedContext;
+    expect(stored?.items.some((i) => i.kind === "system") ?? false).toBe(false);
+  });
+
+  it("发送首条 prompt 后 blocks 中不再出现 injected 块", async () => {
+    await p.startNewSession();
+    const state = p.store.getState();
+    state.status = "idle";
+    state.initializing = false;
+    state.replaying = false;
+    (panel as unknown as { ensureClient: () => Promise<unknown> }).ensureClient = async () => ({});
+    (panel as unknown as { touchActiveSession: () => void }).touchActiveSession = () => {};
+    (panel as unknown as { maybeAutoCompressOnIdle: () => Promise<boolean> }).maybeAutoCompressOnIdle = async () => false;
+    p.promptWithRetry = vi.fn(async () => ({ stopReason: "end_turn" }));
+    p.persistActiveTranscript = async () => {};
+
+    await p.sendPrompt("首条问题");
+
+    const kinds = p.store.getState().blocks.map((b) => (b as { kind: string }).kind);
+    expect(kinds).toContain("user");
+    expect(kinds).not.toContain("injected");
   });
 
   it("新建会话流程中投影为 starting，结束后回到 null", async () => {
