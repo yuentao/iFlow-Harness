@@ -881,7 +881,7 @@ const en: Record<string, string> = {
   "≈ {0} tokens": "≈ {0} tokens",
   "会话开始前自动注入的内容概览": "Overview of what is auto-injected before the session starts",
   "会话开始前自动提供给模型的内容": "Content automatically provided to the model before the session starts",
-  "{0} · {1}": "{0} · {1}",
+  "打开自动注入文件：{0}": "Open auto-injected file: {0}",
   "记忆": "Memory",
   "{0} 字符": "{0} chars",
   "{0} 字节": "{0} bytes",

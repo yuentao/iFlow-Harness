@@ -1446,41 +1446,10 @@ function CompressionCard({ block, chrome = "card" }: { block: Extract<Block, { k
 }
 
 /**
- * Shorten a source path for the welcome card's compact second line. The full
- * path is still carried on the row's `title`, so nothing is lost — only the
- * noisy drive/prefix is folded into an ellipsis. Pure display helper; the wire
- * protocol and shared item shape are untouched.
- *
- * Windows paths arrive with `\` separators, so normalize first — otherwise a
- * `j:\git\...` path has a single `/`-split part and survives uncompressed.
- * Global memory lives under the CLI's `~/.iflow` home; keep that prefix
- * verbatim so a global source is tellable apart from a project one at a glance.
- */
-function compactInjectedPath(path: string): string {
-  const normalized = path.replace(/\\/g, "/");
-  if (normalized.startsWith("~/")) return normalized;
-  // <home>/.iflow/... → ~/.iflow/... (home may be C:/Users/<user>, /Users/<user>
-  // or /home/<user>; the drive letter and the leading slash are optional).
-  const homeMemory = normalized.match(
-    /^(?:[A-Za-z]:)?\/?(?:Users|home)\/[^/]+\/(\.iflow\/.*)$/i,
-  );
-  if (homeMemory) return `~/${homeMemory[1]}`;
-  const parts = normalized.split("/").filter(Boolean);
-  if (parts.length <= 2) return parts.join("/") || normalized;
-  // A project memory file keeps its repo folder above `.iflow/`, so the second
-  // line names the project rather than an anonymous `.iflow` directory.
-  const iflowIndex = parts.indexOf(".iflow");
-  if (iflowIndex > 0 && iflowIndex < parts.length - 1) {
-    return `…/${parts.slice(iflowIndex - 1).join("/")}`;
-  }
-  return `…/${parts.slice(-2).join("/")}`;
-}
-
-/**
- * First-line name is always the file's basename when a path exists — never the
- * host's `记忆（path）` label, which repeats the second line verbatim. The label
- * is only a fallback for body-only items (system prompt / synthetic memory)
- * that have no source path at all.
+ * Name shown in the single-line row: the source file's basename whenever a
+ * path exists — never the host's `记忆（path）` label. The label is only a
+ * fallback for body-only items (system prompt / synthetic memory) that have
+ * no source path at all.
  */
 function injectedItemName(item: PreInjectedContextItem): string {
   const fullPath = item.path ?? item.from;
@@ -1494,13 +1463,14 @@ function injectedItemName(item: PreInjectedContextItem): string {
  * the first prompt. The host pre-collects this from disk BEFORE the session
  * starts, so it shows real category counts + tokens rather than placeholder
  * copy. Body-free by design (see PreInjectedContextItem): the detail lists
- * each source's name / path / size, never the full body. Static by design —
- * every source is always visible, grouped by category, with an explicit
- * two-line row (name + size, then a compact path). No fold affordance and no
- * category chips: the group headings already name every category, so a second
- * copy in the header only repeated the same information.
+ * each source's name + size only — no source path line. Static by design —
+ * every source is always visible, grouped by category, as a single aligned
+ * row (clickable file name on the left, character count on the right).
+ * No fold affordance and no category chips: the group headings already name
+ * every category, so a second copy in the header only repeated the same info.
  */
 function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
+  const send = useChat((s) => s.send);
   const category = (kind: string) => {
     switch (kind) {
       case "system": return { Icon: SquareTerminal, label: t("系统提示词") };
@@ -1513,7 +1483,8 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   };
   // Group in first-seen order so every item stays visible — including any kind
   // the host adds later (the default category renders it rather than dropping
-  // it). `from` is the knowledge import's source path; treat it like `path`.
+  // it). `from` names a knowledge import (no openable file); only the host-
+  // supplied `path` is a real file the editor can open.
   const groups = new Map<string, Array<(typeof value.items)[number]>>();
   for (const item of value.items) {
     const list = groups.get(item.kind);
@@ -1542,33 +1513,41 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
           const { Icon, label } = category(kind);
           return (
             <div key={kind} data-kind={kind} className="flex flex-col gap-1">
-              <div className="flex items-center gap-1.5 text-ui-caption font-medium text-muted-foreground">
-                <Icon className="size-3 shrink-0" />
-                <span>{t("{0} · {1}", label, items.length)}</span>
+              <div className="flex items-center justify-between gap-2 text-ui-caption font-medium text-muted-foreground">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Icon className="size-3 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </span>
+                <span className="shrink-0 font-mono tabular-nums">{items.length}</span>
               </div>
               <div className="flex min-w-0 flex-col gap-1 pl-4">
                 {items.map((item, idx) => {
                   const { Icon: ItemIcon } = category(item.kind);
-                  const fullPath = item.path ?? item.from;
+                  const name = injectedItemName(item);
+                  const path = item.path;
                   return (
-                    <div key={idx} className="flex min-w-0 flex-col gap-0.5">
-                      <div className="flex min-w-0 items-center justify-between gap-2 text-ui-caption font-medium text-foreground/80">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <ItemIcon className="size-3 shrink-0 text-muted-foreground" />
-                          <span className="min-w-0 truncate">{injectedItemName(item)}</span>
-                        </span>
-                        <span className="shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
-                          {t("{0} 字符", item.chars)}
-                        </span>
-                      </div>
-                      {fullPath && (
-                        <div
-                          className="min-w-0 truncate pl-4 font-mono text-ui-micro text-muted-foreground"
-                          title={fullPath}
+                    <div key={idx} className="flex min-w-0 items-center justify-between gap-2 text-ui-caption font-medium text-foreground/80">
+                      {path ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="min-w-0 max-w-full"
+                          title={path}
+                          aria-label={t("打开自动注入文件：{0}", name)}
+                          onClick={() => send({ type: "openLocation", path })}
                         >
-                          {compactInjectedPath(fullPath)}
-                        </div>
+                          <ItemIcon className="size-3 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 truncate">{name}</span>
+                        </Button>
+                      ) : (
+                        <span className="flex min-w-0 items-center gap-1.5 px-1.5 py-1">
+                          <ItemIcon className="size-3 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 truncate">{name}</span>
+                        </span>
                       )}
+                      <span className="shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
+                        {t("{0} 字符", item.chars)}
+                      </span>
                     </div>
                   );
                 })}
