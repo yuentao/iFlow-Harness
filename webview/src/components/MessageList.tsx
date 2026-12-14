@@ -1463,11 +1463,13 @@ function injectedItemName(item: PreInjectedContextItem): string {
  * the first prompt. The host pre-collects this from disk BEFORE the session
  * starts, so it shows real category counts + tokens rather than placeholder
  * copy. Body-free by design (see PreInjectedContextItem): the detail lists
- * each source's name + size only — no source path line. Static by design —
+ * each source's name + token count only — no source path line. Static by design —
  * every source is always visible, grouped by category, as a single aligned
- * row (clickable file name on the left, character count on the right).
+ * row (clickable file name on the left, exact token count on the right).
  * No fold affordance and no category chips: the group headings already name
  * every category, so a second copy in the header only repeated the same info.
+ * Scheme 3 (grouped bar): no outer frame, a light background bar per group,
+ * compact single-line items, 16px between groups and 2px inside a group.
  */
 function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   const send = useChat((s) => s.send);
@@ -1492,10 +1494,7 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
     else groups.set(item.kind, [item]);
   }
   return (
-    <div
-      className="mt-4 w-full min-w-80 max-w-lg rounded-lg border border-border/60 bg-card/60 px-5 py-4 shadow-card"
-      title={t("会话开始前自动注入的内容概览")}
-    >
+    <div className="mt-4 w-full max-w-lg" title={t("会话开始前自动注入的内容概览")}>
       <div className="flex items-center justify-between gap-3 text-ui-body">
         <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
           <Sparkles className="size-4 shrink-0 text-primary/70" />
@@ -1505,28 +1504,28 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
           {t("≈ {0} tokens", value.tokens.toLocaleString())}
         </span>
       </div>
-      <p className="mt-1 text-left text-ui-caption leading-normal text-muted-foreground">
+      <p className="mt-1 text-left text-ui-micro leading-normal text-muted-foreground">
         {t("会话开始前自动提供给模型的内容")}
       </p>
-      <div className="mt-4 flex flex-col gap-4 border-t border-border/60 pt-4">
+      <div className="mt-4 flex flex-col gap-4">
         {[...groups].map(([kind, items]) => {
           const { Icon, label } = category(kind);
           return (
-            <div key={kind} data-kind={kind} className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-2 text-ui-label font-medium">
+            <div key={kind} data-kind={kind} className="flex flex-col gap-0.5">
+              <div className="flex items-center justify-between rounded-md bg-muted/30 px-3 py-1.5 text-ui-caption font-medium">
                 <span className="flex min-w-0 items-center gap-2 text-foreground">
                   <Icon className="size-4 shrink-0 text-muted-foreground" />
                   <span className="truncate">{label}</span>
                 </span>
-                <span className="shrink-0 font-mono tabular-nums text-muted-foreground">{items.length}</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">{items.length}</span>
               </div>
-              <div className="flex min-w-0 flex-col gap-1 pl-5">
+              <div className="flex min-w-0 flex-col gap-0.5">
                 {items.map((item, idx) => {
                   const { Icon: ItemIcon } = category(item.kind);
                   const name = injectedItemName(item);
                   const path = item.path;
                   return (
-                    <div key={idx} className="flex min-w-0 items-center justify-between gap-2 py-1.5 text-ui-body">
+                    <div key={idx} className="flex min-w-0 items-center justify-between gap-2 px-3 py-1.5 text-ui-body">
                       {path ? (
                         <Button
                           variant="ghost"
@@ -1545,8 +1544,8 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
                           <span className="min-w-0 truncate">{name}</span>
                         </span>
                       )}
-                      <span className="shrink-0 font-mono text-ui-caption tabular-nums text-muted-foreground">
-                        {t("{0} 字符", item.chars)}
+                      <span className="shrink-0 text-ui-caption tabular-nums text-muted-foreground">
+                        {t("{0} tokens", item.tokens)}
                       </span>
                     </div>
                   );

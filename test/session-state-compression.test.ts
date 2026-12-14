@@ -11,6 +11,7 @@ import {
   shapePreInjectedContext,
   setPreInjectedContext,
 } from "../shared/session-state";
+import { countTokens } from "gpt-tokenizer";
 import { initialSessionState, extractCorePrompt, splitSystemPromptSections, splitReportedContextSections, type SessionState } from "../shared/messages";
 import type { SessionNotification } from "../src/acp/protocol";
 
@@ -216,16 +217,16 @@ describe("preInjectedContext (pre-session empty-state summary)", () => {
   it("shapePreInjectedContext keeps shape identical to the card but drops bodies", () => {
     const shaped = shapePreInjectedContext(collected())!;
     expect(shaped.items).toEqual([
-      { kind: "context-file", label: "AGENTS.md", path: "/w/AGENTS.md", chars: "# rules".length },
       {
-        kind: "knowledge",
-        label: "项目知识库",
-        path: "/w/.iflow/knowledge/index.md",
-        from: "/w/AGENTS.md",
-        chars: "# index".length,
+        kind: "context-file", label: "AGENTS.md", path: "/w/AGENTS.md",
+        chars: "# rules".length, tokens: estimateTokens("# rules"),
+      },
+      {
+        kind: "knowledge", label: "项目知识库", path: "/w/.iflow/knowledge/index.md",
+        from: "/w/AGENTS.md", chars: "# index".length, tokens: estimateTokens("# index"),
       },
     ]);
-    // Token estimate uses the SAME estimator as the message-flow card, and
+    // Token count uses the SAME estimator as the message-flow card, and
     // carries no placeholder system-prompt text.
     expect(shaped.tokens).toBe(estimateTokens("# rules") + estimateTokens("# index"));
     expect(shaped.items.some((i) => i.kind === "system")).toBe(false);
@@ -233,6 +234,28 @@ describe("preInjectedContext (pre-session empty-state summary)", () => {
     expect(JSON.stringify(shaped)).not.toContain("# rules");
     expect(JSON.stringify(shaped)).not.toContain("# index");
     expect(JSON.stringify(shaped)).not.toContain("系统提示词");
+  });
+
+  it("每项 tokens 是对完整 content 的精确 BPE 分词，顶部总数等于各项之和", () => {
+    const inputs = [
+      { kind: "memory" as const, label: "全局记忆 A", content: "x".repeat(1108) },
+      {
+        kind: "context-file" as const,
+        label: "AGENTS.md",
+        path: "/w/AGENTS.md",
+        content: "# rules\n中文内容 ×3\n".repeat(7),
+      },
+      { kind: "knowledge" as const, label: "知识条目", from: "/w/k.md", content: "y ".repeat(900) },
+    ];
+    const shaped = shapePreInjectedContext(inputs)!;
+    // 逐项用真实 tokenizer 精确计数（不是 chars/4 的估算）。
+    expect(shaped.items.map((i) => i.tokens)).toEqual(inputs.map((i) => countTokens(i.content)));
+    // chars 仍保留，其它使用方不受影响。
+    expect(shaped.items.map((i) => i.chars)).toEqual(inputs.map((i) => i.content.length));
+    // 顶部总数 = 各项 tokens 之和，头部与明细一致。
+    expect(shaped.tokens).toBe(shaped.items.reduce((sum, i) => sum + i.tokens, 0));
+    // 正文不进 wire 载荷。
+    expect(JSON.stringify(shaped)).not.toContain("# rules");
   });
 
   it("empty collection shapes to null so the empty state renders nothing", () => {
