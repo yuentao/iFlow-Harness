@@ -4203,7 +4203,7 @@ export function capReportTail(
   return `${value.slice(0, head)}${marker}${value.slice(-tail)}`;
 }
 
-const SUPER_STATUS_LABEL: Record<SuperStatus, string> = {
+export const SUPER_STATUS_LABEL: Record<SuperStatus, string> = {
   preparing: "preparing",
   running: "running",
   awaiting_input: "awaiting you",
