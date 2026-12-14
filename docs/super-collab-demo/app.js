@@ -1,9 +1,10 @@
 /* ============================================================
    超流体 · 多子会话协作演示 — 交互集成层
    经典脚本（非 module），浏览器 file:// 可直接运行。
-   职责：读取 window.SuperCollabEngine，创建引擎，把状态渲染到
-   DOM，绑定派发 / 播放 / 暂停 / 单步 / 调速 / 重置，并用可测试的
-   stepDemo() 逐条推进一段覆盖 8 种协作方式的长演示脚本。
+   职责：读取 window.SuperCollabEngine / window.SuperCollabTopology，
+   创建引擎，把状态渲染到 DOM 与 SVG 拓扑图，绑定派发 / 播放 /
+   暂停 / 单步 / 调速 / 重置，并用可测试的 stepDemo() 逐条推进一段
+   覆盖 8 种协作方式的长演示脚本。
    ============================================================ */
 (function (global) {
   'use strict';
@@ -23,6 +24,19 @@
   var SPEEDS = { slow: 400, normal: 240, fast: 120 };
   var speed = 'normal';
   var PROGRESS = 20; // 每个推进步给 running 任务增加的进度（5 步完成一个任务）
+
+  /* ---------------- 拓扑图常量与状态 ---------------- */
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var EDGE_COLORS = {
+    depends: '#7c6cff',
+    relay: '#35d0ff',
+    merge: '#3ee6a0',
+    question: '#ffb648'
+  };
+  var camera = { x: 0, y: 0, scale: 1 };
+  var follow = true;
+  var lastLayout = null;
+  var topoReady = false;
 
   var PHASES = [
     { n: 1, title: '并行扇出', desc: 'maxConcurrent=2：页面骨架与状态引擎同时 running，数据契约排队等待并发空位。' },
@@ -88,6 +102,11 @@
     dom.resetBtn = $('reset-btn');
     dom.demoPhase = $('demo-phase');
     dom.demoProgress = $('demo-progress');
+    dom.topoViewport = $('topology-viewport');
+    dom.followBtn = $('follow-btn');
+    dom.zoomInBtn = $('zoom-in-btn');
+    dom.zoomOutBtn = $('zoom-out-btn');
+    dom.fitBtn = $('fit-btn');
   }
 
   /* ---------------- 渲染 ---------------- */
@@ -211,6 +230,296 @@
     if (dom.speedSelect) dom.speedSelect.value = speed;
   }
 
+  /* ---------------- 拓扑图（SVG） ---------------- */
+
+  function topologyApi() {
+    return global.SuperCollabTopology;
+  }
+
+  function fmtNum(n) {
+    if (typeof n !== 'number' || !isFinite(n)) n = 0;
+    return Math.round(n * 100) / 100;
+  }
+
+  function svgEl(tag, attrs, text) {
+    var el = global.document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (key) {
+        if (attrs[key] != null) el.setAttribute(key, String(attrs[key]));
+      });
+    }
+    if (text != null) el.textContent = String(text);
+    return el;
+  }
+
+  function truncateText(str, max) {
+    var s = String(str == null ? '' : str);
+    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+  }
+
+  function viewportSize() {
+    var vp = dom.topoViewport;
+    var w = vp && vp.clientWidth ? vp.clientWidth : 960;
+    var h = vp && vp.clientHeight ? vp.clientHeight : 520;
+    return { width: w, height: h };
+  }
+
+  function initTopology() {
+    var api = topologyApi();
+    if (!dom.topoViewport || !api || typeof api.computeLayout !== 'function') return;
+    var vp = viewportSize();
+    var svg = svgEl('svg', {
+      viewBox: '0 0 ' + vp.width + ' ' + vp.height,
+      preserveAspectRatio: 'xMidYMid meet',
+      role: 'img',
+      'aria-label': '子会话协作拓扑图'
+    });
+
+    var defs = svgEl('defs');
+    Object.keys(EDGE_COLORS).forEach(function (kind) {
+      var marker = svgEl('marker', {
+        id: 'topo-arrow-' + kind,
+        viewBox: '0 0 10 10',
+        refX: 9, refY: 5,
+        markerWidth: 6, markerHeight: 6,
+        orient: 'auto-start-reverse'
+      });
+      var head = svgEl('path', { class: 'topo-arrow', d: 'M 0 0 L 10 5 L 0 10 z' });
+      head.style.setProperty('--edge-color', EDGE_COLORS[kind]);
+      marker.appendChild(head);
+      defs.appendChild(marker);
+    });
+    svg.appendChild(defs);
+
+    var cameraGroup = svgEl('g', { class: 'topo-camera' });
+    dom.topoEdgesLayer = svgEl('g', { class: 'topo-edges-layer' });
+    dom.topoNodesLayer = svgEl('g', { class: 'topo-nodes-layer' });
+    cameraGroup.appendChild(dom.topoEdgesLayer);
+    cameraGroup.appendChild(dom.topoNodesLayer);
+    svg.appendChild(cameraGroup);
+
+    dom.topoSvg = svg;
+    dom.topoCamera = cameraGroup;
+    dom.topoViewport.appendChild(svg);
+    topoReady = true;
+
+    bindTopologyInteractions();
+    setFollow(true);
+    applyCamera();
+  }
+
+  function applyCamera() {
+    if (!dom.topoCamera) return;
+    var x = fmtNum(camera.x), y = fmtNum(camera.y), s = fmtNum(camera.scale);
+    var transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + s + ')';
+    dom.topoCamera.setAttribute('transform', transform);
+    dom.topoCamera.style.transform = transform;
+  }
+
+  function recomputeCamera(focusIds) {
+    var api = topologyApi();
+    if (!api || typeof api.computeCamera !== 'function' || !lastLayout) return;
+    camera = api.computeCamera(lastLayout, viewportSize(), {
+      focusIds: focusIds || lastLayout.activeNodeIds || []
+    });
+    applyCamera();
+  }
+
+  function setFollow(on) {
+    follow = !!on;
+    if (dom.followBtn) {
+      dom.followBtn.textContent = follow ? '跟随视角：开' : '跟随视角：关';
+      dom.followBtn.setAttribute('aria-pressed', follow ? 'true' : 'false');
+    }
+    if (follow && topoReady) recomputeCamera();
+  }
+
+  function disableFollow() {
+    if (follow) setFollow(false);
+  }
+
+  function zoomBy(factor) {
+    var vp = viewportSize();
+    var cx = vp.width / 2, cy = vp.height / 2;
+    var worldX = (cx - camera.x) / (camera.scale || 1);
+    var worldY = (cy - camera.y) / (camera.scale || 1);
+    var next = Math.max(0.3, Math.min(2.6, camera.scale * factor));
+    camera.scale = next;
+    camera.x = cx - worldX * next;
+    camera.y = cy - worldY * next;
+    disableFollow();
+    applyCamera();
+  }
+
+  function fitAll() {
+    var api = topologyApi();
+    if (!api || typeof api.computeCamera !== 'function' || !lastLayout) return;
+    camera = api.computeCamera(lastLayout, viewportSize(), {
+      focusIds: lastLayout.nodes.map(function (n) { return n.id; }),
+      padding: 40
+    });
+    disableFollow();
+    applyCamera();
+  }
+
+  function focusOn(id) {
+    var api = topologyApi();
+    if (!api || typeof api.computeCamera !== 'function' || !lastLayout) return;
+    var exists = lastLayout.nodes.some(function (n) { return n.id === id; });
+    if (!exists) return;
+    camera = api.computeCamera(lastLayout, viewportSize(), { focusIds: [id] });
+    applyCamera();
+  }
+
+  function renderTopology(state) {
+    if (!topoReady) return;
+    var api = topologyApi();
+    if (!api || typeof api.computeLayout !== 'function') return;
+    var layout = api.computeLayout(state);
+    lastLayout = layout;
+
+    var vp = viewportSize();
+    dom.topoSvg.setAttribute('viewBox', '0 0 ' + vp.width + ' ' + vp.height);
+
+    var nodeMap = {};
+    layout.nodes.forEach(function (n) { nodeMap[n.id] = n; });
+    var activeEdges = {};
+    (layout.activeEdgeIds || []).forEach(function (id) { activeEdges[id] = true; });
+
+    // ---- 边：箭头 / 类型配色 / 激活态 / 流向动画 ----
+    var edgesLayer = dom.topoEdgesLayer;
+    edgesLayer.textContent = '';
+    layout.edges.forEach(function (edge, index) {
+      var isActive = !!activeEdges[edge.id];
+      var cls = 'topo-edge topo-edge--' + edge.kind + (isActive ? ' is-active' : '');
+      edgesLayer.appendChild(svgEl('path', {
+        id: 'topo-edge-path-' + index,
+        class: cls,
+        d: edge.path,
+        'data-edge-id': edge.id,
+        'marker-end': 'url(#topo-arrow-' + edge.kind + ')'
+      }));
+
+      // relay / question 必用 animateMotion 展示消息流向；激活的依赖/合并边
+      // 同时用流动虚线（CSS .is-active）与沿 path 的小圆点强化方向感。
+      var moving = edge.kind === 'relay' || edge.kind === 'question' || isActive;
+      if (moving) {
+        var particle = svgEl('circle', {
+          class: 'topo-particle',
+          r: (edge.kind === 'relay' || edge.kind === 'question') ? 4 : 3
+        });
+        particle.style.setProperty('--edge-color', EDGE_COLORS[edge.kind] || '#35d0ff');
+        var motion = svgEl('animateMotion', {
+          dur: (edge.kind === 'relay' || edge.kind === 'question') ? '2.6s' : '2s',
+          repeatCount: 'indefinite',
+          path: edge.path
+        });
+        particle.appendChild(motion);
+        edgesLayer.appendChild(particle);
+      }
+
+      if (edge.kind === 'relay' && isActive && nodeMap.orchestrator) {
+        var orch = nodeMap.orchestrator;
+        edgesLayer.appendChild(svgEl('text', {
+          class: 'topo-label',
+          x: fmtNum(orch.x + orch.w / 2 + 8),
+          y: fmtNum(orch.y + orch.h + 16)
+        }, '经主会话中转'));
+      } else if (edge.label && nodeMap[edge.from]) {
+        var src = nodeMap[edge.from];
+        edgesLayer.appendChild(svgEl('text', {
+          class: 'topo-label',
+          x: fmtNum(src.x + src.w / 2 + 6),
+          y: fmtNum(src.y - 6)
+        }, edge.label));
+      }
+    });
+
+    // ---- 节点：主会话 / 主分支 / 任务（状态 / 标题 / 元信息 / 进度 / 合并结果）----
+    var nodesLayer = dom.topoNodesLayer;
+    nodesLayer.textContent = '';
+    layout.nodes.forEach(function (node) {
+      var classes = ['topo-node', 'topo-node--' + node.kind];
+      if (node.kind === 'task' && node.status) classes.push('topo-node--status-' + node.status);
+      var g = svgEl('g', {
+        class: classes.join(' '),
+        transform: 'translate(' + fmtNum(node.x) + ', ' + fmtNum(node.y) + ')',
+        'data-node-id': node.id
+      });
+      g.appendChild(svgEl('rect', {
+        class: 'topo-node-box', x: 0, y: 0,
+        width: node.w, height: node.h, rx: 10, ry: 10
+      }));
+      g.appendChild(svgEl('text', { class: 'topo-node-title', x: 12, y: 22 },
+        truncateText(node.title, 12)));
+
+      var meta;
+      if (node.kind === 'orchestrator') meta = '主会话 · 中转枢纽';
+      else if (node.kind === 'branch') meta = '主分支 · 自动合并';
+      else meta = (STATUS_LABELS[node.status] || node.status || '') + ' · ' + node.taskId;
+      g.appendChild(svgEl('text', { class: 'topo-node-meta', x: 12, y: 40 }, meta));
+
+      if (node.kind === 'task') {
+        var pct = Math.max(0, Math.min(100, Number(node.progress) || 0));
+        var barW = Math.max(0, node.w - 24);
+        g.appendChild(svgEl('rect', {
+          class: 'topo-progress-track', x: 12, y: node.h - 14,
+          width: barW, height: 5, rx: 2.5
+        }));
+        g.appendChild(svgEl('rect', {
+          class: 'topo-progress-fill', x: 12, y: node.h - 14,
+          width: fmtNum(barW * pct / 100), height: 5, rx: 2.5
+        }));
+        if (node.mergeOutcome) {
+          g.appendChild(svgEl('text', { class: 'topo-node-meta', x: 12, y: node.h - 22 },
+            '合并：' + node.mergeOutcome));
+        }
+      }
+      nodesLayer.appendChild(g);
+    });
+
+    if (follow) recomputeCamera();
+  }
+
+  function bindTopologyInteractions() {
+    var svg = dom.topoSvg;
+    if (!svg || typeof svg.addEventListener !== 'function') return;
+    var dragging = false;
+    var sx = 0, sy = 0, camX = 0, camY = 0;
+
+    svg.addEventListener('mousedown', function (e) {
+      dragging = true;
+      sx = (e && e.clientX) || 0;
+      sy = (e && e.clientY) || 0;
+      camX = camera.x; camY = camera.y;
+      if (dom.topoViewport) dom.topoViewport.classList.add('is-dragging');
+      svg.classList.add('is-dragging');
+    });
+    global.addEventListener('mousemove', function (e) {
+      if (!dragging) return;
+      camera.x = camX + (((e && e.clientX) || 0) - sx);
+      camera.y = camY + (((e && e.clientY) || 0) - sy);
+      disableFollow();
+      applyCamera();
+    });
+    global.addEventListener('mouseup', function () {
+      if (!dragging) return;
+      dragging = false;
+      if (dom.topoViewport) dom.topoViewport.classList.remove('is-dragging');
+      svg.classList.remove('is-dragging');
+    });
+    svg.addEventListener('wheel', function (e) {
+      var dy = (e && typeof e.deltaY === 'number') ? e.deltaY : 0;
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      zoomBy(dy < 0 ? 1.12 : 0.89);
+    }, { passive: false });
+
+    if (dom.followBtn) dom.followBtn.addEventListener('click', function () { setFollow(!follow); });
+    if (dom.zoomInBtn) dom.zoomInBtn.addEventListener('click', function () { zoomBy(1.2); });
+    if (dom.zoomOutBtn) dom.zoomOutBtn.addEventListener('click', function () { zoomBy(1 / 1.2); });
+    if (dom.fitBtn) dom.fitBtn.addEventListener('click', function () { fitAll(); });
+  }
+
   function render(state) {
     var snapshot = state || engine.getState();
     renderBoard(snapshot);
@@ -218,6 +527,7 @@
     renderMerge(snapshot);
     renderStats(snapshot);
     renderPhase();
+    renderTopology(snapshot);
     updateControls();
   }
 
@@ -458,6 +768,7 @@
     script = buildScript();
     cacheDom();
     bindEvents();
+    initTopology();
     engine.subscribe(function (state) { render(state); });
     render();
     runDemo();
@@ -476,6 +787,10 @@
     setSpeed: setSpeed,
     stepDemo: stepDemo,
     isDemoDone: isDemoDone,
+    getCamera: function () { return { x: camera.x, y: camera.y, scale: camera.scale }; },
+    setFollow: setFollow,
+    focusOn: focusOn,
+    get follow() { return follow; },
     get demoActive() { return playing; },
     get stepCount() { return cursor; },
     get totalSteps() { return script.length; }
