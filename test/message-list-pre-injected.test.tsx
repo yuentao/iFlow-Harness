@@ -530,10 +530,12 @@ describe("空状态自动注入卡（方案 3 分组栏，分组默认折叠）"
   });
 
   it("组头折叠控件复用 kit Button，不手搓 button", () => {
+    // Windows 检出（core.autocrlf=true）会把 webview 源码变成 CRLF；搜索前
+    // 统一归一成 LF，保证基于换行的源码标记在所有平台定位一致。
     const src = readFileSync(
       path.resolve(__dirname, "..", "webview", "src", "components", "MessageList.tsx"),
       "utf8",
-    );
+    ).replace(/\r\n/g, "\n");
     const start = src.indexOf("function PreInjectedContextSummary(");
     expect(start).toBeGreaterThan(-1);
     const end = src.indexOf("/**\n * Memoized per-block renderer", start);
