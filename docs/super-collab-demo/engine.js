@@ -168,13 +168,23 @@
       return message;
     }
 
+    function askQuestion(taskId, text) {
+      var task = findTask(taskId);
+      if (!task || task.status !== 'running') return false;
+      task.status = 'awaiting';
+      task.logs.push('子会话提问：' + text);
+      pushEvent('question', '任务 ' + task.title + ' 提问：' + text);
+      notify();
+      return true;
+    }
+
     function answerQuestion(taskId, answer) {
       var task = findTask(taskId);
       if (!task) return false;
-      task.logs.push('已回答问题：' + answer);
+      task.logs.push('主会话回答：' + answer);
       if (task.status === 'awaiting') {
-        task.status = 'running';
-        pushEvent('answered', '任务 ' + task.title + ' 收到答复，恢复运行');
+        task.status = countRunning() < maxConcurrent ? 'running' : 'queued';
+        pushEvent('answered', '任务 ' + task.title + ' 收到答复：' + answer);
         notify();
         return true;
       }
@@ -188,19 +198,48 @@
       task.progress = 0;
       task.mergeOutcome = null;
       task.status = 'queued';
-      task.logs.push('重试任务，复用 worktree ' + task.branch);
+      task.logs.push('主会话重试，复用 worktree ' + task.branch);
       pushEvent('retried', '任务 ' + task.title + ' 重新排队');
-      if (depsSatisfied(task) && countRunning() < maxConcurrent) startTask(task);
+      if (depsSatisfied(task) && countRunning() < maxConcurrent) {
+        startTask(task);
+      } else {
+        startReadyTasks();
+      }
+      notify();
+      return true;
+    }
+
+    function failTask(taskId, reason) {
+      var task = findTask(taskId);
+      if (!task || (task.status !== 'running' && task.status !== 'queued')) return false;
+      var wasRunning = task.status === 'running';
+      var detail = reason == null ? '子会话异常退出' : String(reason);
+      task.status = 'failed';
+      task.logs.push(detail);
+      pushEvent('failed', '任务 ' + task.title + ' 失败：' + detail);
+      if (wasRunning) startReadyTasks();
       notify();
       return true;
     }
 
     function cancelTask(taskId) {
       var task = findTask(taskId);
-      if (!task) return false;
+      if (!task || (task.status !== 'running' && task.status !== 'queued' && task.status !== 'awaiting')) return false;
       task.status = 'failed';
       task.logs.push('已取消');
       pushEvent('cancelled', '任务 ' + task.title + ' 已取消');
+      startReadyTasks();
+      notify();
+      return true;
+    }
+
+    function resolveConflict(taskId) {
+      var task = findTask(taskId);
+      if (!task || task.status !== 'completed' || task.mergeOutcome !== 'conflict') return false;
+      task.mergeOutcome = 'merged-by-child';
+      task.logs.push('合并子会话已解决冲突并合入');
+      mergeLog.push({ taskId: task.id, branch: task.branch, outcome: 'merged-by-child', at: now() });
+      pushEvent('conflict-resolved', '任务 ' + task.title + ' 冲突已由合并子会话解决并合入');
       notify();
       return true;
     }
@@ -243,9 +282,12 @@
       dispatchTask: dispatchTask,
       step: step,
       sendMessage: sendMessage,
+      askQuestion: askQuestion,
       answerQuestion: answerQuestion,
+      failTask: failTask,
       retryTask: retryTask,
       cancelTask: cancelTask,
+      resolveConflict: resolveConflict,
       getState: getState,
       subscribe: subscribe,
       reset: reset
