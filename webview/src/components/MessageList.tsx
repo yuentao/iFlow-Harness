@@ -48,13 +48,13 @@ import type {
   Block,
   CheckpointUi,
   PreInjectedContext,
+  PreInjectedContextItem,
   SessionState,
   SubAgentBlock,
   ThoughtBlock,
   ToolBlock,
 } from "../../../shared/messages";
 import { MAX_TOOL_OUTPUT_DISPLAY_CHARS } from "../../../shared/messages";
-import { injectedCategoryCounts } from "../../../shared/messages";
 import { useShallow } from "zustand/react/shallow";
 import { useChat, type ToastItem } from "../store";
 import { t } from "../i18n";
@@ -1450,12 +1450,43 @@ function CompressionCard({ block, chrome = "card" }: { block: Extract<Block, { k
  * path is still carried on the row's `title`, so nothing is lost — only the
  * noisy drive/prefix is folded into an ellipsis. Pure display helper; the wire
  * protocol and shared item shape are untouched.
+ *
+ * Windows paths arrive with `\` separators, so normalize first — otherwise a
+ * `j:\git\...` path has a single `/`-split part and survives uncompressed.
+ * Global memory lives under the CLI's `~/.iflow` home; keep that prefix
+ * verbatim so a global source is tellable apart from a project one at a glance.
  */
 function compactInjectedPath(path: string): string {
   const normalized = path.replace(/\\/g, "/");
+  if (normalized.startsWith("~/")) return normalized;
+  // <home>/.iflow/... → ~/.iflow/... (home may be C:/Users/<user>, /Users/<user>
+  // or /home/<user>; the drive letter and the leading slash are optional).
+  const homeMemory = normalized.match(
+    /^(?:[A-Za-z]:)?\/?(?:Users|home)\/[^/]+\/(\.iflow\/.*)$/i,
+  );
+  if (homeMemory) return `~/${homeMemory[1]}`;
   const parts = normalized.split("/").filter(Boolean);
   if (parts.length <= 2) return parts.join("/") || normalized;
+  // A project memory file keeps its repo folder above `.iflow/`, so the second
+  // line names the project rather than an anonymous `.iflow` directory.
+  const iflowIndex = parts.indexOf(".iflow");
+  if (iflowIndex > 0 && iflowIndex < parts.length - 1) {
+    return `…/${parts.slice(iflowIndex - 1).join("/")}`;
+  }
   return `…/${parts.slice(-2).join("/")}`;
+}
+
+/**
+ * First-line name is always the file's basename when a path exists — never the
+ * host's `记忆（path）` label, which repeats the second line verbatim. The label
+ * is only a fallback for body-only items (system prompt / synthetic memory)
+ * that have no source path at all.
+ */
+function injectedItemName(item: PreInjectedContextItem): string {
+  const fullPath = item.path ?? item.from;
+  if (!fullPath) return item.label;
+  const parts = fullPath.replace(/\\/g, "/").split("/").filter(Boolean);
+  return parts[parts.length - 1] ?? item.label;
 }
 
 /**
@@ -1463,19 +1494,13 @@ function compactInjectedPath(path: string): string {
  * the first prompt. The host pre-collects this from disk BEFORE the session
  * starts, so it shows real category counts + tokens rather than placeholder
  * copy. Body-free by design (see PreInjectedContextItem): the detail lists
- * each source's category / label / path / size, never the full body. Static by
- * design — every source is always visible, grouped by category, with an
- * explicit two-line row (name + size, then a compact path). No fold affordance:
- * the old expand/collapse said nothing about what costs context.
+ * each source's name / path / size, never the full body. Static by design —
+ * every source is always visible, grouped by category, with an explicit
+ * two-line row (name + size, then a compact path). No fold affordance and no
+ * category chips: the group headings already name every category, so a second
+ * copy in the header only repeated the same information.
  */
 function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
-  const counts = injectedCategoryCounts(value.items);
-  const chips: ReactNode[] = [];
-  if (counts.system > 0) chips.push(<Chip key="system" tone="info">{t("系统提示词")}</Chip>);
-  if (counts.memory > 0) chips.push(<Chip key="memory" tone="muted">{t("全局记忆")}</Chip>);
-  if (counts.files > 0) chips.push(<Chip key="files" tone="muted">{t("项目记忆")} {counts.files}</Chip>);
-  if (counts.knowledge > 0) chips.push(<Chip key="knowledge" tone="muted">{t("项目知识库")} {counts.knowledge}</Chip>);
-  if (counts.mcpCarried > 0) chips.push(<Chip key="mcp" tone="muted">{t("MCP 服务器")} {counts.mcpCarried}</Chip>);
   const category = (kind: string) => {
     switch (kind) {
       case "system": return { Icon: SquareTerminal, label: t("系统提示词") };
@@ -1497,21 +1522,22 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   }
   return (
     <div
-      className="mt-4 w-fit max-w-full rounded-lg border border-border/60 bg-card/60 px-2.5 py-2"
+      className="mt-4 w-fit max-w-full rounded-lg border border-border/60 bg-card/60 px-3 py-2.5"
       title={t("会话开始前自动注入的内容概览")}
     >
-      <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-ui-label">
-        <Sparkles className="size-3 shrink-0 text-primary/70" />
-        <span className="shrink-0 font-medium text-foreground/75">{t("自动注入")}</span>
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">{chips}</span>
+      <div className="flex items-center justify-between gap-3 text-ui-label">
+        <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground/75">
+          <Sparkles className="size-3 shrink-0 text-primary/70" />
+          <span className="truncate">{t("自动注入")}</span>
+        </span>
         <span className="shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
-          ≈ {value.tokens.toLocaleString()} tokens
+          {t("≈ {0} tokens", value.tokens.toLocaleString())}
         </span>
       </div>
-      <p className="mt-1 text-ui-micro leading-relaxed text-muted-foreground/80">
+      <p className="mt-1 text-left text-ui-micro leading-relaxed text-muted-foreground/80">
         {t("会话开始前自动提供给模型的内容")}
       </p>
-      <div className="mt-2 flex flex-col gap-2 border-t border-border/60 pt-2">
+      <div className="mt-3 flex flex-col gap-3 border-t border-border/60 pt-2.5">
         {[...groups].map(([kind, items]) => {
           const { Icon, label } = category(kind);
           return (
@@ -1526,10 +1552,12 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
                   const fullPath = item.path ?? item.from;
                   return (
                     <div key={idx} className="flex min-w-0 flex-col gap-0.5">
-                      <div className="flex min-w-0 items-center gap-1.5 text-ui-caption font-medium text-foreground/80">
-                        <ItemIcon className="size-3 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 truncate">{item.label}</span>
-                        <span className="ml-auto shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
+                      <div className="flex min-w-0 items-center justify-between gap-2 text-ui-caption font-medium text-foreground/80">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <ItemIcon className="size-3 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 truncate">{injectedItemName(item)}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
                           {t("{0} 字符", item.chars)}
                         </span>
                       </div>
