@@ -1493,40 +1493,40 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   }
   return (
     <div
-      className="mt-4 w-fit max-w-full rounded-lg border border-border/60 bg-card/60 px-3 py-2.5"
+      className="mt-4 w-full min-w-80 max-w-lg rounded-lg border border-border/60 bg-card/60 px-5 py-4 shadow-card"
       title={t("会话开始前自动注入的内容概览")}
     >
-      <div className="flex items-center justify-between gap-3 text-ui-label">
-        <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground/75">
-          <Sparkles className="size-3 shrink-0 text-primary/70" />
+      <div className="flex items-center justify-between gap-3 text-ui-body">
+        <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
+          <Sparkles className="size-4 shrink-0 text-primary/70" />
           <span className="truncate">{t("自动注入")}</span>
         </span>
-        <span className="shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
+        <span className="shrink-0 font-mono text-ui-caption tabular-nums text-muted-foreground">
           {t("≈ {0} tokens", value.tokens.toLocaleString())}
         </span>
       </div>
-      <p className="mt-1 text-left text-ui-micro leading-relaxed text-muted-foreground/80">
+      <p className="mt-1 text-left text-ui-caption leading-normal text-muted-foreground">
         {t("会话开始前自动提供给模型的内容")}
       </p>
-      <div className="mt-3 flex flex-col gap-3 border-t border-border/60 pt-2.5">
+      <div className="mt-4 flex flex-col gap-4 border-t border-border/60 pt-4">
         {[...groups].map(([kind, items]) => {
           const { Icon, label } = category(kind);
           return (
             <div key={kind} data-kind={kind} className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-2 text-ui-caption font-medium text-muted-foreground">
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <Icon className="size-3 shrink-0" />
+              <div className="flex items-center justify-between gap-2 text-ui-label font-medium">
+                <span className="flex min-w-0 items-center gap-2 text-foreground">
+                  <Icon className="size-4 shrink-0 text-muted-foreground" />
                   <span className="truncate">{label}</span>
                 </span>
-                <span className="shrink-0 font-mono tabular-nums">{items.length}</span>
+                <span className="shrink-0 font-mono tabular-nums text-muted-foreground">{items.length}</span>
               </div>
-              <div className="flex min-w-0 flex-col gap-1 pl-4">
+              <div className="flex min-w-0 flex-col gap-1 pl-5">
                 {items.map((item, idx) => {
                   const { Icon: ItemIcon } = category(item.kind);
                   const name = injectedItemName(item);
                   const path = item.path;
                   return (
-                    <div key={idx} className="flex min-w-0 items-center justify-between gap-2 text-ui-caption font-medium text-foreground/80">
+                    <div key={idx} className="flex min-w-0 items-center justify-between gap-2 py-1.5 text-ui-body">
                       {path ? (
                         <Button
                           variant="ghost"
@@ -1536,16 +1536,16 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
                           aria-label={t("打开自动注入文件：{0}", name)}
                           onClick={() => send({ type: "openLocation", path })}
                         >
-                          <ItemIcon className="size-3 shrink-0 text-muted-foreground" />
-                          <span className="min-w-0 truncate">{name}</span>
+                          <ItemIcon className="size-4 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 truncate text-ui-body text-foreground">{name}</span>
                         </Button>
                       ) : (
-                        <span className="flex min-w-0 items-center gap-1.5 px-1.5 py-1">
-                          <ItemIcon className="size-3 shrink-0 text-muted-foreground" />
+                        <span className="flex min-w-0 items-center gap-2 px-2 py-1 text-ui-body text-foreground">
+                          <ItemIcon className="size-4 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 truncate">{name}</span>
                         </span>
                       )}
-                      <span className="shrink-0 font-mono text-ui-micro tabular-nums text-muted-foreground">
+                      <span className="shrink-0 font-mono text-ui-caption tabular-nums text-muted-foreground">
                         {t("{0} 字符", item.chars)}
                       </span>
                     </div>
