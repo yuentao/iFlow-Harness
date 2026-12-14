@@ -75,6 +75,7 @@ import {
   buildSuperBoardAggregate,
   collectSuperBoardDiagnosticTimeline,
   collectSuperSessionDiagnostics,
+  isSuperBoardBlocked,
   summarizeSuperBoardDiagnostics,
   superBoardFailureKind,
   type SuperBoardFailureKind,
@@ -2178,6 +2179,100 @@ export function shortSuperSessionDescription(session: SuperSessionUi): string {
   return text.length > CARD_DESCRIPTION_MAX ? `${text.slice(0, CARD_DESCRIPTION_MAX - 1)}…` : text;
 }
 
+/** 汇报摘要的单行上限（含省略号）；完整正文只进 title，不在行里铺开。 */
+const REPORT_SUMMARY_MAX = 120;
+
+/**
+ * 一行汇报摘要：优先 `session.summary`（状态机每次 progress / report 都会同步它），
+ * 退化到 `reports[]` 最后一条（历史归档可能只带 reports）。两者都是子会话原文，
+ * 绝不过 `t()` 字典；没有内容返回 null，由调用方给中性空态，绝不编造。
+ */
+export function superReportSummary(session: SuperBoardSession): string | null {
+  const candidates: unknown[] = [session.summary];
+  if (Array.isArray(session.reports)) {
+    const last = session.reports[session.reports.length - 1];
+    candidates.push(last?.summary);
+  }
+  for (const raw of candidates) {
+    const text = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+    if (text) return text;
+  }
+  return null;
+}
+
+/**
+ * 静态汇报摘要行：超长截断 + title 全文。刻意不做「展开全文」开关 ——
+ * 用户反感无意义的展开/收起，完整正文始终可通过 title / 复制拿到，看板保持静态。
+ */
+function SuperReportSummary({ session }: { session: SuperBoardSession }) {
+  const full = superReportSummary(session);
+  const shown = full && full.length > REPORT_SUMMARY_MAX
+    ? `${full.slice(0, REPORT_SUMMARY_MAX - 1)}…`
+    : full;
+  return (
+    <div
+      className="flex min-w-0 items-start gap-1.5 text-ui-caption text-muted-foreground"
+      data-super-report-summary={session.id}
+    >
+      <Info className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+      {full ? (
+        <span className="min-w-0 flex-1 truncate" title={t("汇报：{0}", full)}>
+          {t("汇报：{0}", shown ?? "")}
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1">{t("暂无汇报")}</span>
+      )}
+    </div>
+  );
+}
+
+/** 依赖标识最多显示这些字符，其余进 title —— 窄屏也不挤爆折叠行。 */
+const TOPOLOGY_DEP_MAX = 14;
+
+/**
+ * 紧凑协作拓扑徒标：批次 + 依赖合成一条 chip（如「批次 2 · 依赖 X」）。
+ * 依赖被阻塞 / 上游失败时改 tone 并把状态词并进可见文案，状态可读不靠颜色单独编码；
+ * 窄屏随其它 chip 一起隐藏，不挤压标题。没有批次也没有依赖时完全不渲染。
+ */
+function SuperTopologyBadge({ session }: { session: SuperBoardSession }) {
+  const batch =
+    typeof session.batch === "number" && Number.isFinite(session.batch) && session.batch > 0
+      ? Math.trunc(session.batch)
+      : null;
+  const deps = Array.isArray(session.dependsOn)
+    ? session.dependsOn.filter(
+        (dep): dep is string => typeof dep === "string" && dep.trim().length > 0,
+      )
+    : [];
+  if (batch === null && deps.length === 0) return null;
+
+  const blocked = isSuperBoardBlocked(session);
+  const failed = session.status === "failed" || session.lastError?.kind === "terminal";
+  const tone = blocked ? "warning" : failed ? "danger" : "info";
+  const state = deps.length > 0 ? (blocked ? t("依赖受阻") : failed ? t("上游失败") : null) : null;
+
+  const parts: string[] = [];
+  if (batch !== null) parts.push(t("批次 {0}", batch));
+  if (deps.length > 0) {
+    const fullDeps = deps.join("、");
+    const label =
+      fullDeps.length > TOPOLOGY_DEP_MAX
+        ? `${fullDeps.slice(0, TOPOLOGY_DEP_MAX - 1)}…`
+        : fullDeps;
+    parts.push(t("依赖 {0}", label));
+  }
+  const visible = state ? `${parts.join(" · ")} · ${state}` : parts.join(" · ");
+  const title = [t("协作拓扑"), ...parts, state].filter(Boolean).join(" · ");
+  return (
+    <span data-super-topology={session.id} className="shrink-0 max-[380px]:hidden">
+      <Chip tone={tone} title={title}>
+        <GitBranch className="size-3" aria-hidden="true" />
+        <span className="truncate">{visible}</span>
+      </Chip>
+    </span>
+  );
+}
+
 /**
  * 折叠行上的「最近活动」小标签。
  *
@@ -2638,6 +2733,8 @@ function SuperSessionRow({
               {t("第 {0} 波", wave)}
             </Chip>
           )}
+          {/* 协作拓扑：批次 / 依赖，一条紧凑徒标；窄屏随其它 chip 一起隐藏。 */}
+          <SuperTopologyBadge session={session} />
           {/* 尝试次数：重试过才显示，上限存在时一并给出「尝试 2/3」。 */}
           {attemptChip && (
             <Chip
@@ -2732,6 +2829,9 @@ function SuperSessionRow({
           <SuperTimeline session={session} />
 
           <SuperTaskDescription task={session.task} short={description} />
+
+          {/* 汇报摘要：每行静态一条有界摘要（超长截断，全文进 title），无汇报给中性空态。 */}
+          <SuperReportSummary session={session} />
 
           {session.error && (
             <div className="break-words rounded-sm border border-destructive/30 bg-destructive/10 px-2 py-1 text-ui-caption text-destructive">
