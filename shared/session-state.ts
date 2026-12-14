@@ -1849,20 +1849,30 @@ export function parseNextStepSuggestions(raw: string, max = 3): string[] {
  * Narrow host-collected items into the body-free pre-session summary. The
  * shaping (kind / label / path / chars) is identical to what the message-flow
  * card renders; only the full body is dropped — this summary never shows it.
- * Returns null for an empty collection so the webview renders nothing.
+ * Each item's `tokens` is the exact BPE count of its content, measured here
+ * (while the body is still attached) so neither the wire nor the webview ever
+ * re-tokenizes. The `tokens` total is the sum of the per-item counts, keeping
+ * the header and the rows consistent. Returns null for an empty collection so
+ * the webview renders nothing.
  */
 export function shapePreInjectedContext(items: readonly InjectedContextItem[]): PreInjectedContext | null {
   if (items.length === 0) return null;
-  const shaped: PreInjectedContextItem[] = items.map((item) => ({
-    kind: item.kind,
-    label: item.label,
-    ...(item.path ? { path: item.path } : {}),
-    ...(item.from ? { from: item.from } : {}),
-    ...(item.connected !== undefined ? { connected: item.connected } : {}),
-    ...(item.scope ? { scope: item.scope } : {}),
-    chars: item.content.length,
-  }));
-  return { items: shaped, tokens: items.reduce((sum, item) => sum + estimateTokens(item.content), 0) };
+  let totalTokens = 0;
+  const shaped: PreInjectedContextItem[] = items.map((item) => {
+    const tokens = estimateTokens(item.content);
+    totalTokens += tokens;
+    return {
+      kind: item.kind,
+      label: item.label,
+      ...(item.path ? { path: item.path } : {}),
+      ...(item.from ? { from: item.from } : {}),
+      ...(item.connected !== undefined ? { connected: item.connected } : {}),
+      ...(item.scope ? { scope: item.scope } : {}),
+      chars: item.content.length,
+      tokens,
+    };
+  });
+  return { items: shaped, tokens: totalTokens };
 }
 
 /** Write the non-blocks pre-session summary without touching `blocks`. */

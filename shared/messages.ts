@@ -405,7 +405,9 @@ export interface InjectedContextItem {
  * (empty) screen. Deliberately body-free: the host collects this BEFORE the
  * first prompt (disk fallback, no CLI session yet), and the empty state only
  * needs label / path / size. `chars` is the length of the source body the
- * model will receive — identical to the message-flow card's "{0} 字符".
+ * model will receive (kept for other consumers); `tokens` is the exact BPE
+ * count of that same body, computed once by the host while the full content
+ * is still attached. The wire payload carries only the counts — never the body.
  */
 export interface PreInjectedContextItem {
   kind: InjectedContextItem["kind"];
@@ -415,6 +417,7 @@ export interface PreInjectedContextItem {
   connected?: boolean;
   scope?: InjectedContextItem["scope"];
   chars: number;
+  tokens: number;
 }
 
 /**
