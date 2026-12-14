@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>超流体 · 多子会话协作演示</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true">
+    <span class="aurora-blob aurora-blob-1"></span>
+    <span class="aurora-blob aurora-blob-2"></span>
+    <span class="aurora-blob aurora-blob-3"></span>
+  </div>
+
+  <div class="app-shell">
+
+    <!-- ============ 顶部标题与说明 ============ -->
+    <header class="page-header">
+      <div class="header-mark" aria-hidden="true">
+        <span class="mark-core"></span>
+        <span class="mark-orbit mark-orbit-a"></span>
+        <span class="mark-orbit mark-orbit-b"></span>
+      </div>
+      <div class="header-text">
+        <h1 class="page-title">超流体 <span class="title-accent">·</span> 多子会话协作</h1>
+        <p class="page-desc">
+          主会话（Super Agent / Orchestrator）编排多个子会话协同完成任务。每个子会话在
+          <strong>独立的 git worktree 与分支</strong>中运行，彼此之间<strong>无法直接通信</strong>，
+          所有信息都必须经由主会话中转；子会话完成后由宿主自动合并分支结果。
+        </p>
+      </div>
+    </header>
+
+    <!-- ============ 状态统计区 ============ -->
+    <section id="status-summary" class="status-summary" aria-label="状态统计">
+      <div class="stat stat-queued" data-stat="queued">
+        <span class="stat-value" data-field="queued">0</span>
+        <span class="stat-label">排队中</span>
+      </div>
+      <div class="stat stat-running" data-stat="running">
+        <span class="stat-value" data-field="running">0</span>
+        <span class="stat-label">运行中</span>
+      </div>
+      <div class="stat stat-awaiting" data-stat="awaiting">
+        <span class="stat-value" data-field="awaiting">0</span>
+        <span class="stat-label">等待依赖</span>
+      </div>
+      <div class="stat stat-completed" data-stat="completed">
+        <span class="stat-value" data-field="completed">0</span>
+        <span class="stat-label">已完成</span>
+      </div>
+      <div class="stat stat-failed" data-stat="failed">
+        <span class="stat-value" data-field="failed">0</span>
+        <span class="stat-label">失败</span>
+      </div>
+      <div class="stat stat-total" data-stat="total">
+        <span class="stat-value" data-field="total">0</span>
+        <span class="stat-label">任务总数</span>
+      </div>
+    </section>
+
+    <!-- ============ 控制区：派发表单 + 播放/重置 ============ -->
+    <section class="control-bar" aria-label="控制台">
+      <form id="dispatch-form" class="dispatch-form" autocomplete="off">
+        <div class="field">
+          <label class="field-label" for="task-title-input">任务标题</label>
+          <input id="task-title-input" class="field-input" type="text"
+                 placeholder="例如：设计登录页布局" maxlength="120">
+        </div>
+        <div class="field field-deps">
+          <label class="field-label" for="task-deps-input">依赖任务 <span class="label-hint">（可选，逗号分隔标题 / id）</span></label>
+          <input id="task-deps-input" class="field-input" type="text"
+                 placeholder="例如：页面骨架, 状态引擎" maxlength="240">
+        </div>
+        <button id="dispatch-btn" class="btn btn-primary" type="submit">派发任务</button>
+      </form>
+
+      <div class="playback-controls">
+        <button id="run-demo-btn" class="btn btn-accent" type="button">▶ 播放演示</button>
+        <button id="reset-btn" class="btn btn-ghost" type="button">↺ 重置</button>
+      </div>
+    </section>
+
+    <!-- ============ 主工作区：子会话看板 + 日志 ============ -->
+    <main class="workspace">
+      <section class="panel board-panel" aria-label="子会话看板">
+        <div class="panel-head">
+          <h2 class="panel-title">子会话看板</h2>
+          <span class="panel-subtitle">每个卡片 = 一个独立 worktree / 分支</span>
+        </div>
+        <!-- 由 app.js 动态渲染卡片 -->
+        <div id="board" class="board"></div>
+      </section>
+
+      <aside class="side-column">
+        <section class="panel log-panel" aria-label="主会话中转消息日志">
+          <div class="panel-head">
+            <h2 class="panel-title">中转消息日志</h2>
+            <span class="panel-subtitle">子会话 ↔ 主会话 ↔ 子会话</span>
+          </div>
+          <!-- 由 app.js 动态渲染 -->
+          <div id="relay-log" class="log-list log-scroll"></div>
+        </section>
+
+        <section class="panel log-panel" aria-label="分支合并结果">
+          <div class="panel-head">
+            <h2 class="panel-title">分支合并结果</h2>
+            <span class="panel-subtitle">宿主自动合并</span>
+          </div>
+          <!-- 由 app.js 动态渲染 -->
+          <div id="merge-log" class="log-list log-scroll"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- ============ 本次真实构建记录（静态） ============ -->
+    <section id="real-run" class="real-run" aria-label="本次真实构建记录">
+      <div class="real-run-head">
+        <h2 class="panel-title">本次真实构建记录</h2>
+        <p class="real-run-note">
+          以下三个任务由本次会话真实派发：它们各自在<strong>独立 worktree 分支</strong>上工作，
+          彼此<strong>无法直接通信</strong>，信息全部经由主会话中转；完成后由宿主<strong>自动合并</strong>分支。
+        </p>
+      </div>
+
+      <ol class="run-flow">
+        <li class="run-node" data-node="skeleton">
+          <div class="run-node-top">
+            <span class="run-index">01</span>
+            <span class="run-name">页面骨架</span>
+            <span class="run-tag">无依赖</span>
+          </div>
+          <p class="run-desc">创建静态页面结构与视觉骨架，定义 DOM 钩子与样式规范。</p>
+          <span class="run-branch">worktree · iflow/super/页面骨架</span>
+        </li>
+
+        <li class="run-arrow" aria-hidden="true"><span>→</span><small>经主会话中转</small></li>
+
+        <li class="run-node" data-node="engine">
+          <div class="run-node-top">
+            <span class="run-index">02</span>
+            <span class="run-name">状态引擎</span>
+            <span class="run-tag">无依赖</span>
+          </div>
+          <p class="run-desc">实现任务状态机与依赖调度逻辑，独立运行于自己的 worktree。</p>
+          <span class="run-branch">worktree · iflow/super/状态引擎</span>
+        </li>
+
+        <li class="run-arrow" aria-hidden="true"><span>→</span><small>经主会话中转</small></li>
+
+        <li class="run-node run-node-merge" data-node="integration">
+          <div class="run-node-top">
+            <span class="run-index">03</span>
+            <span class="run-name">交互集成</span>
+            <span class="run-tag run-tag-dep">依赖 01 + 02</span>
+          </div>
+          <p class="run-desc">在「页面骨架」与「状态引擎」完成后才能启动，集成交互并验证整体流程。</p>
+          <span class="run-branch">worktree · iflow/super/交互集成</span>
+        </li>
+      </ol>
+
+      <div class="merge-note">
+        <span class="merge-note-icon" aria-hidden="true">⤳</span>
+        <span>三个子会话互不通信 · 主会话统一中转 · 完成后宿主自动合并到主线</span>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>超流体多子会话协作 · 静态演示</span>
+      <span class="footer-dot">·</span>
+      <span>零外部依赖 · 可直接以 file:// 打开</span>
+    </footer>
+
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
