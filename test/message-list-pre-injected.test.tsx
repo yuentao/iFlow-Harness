@@ -318,26 +318,36 @@ describe("空状态自动注入卡", () => {
     // 组头左右分栏：类别名在左、数量在右。
     const groupHeader = groups[0]!.firstElementChild as HTMLElement;
     expect(groupHeader.className).toContain("justify-between");
-    // 组间留白从 gap-2 提升到 gap-3。
+    expect(groupHeader.className).toContain("text-ui-label");
+    expect(groupHeader.lastElementChild!.className).toContain("text-muted-foreground");
+    // 组间留白从 gap-3 提升到 gap-4（16px），分组区上方 pt-4。
     const list = card.querySelector("[data-kind]")!.parentElement!;
-    expect(list.className).toContain("gap-3");
+    expect(list.className).toContain("gap-4");
+    expect(list.className).toContain("pt-4");
   });
 
   it("jsdom 真实渲染结构（脱敏片段，供人工核对排版）", () => {
     render(screenshotState());
     const card = summaryCard()!;
     const lines: string[] = [];
+    lines.push(`CARD    class="${card.className}"`);
     const header = card.firstElementChild as HTMLElement;
-    lines.push(`HEADER  ${header.textContent?.trim()}`);
-    lines.push(`DESC    ${card.querySelector("p")!.textContent?.trim()}`);
+    lines.push(`HEADER  ${header.textContent?.trim()}  class="${header.className}"`);
+    const desc = card.querySelector("p")!;
+    lines.push(`DESC    ${desc.textContent?.trim()}  class="${desc.className}"`);
+    const groupsWrap = card.querySelector("[data-kind]")!.parentElement!;
+    lines.push(`GROUPS  class="${groupsWrap.className}"`);
     for (const group of card.querySelectorAll<HTMLElement>("[data-kind]")) {
       lines.push(
-        `GROUP   ${group.getAttribute("data-kind")} | ${(group.firstElementChild as HTMLElement).textContent?.trim()}`,
+        `GROUP   ${group.getAttribute("data-kind")} | ${(group.firstElementChild as HTMLElement).textContent?.trim()}  class="${group.className}"`,
       );
       const list = group.lastElementChild as HTMLElement;
+      lines.push(`  LIST  class="${list.className}"`);
       for (const row of list.children) {
         const r = row as HTMLElement;
-        lines.push(`  ITEM  ${rowName(r)} | ${rowChars(r)} | ${rowControl(r).tagName}`);
+        lines.push(
+          `  ITEM  ${rowName(r)} | ${rowChars(r)} | ${rowControl(r).tagName}  class="${r.className}"`,
+        );
       }
     }
     const skeleton = lines.join("\n");
@@ -348,6 +358,62 @@ describe("空状态自动注入卡", () => {
     expect(skeleton).toContain("ITEM  AGENTS.md | 1108 字符 | BUTTON");
     expect(skeleton).toContain("ITEM  AGENTS.md | 24516 字符 | BUTTON");
     expect(skeleton).not.toContain("~/.iflow/");
+  });
+
+  it("视觉舒展度：卡片放宽到 320–512px、内边距 16/20px、正文 text-sm、行高/组距到位", () => {
+    render(screenshotState());
+    const card = summaryCard()!;
+    // 宽度：撑满父列、至少 320px(min-w-80)、上限 512px(max-w-lg)，不再 w-fit 收缩。
+    expect(card.className).toContain("w-full");
+    expect(card.className).toContain("min-w-80");
+    expect(card.className).toContain("max-w-lg");
+    expect(card.className).not.toContain("w-fit");
+    // 内边距 16–20px + 卡片阴影 token，沿用圆角/边框风格。
+    expect(card.className).toContain("px-5");
+    expect(card.className).toContain("py-4");
+    expect(card.className).toContain("shadow-card");
+    expect(card.className).toContain("rounded-lg");
+    expect(card.className).toContain("border-border/60");
+    // 正文项是 text-sm(14px) 而非 caption/micro；行高靠 py-1.5 撑到 32–40px。
+    const rows = itemRows(card);
+    const first = rows[0]!;
+    expect(first.className).toContain("text-ui-body");
+    expect(first.className).toContain("py-1.5");
+    const nameControl = rowControl(first);
+    expect(nameControl.tagName).toBe("BUTTON");
+    const nameSpan = nameControl.lastElementChild as HTMLElement;
+    expect(nameSpan.className).toContain("text-ui-body");
+    expect(nameSpan.className).toContain("text-foreground");
+    expect(nameSpan.className).toContain("truncate");
+    expect(nameControl.firstElementChild!.getAttribute("class") ?? "").toContain("size-4");
+    // 字符数与说明是 muted 小字(text-xs)，不再当正文用。
+    const chars = first.children[1] as HTMLElement;
+    expect(chars.className).toContain("text-ui-caption");
+    expect(chars.className).toContain("text-muted-foreground");
+    const desc = card.querySelector("p")!;
+    expect(desc.className).toContain("text-ui-caption");
+    expect(desc.className).toContain("leading-normal");
+    // 头部标题 text-sm medium；图标放大到 16px。
+    const header = card.firstElementChild as HTMLElement;
+    expect(header.className).toContain("text-ui-body");
+    expect((header.firstElementChild as HTMLElement).className).toContain("font-medium");
+    expect(header.querySelector("svg")!.getAttribute("class") ?? "").toContain("size-4");
+    // 分组容器组距 16px（gap-4/pt-4），组内项距 4px（gap-1）。
+    const groupsWrap = card.querySelector("[data-kind]")!.parentElement!;
+    expect(groupsWrap.className).toContain("gap-4");
+    expect(groupsWrap.className).toContain("pt-4");
+    const group = card.querySelector("[data-kind]")!;
+    expect(group.className).toContain("gap-1");
+    expect((group.lastElementChild as HTMLElement).className).toContain("gap-1");
+  });
+
+  it("父容器 .empty-state 已放宽，避免把卡片宽度锁死在 340px", () => {
+    const css = readFileSync(path.resolve(__dirname, "..", "webview", "src", "styles.css"), "utf8");
+    const start = css.indexOf(".empty-state {");
+    expect(start).toBeGreaterThan(-1);
+    const block = css.slice(start, css.indexOf("}", start));
+    expect(block).toContain("max-width: 32rem");
+    expect(block).not.toContain("max-width: 340px");
   });
 
   it("按类别分组，组头显示类别名 + 数量，组内列出每一条", () => {

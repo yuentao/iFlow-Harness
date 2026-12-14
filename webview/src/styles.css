@@ -1454,7 +1454,7 @@ textarea::selection {
   justify-content: center;
   gap: var(--space-md);
   margin: 0 auto;
-  max-width: 340px;
+  max-width: 32rem;
   padding: var(--space-xl);
   text-align: center;
 }
