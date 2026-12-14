@@ -29,6 +29,12 @@ export const AcpMethods = {
   // iFlow extension (mcp-status-refactor Mod in the vendored fork): per-server
   // MCP connection state + tool/prompt declarations; answers McpStatusReport.
   mcpStatus: "_iflow/mcp/status",
+  // iFlow extension (peer-delivery Mod in the vendored fork): deliver one
+  // queued peer envelope into a RUNNING child session between turns. The
+  // client sends this on the SAME ACP connection as `session/prompt`; the Mod
+  // queues the envelope and the next turn appends it as a plain user text
+  // block. Missing Mod → -32601 → client answers {accepted:false,unsupported}.
+  deliverPeerMessage: "_iflow/peer/deliver",
   // Agent → Client
   sessionUpdate: "session/update",
   requestPermission: "session/request_permission",
@@ -37,6 +43,36 @@ export const AcpMethods = {
   userQuestions: "_iflow/user/questions", // iFlow extension (probed, CLI 0.5.19)
   exitPlanMode: "_iflow/plan/exit", // iFlow extension (probed, CLI 0.5.19)
 } as const;
+
+// ---------------------------------------------------------------------------
+// Client → Agent: iFlow peer delivery (vendored-fork Mod)
+// ---------------------------------------------------------------------------
+
+/** The envelope already persisted in the host's peer mailbox (same shape on wire). */
+export interface PeerDeliveryEnvelope {
+  messageId: string;
+  fromId: string;
+  toId: string;
+  seq: number;
+  ts: number;
+  body: string;
+}
+
+export interface PeerDeliveryRequest {
+  sessionId: string;
+  envelope: PeerDeliveryEnvelope;
+}
+
+/**
+ * Reply of the CLI-side Mod. `accepted:true` means the envelope is queued for
+ * the next turn; the host then marks it delivered in the mailbox. Any negative
+ * answer leaves the mailbox intact so the A 案 startup/retry injection still
+ * has it. `unsupported` is synthesized by the client on -32601 (no Mod).
+ */
+export interface PeerDeliveryResponse {
+  accepted: boolean;
+  reason?: "not_found" | "disabled" | "duplicate" | "out_of_order" | "too_large" | "unsupported" | string;
+}
 
 // ---------------------------------------------------------------------------
 // Client → Agent: initialize / authenticate

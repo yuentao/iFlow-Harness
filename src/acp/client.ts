@@ -24,8 +24,11 @@ import {
   ExitPlanModeRequest,
   ExitPlanModeResponse,
   McpStatusReport,
+  PeerDeliveryEnvelope,
+  PeerDeliveryRequest,
+  PeerDeliveryResponse,
 } from "./protocol.js";
-import { JsonRpcPeer, type WireTap } from "./jsonrpc.js";
+import { JsonRpcErrorCode, JsonRpcPeer, type WireTap } from "./jsonrpc.js";
 
 export interface AcpClientOptions {
   /** e.g. "node" */
@@ -290,6 +293,36 @@ export class AcpClient {
    */
   async mcpStatus(sessionId: string): Promise<McpStatusReport> {
     return (await this.peer!.request(AcpMethods.mcpStatus, { sessionId })) as McpStatusReport;
+  }
+
+  /**
+   * iFlow extension (peer-delivery Mod): deliver one already-persisted peer
+   * envelope into a RUNNING child session on this same ACP connection.
+   *
+   * Explicit short timeout (10s) — a hot-path nudge, never a long turn. A
+   * `-32601` MethodNotFound means the vendored fork has no Mod: that is NOT an
+   * error, answer `{accepted:false,reason:"unsupported"}` so the host keeps the
+   * mailbox message for the A 案 startup/retry injection. Other failures are
+   * rethrown for the host's own catch (same degradation).
+   */
+  async deliverPeerMessage(sessionId: string, envelope: PeerDeliveryEnvelope): Promise<PeerDeliveryResponse> {
+    try {
+      const request: PeerDeliveryRequest = { sessionId, envelope };
+      return (await this.peer!.request(
+        AcpMethods.deliverPeerMessage,
+        request,
+        10_000,
+      )) as PeerDeliveryResponse;
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        (error as { code?: unknown }).code === JsonRpcErrorCode.MethodNotFound
+      ) {
+        return { accepted: false, reason: "unsupported" };
+      }
+      throw error;
+    }
   }
 
   /** Kill the agent process. Pending requests are rejected. */

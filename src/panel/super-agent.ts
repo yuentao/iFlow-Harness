@@ -71,7 +71,13 @@ import {
   type ChildShellGuardContext,
 } from "../../shared/super-agent-guard.js";
 import { EFFICIENCY_STRICT_PROMPT, EFFICIENCY_TURBO_PROMPT, renderPrompt } from "../../prompts/index.js";
-import { ackPeerMessages, markPeerMessagesDelivered, readPendingPeerMessages } from "./peer-mailbox.js";
+import {
+  ackPeerMessages,
+  markPeerMessagesDelivered,
+  readPeerMailbox,
+  readPendingPeerMessages,
+  type PeerEnvelope,
+} from "./peer-mailbox.js";
 import { estimateCost } from "../../shared/context-window.js";
 import { normalizePathKey } from "../../shared/path-key.js";
 import {
@@ -3408,7 +3414,7 @@ export class SuperAgentManager {
       const completedNow = this.sessions.get(id)?.status === "completed";
       // 同伴消息只在会话真正进入 completed 终态时确认；failed / cancelled、
       // 以及已被一次重试取代的旧 attempt 都不 ack —— 未确认的消息在下一轮重投。
-      if (isCurrentAttempt && completedNow && deliveredPeerMessageIds.length > 0) {
+      if (isCurrentAttempt && completedNow) {
         await this.ackDeliveredPeerMessages(id, attempt, deliveredPeerMessageIds);
       }
       if (
@@ -3973,6 +3979,41 @@ export class SuperAgentManager {
     }
   }
 
+  /**
+   * B 案实时投递入口：由 peer mailbox loopback server 在 peer_send 落信箱后
+   * 调用。仅当收件人未终态、同 runId 且有活客户端时才尝试；任何失败 / 不支持
+   * 都吞掉并保留信箱，交给 A 案的启动 / 重试注入兜底。只有 accepted 才把消息
+   * 标记为「本 attempt 已投递」（仍由 completed 分支统一 ack）。
+   */
+  async deliverPeerMessageToLiveClient(envelope: PeerEnvelope): Promise<void> {
+    const toId = envelope?.toId;
+    if (typeof toId !== "string" || !toId) return;
+    const recipient = this.sessions.get(toId);
+    if (!recipient || isTerminalSuperStatus(recipient.status)) return;
+    const sender = typeof envelope.fromId === "string" ? this.sessions.get(envelope.fromId) : undefined;
+    if (sender?.runId && recipient.runId && sender.runId !== recipient.runId) return;
+    const client = this.clients.get(toId);
+    if (!client || (typeof client.isAlive === "function" && !client.isAlive())) return;
+    const sessionId = recipient.cliSessionId;
+    if (!sessionId) return;
+    const baseDir = this.deps.superStoreDir?.();
+    if (!baseDir) return;
+    try {
+      const reply = await client.deliverPeerMessage(sessionId, {
+        messageId: envelope.messageId,
+        fromId: envelope.fromId,
+        toId: envelope.toId,
+        seq: envelope.seq,
+        ts: envelope.ts,
+        body: envelope.body,
+      });
+      if (!reply?.accepted) return;
+      await markPeerMessagesDelivered(baseDir, toId, [envelope.messageId], recipient.attempts ?? 1);
+    } catch (error) {
+      this.deps.log.warn(`super agent: 同伴消息实时投递失败（保留信箱）：${errorMessage(error)}`);
+    }
+  }
+
   /** 正常完成时确认本 attempt 投递过的消息；ack 失败下次投递会重发，绝不阻断收尾。 */
   private async ackDeliveredPeerMessages(
     id: string,
@@ -3980,9 +4021,16 @@ export class SuperAgentManager {
     messageIds: readonly string[],
   ): Promise<void> {
     const baseDir = this.deps.superStoreDir?.();
-    if (!baseDir || messageIds.length === 0) return;
+    if (!baseDir) return;
     try {
-      await ackPeerMessages(baseDir, id, messageIds, attempt);
+      // B 案实时投递标记的 id 不经过 takePeerMessages 的局部数组，直接从信箱
+      // 按 attempt 取回并一起 ack。ackPeerMessages 自身还会再校验 delivery.attempt
+      // 与未 ack，所以多传 id 不会影响 A 案语义。
+      const ids = new Set<string>(messageIds);
+      const stored = await readPeerMailbox(baseDir, id);
+      for (const env of stored) if (env.delivery?.attempt === attempt) ids.add(env.messageId);
+      if (ids.size === 0) return;
+      await ackPeerMessages(baseDir, id, [...ids], attempt);
     } catch (error) {
       this.deps.log.warn(`super agent: 同伴消息 ack 失败（下次投递会重发）：${errorMessage(error)}`);
     }

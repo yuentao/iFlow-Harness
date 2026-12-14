@@ -1147,6 +1147,11 @@ export class SuperAgentHost {
       getSessions: () => this.peerMailboxSessions(),
       getMainSessionId: () => this.deps.currentMainSessionId(),
       isDisposed: () => this.disposed,
+      onEnqueued: (envelope) => {
+        // B 案：信箱落盘后尝试送到正在运行的收件人。异步 + 吞错 —— 不支持 /
+        // 失败 / 无活客户端都保留信箱，交给 A 案的启动 / 重试注入兜底。
+        void this.superAgent?.deliverPeerMessageToLiveClient(envelope).catch(() => undefined);
+      },
     }).then(
       (server) => {
         this.peerMailboxServer = server;

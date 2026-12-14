@@ -295,6 +295,7 @@ const PATCH_LOADERS = [
   "telemetry-strip-loader.cjs",
   "internal-host-strip-loader.cjs",
   "mcp-status-loader.cjs",
+  "peer-message-loader.cjs",
 ];
 
 function countOccurrences(haystack, needle) {
