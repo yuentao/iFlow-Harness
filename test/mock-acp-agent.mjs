@@ -315,6 +315,34 @@ async function handle(msg) {
       break;
     }
 
+    case "_iflow/peer/deliver": {
+      // peer-delivery Mod extension point. ACP_MOCK_PEER_DELIVERY=off simulates
+      // a bundle WITHOUT the Mod (-32601 → the client must degrade to
+      // {accepted:false,reason:"unsupported"} without throwing); =disabled
+      // simulates the env opt-out answer; default = queued successfully.
+      const mode = process.env.ACP_MOCK_PEER_DELIVERY;
+      if (mode === "off") {
+        send({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: `Method not supported: ${msg.method}` } });
+        return;
+      }
+      const { sessionId, envelope } = msg.params || {};
+      if (mode === "disabled" || typeof sessionId !== "string" || !envelope || typeof envelope.body !== "string") {
+        send({ jsonrpc: "2.0", id: msg.id, result: { accepted: false, reason: "disabled" } });
+        return;
+      }
+      const seen = (globalThis.__mockPeerSeen ??= new Map());
+      const ids = seen.get(sessionId) || new Set();
+      if (ids.has(envelope.messageId)) {
+        send({ jsonrpc: "2.0", id: msg.id, result: { accepted: false, reason: "duplicate" } });
+        return;
+      }
+      ids.add(envelope.messageId);
+      seen.set(sessionId, ids);
+      (globalThis.__mockPeerDeliveries ??= []).push({ sessionId, envelope });
+      send({ jsonrpc: "2.0", id: msg.id, result: { accepted: true } });
+      break;
+    }
+
     case "session/cancel":
       send({
         jsonrpc: "2.0",

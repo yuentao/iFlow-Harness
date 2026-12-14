@@ -37,7 +37,7 @@ const ROOT = process.cwd();
 const VENDOR_CLI = join(ROOT, "scripts", "vendor-cli.mjs");
 const BUNDLE_DIR = join(ROOT, "vendor", "iflow-fork", "bundle");
 const BUNDLE = join(BUNDLE_DIR, "iflow.js");
-const EXPECTED_PATCH_TOTAL = 26;
+const EXPECTED_PATCH_TOTAL = 28;
 
 function countOccurrences(haystack: string, needle: string): number {
   if (!needle) return 0;
@@ -68,7 +68,7 @@ describe("vendor-cli PATCH_LOADERS: snapshot contract", () => {
     }
   });
 
-  it("round-trips every patch and keeps the total at 26", () => {
+  it("round-trips every patch and keeps the total at 28", () => {
     const loaders = readPatchLoaders();
     const bundle = readFileSync(BUNDLE, "utf-8");
     let total = 0;

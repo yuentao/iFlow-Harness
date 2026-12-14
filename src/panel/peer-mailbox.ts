@@ -343,6 +343,12 @@ export interface PeerMailboxServerOptions {
   port?: number;
   /** 宿主已销毁时拒绝服务并便于释放。 */
   isDisposed?: () => boolean;
+  /**
+   * B 案实时投递钩子：peer_send 落信箱后由宿主尝试送到活客户端。
+   * 必须 fire-and-forget —— 抛错 / 超时 / 不支持都不能让工具报错，消息仍在
+   * 信箱里交给 A 案的启动 / 重试注入兜底。
+   */
+  onEnqueued?: (envelope: PeerEnvelope) => void | Promise<void>;
 }
 
 export interface PeerMailboxServer {
@@ -497,6 +503,15 @@ async function callPeerSend(
   if (!appended.ok) return fail(`peer_send: ${appended.reason}`);
 
   const { envelope, deduplicated } = appended;
+  // B 案实时投递：信箱已落盘，通知宿主尝试送到活客户端。同步 / 异步失败都
+  // 吞掉 —— 消息仍在信箱里，A 案的启动 / 重试注入会兜底，绝不因投递失败丢消息。
+  if (options.onEnqueued) {
+    try {
+      void Promise.resolve(options.onEnqueued(envelope)).catch(() => undefined);
+    } catch {
+      // peer_send 的成功语义只取决于落信箱，钩子失败不改变它。
+    }
+  }
   return toolResult(
     JSON.stringify({
       ok: true,
