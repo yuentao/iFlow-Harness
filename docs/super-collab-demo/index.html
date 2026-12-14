@@ -60,7 +60,7 @@
       </div>
     </section>
 
-    <!-- ============ 控制区：派发表单 + 播放/重置 ============ -->
+    <!-- ============ 控制区：派发表单 + 播放/暂停/单步/调速/重置 ============ -->
     <section class="control-bar" aria-label="控制台">
       <form id="dispatch-form" class="dispatch-form" autocomplete="off">
         <div class="field">
@@ -78,7 +78,35 @@
 
       <div class="playback-controls">
         <button id="run-demo-btn" class="btn btn-accent" type="button">▶ 播放演示</button>
+        <button id="pause-btn" class="btn btn-ghost" type="button" disabled>⏸ 暂停</button>
+        <button id="step-btn" class="btn btn-ghost" type="button" disabled>⏭ 单步</button>
+        <label class="speed-field" for="speed-select">
+          <span class="speed-label">速度</span>
+          <select id="speed-select" class="speed-select">
+            <option value="slow">慢速</option>
+            <option value="normal" selected>正常</option>
+            <option value="fast">快速</option>
+          </select>
+        </label>
         <button id="reset-btn" class="btn btn-ghost" type="button">↺ 重置</button>
+      </div>
+    </section>
+
+    <!-- ============ 演示阶段横幅 + 进度（看板上方显眼位置） ============ -->
+    <section id="demo-phase" class="demo-phase" aria-label="演示阶段">
+      <div class="demo-phase-main">
+        <span class="demo-phase-kicker">演示阶段</span>
+        <h2 class="demo-phase-title" data-field="phase-title">准备就绪</h2>
+        <p class="demo-phase-desc" data-field="phase-desc">点击「播放演示」开始，或使用控制栏单步 / 调速。</p>
+      </div>
+      <div class="demo-progress">
+        <div class="demo-progress-meta">
+          <span id="demo-progress" class="demo-progress-label" role="status">阶段 0/8</span>
+          <span class="demo-progress-pct" data-field="phase-pct">0%</span>
+        </div>
+        <div class="demo-progress-track">
+          <div class="demo-progress-bar" data-field="phase-bar" style="width:0%"></div>
+        </div>
       </div>
     </section>
 
@@ -114,6 +142,72 @@
       </aside>
     </main>
 
+    <!-- ============ 协作方式图例（静态） ============ -->
+    <section class="collab-legend" aria-label="协作方式图例">
+      <div class="legend-head">
+        <h2 class="panel-title">八种协作方式</h2>
+        <span class="panel-subtitle">本演示覆盖的协作场景</span>
+      </div>
+      <div class="legend-grid">
+        <div class="legend-item" data-scene="fan-out">
+          <span class="legend-index">01</span>
+          <div class="legend-body">
+            <h3 class="legend-title">并行扇出</h3>
+            <p class="legend-desc">主会话一次派发多个无依赖子任务，多个 worktree 同时推进。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="fan-in">
+          <span class="legend-index">02</span>
+          <div class="legend-body">
+            <h3 class="legend-title">依赖扇入</h3>
+            <p class="legend-desc">多个子任务的结果汇聚到下游任务，依赖满足后才可启动。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="relay">
+          <span class="legend-index">03</span>
+          <div class="legend-body">
+            <h3 class="legend-title">主会话中转</h3>
+            <p class="legend-desc">子会话彼此无法直接通信，消息统一经主会话转发。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="awaiting">
+          <span class="legend-index">04</span>
+          <div class="legend-body">
+            <h3 class="legend-title">提问等待回答</h3>
+            <p class="legend-desc">子会话可向主会话提问，暂停等待答复后再继续执行。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="retry">
+          <span class="legend-index">05</span>
+          <div class="legend-body">
+            <h3 class="legend-title">失败与重试</h3>
+            <p class="legend-desc">任务失败后由主会话重新派发，在新的 worktree 中从头执行。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="conflict">
+          <span class="legend-index">06</span>
+          <div class="legend-body">
+            <h3 class="legend-title">冲突合并</h3>
+            <p class="legend-desc">分支合并出现冲突时标记 conflict，交由人工处理。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="cancel">
+          <span class="legend-index">07</span>
+          <div class="legend-body">
+            <h3 class="legend-title">取消任务</h3>
+            <p class="legend-desc">主会话可取消尚未完成的任务，及时释放并发名额。</p>
+          </div>
+        </div>
+        <div class="legend-item" data-scene="chain">
+          <span class="legend-index">08</span>
+          <div class="legend-body">
+            <h3 class="legend-title">依赖链验收</h3>
+            <p class="legend-desc">沿依赖链逐层校验，全部环节通过后整体才算验收完成。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ 本次真实构建记录（静态） ============ -->
     <section id="real-run" class="real-run" aria-label="本次真实构建记录">
       <div class="real-run-head">
@@ -121,6 +215,11 @@
         <p class="real-run-note">
           以下三个任务由本次会话真实派发：它们各自在<strong>独立 worktree 分支</strong>上工作，
           彼此<strong>无法直接通信</strong>，信息全部经由主会话中转；完成后由宿主<strong>自动合并</strong>分支。
+        </p>
+        <p class="real-run-coverage">
+          本演示覆盖上述 <strong>8 种协作方式</strong>：并行扇出、依赖扇入、主会话中转、提问等待回答、
+          失败与重试、冲突合并、取消任务、依赖链验收。完整演示约 <strong>15 秒以上</strong>，
+          可通过控制栏<strong>暂停 / 继续、单步执行、调速（慢速 / 正常 / 快速）</strong>。
         </p>
       </div>
 
