@@ -1468,8 +1468,10 @@ function injectedItemName(item: PreInjectedContextItem): string {
  * row (clickable file name on the left, exact token count on the right).
  * No fold affordance and no category chips: the group headings already name
  * every category, so a second copy in the header only repeated the same info.
- * Scheme 3 (grouped bar): no outer frame, a light background bar per group,
- * compact single-line items, 16px between groups and 2px inside a group.
+ * Scheme 3 (grouped bar): no outer frame, muted micro typography throughout,
+ * a plain-text group heading (no background bar), compact single-line items,
+ * 16px between groups and 2px inside a group. The whole card recedes so the
+ * welcome guide above stays the primary focus.
  */
 function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   const send = useChat((s) => s.send);
@@ -1495,16 +1497,16 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   }
   return (
     <div className="mt-4 w-full max-w-lg" title={t("会话开始前自动注入的内容概览")}>
-      <div className="flex items-center justify-between gap-3 text-ui-body">
-        <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
-          <Sparkles className="size-4 shrink-0 text-primary/70" />
+      <div className="flex items-center justify-between gap-3 font-normal text-ui-micro text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-2 font-normal text-muted-foreground">
+          <Sparkles className="size-3 shrink-0 text-muted-foreground" />
           <span className="truncate">{t("自动注入")}</span>
         </span>
-        <span className="shrink-0 font-mono text-ui-caption tabular-nums text-muted-foreground">
+        <span className="shrink-0 text-ui-micro tabular-nums text-muted-foreground">
           {t("≈ {0} tokens", value.tokens.toLocaleString())}
         </span>
       </div>
-      <p className="mt-1 text-left text-ui-micro leading-normal text-muted-foreground">
+      <p className="mt-1 text-left text-ui-micro leading-normal text-muted-foreground/80">
         {t("会话开始前自动提供给模型的内容")}
       </p>
       <div className="mt-4 flex flex-col gap-4">
@@ -1512,9 +1514,9 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
           const { Icon, label } = category(kind);
           return (
             <div key={kind} data-kind={kind} className="flex flex-col gap-0.5">
-              <div className="flex items-center justify-between rounded-md bg-muted/30 px-3 py-1.5 text-ui-caption font-medium">
-                <span className="flex min-w-0 items-center gap-2 text-foreground">
-                  <Icon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex items-center justify-between text-ui-micro font-medium text-muted-foreground">
+                <span className="flex min-w-0 items-center gap-2">
+                  <Icon className="size-3 shrink-0 text-muted-foreground" />
                   <span className="truncate">{label}</span>
                 </span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">{items.length}</span>
@@ -1525,7 +1527,7 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
                   const name = injectedItemName(item);
                   const path = item.path;
                   return (
-                    <div key={idx} className="flex min-w-0 items-center justify-between gap-2 px-3 py-1.5 text-ui-body">
+                    <div key={idx} className="flex min-w-0 items-center justify-between gap-2 px-3 py-1.5 text-ui-caption">
                       {path ? (
                         <Button
                           variant="ghost"
@@ -1536,15 +1538,15 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
                           onClick={() => send({ type: "openLocation", path })}
                         >
                           <ItemIcon className="size-4 shrink-0 text-muted-foreground" />
-                          <span className="min-w-0 truncate text-ui-body text-foreground">{name}</span>
+                          <span className="min-w-0 truncate text-muted-foreground hover:text-foreground">{name}</span>
                         </Button>
                       ) : (
-                        <span className="flex min-w-0 items-center gap-2 px-2 py-1 text-ui-body text-foreground">
+                        <span className="flex min-w-0 items-center gap-2 px-2 py-1 text-ui-caption text-muted-foreground">
                           <ItemIcon className="size-4 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 truncate">{name}</span>
                         </span>
                       )}
-                      <span className="shrink-0 text-ui-caption tabular-nums text-muted-foreground">
+                      <span className="shrink-0 text-ui-micro tabular-nums text-muted-foreground">
                         {t("{0} tokens", item.tokens)}
                       </span>
                     </div>
