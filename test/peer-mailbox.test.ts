@@ -14,11 +14,14 @@ import {
   PEER_SEND_MCP_SERVER_NAME,
   PEER_SEND_MCP_TOKEN_HEADER,
   PEER_SEND_TOOL_NAME,
+  ackPeerMessages,
   appendPeerMessage,
+  markPeerMessagesDelivered,
   peerMailboxDir,
   peerMailboxFileExists,
   peerMailboxFileName,
   readPeerMailbox,
+  readPendingPeerMessages,
   startPeerMailboxMcpServer,
   toPeerMailboxConfig,
   type PeerMailboxServer,
@@ -302,6 +305,76 @@ describe("peer-mailbox loopback MCP server", () => {
     await server.stop();
     await server.stop();
     await expect(fetch(url, { method: "POST" })).rejects.toThrow();
+  });
+});
+
+describe("peer-mailbox stage-2 read / delivery / ack", () => {
+  it("reads pending envelopes in seq order and marks delivery idempotently per attempt", async () => {
+    const base = await tempBase();
+    for (const [i, body] of ["first", "second", "third"].entries()) {
+      const res = await appendPeerMessage(base, {
+        messageId: `m-${i}`,
+        fromId: "child-a",
+        toId: "child-b",
+        body,
+      });
+      expect(res.ok).toBe(true);
+    }
+    const pending = await readPendingPeerMessages(base, "child-b", 1);
+    expect(pending.map((env) => env.seq)).toEqual([1, 2, 3]);
+    expect(pending.map((env) => env.body)).toEqual(["first", "second", "third"]);
+
+    const marked = await markPeerMessagesDelivered(base, "child-b", ["m-0", "m-1"], 1);
+    expect(marked.map((env) => env.messageId)).toEqual(["m-0", "m-1"]);
+    expect(marked.every((env) => env.delivery?.attempt === 1)).toBe(true);
+    // 同一 attempt 不再返回已投递的两条。
+    expect((await readPendingPeerMessages(base, "child-b", 1)).map((env) => env.messageId)).toEqual(["m-2"]);
+    // 重复 mark 不改时间、不重复写（幂等）。
+    const before = await readPeerMailbox(base, "child-b");
+    const again = await markPeerMessagesDelivered(base, "child-b", ["m-0", "m-1"], 1);
+    const after = await readPeerMailbox(base, "child-b");
+    expect(again.map((env) => env.messageId)).toEqual(["m-0", "m-1"]);
+    expect(after).toEqual(before);
+  });
+
+  it("re-delivers unacked messages on a new attempt and acks only delivered ids idempotently", async () => {
+    const base = await tempBase();
+    await appendPeerMessage(base, { messageId: "m1", fromId: "child-a", toId: "child-b", body: "v1" });
+    await appendPeerMessage(base, { messageId: "m2", fromId: "child-a", toId: "child-b", body: "v2" });
+    await markPeerMessagesDelivered(base, "child-b", ["m1", "m2"], 1);
+    // 第一次尝试 failed：没有 ack，新 attempt 重新投递两条。
+    expect((await readPendingPeerMessages(base, "child-b", 2)).map((env) => env.messageId)).toEqual(["m1", "m2"]);
+    await markPeerMessagesDelivered(base, "child-b", ["m1", "m2"], 2);
+
+    // 不能 ack 本轮没投递的 id，也不能用错 attempt ack。
+    expect(await ackPeerMessages(base, "child-b", ["missing"], 2)).toBe(0);
+    expect(await ackPeerMessages(base, "child-b", ["m1"], 1)).toBe(0);
+    // 正常完成：ack 两条；再 ack 是 no-op。
+    expect(await ackPeerMessages(base, "child-b", ["m1", "m2"], 2)).toBe(2);
+    expect(await ackPeerMessages(base, "child-b", ["m1", "m2"], 2)).toBe(0);
+    expect(await readPendingPeerMessages(base, "child-b", 3)).toHaveLength(0);
+    const stored = await readPeerMailbox(base, "child-b");
+    expect(stored.map((env) => env.ack?.attempt)).toEqual([2, 2]);
+    // ack 不丢正文 / 信封字段。
+    expect(stored.map((env) => env.body)).toEqual(["v1", "v2"]);
+  });
+
+  it("isolates recipients and keeps redacted bodies on read", async () => {
+    const base = await tempBase();
+    await appendPeerMessage(base, { messageId: "to-b", fromId: "child-a", toId: "child-b", body: "for b" });
+    await appendPeerMessage(base, { messageId: "to-c", fromId: "child-a", toId: "child-c", body: "for c" });
+    await appendPeerMessage(base, {
+      messageId: "secret",
+      fromId: "child-a",
+      toId: "child-b",
+      body: "key=sk-ant-abcdefghijklmnopqrstuvwx",
+    });
+    const pendingB = await readPendingPeerMessages(base, "child-b");
+    expect(pendingB.map((env) => env.body)).not.toContain("for c");
+    expect(pendingB.some((env) => env.body.includes("«redacted»"))).toBe(true);
+    expect(pendingB.some((env) => env.body.includes("sk-ant-"))).toBe(false);
+    expect((await readPendingPeerMessages(base, "child-c")).map((env) => env.messageId)).toEqual(["to-c"]);
+    expect(await readPendingPeerMessages(base, "child-a")).toHaveLength(0);
   });
 });
 

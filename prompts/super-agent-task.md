@@ -18,6 +18,7 @@ This task may be part of a plan whose tasks depend on each other. When it is, th
 - If an upstream task failed, this task is not run at all: the host marks it as blocked and reports that instead of running it.
 - When no such block is present, this task has no upstream dependency and no wave ordering — do exactly the task above and nothing more.
 {{peerRoster}}
+{{peerMessages}}
 
 Rules:
 - Work only inside your working directory. Never read or modify files outside it, especially not the main workspace.
