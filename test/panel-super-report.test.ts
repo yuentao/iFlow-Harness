@@ -194,6 +194,7 @@ describe("ChatPanel · 汇报投递可靠性（G2）", () => {
   let calls: PromptCall[];
   let manager: {
     list: () => SuperSessionUi[];
+    get: (id: string) => SuperSessionUi | undefined;
     reportPrompt: (e: Array<{ session: SuperSessionUi; report: SuperReport }>) => string;
   };
   let done: SuperSessionUi;
@@ -207,6 +208,7 @@ describe("ChatPanel · 汇报投递可靠性（G2）", () => {
     done = child({ id: "super-report", status: "completed", attempts: 1 });
     manager = {
       list: () => [done],
+      get: (id: string) => manager.list().find((session) => session.id === id),
       reportPrompt: (entries) => entries.map((e) => `【汇报】${e.report.summary}`).join("\n"),
     };
     (p as any).superHost.superAgent = manager;
@@ -478,5 +480,20 @@ describe("ChatPanel · 汇报投递可靠性（G2）", () => {
 
     expect(toasts.some((text) => text.includes("已归档"))).toBe(false);
     expect(p.pendingSuperReportPrompts).toHaveLength(1);
+  });
+
+  it("契约锁：假 manager 实现真实 SuperAgentManager.get，QqHost 惰性归属判定不假红", () => {
+    // QqHost.findQqSuperSession 在 store 投影未命中时回退到 manager.get(id)；
+    // 61bf3a58 的 QqSuperSessionTaskMap.get 惰性存在性判定会走到这条路径。
+    // 假 manager 若只实现 list/reportPrompt，这里会 TypeError 假红。
+    const target = child({ id: "super-get", status: "completed" });
+    expect(typeof manager.get).toBe("function");
+    manager.list = () => [target];
+    expect(manager.get("super-get")).toBe(target);
+    expect(manager.get("not-exist")).toBeUndefined();
+
+    const host = (p as any).qqHost;
+    expect(host.findQqSuperSession("super-get")).toBe(target);
+    expect(host.findQqSuperSession("not-exist")).toBeNull();
   });
 });

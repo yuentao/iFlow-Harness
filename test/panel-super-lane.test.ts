@@ -86,6 +86,7 @@ type ToastCall = { message: string; opts?: Record<string, unknown> };
 
 type FakeManager = {
   list: (mainSessionId?: string | null) => SuperSessionUi[];
+  get: (id: string) => SuperSessionUi | undefined;
   reportPrompt: (entries: Array<{ session: SuperSessionUi }>) => string;
   spawn: ReturnType<typeof vi.fn>;
 };
@@ -163,6 +164,7 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
     toasts = [];
     manager = {
       list: () => [],
+      get: (id: string) => manager.list().find((session) => session.id === id),
       reportPrompt: (entries) => entries.map((e) => `【汇报】${e.session.title}`).join("\n"),
       spawn: vi.fn(() => ({ id: "super-spawned" })),
     };
@@ -559,5 +561,19 @@ describe("ChatPanel · Super Agent 单车道仲裁与迟到结论", () => {
       stopReason: "end_turn",
     });
     expect(p.qqMainFinalAwaiters.has("T-qq")).toBe(false);
+  });
+
+  it("契约锁：FakeManager.get 与真实 SuperAgentManager 对齐，QqHost 惰性归属判定不假红", () => {
+    // 61bf3a58 引入 QqSuperSessionTaskMap.get 的惰性存在性判定后，归属读取会
+    // 经 findQqSuperSession 回退到 manager.get(id)。假实现缺失该 API 会假红。
+    const target = child({ id: "super-get", status: "completed" });
+    expect(typeof manager.get).toBe("function");
+    manager.list = () => [target];
+    expect(manager.get("super-get")).toBe(target);
+    expect(manager.get("not-exist")).toBeUndefined();
+
+    const host = (p as any).qqHost;
+    expect(host.findQqSuperSession("super-get")).toBe(target);
+    expect(host.findQqSuperSession("not-exist")).toBeNull();
   });
 });
