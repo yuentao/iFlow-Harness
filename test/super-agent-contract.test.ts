@@ -160,6 +160,21 @@ describe("super agent · 提交契约三处对齐（SA-3）", () => {
     }
   });
 
+  it("子会话同伴消息提示对齐运行中投递（非阻塞 / 下一个安全边界 / 留信箱 / 不可唤醒）", () => {
+    const child = readFileSync(path.join(root, "prompts", "system-prompt-child.md"), "utf8");
+    const line = child.split("\n").find((l) => l.startsWith("- **Peer messages:**")) ?? "";
+    expect(line).toContain("Sending is non-blocking");
+    expect(line).toContain("startup (or on a retry)");
+    expect(line).toContain("next safe boundary");
+    expect(line).toContain("stays in its mailbox for a later attempt");
+    expect(line).toContain("already completed and been merged cannot be woken");
+    expect(line).toContain("dispatch tasks or spawn child sessions");
+    expect(line).toContain("Never send secrets or credentials");
+    // 旧的「仅启动时注入」措辞与超实现的实时/立即用语一律不得回归。
+    expect(line).not.toMatch(/are injected into your task brief at startup \(or on a retry\);/);
+    expect(line).not.toMatch(/real[- ]?time|immediately|instant/i);
+  });
+
   it("文本口径与宿主实际提交行为一致（以代码为准）", () => {
     // 兜底提交只在 git worktree 发生：其它档 commitChildWork 直接返回未提交。
     expect(managerSource).toContain('isolation.kind !== "git_worktree"');
