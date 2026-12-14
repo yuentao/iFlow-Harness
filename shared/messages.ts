@@ -1050,6 +1050,12 @@ export interface QqTaskUi {
   updatedAt: number;
   /** 任务工作分支（隔离执行时由宿主填写）。 */
   branch?: string;
+  /**
+   * 派发该任务的子会话 id（宿主从 `QqTask.correlation.superSessionId` 透传）。
+   * 可选：旧归档没有该字段，反查时按标题 / 分支回退，行为与引入前一致。
+   * 只由宿主写入（HostToWebview 单侧），webview 不产生该值。
+   */
+  superSessionId?: string;
   /** 改动统计：文件数 / 新增行 / 删除行。 */
   changes?: number;
   additions?: number;

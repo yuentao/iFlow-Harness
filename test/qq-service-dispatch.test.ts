@@ -20,6 +20,20 @@ describe("QqService — 建任务 / 幂等 / 限流", () => {
     await waitFor(() => f.dispatches.length === 1);
   });
 
+  it("派发后的看板投影透传 correlation.superSessionId（稳定关联进 QqTaskUi）", async () => {
+    const f = makeService();
+    // 模拟生产 panel-host.dispatchTask 的同步回填：派发当场写权威关联。
+    f.host.dispatchTask = async (input) => {
+      f.dispatches.push(input);
+      input.task.correlation.superSessionId = "super-stable-1";
+      return { superSessionId: "super-stable-1" };
+    };
+    await f.service.handleInboundMessage(inbound({ msgId: "proj-1", text: "/qq task 关联" }));
+    await waitFor(() => f.dispatches.length === 1);
+    const ui = f.service.listTasks()[0];
+    expect(ui?.superSessionId).toBe("super-stable-1");
+  });
+
   it("滑动窗口限流：超出时明确提示且不建任务", async () => {
     const f = makeService({ config: { rateLimitPerMin: 2 }, now: () => 1_000_000 });
     f.host.dispatchTask = async (input) => {

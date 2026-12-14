@@ -4072,6 +4072,10 @@ export class QqService {
     };
     const branch = task.correlation.branch ?? task.result?.branch;
     if (branch) ui.branch = branch;
+    // 稳定关联：权威关联字段进投影，让 webview 反查子会话时按 id 精确命中，
+    // 不再靠可能被改过的标题 / 共享分支猜。旧归档没有该字段，投影也就不带，
+    // 反查自然回退到旧路径，行为与引入前一致。
+    if (task.correlation.superSessionId) ui.superSessionId = task.correlation.superSessionId;
     if (task.result) {
       ui.changes = task.result.changes.length;
       ui.additions = task.result.changes.reduce((sum, change) => sum + change.additions, 0);
