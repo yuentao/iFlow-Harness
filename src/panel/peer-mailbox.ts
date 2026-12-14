@@ -384,7 +384,11 @@ const PEER_SEND_TOOL = {
     "You MUST NOT use this to dispatch tasks, delegate work, or spawn child sessions — it never starts " +
     "or assigns work. You MUST NOT send secrets, API keys or credentials; content is redacted on disk. " +
     "You cannot send to yourself, to the main session, or to a session in a different run group. " +
-    "Returns the queued message id and sequence number; the recipient does not read it yet.",
+    "Sending is non-blocking: this only queues the message and returns its id and sequence number. " +
+    "The recipient may receive it at startup / on a retry, or at the next safe boundary while it is " +
+    "working (after its tool calls finish and their results are paired, before the next model request). " +
+    "If the recipient is unreachable the message stays in its mailbox for a later attempt; a recipient " +
+    "that has already completed and been merged cannot be woken.",
   inputSchema: {
     type: "object",
     properties: {

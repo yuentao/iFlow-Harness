@@ -134,6 +134,16 @@ describe("peer-mailbox loopback MCP server", () => {
     expect(desc).toMatch(/SAME run/i);
     expect(desc).toMatch(/MUST NOT.*dispatch|MUST NOT.*spawn/i);
     expect(desc).toMatch(/secret/i);
+    // 对齐 B 案运行中投递：非阻塞、启动/重试或下一个安全边界、不可达留信箱、已完成合并不可唤醒。
+    expect(desc).toMatch(/non-blocking/i);
+    expect(desc).toMatch(/startup \/ on a retry/i);
+    expect(desc).toMatch(/next safe boundary/i);
+    expect(desc).toMatch(/unreachable/i);
+    expect(desc).toMatch(/mailbox/i);
+    expect(desc).toMatch(/completed and been merged cannot be woken/i);
+    // 旧措辞（「对方尚未读取」）与超实现的「实时/立即」不得回归。
+    expect(desc).not.toMatch(/does not read it yet/i);
+    expect(desc).not.toMatch(/real[- ]?time|immediately|instant/i);
   });
 
   it("rejects a wrong token with 401 without touching the mailbox", async () => {
