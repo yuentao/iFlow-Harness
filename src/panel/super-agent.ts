@@ -98,6 +98,7 @@ import {
   retrySuperSession,
   shouldRetrySuperFailure,
   SUPER_DIGEST_MAX_CHARS,
+  SUPER_STATUS_LABEL,
   superSessionVisibleInMain,
   superTaskKey,
   toPersistedSuperSession,
@@ -5644,16 +5645,6 @@ export type SuperPeerSnapshot = Pick<
   "title" | "task" | "status" | "wave" | "batch" | "dependsOn"
 >;
 
-/** 与 `shared/super-agent.ts` 的看板摘要同一套状态词表（模型面向、英文）。 */
-const PEER_STATUS_LABEL: Record<SuperStatus, string> = {
-  preparing: "preparing",
-  running: "running",
-  awaiting_input: "awaiting you",
-  completed: "completed",
-  failed: "failed",
-  cancelled: "interrupted",
-};
-
 /** 同伴摘要只取任务首句且最多 120 字符 —— 绝不把完整 task 原文塞进任务书。 */
 const PEER_SUMMARY_MAX_CHARS = 120;
 
@@ -5684,7 +5675,7 @@ function describePeerLine(peer: SuperPeerSnapshot): string {
     meta.push(`dependsOn: ${peer.dependsOn.join(",")}`);
   }
   const title = peer.title.replace(/\s+/g, " ").trim();
-  const status = PEER_STATUS_LABEL[peer.status] ?? String(peer.status);
+  const status = SUPER_STATUS_LABEL[peer.status] ?? String(peer.status);
   return `- ${title}${summary ? ` — ${summary}` : ""}${meta.length ? ` [${meta.join(", ")}]` : ""} — ${status}`;
 }
 
