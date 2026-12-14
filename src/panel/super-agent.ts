@@ -97,6 +97,7 @@ import {
   reportForSession,
   retrySuperSession,
   shouldRetrySuperFailure,
+  SUPER_DIGEST_MAX_CHARS,
   superSessionVisibleInMain,
   superTaskKey,
   toPersistedSuperSession,
@@ -3274,6 +3275,13 @@ export class SuperAgentManager {
         staged,
         retry ? { attempt: retry.attempt, error: retry.error, summary: retry.summary } : undefined,
         this.deps.efficiencyMode?.() ?? "steady",
+        // 启动时刻同伴快照：同一 runId、排除自身。同块任务在 spawn 时已全部
+        // 登记进 this.sessions，这里只读投影，不含同伴路径 / 分支 / 完整任务。
+        current.runId
+          ? [...this.sessions.values()].filter(
+              (peer) => peer.id !== id && peer.runId === current.runId,
+            )
+          : [],
       );
       this.promptTokens.set(id, estimateTokens(taskPrompt));
       // The delegation prompt is deliberately NOT written into the child's
@@ -5627,6 +5635,87 @@ export interface SuperRetryContext {
 }
 
 /**
+ * 名册里允许出现的同伴字段。`SuperSessionUi` 结构上兼容，宿主可以直接把
+ * `this.sessions` 的快照传进来；这个类型刻意不含 `isolation` / `attachments`
+ * / 分支 / 凭据 —— 宿主任务书绝不能泄露同伴的工作目录或完整任务书。
+ */
+export type SuperPeerSnapshot = Pick<
+  SuperSessionUi,
+  "title" | "task" | "status" | "wave" | "batch" | "dependsOn"
+>;
+
+/** 与 `shared/super-agent.ts` 的看板摘要同一套状态词表（模型面向、英文）。 */
+const PEER_STATUS_LABEL: Record<SuperStatus, string> = {
+  preparing: "preparing",
+  running: "running",
+  awaiting_input: "awaiting you",
+  completed: "completed",
+  failed: "failed",
+  cancelled: "interrupted",
+};
+
+/** 同伴摘要只取任务首句且最多 120 字符 —— 绝不把完整 task 原文塞进任务书。 */
+const PEER_SUMMARY_MAX_CHARS = 120;
+
+/** 名册抬头：必须写成「启动时刻快照」，不得暗示实时状态。 */
+const PEER_ROSTER_HEADER =
+  "Other tasks in this run (read-only snapshot captured at the moment you started — this is NOT live status; peers may have changed since):";
+
+/** 任务首句摘要：压平空白、截到第一个句末标点、再按 120 字符上限截断。 */
+function firstSentenceSummary(task: string): string {
+  const flat = task.replace(/\s+/g, " ").trim();
+  if (!flat) return "";
+  // 中文标点一律作句末；英文 . ! ? 只在后面是空白/结尾时作句末，避免把
+  // `src/auth.ts` 的点误当句子边界。
+  const boundary = /(?:[。！？]|[.!?](?=\s|$))/.exec(flat);
+  const sentence = boundary ? flat.slice(0, boundary.index + boundary[0].length) : flat;
+  return sentence.length > PEER_SUMMARY_MAX_CHARS
+    ? `${sentence.slice(0, PEER_SUMMARY_MAX_CHARS - 1).trimEnd()}…`
+    : sentence;
+}
+
+/** 同伴单行：`title — 首句摘要 [wave N, batch B, dependsOn: X,Y] — 状态`。 */
+function describePeerLine(peer: SuperPeerSnapshot): string {
+  const summary = firstSentenceSummary(peer.task);
+  const meta: string[] = [];
+  if (peer.wave !== undefined) meta.push(`wave ${peer.wave}`);
+  if (peer.batch !== undefined) meta.push(`batch ${peer.batch}`);
+  if (peer.dependsOn && peer.dependsOn.length > 0) {
+    meta.push(`dependsOn: ${peer.dependsOn.join(",")}`);
+  }
+  const title = peer.title.replace(/\s+/g, " ").trim();
+  const status = PEER_STATUS_LABEL[peer.status] ?? String(peer.status);
+  return `- ${title}${summary ? ` — ${summary}` : ""}${meta.length ? ` [${meta.join(", ")}]` : ""} — ${status}`;
+}
+
+/**
+ * 启动时刻同伴名册（只读快照）。
+ *
+ * 活跃（preparing / running）优先，超预算从尾部整行丢弃并如实计入省略数 ——
+ * 与 `buildSuperDigest` 同一套预算口径（`SUPER_DIGEST_MAX_CHARS`）。整块以
+ * 一个前导换行开头，和 `describeAttachments` 等段落 helper 一致：无同伴时
+ * 返回空串，模板里的 `{{peerRoster}}` 行整行折叠，任务书逐字节不变。
+ */
+export function describePeers(peers: readonly SuperPeerSnapshot[]): string {
+  if (peers.length === 0) return "";
+  const isActive = (peer: SuperPeerSnapshot): boolean =>
+    peer.status === "preparing" || peer.status === "running";
+  // Array#sort 稳定：活跃组内部保持派发顺序。
+  const ordered = [...peers].sort((a, b) => Number(isActive(b)) - Number(isActive(a)));
+  const lines = ordered.map(describePeerLine);
+  const render = (kept: number): string =>
+    "\n" +
+    [
+      PEER_ROSTER_HEADER,
+      ...lines.slice(0, kept),
+      ...(kept < lines.length ? [`… (${lines.length - kept} more omitted)`] : []),
+    ].join("\n");
+  let kept = lines.length;
+  while (kept > 0 && render(kept).length > SUPER_DIGEST_MAX_CHARS) kept -= 1;
+  return kept > 0 ? render(kept) : "";
+}
+
+/**
  * 交给子会话的任务提示词。子会话看不到主会话的上下文，所以任务说明必须自包含。
  *
  * 措辞刻意是英文：子会话跑的是同一份英文系统提示，中文包装会让语言在对话中间
@@ -5649,6 +5738,11 @@ export function buildTaskPrompt(
    * 不变。
    */
   efficiencyMode?: "steady" | "turbo" | "strict",
+  /**
+   * 同一 runId 的同伴快照（启动时刻只读）。缺省 / 空数组时 `{{peerRoster}}`
+   * 折叠为空，任务书逐字节不变。
+   */
+  peers?: readonly SuperPeerSnapshot[],
 ): string {
   const brief = renderPrompt("super-agent-task", {
     title,
@@ -5658,6 +5752,7 @@ export function buildTaskPrompt(
     isolation: describeIsolation(isolation),
     retry: retry ? describeRetry(retry) : "",
     submission: describeSubmission(isolation),
+    peerRoster: describePeers(peers ?? []),
   });
   if (efficiencyMode === "turbo") return `${EFFICIENCY_TURBO_PROMPT}\n\n${brief}`;
   if (efficiencyMode === "strict") return `${EFFICIENCY_STRICT_PROMPT}\n\n${brief}`;

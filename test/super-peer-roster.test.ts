@@ -1,0 +1,250 @@
+// @vitest-environment node
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+
+// 真实 git（建仓 / 建 worktree）在并发全量下单个用例可能跑十几秒，按文件放宽。
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
+
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { removeTempDir } from "./helpers/temp-dir";
+import { SuperAgentManager, buildTaskPrompt, describePeers } from "../src/panel/super-agent.js";
+import {
+  setSuperWorktreeRootForTests,
+  superRepoKey,
+} from "../src/panel/worktree.js";
+import { SUPER_DIGEST_MAX_CHARS, type SuperSessionUi } from "../shared/super-agent.js";
+import type { AcpClient, AcpClientCallbacks } from "../src/acp/client.js";
+import type { ContentBlock } from "../src/acp/protocol.js";
+
+/** 构造一个尽量完整的同伴会话，便于断言「路径 / 分支 / 完整 task 不进名册」。 */
+function makePeer(overrides: Partial<SuperSessionUi> & Pick<SuperSessionUi, "title" | "task">): SuperSessionUi {
+  return {
+    id: `super-${overrides.title}`,
+    title: overrides.title,
+    task: overrides.task,
+    status: "running",
+    isolation: {
+      kind: "git_worktree",
+      path: "/private/worktrees/peer-B",
+      branch: "iflow/super/peer-B-secret",
+      baseRef: "abc",
+    },
+    createdAt: 0,
+    updatedAt: 0,
+    reports: [],
+    ...overrides,
+  };
+}
+
+describe("super agent · 启动快照同伴名册（describePeers）", () => {
+  it("同 runId 同伴渲染 title / 首句摘要 / batch / 状态，不含路径、分支、完整 task 与凭据", () => {
+    const peer = makePeer({
+      title: "实现接口层",
+      task: "接口层首句摘要。后续长文不该进名册，secret-credential-do-not-leak。",
+      status: "running",
+      wave: 1,
+      batch: 2,
+      dependsOn: ["实现数据层"],
+      isolation: {
+        kind: "git_worktree",
+        path: "/private/worktrees/peer-B",
+        branch: "iflow/super/peer-B-secret",
+        baseRef: "abc",
+      },
+    });
+    const roster = describePeers([peer]);
+    expect(roster).toContain("实现接口层");
+    expect(roster).toContain("接口层首句摘要。");
+    expect(roster).toContain("[wave 1, batch 2, dependsOn: 实现数据层]");
+    expect(roster).toContain("— running");
+    // 抬头必须明示「启动时刻快照、非实时」。
+    expect(roster).toContain("Other tasks in this run");
+    expect(roster).toContain("read-only snapshot captured at the moment you started");
+    expect(roster).toContain("NOT live status");
+    // 严禁泄露的字段。
+    expect(roster).not.toContain("/private/worktrees/peer-B");
+    expect(roster).not.toContain("iflow/super/peer-B-secret");
+    expect(roster).not.toContain("secret-credential-do-not-leak");
+    expect(roster).not.toContain("后续长文不该进名册");
+  });
+
+  it("摘要最多 120 字符，超长首句截断且不带完整 task", () => {
+    const long = "头".repeat(200) + "。尾巴不该出现";
+    const roster = describePeers([makePeer({ title: "T", task: long })]);
+    expect(roster).not.toContain("尾巴不该出现");
+    const line = roster.split("\n").find((l) => l.startsWith("- T")) ?? "";
+    expect(line).toBe(`- T — ${"头".repeat(119)}… — running`);
+  });
+
+  it("活跃同伴（preparing / running）排在终态之前", () => {
+    const roster = describePeers([
+      makePeer({ title: "Done", task: "已完成。", status: "completed" }),
+      makePeer({ title: "Preparing", task: "准备中。", status: "preparing" }),
+      makePeer({ title: "Running", task: "执行中。", status: "running" }),
+    ]);
+    const titles = roster
+      .split("\n")
+      .filter((l) => l.startsWith("- "))
+      .map((l) => l.slice(2).split(" — ")[0]);
+    expect(titles).toEqual(["Preparing", "Running", "Done"]);
+  });
+
+  it("无同伴时折叠为空，任务书逐字节不变", () => {
+    const isolation = { kind: "directory" as const, path: "/tmp/dir" };
+    const baseline = buildTaskPrompt("改登录", "干活", isolation);
+    const withEmpty = buildTaskPrompt("改登录", "干活", isolation, undefined, undefined, "steady", []);
+    expect(withEmpty).toBe(baseline);
+    expect(baseline).not.toContain("Other tasks in this run");
+    // 名册占位行折叠后不引入多余空行。
+    expect(baseline).toContain("nothing more.\n\nRules:");
+  });
+
+  it("超长名册按预算截断并给出 omitted 计数", () => {
+    const peers = Array.from({ length: 60 }, (_, i) =>
+      makePeer({
+        title: `任务-${i}`,
+        task: `${ "很长的摘要".repeat(30)}。后续内容。`,
+        status: i < 2 ? "preparing" : "completed",
+      }),
+    );
+    const roster = describePeers(peers);
+    expect(roster.length).toBeLessThanOrEqual(SUPER_DIGEST_MAX_CHARS);
+    const match = /\((\d+) more omitted\)/.exec(roster);
+    expect(match).not.toBeNull();
+    expect(Number(match![1])).toBeGreaterThan(0);
+    // 活跃同伴优先保留。
+    expect(roster).toContain("任务-0");
+    expect(roster).toContain("任务-1");
+    // 抬头只出现一次。
+    expect(roster.split("Other tasks in this run")).toHaveLength(2);
+  });
+});
+
+// ---- 经真实管理器验证 prepareInner 传入「同 runId、排除自身」的快照 ----
+
+const roots: string[] = [];
+let worktreeRoot: string;
+
+function git(cwd: string, ...args: string[]): void {
+  execFileSync("git", args, { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function makeRepo(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "iflow-peer-repo-"));
+  roots.push(dir);
+  git(dir, "init");
+  git(dir, "config", "user.name", "test");
+  git(dir, "config", "user.email", "test@example.com");
+  git(dir, "config", "core.autocrlf", "false");
+  writeFileSync(path.join(dir, "a.txt"), "one\n", "utf8");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-m", "init");
+  return dir;
+}
+
+/** 记录首轮 prompt 文本的最小 AcpClient 替身。 */
+class RecordingClient {
+  constructor(
+    readonly callbacks: AcpClientCallbacks,
+    private readonly sink: string[],
+  ) {}
+  async mcpStatus(): Promise<{ available: boolean; discoveryState?: string; servers: Record<string, unknown> }> {
+    return { available: true, discoveryState: "completed", servers: {} };
+  }
+  async newSession(): Promise<{ sessionId: string }> {
+    return { sessionId: `sub-${Math.random().toString(36).slice(2, 8)}` };
+  }
+  async setMode(): Promise<unknown> {
+    return {};
+  }
+  async setModel(): Promise<unknown> {
+    return {};
+  }
+  async prompt(req: { prompt: ContentBlock[] }): Promise<{ stopReason: string }> {
+    const text = req.prompt.map((p) => (p.type === "text" ? p.text : "")).join("\n");
+    this.sink.push(text);
+    return { stopReason: "end_turn" };
+  }
+  async dispose(): Promise<void> {
+    this.callbacks.onExit?.(0, null);
+  }
+}
+
+async function until(predicate: () => boolean, timeoutMs = 20000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error("condition not met in time");
+}
+
+beforeAll(() => {
+  worktreeRoot = mkdtempSync(path.join(tmpdir(), "iflow-peer-wt-root-"));
+  setSuperWorktreeRootForTests((repo) => path.join(worktreeRoot, superRepoKey(repo)));
+});
+
+afterAll(async () => {
+  setSuperWorktreeRootForTests(null);
+  for (const root of roots) await removeTempDir(root);
+  await removeTempDir(worktreeRoot);
+});
+
+describe("super agent · prepareInner 注入同 runId 同伴快照", () => {
+  it("A 的任务书含同 runId 的 B（标题/摘要/batch/状态），不含不同 runId 的 C，也不含自身", async () => {
+    const repo = makeRepo();
+    const prompts: string[] = [];
+    const sessions: SuperSessionUi[] = [];
+    const manager = new SuperAgentManager({
+      repoRoot: repo,
+      createClient: async (params) => new RecordingClient(params.callbacks, prompts) as unknown as AcpClient,
+      onSessionsChanged: (next) => {
+        sessions.length = 0;
+        sessions.push(...next);
+      },
+      onReport: () => {},
+      currentModel: () => "test-model",
+      currentMainSessionId: () => "main-1",
+      priceFor: () => ({ input: 1, output: 2 }),
+      integrationMode: () => "manual",
+      maxConcurrentSessions: () => 10,
+      keepWorktree: () => true,
+      maxWorktrees: () => 20,
+      efficiencyMode: () => "steady",
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    });
+
+    // 三个任务同步派发；A、B 同 runId，C 属于另一个 runId。
+    manager.spawn(
+      { title: "Task B", task: "B first sentence. B secret tail must not leak.", batch: 2 },
+      { runId: "run-1", wave: 0 },
+    );
+    const a = manager.spawn(
+      { title: "Task A", task: "A own brief." },
+      { runId: "run-1", wave: 0 },
+    );
+    manager.spawn(
+      { title: "Task C", task: "C first sentence." },
+      { runId: "run-2", wave: 0 },
+    );
+
+    await until(() => prompts.length === 3);
+    const aPrompt = prompts.find((p) => p.includes("Task title: Task A"));
+    expect(aPrompt).toBeDefined();
+    const roster = aPrompt!.slice(
+      aPrompt!.indexOf("Other tasks in this run"),
+      aPrompt!.indexOf("\n\nRules:"),
+    );
+    expect(roster).toContain("Task B");
+    expect(roster).toContain("B first sentence.");
+    expect(roster).toContain("batch 2");
+    expect(roster).toContain("Other tasks in this run");
+    expect(roster).not.toContain("B secret tail must not leak");
+    expect(roster).not.toContain("Task C");
+    // 排除自身：名册块里不应出现 A 自己的标题行。
+    expect(roster).not.toContain("Task A");
+    expect(a.runId).toBe("run-1");
+  });
+});
