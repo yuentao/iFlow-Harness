@@ -175,6 +175,23 @@ export interface SuperReport {
   humanAction?: string;
 }
 
+/**
+ * 子会话收尾交付的**结构化交接**（机器可读）。
+ *
+ * 子会话按任务书契约在最终回复里输出一个 `super-handoff` fenced JSON 块，宿主用
+ * {@link parseSuperHandoff} 容错解析后挂在会话上（`SuperSessionUi.handoff`）。主会话
+ * 的汇报提示词据此把事实转述给其他子会话 —— 这是「子 ↔ 子」之间唯一可传递的
+ * 结构化事实通道（子会话彼此看不到对方的工作区）。
+ *
+ * 字段全部可选：缺省 = 该子会话没有报告这一类事实。数组元素是字符串。
+ */
+export interface SuperHandoff {
+  summary?: string;
+  artifacts?: string[];
+  openItems?: string[];
+  decisions?: string[];
+}
+
 // ---------------------------------------------------------------------------
 // 待应答
 // ---------------------------------------------------------------------------
@@ -615,6 +632,11 @@ export interface SuperSessionUi {
   endedAt?: number;
   /** 最近一次汇报摘要。 */
   summary?: string;
+  /**
+   * 从子会话最终回复的 `super-handoff` fenced 块解析出的结构化交接。
+   * 缺省 = 子会话没有输出合法交接块（旧会话 / 未遵循契约都走这一支）。
+   */
+  handoff?: SuperHandoff;
   /** 失败原因。 */
   error?: string;
   /** 中断来源（仅 `status === "cancelled"` 有意义）：看板在标题旁据此标注「由谁中断」。 */
@@ -1127,6 +1149,8 @@ export interface PersistedSuperSession {
   startedAt?: number;
   endedAt?: number;
   summary?: string;
+  /** 结构化交接（可选：老归档没有这个字段，读回时保持 undefined）。 */
+  handoff?: SuperHandoff;
   error?: string;
   /** 中断来源（status==="cancelled" 时随归档落盘，重启恢复后仍能在标题旁标注）。 */
   interruptedBy?: SuperInterruptSource;
@@ -1249,6 +1273,7 @@ export function toPersistedSuperSession(session: SuperSessionUi): PersistedSuper
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     summary: session.summary,
+    handoff: session.handoff,
     error: session.error,
     interruptedBy: session.interruptedBy,
     progressTail: tail,
@@ -1370,6 +1395,7 @@ export function fromPersistedSuperSession(
     startedAt: record.startedAt,
     endedAt: record.endedAt ?? (terminal ? undefined : record.updatedAt),
     summary: record.summary,
+    handoff: record.handoff,
     error: record.error,
     interruptedBy: record.interruptedBy ?? "system",
     progress: record.progressTail?.text,
@@ -4324,13 +4350,18 @@ export function toSuperBoardSession(session: SuperSessionUi): SuperSessionUi {
       : diagnostics;
   const taskClipped = task.length > SUPER_BOARD_TASK_PREVIEW_MAX_CHARS;
   const diagnosticsClipped = clippedDiagnostics.length !== diagnostics.length;
-  if (!taskClipped && !diagnosticsClipped) return session;
+  // 结构化交接是可选字段：旧会话没有它时整条投影逐字节不变（向后兼容）；有它但
+  // 数组超限时只截数组，保证看板快照不会被一个超长交接块撑爆。
+  const clippedHandoff = session.handoff ? clipSuperHandoffForBoard(session.handoff) : undefined;
+  const handoffClipped = clippedHandoff !== undefined && clippedHandoff !== session.handoff;
+  if (!taskClipped && !diagnosticsClipped && !handoffClipped) return session;
   return {
     ...session,
     ...(taskClipped
       ? { task: `${task.slice(0, SUPER_BOARD_TASK_PREVIEW_MAX_CHARS - 1).trimEnd()}…` }
       : {}),
     ...(diagnosticsClipped ? { diagnostics: clippedDiagnostics } : {}),
+    ...(handoffClipped && clippedHandoff ? { handoff: clippedHandoff } : {}),
   };
 }
 
@@ -4747,6 +4778,102 @@ export function superReportLabel(state: SuperReportState): string {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 结构化交接（子会话 → 主会话 → 其他子会话）
+// ---------------------------------------------------------------------------
+
+/** 交接 fenced 代码块的语言标记（与 prompts/super-agent-task.md 的契约一致）。 */
+export const SUPER_HANDOFF_FENCE_LANG = "super-handoff";
+
+/** 解析后每个数组字段最多保留的条目数（防止恶意/超长块把归档撑爆）。 */
+const SUPER_HANDOFF_MAX_ITEMS = 50;
+/** 解析后单条文本最长字符数。 */
+const SUPER_HANDOFF_MAX_ITEM_CHARS = 2000;
+
+/**
+ * 从子会话最终输出文本里提取 `super-handoff` fenced JSON 块（纯函数，绝不抛错）。
+ *
+ * 容错覆盖：
+ *  - 合法块 → 解析成 {@link SuperHandoff}；
+ *  - 字段缺省 / 类型不符 → 只取合法字段，缺的留空（不是错误）；
+ *  - JSON 非法 / 解析结果不是对象 → 跳过该块；
+ *  - 没有块 → `undefined`；
+ *  - 多个块 → 取**最后一个**能解析出对象的（子会话可能在最终回复里重复输出）；
+ *  - 块被其它文本包围 → 用逐行围栏匹配，正文中任意位置都能识别。
+ *
+ * 解析不出来一律返回 `undefined`，不抛出 —— 没有交接块是正常的（旧子会话 /
+ * 没遵循契约），汇报链路必须照旧工作。JSON 用 {@link parseJsonLoose} 宽松解析，
+ * 与委派块同一套「脏 JSON 先修补、修不好照样失败」纪律。
+ */
+export function parseSuperHandoff(text: string): SuperHandoff | undefined {
+  if (typeof text !== "string" || text.length === 0) return undefined;
+  // 开栏独占一行（允许 3 空格缩进与 ```super-handoff json 这类后缀），收栏独占一行。
+  const fence = /^[ \t]{0,3}```[ \t]*super-handoff(?![\w-])[^\r\n]*\r?\n([\s\S]*?)^[ \t]{0,3}```[ \t]*$/gm;
+  let result: SuperHandoff | undefined;
+  for (const match of text.matchAll(fence)) {
+    const parsed = parseJsonLoose(match[1] ?? "");
+    // isRecord 只挡 null / 原始值，数组也算 object —— 这里额外排除，
+    // 否则 `[1,2,3]` 会被当成一个「全字段缺省」的空交接。
+    if (!parsed.ok || !isRecord(parsed.value) || Array.isArray(parsed.value)) continue;
+    const raw = parsed.value;
+    const handoff: SuperHandoff = {};
+    if (typeof raw.summary === "string") {
+      handoff.summary = raw.summary.slice(0, SUPER_HANDOFF_MAX_ITEM_CHARS);
+    }
+    for (const key of ["artifacts", "openItems", "decisions"] as const) {
+      const value = raw[key];
+      if (!Array.isArray(value)) continue;
+      const items = value
+        .filter((item): item is string => typeof item === "string")
+        .slice(0, SUPER_HANDOFF_MAX_ITEMS)
+        .map((item) => item.slice(0, SUPER_HANDOFF_MAX_ITEM_CHARS));
+      if (items.length > 0) handoff[key] = items;
+    }
+    // 每个合法对象都覆盖前一个 —— 循环结束时留下最后一个合法块。
+    result = handoff;
+  }
+  return result;
+}
+
+/** 汇报提示词里结构化交接的总字符上限（含标签，防止 token 膨胀）。 */
+const SUPER_HANDOFF_PROMPT_MAX_CHARS = 1200;
+const SUPER_HANDOFF_TRUNC_MARK = "…[truncated]";
+
+/** 把结构化交接渲染进汇报提示词的单条子会话行（带上限与截断标注）。 */
+function renderSuperHandoffForPrompt(handoff: SuperHandoff): string {
+  const lines: string[] = [];
+  if (handoff.summary) lines.push(`summary: ${handoff.summary}`);
+  const list = (label: string, items: string[] | undefined): void => {
+    if (items && items.length > 0) lines.push(`${label}: ${items.join(" | ")}`);
+  };
+  list("artifacts", handoff.artifacts);
+  list("openItems", handoff.openItems);
+  list("decisions", handoff.decisions);
+  if (lines.length === 0) return "";
+  let body = lines.join("; ");
+  if (body.length > SUPER_HANDOFF_PROMPT_MAX_CHARS) {
+    body = `${body.slice(0, SUPER_HANDOFF_PROMPT_MAX_CHARS - SUPER_HANDOFF_TRUNC_MARK.length)}${SUPER_HANDOFF_TRUNC_MARK}`;
+  }
+  return `\n   structured handoff: ${body}`;
+}
+
+/** 看板投影里交接数组的条目上限（看板快照随每次变更整份重发）。 */
+export const SUPER_BOARD_HANDOFF_MAX_ITEMS = 20;
+
+/** 裁剪交接数组到看板上限；没超限则原样返回同一引用。 */
+function clipSuperHandoffForBoard(handoff: SuperHandoff): SuperHandoff {
+  let changed = false;
+  const next: SuperHandoff = { ...handoff };
+  for (const key of ["artifacts", "openItems", "decisions"] as const) {
+    const items = handoff[key];
+    if (items && items.length > SUPER_BOARD_HANDOFF_MAX_ITEMS) {
+      next[key] = items.slice(0, SUPER_BOARD_HANDOFF_MAX_ITEMS);
+      changed = true;
+    }
+  }
+  return changed ? next : handoff;
+}
+
 /**
  * 子会话汇报的提示词（宿主把它作为主会话的一次真实 prompt 发出去）。
  *
@@ -4807,8 +4934,9 @@ export function buildSuperReportPrompt(
             session.lastError.message ? ` — ${session.lastError.message}` : ""
           }]`
         : "";
+      const handoff = session.handoff ? renderSuperHandoffForPrompt(session.handoff) : "";
       lines.push(
-        `- Child session #${session.id} "${session.title}" ${superReportLabel(report.state)}: ${report.summary}${human}${integration}${lastError}`,
+        `- Child session #${session.id} "${session.title}" ${superReportLabel(report.state)}: ${report.summary}${human}${integration}${lastError}${handoff}`,
       );
     }
   });
