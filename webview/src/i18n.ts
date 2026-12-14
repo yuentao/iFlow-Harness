@@ -878,6 +878,7 @@ const en: Record<string, string> = {
   "显示更早 {0} 条": "Show {0} earlier steps",
   "上下文摘要": "Context summary",
   "自动注入": "Auto-injected",
+  "≈ {0} tokens": "≈ {0} tokens",
   "会话开始前自动注入的内容概览": "Overview of what is auto-injected before the session starts",
   "会话开始前自动提供给模型的内容": "Content automatically provided to the model before the session starts",
   "{0} · {1}": "{0} · {1}",
