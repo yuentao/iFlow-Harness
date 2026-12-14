@@ -14,6 +14,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   CircleDot,
   Columns2,
@@ -1463,18 +1464,30 @@ function injectedItemName(item: PreInjectedContextItem): string {
  * the first prompt. The host pre-collects this from disk BEFORE the session
  * starts, so it shows real category counts + tokens rather than placeholder
  * copy. Body-free by design (see PreInjectedContextItem): the detail lists
- * each source's name + token count only — no source path line. Static by design —
- * every source is always visible, grouped by category, as a single aligned
- * row (clickable file name on the left, exact token count on the right).
- * No fold affordance and no category chips: the group headings already name
- * every category, so a second copy in the header only repeated the same info.
+ * each source's name + token count only — no source path line. Groups start
+ * COLLAPSED: only the heading + count paint on the welcome screen; clicking a
+ * heading reveals its items (click again to fold it back). The disclosure set
+ * is local UI state (never persisted), keyed by `kind`. No whole-card fold and
+ * no category chips: the group headings already name every category.
  * Scheme 3 (grouped bar): no outer frame, muted micro typography throughout,
- * a plain-text group heading (no background bar), compact single-line items,
- * 16px between groups and 2px inside a group. The whole card recedes so the
- * welcome guide above stays the primary focus.
+ * a plain-text group heading, compact single-line items, 16px between groups
+ * and 2px inside a group. The whole card recedes so the welcome guide above
+ * stays the primary focus.
  */
 function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
   const send = useChat((s) => s.send);
+  // Local-only disclosure state. A kind is present exactly while its group is
+  // expanded; the empty initial set means every group starts collapsed. No
+  // persistence by design — a fresh render of the welcome screen is folded.
+  const [expandedKinds, setExpandedKinds] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleKind = (kind: string) => {
+    setExpandedKinds((prev) => {
+      const next = new Set(prev);
+      if (next.has(kind)) next.delete(kind);
+      else next.add(kind);
+      return next;
+    });
+  };
   const category = (kind: string) => {
     switch (kind) {
       case "system": return { Icon: SquareTerminal, label: t("系统提示词") };
@@ -1511,17 +1524,32 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
       </p>
       <div className="mt-4 flex flex-col gap-4">
         {[...groups].map(([kind, items]) => {
-          const { Icon, label } = category(kind);
+          const { label } = category(kind);
+          const expanded = expandedKinds.has(kind);
+          const listId = `pre-injected-${kind}`;
           return (
             <div key={kind} data-kind={kind} className="flex flex-col gap-0.5">
-              <div className="flex items-center justify-between text-ui-micro font-medium text-muted-foreground">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-between text-ui-micro font-medium text-muted-foreground"
+                aria-expanded={expanded}
+                aria-controls={expanded ? listId : undefined}
+                title={`${label} ${expanded ? t("收起") : t("展开")}`}
+                onClick={() => toggleKind(kind)}
+              >
                 <span className="flex min-w-0 items-center gap-2">
-                  <Icon className="size-3 shrink-0 text-muted-foreground" />
+                  {expanded ? (
+                    <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
+                  )}
                   <span className="truncate">{label}</span>
                 </span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">{items.length}</span>
-              </div>
-              <div className="flex min-w-0 flex-col gap-0.5">
+              </Button>
+              {expanded && (
+              <div id={listId} className="flex min-w-0 flex-col gap-0.5">
                 {items.map((item, idx) => {
                   const { Icon: ItemIcon } = category(item.kind);
                   const name = injectedItemName(item);
@@ -1553,6 +1581,7 @@ function PreInjectedContextSummary({ value }: { value: PreInjectedContext }) {
                   );
                 })}
               </div>
+              )}
             </div>
           );
         })}
