@@ -607,3 +607,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
+
+/* ---------- 子会话卡片日志（app.js 渲染） ---------- */
+.card-logs {
+  margin-top: 10px;
+  max-height: 92px;
+  overflow-y: auto;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.card-log-line {
+  padding-left: 8px;
+  margin-bottom: 2px;
+  border-left: 2px solid var(--glass-border-strong);
+  word-break: break-word;
+}
