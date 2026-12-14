@@ -91,6 +91,7 @@ import {
   clampSuperMaxAttempts,
   DEFAULT_SUPER_MAX_ATTEMPTS,
   isTerminalSuperStatus,
+  parseSuperHandoff,
   normalizeSuperTodos,
   groupSuperReportsByWave,
   reportForSession,
@@ -3303,6 +3304,9 @@ export class SuperAgentManager {
         this.recordInterrupted(id, blocked);
         this.notifyReport(id);
       } else {
+        // 收尾时抓一次结构化交接：此刻最终助手文本已齐全，会话还没进终态
+        // （终态是粘的，进去之后就补不上了）。没有合法块就什么都不做。
+        this.captureHandoff(id);
         this.apply(id, {
           type: "report",
           at,
@@ -5011,6 +5015,22 @@ export class SuperAgentManager {
     const text = (this.lastText.get(id) ?? "").trim();
     if (!text) return "(the child session left no text summary)";
     return capReportTail(text);
+  }
+
+  /**
+   * 收尾时把 `super-handoff` 结构化交接挂到会话上（容错解析，没写就跳过）。
+   *
+   * 只读最终助手文本快照（`lastText`，按契约交接块在末尾），解析用 shared 层的
+   * 纯函数；它不抛错，没有合法块就返回 undefined，这里照旧什么都不做。写入用
+   * 一次普通的 `sessions.set`，不经过状态机事件 —— 不改变终态粘性、判重键、
+   * 波次门控、并发上限、合并语义与失败分类；只多一个可选展示字段。
+   */
+  private captureHandoff(id: string): void {
+    const session = this.sessions.get(id);
+    if (!session || session.handoff) return;
+    const handoff = parseSuperHandoff(this.lastText.get(id) ?? "");
+    if (!handoff) return;
+    this.sessions.set(id, { ...session, handoff });
   }
 
   /** 清理已删除子会话的附属状态（文本缓冲、节流定时器、实时转录）。 */
