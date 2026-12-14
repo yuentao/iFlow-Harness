@@ -1112,3 +1112,11 @@ body {
   .topology-controls { width: 100%; }
   .topology-viewport { height: 360px; }
 }
+
+/* ---------- 镜头：平滑过渡（app.js 更新 .topo-camera transform） ---------- */
+.topo-camera {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+#topology-viewport.is-dragging .topo-node { cursor: grabbing; }
