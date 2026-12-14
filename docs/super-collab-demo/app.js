@@ -2,7 +2,8 @@
    超流体 · 多子会话协作演示 — 交互集成层
    经典脚本（非 module），浏览器 file:// 可直接运行。
    职责：读取 window.SuperCollabEngine，创建引擎，把状态渲染到
-   DOM，绑定表单/按钮，并在加载后自动播放内置演示。
+   DOM，绑定派发 / 播放 / 暂停 / 单步 / 调速 / 重置，并用可测试的
+   stepDemo() 逐条推进一段覆盖 8 种协作方式的长演示脚本。
    ============================================================ */
 (function (global) {
   'use strict';
@@ -15,17 +16,46 @@
   var engine = EngineApi.createEngine({ maxConcurrent: 2, autoMerge: true });
 
   var dom = {};
-  var demoTimer = null;
-  var demoActive = false;
+  var timer = null;
+  var playing = false;
+  var paused = false;
+
+  var SPEEDS = { slow: 400, normal: 240, fast: 120 };
+  var speed = 'normal';
+  var PROGRESS = 20; // 每个推进步给 running 任务增加的进度（5 步完成一个任务）
+
+  var PHASES = [
+    { n: 1, title: '并行扇出', desc: 'maxConcurrent=2：页面骨架与状态引擎同时 running，数据契约排队等待并发空位。' },
+    { n: 2, title: '依赖扇入', desc: '交互集成依赖前三个任务，依赖未满足时保持 queued，满足后自动启动。' },
+    { n: 3, title: '主会话中转', desc: '已完成的子会话把 DOM / API / 数据契约经主会话转达给交互集成。' },
+    { n: 4, title: '提问等待回答', desc: '交互集成提问后进入 awaiting，不占并发槽；主会话答复后恢复运行。' },
+    { n: 5, title: '失败与重试', desc: '数据校准运行后失败，主会话 retryTask 重新派发并复用同一 worktree。' },
+    { n: 6, title: '冲突合并', desc: '标题冲突的布局调整完成后合并冲突，主会话 resolveConflict 转为 merged-by-child。' },
+    { n: 7, title: '取消任务', desc: '废弃的临时实验被取消，立即释放并发槽，并由接棒任务接管。' },
+    { n: 8, title: '依赖链验收', desc: '最终验收依赖交互集成，完成后汇总全部统计与合并结果。' }
+  ];
 
   var STATUS_LABELS = {
     queued: '排队中',
     running: '运行中',
-    awaiting: '等待依赖',
+    awaiting: '等待回答',
     completed: '已完成',
     failed: '失败'
   };
   var STAT_FIELDS = ['queued', 'running', 'awaiting', 'completed', 'failed'];
+  var MERGE_LABELS = {
+    'auto-merged': '自动合并',
+    'merged-by-child': '子会话解决冲突后合入',
+    conflict: '合并冲突',
+    'no-merge-needed': '无需合并'
+  };
+
+  var ref = {};            // 语义键 -> 任务 id（避免标题重名导致查找错乱）
+  var script = [];         // 演示脚本：数组每一项是一条可单步推进的指令
+  var cursor = 0;          // 下一条待执行的脚本下标
+  var currentPhase = 0;    // 当前阶段（0 = 准备就绪）
+  var phaseTitle = '准备就绪';
+  var phaseDesc = '点击「播放演示」开始，或使用控制栏单步 / 调速 / 暂停。';
 
   function $(id) {
     return global.document.getElementById(id);
@@ -43,17 +73,6 @@
     return null;
   }
 
-  /* 引擎用 queued 表示「等待调度」；对依赖尚未满足的任务，展示为 awaiting，
-     以便直观呈现依赖门控。 */
-  function displayStatus(task, tasks) {
-    if (task.status !== 'queued') return task.status;
-    for (var i = 0; i < task.dependsOn.length; i++) {
-      var dep = taskById(tasks, task.dependsOn[i]);
-      if (!dep || dep.status !== 'completed') return 'awaiting';
-    }
-    return 'queued';
-  }
-
   function cacheDom() {
     dom.board = $('board');
     dom.relayLog = $('relay-log');
@@ -63,19 +82,26 @@
     dom.titleInput = $('task-title-input');
     dom.depsInput = $('task-deps-input');
     dom.runDemoBtn = $('run-demo-btn');
+    dom.pauseBtn = $('pause-btn');
+    dom.stepBtn = $('step-btn');
+    dom.speedSelect = $('speed-select');
     dom.resetBtn = $('reset-btn');
+    dom.demoPhase = $('demo-phase');
+    dom.demoProgress = $('demo-progress');
   }
+
+  /* ---------------- 渲染 ---------------- */
 
   function renderBoard(state) {
     if (!dom.board) return;
     dom.board.textContent = '';
     state.tasks.forEach(function (task) {
-      var status = displayStatus(task, state.tasks);
+      var status = task.status; // 真实状态：queued/running/awaiting/completed/failed
       var card = makeEl('div', 'agent-card ' + status + ' status-' + status);
 
       var head = makeEl('div', 'card-head');
       head.appendChild(makeEl('h3', 'card-title', task.title));
-      head.appendChild(makeEl('span', 'card-status', STATUS_LABELS[status] || status));
+      head.appendChild(makeEl('span', 'card-status status-' + status, STATUS_LABELS[status] || status));
       card.appendChild(head);
 
       card.appendChild(makeEl('span', 'card-branch', task.id + ' · ' + task.branch));
@@ -89,7 +115,11 @@
       }
 
       if (task.mergeOutcome) {
-        card.appendChild(makeEl('div', 'card-desc', '合并结果：' + task.mergeOutcome));
+        var desc = makeEl('div', 'card-desc', '合并结果：' + task.mergeOutcome +
+          (MERGE_LABELS[task.mergeOutcome] ? '（' + MERGE_LABELS[task.mergeOutcome] + '）' : ''));
+        desc.setAttribute('data-outcome', task.mergeOutcome);
+        desc.setAttribute('data-merge', task.mergeOutcome);
+        card.appendChild(desc);
       }
 
       var logs = makeEl('div', 'card-logs');
@@ -124,31 +154,61 @@
     if (!dom.mergeLog) return;
     dom.mergeLog.textContent = '';
     state.mergeLog.forEach(function (record) {
-      var entry = makeEl('div', 'log-entry merge');
+      var outcome = record.outcome || '';
+      var entry = makeEl('div', 'log-entry merge merge-' + outcome);
+      entry.setAttribute('data-outcome', outcome);
+      entry.setAttribute('data-merge', outcome);
       entry.appendChild(makeEl('span', 'log-time', '#' + record.at));
       entry.appendChild(makeEl('span', 'log-actor', record.branch));
-      entry.appendChild(makeEl('span', 'log-message', record.outcome));
+      entry.appendChild(makeEl('span', 'log-message', outcome + (MERGE_LABELS[outcome] ? ' · ' + MERGE_LABELS[outcome] : '')));
       dom.mergeLog.appendChild(entry);
     });
   }
 
   function renderStats(state) {
     if (!dom.statusSummary) return;
-    var values = {};
-    STAT_FIELDS.forEach(function (field) { values[field] = state.stats[field] || 0; });
-
-    /* 引擎不单独设置 awaiting 状态，这里用「依赖未满足的排队任务」补足展示。 */
-    var awaiting = 0;
-    state.tasks.forEach(function (task) {
-      if (displayStatus(task, state.tasks) === 'awaiting') awaiting++;
-    });
-    values.awaiting = awaiting;
-    values.total = state.tasks.length;
-
-    Object.keys(values).forEach(function (field) {
+    STAT_FIELDS.forEach(function (field) {
       var node = dom.statusSummary.querySelector('[data-field="' + field + '"]');
-      if (node) node.textContent = String(values[field]);
+      if (node) node.textContent = String(state.stats[field] || 0);
     });
+    var total = dom.statusSummary.querySelector('[data-field="total"]');
+    if (total) total.textContent = String(state.tasks.length);
+  }
+
+  function isDemoDone() {
+    return script.length > 0 && cursor >= script.length;
+  }
+
+  function renderPhase() {
+    if (!dom.demoPhase) return;
+    var done = isDemoDone();
+    var label = done
+      ? '演示完成 · 8/8'
+      : '阶段 ' + currentPhase + '/8' + (currentPhase ? ' · ' + phaseTitle : '');
+    var pct = done ? 100 : (script.length ? Math.round((cursor / script.length) * 100) : 0);
+
+    var titleEl = dom.demoPhase.querySelector('[data-field="phase-title"]');
+    var descEl = dom.demoPhase.querySelector('[data-field="phase-desc"]');
+    var pctEl = dom.demoPhase.querySelector('[data-field="phase-pct"]');
+    var barEl = dom.demoPhase.querySelector('[data-field="phase-bar"]');
+    if (titleEl) titleEl.textContent = done ? '演示完成' : phaseTitle;
+    if (descEl) descEl.textContent = done
+      ? '8 种协作方式已全部演示，统计与合并结果见上方面板。'
+      : phaseDesc;
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (barEl) barEl.style.width = pct + '%';
+    if (dom.demoProgress) dom.demoProgress.textContent = label;
+  }
+
+  function updateControls() {
+    var busy = playing || paused || cursor > 0;
+    var done = isDemoDone();
+    if (dom.pauseBtn) {
+      dom.pauseBtn.disabled = !busy || done;
+      dom.pauseBtn.textContent = paused ? '▶ 继续' : '⏸ 暂停';
+    }
+    if (dom.stepBtn) dom.stepBtn.disabled = done;
+    if (dom.speedSelect) dom.speedSelect.value = speed;
   }
 
   function render(state) {
@@ -157,67 +217,199 @@
     renderRelay(snapshot);
     renderMerge(snapshot);
     renderStats(snapshot);
+    renderPhase();
+    updateControls();
   }
 
-  function step(deltaMs) {
-    engine.step(deltaMs);
-    render();
+  /* ---------------- 演示脚本 ---------------- */
+
+  function dispatch(title, deps, key) {
+    var task = engine.dispatchTask({ title: title, dependsOn: deps || [] });
+    if (key) ref[key] = task.id;
+    return task.id;
+  }
+
+  function buildScript() {
+    var steps = [];
+    function push(fn) { steps.push(fn); }
+    function phase(n) {
+      push(function () {
+        currentPhase = n;
+        phaseTitle = PHASES[n - 1].title;
+        phaseDesc = PHASES[n - 1].desc;
+      });
+    }
+    function act(fn) { push(fn); }
+    function tick(times) {
+      for (var i = 0; i < times; i++) {
+        push(function () { engine.step(PROGRESS); });
+      }
+    }
+
+    // 1) 并行扇出：两个任务 running，第三个因并发上限保持 queued
+    phase(1);
+    act(function () {
+      dispatch('页面骨架', [], 'a');
+      dispatch('状态引擎', [], 'b');
+      dispatch('数据契约', [], 'c');
+    });
+    tick(4);
+
+    // 2) 依赖扇入：交互集成依赖前三项，依赖未满足保持 queued，满足后自动启动
+    phase(2);
+    act(function () {
+      dispatch('交互集成', [ref.a, ref.b, ref.c], 'integration');
+    });
+    tick(1); // 页面骨架 / 状态引擎完成，数据契约启动，交互集成仍 queued
+    tick(5); // 数据契约完成，交互集成自动启动
+
+    // 3) 主会话中转：多条 DOM / API / 数据契约消息写入 relay-log
+    phase(3);
+    act(function () {
+      engine.sendMessage(ref.a, ref.integration,
+        'DOM 契约转达：#board 渲染子会话卡片，状态徽标 queued/running/awaiting/completed/failed，进度条 .card-bar');
+    });
+    act(function () {
+      engine.sendMessage(ref.b, ref.integration,
+        'API 契约转达：createEngine / dispatchTask / step / sendMessage / answerQuestion / getState');
+    });
+    act(function () {
+      engine.sendMessage(ref.c, ref.integration,
+        '数据契约转达：任务字段 id / title / status / progress / dependsOn / mergeOutcome');
+    });
+    tick(3);
+
+    // 4) 提问等待回答：awaiting 不占并发槽，答复后恢复
+    phase(4);
+    act(function () {
+      engine.askQuestion(ref.integration, '请确认按钮文案：开始演示 还是 重播？');
+    });
+    act(function () { dispatch('文档校对', [], 'proof'); }); // 并发槽已释放，立即启动
+    tick(5);
+    act(function () {
+      engine.answerQuestion(ref.integration, '统一使用「开始演示」');
+    });
+    tick(1);
+
+    // 5) 失败与重试：先失败释放槽，再重试复用 worktree
+    phase(5);
+    act(function () { dispatch('数据校准', [], 'calib'); });
+    tick(3);
+    act(function () { engine.failTask(ref.calib, '接口字段变更，校验失败'); });
+    act(function () { engine.retryTask(ref.calib); });
+    tick(5);
+
+    // 6) 冲突合并：conflict -> merged-by-child
+    phase(6);
+    act(function () { dispatch('标题冲突的布局调整', [], 'conflict'); });
+    tick(5);
+    act(function () { engine.resolveConflict(ref.conflict); });
+
+    // 7) 取消任务：failed + 释放并发槽，接棒任务接管
+    phase(7);
+    act(function () { dispatch('废弃的临时实验', [], 'scrap'); });
+    act(function () { engine.cancelTask(ref.scrap); });
+    act(function () { dispatch('接棒任务', [], 'relay'); });
+    tick(5);
+
+    // 8) 依赖链验收：最终验收 dependsOn 交互集成
+    phase(8);
+    act(function () { dispatch('最终验收', [ref.integration], 'final'); });
+    tick(5);
+    act(function () {
+      phaseTitle = '演示完成';
+      phaseDesc = '8 种协作方式已全部演示，统计与合并结果见上方面板。';
+    });
+
+    return steps;
+  }
+
+  /* ---------------- 播放控制 ---------------- */
+
+  function clearTimer() {
+    if (timer !== null) {
+      global.clearInterval(timer);
+      timer = null;
+    }
+    playing = false;
+  }
+
+  function delayMs() {
+    return SPEEDS[speed] || SPEEDS.normal;
+  }
+
+  function startTimer() {
+    clearTimer();
+    playing = true;
+    paused = false;
+    timer = global.setInterval(function () {
+      stepDemo();
+    }, delayMs());
+    updateControls();
   }
 
   function stop() {
-    demoActive = false;
-    if (demoTimer !== null) {
-      global.clearInterval(demoTimer);
-      demoTimer = null;
-    }
+    clearTimer();
+    paused = false;
+    updateControls();
   }
 
   function reset() {
     stop();
     engine.reset();
+    ref = {};
+    cursor = 0;
+    currentPhase = 0;
+    phaseTitle = '准备就绪';
+    phaseDesc = '点击「播放演示」开始，或使用控制栏单步 / 调速 / 暂停。';
     render();
   }
 
-  /* 自动演示：单个定时器逐帧推进，依次派发三个任务并用 sendMessage
-     演示主会话在子会话间转达 DOM/API 契约，展示依赖门控与自动合并。 */
-  function runDemo() {
-    stop();
-    engine.reset();
-    render();
-
-    var refs = {};
-    var frame = 0;
-    var totalFrames = 8;
-
-    function demoFrame() {
-      switch (frame) {
-        case 0:
-          refs.a = engine.dispatchTask({ title: '页面骨架' });
-          engine.dispatchTask({ title: '状态引擎' });
-          refs.c = engine.dispatchTask({
-            title: '交互集成',
-            dependsOn: [refs.a.title, '状态引擎']
-          });
-          break;
-        case 2:
-          engine.sendMessage(refs.a.id, refs.c.id,
-            'DOM 契约转达：#board 渲染子会话卡片，状态徽标含 queued/running/awaiting/completed/failed，进度条使用 .card-bar');
-          break;
-        case 3:
-          engine.sendMessage('super-2', refs.c.id,
-            'API 契约转达：createEngine/dispatchTask/step/sendMessage/getState，step 推进进度，getState().stats 提供统计');
-          break;
-      }
-
-      engine.step(25);
-      render();
-      frame++;
-      if (frame >= totalFrames) stop();
+  // 逐条推进脚本：返回当前是否已全部执行完（便于测试循环调用）
+  function stepDemo() {
+    if (isDemoDone()) {
+      updateControls();
+      return true;
     }
-
-    demoActive = true;
-    demoTimer = global.setInterval(demoFrame, 120);
+    var fn = script[cursor++];
+    if (typeof fn === 'function') fn();
+    render();
+    if (isDemoDone()) clearTimer();
+    updateControls();
+    return isDemoDone();
   }
+
+  function runDemo() {
+    reset();
+    startTimer();
+  }
+
+  function pause() {
+    if (playing) {
+      clearTimer();
+      paused = true;
+      updateControls();
+    }
+  }
+
+  function resume() {
+    if (paused && !isDemoDone()) startTimer();
+  }
+
+  function setSpeed(value) {
+    if (Object.prototype.hasOwnProperty.call(SPEEDS, value)) {
+      speed = value;
+      if (dom.speedSelect) dom.speedSelect.value = speed;
+      if (playing) startTimer(); // 运行中切换立即生效
+    }
+  }
+
+  function step() {
+    engine.step();
+    render();
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
 
   function parseDeps(raw) {
     if (!raw) return [];
@@ -234,23 +426,36 @@
         var title = dom.titleInput ? dom.titleInput.value.trim() : '';
         if (!title) return false;
         var deps = parseDeps(dom.depsInput ? dom.depsInput.value : '');
-        stop();
         engine.dispatchTask({ title: title, dependsOn: deps });
         if (dom.titleInput) dom.titleInput.value = '';
+        if (dom.depsInput) dom.depsInput.value = '';
         render();
         return false;
       });
     }
 
-    if (dom.runDemoBtn) {
-      dom.runDemoBtn.addEventListener('click', function () { runDemo(); });
+    if (dom.runDemoBtn) dom.runDemoBtn.addEventListener('click', function () { runDemo(); });
+    if (dom.resetBtn) dom.resetBtn.addEventListener('click', function () { reset(); });
+    if (dom.pauseBtn) {
+      dom.pauseBtn.addEventListener('click', function () {
+        if (paused) resume(); else pause();
+      });
     }
-    if (dom.resetBtn) {
-      dom.resetBtn.addEventListener('click', function () { reset(); });
+    if (dom.stepBtn) {
+      dom.stepBtn.addEventListener('click', function () {
+        pause();
+        stepDemo();
+      });
+    }
+    if (dom.speedSelect) {
+      dom.speedSelect.addEventListener('change', function () {
+        setSpeed(dom.speedSelect.value);
+      });
     }
   }
 
   function init() {
+    script = buildScript();
     cacheDom();
     bindEvents();
     engine.subscribe(function (state) { render(state); });
@@ -258,7 +463,7 @@
     runDemo();
   }
 
-  /* 测试与调试入口。stop() 用于清除自动演示定时器。 */
+  /* 测试与调试入口。stop() 停自动播放，stepDemo() 逐条推进脚本。 */
   global.SuperCollabDemo = {
     engine: engine,
     render: render,
@@ -266,7 +471,14 @@
     runDemo: runDemo,
     reset: reset,
     stop: stop,
-    get demoActive() { return demoActive; }
+    pause: pause,
+    resume: resume,
+    setSpeed: setSpeed,
+    stepDemo: stepDemo,
+    isDemoDone: isDemoDone,
+    get demoActive() { return playing; },
+    get stepCount() { return cursor; },
+    get totalSteps() { return script.length; }
   };
 
   if (global.document.readyState === 'loading') {
