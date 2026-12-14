@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
  * 空状态常驻「自动注入卡」：宿主在会话开始前预采集的真实数据
- * （preInjectedContext）应显示在欢迎屏底注下方。方案 3 分组栏：
- * 无外框；头部一行（左 ✦ 自动注入、右 ≈ tokens）+ text-ui-micro 说明行；
- * 每个分组头是一条浅色背景条；组内项紧凑单行（左可点击文件名、右精确 tokens）。
+ * （preInjectedContext）应显示在欢迎屏底注下方。方案 3 分组栏（次要层级）：
+ * 无外框；头部一行 muted 小字（左 ✦ 自动注入、右 ≈ tokens）+ 更淡的 text-ui-micro 说明行；
+ * 每个分组头是纯文字小标题（无背景条）；组内项紧凑单行（左可点击文件名、右精确 tokens）。
  * 无路径、无折叠、无头部 chips；文件名必须取 path 的 basename；
  * 字段为空时不渲染；有 block 时不渲染。
  */
@@ -212,16 +212,23 @@ describe("空状态自动注入卡（方案 3 分组栏）", () => {
     const header = summary.firstElementChild as HTMLElement;
     const tokenSpan = header.lastElementChild as HTMLElement;
     expect(tokenSpan.textContent).toContain(`≈ ${total} tokens`);
-    expect(tokenSpan.className).toContain("font-mono");
+    expect(tokenSpan.className).toContain("text-ui-micro");
+    expect(tokenSpan.className).toContain("text-muted-foreground");
     expect(tokenSpan.className).toContain("tabular-nums");
     expect(tokenSpan.className).toContain("shrink-0");
+    expect(tokenSpan.className).not.toContain("font-mono");
     expect(header.className).toContain("justify-between");
     expect(header.className).not.toContain("justify-center");
-    // 说明文字在标题下方、左对齐、text-ui-micro。
+    // 头部整体降级为 muted 小字，不再主题色/加粗。
+    expect(header.className).toContain("text-ui-micro");
+    expect(header.className).toContain("text-muted-foreground");
+    expect(header.className).toContain("font-normal");
+    expect(header.className).not.toContain("text-ui-body");
+    // 说明文字在标题下方、左对齐、text-ui-micro，且比标题更淡（/80）。
     const desc = summary.querySelector("p")!;
     expect(desc.className).toContain("text-left");
     expect(desc.className).toContain("text-ui-micro");
-    expect(desc.className).toContain("text-muted-foreground");
+    expect(desc.className).toContain("text-muted-foreground/80");
   });
 
   it("每项单行：basename 可点击、tokens 右对齐，不再有第二行路径", () => {
@@ -240,19 +247,22 @@ describe("空状态自动注入卡（方案 3 分组栏）", () => {
       expect(row.className).not.toContain("flex-col");
       expect(row.className).toContain("px-3");
       expect(row.className).toContain("py-1.5");
-      expect(row.className).toContain("text-ui-body");
+      expect(row.className).toContain("text-ui-caption");
+      expect(row.className).not.toContain("text-ui-body");
       expect(row.children.length).toBe(2);
       const control = rowControl(row);
       expect(control.tagName).toBe("BUTTON");
       expect(control.className).toContain("min-w-0");
       const tokenSpan = row.children[1] as HTMLElement;
-      expect(tokenSpan.className).toContain("text-ui-caption");
+      expect(tokenSpan.className).toContain("text-ui-micro");
       expect(tokenSpan.className).toContain("tabular-nums");
       expect(tokenSpan.className).toContain("shrink-0");
       expect(tokenSpan.className).toContain("text-muted-foreground");
       expect(tokenSpan.className).not.toContain("font-mono");
       const nameSpan = control.lastElementChild as HTMLElement;
       expect(nameSpan.className).toContain("truncate");
+      expect(nameSpan.className).toContain("text-muted-foreground");
+      expect(nameSpan.className).toContain("hover:text-foreground");
     }
     const text = card.textContent ?? "";
     expect(text).not.toContain("~/.iflow/AGENTS.md");
@@ -296,7 +306,7 @@ describe("空状态自动注入卡（方案 3 分组栏）", () => {
     expect(sentMessages()).toEqual([{ type: "openLocation", path: "/w/AGENTS.md" }]);
   });
 
-  it("组头是浅色背景条，分组/组内间距与 tokens 单位正确", () => {
+  it("组头是纯文字小标题（无背景条），分组/组内间距与 tokens 单位正确", () => {
     const state = screenshotState();
     render(state);
     const card = summaryCard()!;
@@ -310,15 +320,18 @@ describe("空状态自动注入卡（方案 3 分组栏）", () => {
       "flex",
       "items-center",
       "justify-between",
-      "rounded-md",
-      "bg-muted/30",
-      "px-3",
-      "py-1.5",
-      "text-ui-caption",
+      "text-ui-micro",
+      "text-muted-foreground",
       "font-medium",
     ]) {
       expect(groupHeader.className).toContain(cls);
     }
+    // 退到次要层级：组头不再有背景条 / 圆角 / 边框 / 内边距。
+    expect(groupHeader.className).not.toContain("bg-muted");
+    expect(groupHeader.className).not.toContain("rounded");
+    expect(groupHeader.className).not.toContain("border");
+    expect(groupHeader.className).not.toContain("px-3");
+    expect(groupHeader.className).not.toContain("py-1.5");
     expect(groupHeader.lastElementChild!.className).toContain("text-muted-foreground");
     // 组内项距 2px（gap-0.5），组间 16px（gap-4），不再是旧版的 border-t + pt-4。
     const group = groups[0]!;
@@ -367,7 +380,11 @@ describe("空状态自动注入卡（方案 3 分组栏）", () => {
     expect(skeleton).toContain("GROUP   memory | 全局记忆2");
     expect(skeleton).toContain(`ITEM  AGENTS.md | ${toks[0]} tokens | BUTTON`);
     expect(skeleton).toContain(`ITEM  AGENTS.md | ${toks[2]} tokens | BUTTON`);
-    expect(skeleton).toContain("bg-muted/30");
+    // 真实 DOM 骨架证明已退到次要层级：组头无背景条、头部/组头 muted 小字、项为 caption。
+    expect(skeleton).not.toContain("bg-muted/30");
+    expect(skeleton).toMatch(/HEADER.*text-ui-micro.*text-muted-foreground/);
+    expect(skeleton).toMatch(/GROUP.*text-ui-micro.*text-muted-foreground/);
+    expect(skeleton).toMatch(/ITEM.*text-ui-caption/);
     expect(skeleton).not.toContain("~/.iflow/");
     expect(skeleton).not.toContain("字符");
     // 无外框：卡片容器不带边框 / 背景 / 阴影，仅保留宽度与外边距。
@@ -377,34 +394,40 @@ describe("空状态自动注入卡（方案 3 分组栏）", () => {
     expect(card.className).not.toContain("shadow");
   });
 
-  it("方案 3 布局：正文 text-ui-body、说明 text-ui-micro、组距 16px/组内 2px", () => {
+  it("方案 3 布局：项 text-ui-caption、说明 text-ui-micro、组距 16px/组内 2px", () => {
     render(screenshotState());
     const card = summaryCard()!;
     expect(card.className).toBe("mt-4 w-full max-w-lg");
     expect(card.className).not.toContain("w-fit");
     const rows = itemRows(card);
     const first = rows[0]!;
-    expect(first.className).toContain("text-ui-body");
+    expect(first.className).toContain("text-ui-caption");
+    expect(first.className).not.toContain("text-ui-body");
     expect(first.className).toContain("py-1.5");
     expect(first.className).toContain("px-3");
     const nameControl = rowControl(first);
     expect(nameControl.tagName).toBe("BUTTON");
     const nameSpan = nameControl.lastElementChild as HTMLElement;
-    expect(nameSpan.className).toContain("text-ui-body");
-    expect(nameSpan.className).toContain("text-foreground");
+    expect(nameSpan.className).toContain("text-muted-foreground");
+    expect(nameSpan.className).toContain("hover:text-foreground");
     expect(nameSpan.className).toContain("truncate");
     expect(nameControl.firstElementChild!.getAttribute("class") ?? "").toContain("size-4");
     const tokenSpan = first.children[1] as HTMLElement;
-    expect(tokenSpan.className).toContain("text-ui-caption");
+    expect(tokenSpan.className).toContain("text-ui-micro");
     expect(tokenSpan.className).toContain("text-muted-foreground");
     expect(tokenSpan.className).toContain("tabular-nums");
     const desc = card.querySelector("p")!;
     expect(desc.className).toContain("text-ui-micro");
     expect(desc.className).toContain("leading-normal");
+    expect(desc.className).toContain("text-muted-foreground/80");
     const header = card.firstElementChild as HTMLElement;
-    expect(header.className).toContain("text-ui-body");
-    expect((header.firstElementChild as HTMLElement).className).toContain("font-medium");
-    expect(header.querySelector("svg")!.getAttribute("class") ?? "").toContain("size-4");
+    expect(header.className).toContain("text-ui-micro");
+    expect(header.className).toContain("text-muted-foreground");
+    expect(header.className).toContain("font-normal");
+    expect(header.className).not.toContain("text-ui-body");
+    expect((header.firstElementChild as HTMLElement).className).toContain("text-muted-foreground");
+    expect((header.firstElementChild as HTMLElement).className).not.toContain("font-medium");
+    expect(header.querySelector("svg")!.getAttribute("class") ?? "").toContain("size-3");
     const group = card.querySelector("[data-kind]")!;
     expect(group.className).toContain("gap-0.5");
     expect((group.lastElementChild as HTMLElement).className).toContain("gap-0.5");
