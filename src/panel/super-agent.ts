@@ -5763,20 +5763,21 @@ export interface SuperRetryContext {
 
 /**
  * 名册里允许出现的同伴字段。`SuperSessionUi` 结构上兼容，宿主可以直接把
- * `this.sessions` 的快照传进来；这个类型刻意不含 `isolation` / `attachments`
- * / 分支 / 凭据 —— 宿主任务书绝不能泄露同伴的工作目录或完整任务书。
+ * `this.sessions` 的快照传进来；`id` 是稳定会话 id，子会话把它填给 `peer_send.toId`
+ * 才能给同伴回信。这个类型刻意不含 `isolation` / `attachments` / 分支 / 凭据
+ * —— 宿主任务书绝不能泄露同伴的工作目录或完整任务书。
  */
 export type SuperPeerSnapshot = Pick<
   SuperSessionUi,
-  "title" | "task" | "status" | "wave" | "batch" | "dependsOn"
+  "id" | "title" | "task" | "status" | "wave" | "batch" | "dependsOn"
 >;
 
 /** 同伴摘要只取任务首句且最多 120 字符 —— 绝不把完整 task 原文塞进任务书。 */
 const PEER_SUMMARY_MAX_CHARS = 120;
 
-/** 名册抬头：必须写成「启动时刻快照」，不得暗示实时状态。 */
+/** 名册抬头：必须写成「启动时刻快照」，不得暗示实时状态；并写明 id 的用途。 */
 const PEER_ROSTER_HEADER =
-  "Other tasks in this run (read-only snapshot captured at the moment you started — this is NOT live status; peers may have changed since):";
+  "Other tasks in this run (read-only snapshot captured at the moment you started — this is NOT live status; peers may have changed since). Use a peer's [id: ...] as peer_send.toId to reply to that sibling:";
 
 /** 任务首句摘要：压平空白、截到第一个句末标点、再按 120 字符上限截断。 */
 function firstSentenceSummary(task: string): string {
@@ -5791,7 +5792,7 @@ function firstSentenceSummary(task: string): string {
     : sentence;
 }
 
-/** 同伴单行：`title — 首句摘要 [wave N, batch B, dependsOn: X,Y] — 状态`。 */
+/** 同伴单行：`title [id: <id>] — 首句摘要 [wave N, batch B, dependsOn: X,Y] — 状态`。 */
 function describePeerLine(peer: SuperPeerSnapshot): string {
   const summary = firstSentenceSummary(peer.task);
   const meta: string[] = [];
@@ -5801,8 +5802,11 @@ function describePeerLine(peer: SuperPeerSnapshot): string {
     meta.push(`dependsOn: ${peer.dependsOn.join(",")}`);
   }
   const title = peer.title.replace(/\s+/g, " ").trim();
+  // 稳定会话 id 完整呈现、绝不截断：peer_send.toId 必须逐字节等于会话 id 才能通过
+  // callPeerSend 的 sessions.find(s => s.id === toId) 校验，截短即不可寻址。
+  const id = peer.id.trim();
   const status = SUPER_STATUS_LABEL[peer.status] ?? String(peer.status);
-  return `- ${title}${summary ? ` — ${summary}` : ""}${meta.length ? ` [${meta.join(", ")}]` : ""} — ${status}`;
+  return `- ${title} [id: ${id}]${summary ? ` — ${summary}` : ""}${meta.length ? ` [${meta.join(", ")}]` : ""} — ${status}`;
 }
 
 /**
