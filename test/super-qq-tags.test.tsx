@@ -147,6 +147,55 @@ describe("findQqTaskForSuperSession —— QQ 任务与超流体的关联", () =
       ),
     ).toBeUndefined();
   });
+
+  it("同名标题两个子会话：按 superSessionId 精确路由，不被标题/分支带偏", () => {
+    const mine = task({
+      taskId: "T-1-aaaaaa", shortId: "aaaaaa",
+      superSessionId: "super-mine", branch: "iflow/super/mine",
+    });
+    const other = task({
+      taskId: "T-2-aaaaaa", shortId: "aaaaaa",
+      superSessionId: "super-other", branch: "iflow/super/other",
+    });
+    // 标题与分支都更像 mine，但稳定 id 指向 other —— id 必须赢。
+    const s = session({
+      id: "super-other", title: "QQ aaaaaa",
+      isolation: { kind: "git_worktree", path: "/tmp/wt2", branch: "iflow/super/mine" },
+    });
+    const fallback = vi.fn();
+    expect(findQqTaskForSuperSession([mine, other], s, fallback)).toBe(other);
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it("旧记录没有 superSessionId：回退标题匹配，并标记走了回退路径", () => {
+    const legacy = task({ superSessionId: undefined });
+    const fallback = vi.fn();
+    expect(findQqTaskForSuperSession([legacy], session({ id: "super-qq-1" }), fallback)).toBe(legacy);
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("旧记录没有 superSessionId 且标题被改过：回退分支匹配并标记", () => {
+    const legacy = task({ superSessionId: undefined });
+    const fallback = vi.fn();
+    const s = session({ id: "super-qq-1", title: "修复登录跳转" });
+    expect(findQqTaskForSuperSession([legacy], s, fallback)).toBe(legacy);
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("带 superSessionId 的记录不参与旧标题回退（同题重派不误配）", () => {
+    const other = task({ shortId: "q3pzqq", superSessionId: "super-other" });
+    const fallback = vi.fn();
+    expect(
+      findQqTaskForSuperSession([other], session({ id: "super-qq-1" }), fallback),
+    ).toBeUndefined();
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it("QqTaskUi 投影兼容：旧形状不带 superSessionId 时行为与引入前一致", () => {
+    const legacy = task();
+    expect("superSessionId" in legacy).toBe(false);
+    expect(findQqTaskForSuperSession([legacy], session())).toBe(legacy);
+  });
 });
 
 describe("Super Agent 看板上的 QQ 远程任务 tag", () => {

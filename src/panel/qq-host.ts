@@ -20,6 +20,7 @@
 
 import * as vscode from "vscode";
 import path from "node:path";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { errorMessage } from "../acp/jsonrpc.js";
 import type { AcpClient } from "../acp/client.js";
 import type {
@@ -406,6 +407,126 @@ export interface QqRuntime {
 }
 
 
+// ---------------------------------------------------------------------------
+// 子会话 → QQ 任务归属映射的持久化
+// ---------------------------------------------------------------------------
+
+/** 归属映射的落盘文件（与 tasks/、bindings.json 同在 <storage>/qq/ 下）。 */
+export const QQ_SUPER_TASK_MAP_FILE = "super-task-map.json";
+
+/**
+ * 把任意 JSON 形状归一成 [子会话 id, QQ 任务 id][]：去空白、去空值、按子会话 id
+ * 去重（保留首次出现）。形状不对 / 坏数据一律返回空数组，绝不抛错。
+ */
+export function parseQqSuperTaskMap(raw: unknown): Array<[string, string]> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const entries = (raw as Record<string, unknown>).entries;
+  if (!Array.isArray(entries)) return [];
+  const out: Array<[string, string]> = [];
+  const seen = new Set<string>();
+  for (const item of entries) {
+    if (!Array.isArray(item) || item.length < 2) continue;
+    const sid = typeof item[0] === "string" ? item[0].trim() : "";
+    const tid = typeof item[1] === "string" ? item[1].trim() : "";
+    if (!sid || !tid || seen.has(sid)) continue;
+    seen.add(sid);
+    out.push([sid, tid]);
+  }
+  return out;
+}
+
+/** 读取归属映射；文件缺失 / 坏 JSON / 形状不对一律空数组（静默降级）。 */
+export async function loadQqSuperTaskMap(rootDir: string): Promise<Array<[string, string]>> {
+  let raw: string;
+  try {
+    raw = await readFile(path.join(rootDir, QQ_SUPER_TASK_MAP_FILE), "utf8");
+  } catch {
+    return [];
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  return parseQqSuperTaskMap(parsed);
+}
+
+/** 写归属映射：唯一临时文件 → rename（与 QqTaskStore / pending-users 同一纪律）。 */
+export async function saveQqSuperTaskMap(
+  rootDir: string,
+  entries: Iterable<readonly [string, string]>,
+): Promise<void> {
+  const normalized = parseQqSuperTaskMap({ entries: [...entries] });
+  const target = path.join(rootDir, QQ_SUPER_TASK_MAP_FILE);
+  await mkdir(rootDir, { recursive: true });
+  const tmp = `${target}.tmp-${process.pid.toString(36)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  try {
+    await writeFile(tmp, JSON.stringify({ version: 1, entries: normalized }, null, 2), "utf8");
+    await rename(tmp, target);
+  } catch (error) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+/**
+ * 把落盘的归属映射原样恢复到内存 Map，返回恢复条数。不在此处按子会话是否
+ * 存在过滤：QQ 通道在 panel 激活期先于 `restoreSession()` 启动，此刻子会话
+ * 尚未载入，过早过滤会把全部有效归属丢掉。存在性由
+ * {@link QqSuperSessionTaskMap.get} 惰性判定（见其注释）。用 Map.prototype.set
+ * 直写，绕开子类的落盘回调 —— 恢复不是一次新的派发。
+ */
+export function restoreQqSuperTaskMap(
+  map: Map<string, string>,
+  entries: Iterable<readonly [string, string]>,
+): number {
+  let restored = 0;
+  for (const [sid, tid] of entries) {
+    Map.prototype.set.call(map, sid, tid);
+    restored += 1;
+  }
+  return restored;
+}
+
+/**
+ * 子会话 → QQ 主任务归属映射。普通 Map 语义 + 每次归属变化触发异步落盘
+ * （fire-and-forget，失败只记日志，不打断 spawn）。`clear` 刻意不触发落盘：
+ * 通道停止时的运行时放手不等于归属作废，重启仍要从磁盘恢复。
+ *
+ * `get` 惰性校验目标子会话是否仍存在：不存在就静默当作「无归属」（返回
+ * undefined），既不报错也不错配给别的任务 —— 启动早期子会话还没载入时也归到
+ * 这一档，等会话载入后同一条映射自动重新生效。
+ */
+export class QqSuperSessionTaskMap extends Map<string, string> {
+  constructor(
+    private readonly onChange: (self: QqSuperSessionTaskMap) => void,
+    private readonly sessionExists: (superSessionId: string) => boolean = () => true,
+  ) {
+    super();
+  }
+
+  get(key: string): string | undefined {
+    const value = super.get(key);
+    if (value === undefined) return undefined;
+    // 目标子会话已不存在（或尚未恢复）：静默降级为无归属。
+    return this.sessionExists(key) ? value : undefined;
+  }
+
+  set(key: string, value: string): this {
+    const changed = super.get(key) !== value;
+    super.set(key, value);
+    if (changed) this.onChange(this);
+    return this;
+  }
+
+  delete(key: string): boolean {
+    const removed = super.delete(key);
+    if (removed) this.onChange(this);
+    return removed;
+  }
+}
+
 export class QqHost {
   constructor(private readonly deps: QqHostCallbacks) {
     // 工作区根变化判定的基线：面板（激活）时刻的根集合。必须在事件到达**之前**
@@ -536,7 +657,18 @@ export class QqHost {
    * 的提问因此无法按旧路径匹配到 QQ 任务。这里在派发子会话的当场打上归属标签，
    * `onNeedInput` 据此把提问提醒回灌到正确的 QQ 任务。
    */
-  readonly qqTaskBySuperSession = new Map<string, string>();
+  readonly qqTaskBySuperSession = new QqSuperSessionTaskMap(
+    () => {
+      const root = path.join(
+        this.context.storageUri?.fsPath ?? this.context.globalStorageUri.fsPath,
+        "qq",
+      );
+      void saveQqSuperTaskMap(root, this.qqTaskBySuperSession).catch((error: unknown) => {
+        this.log.warn(`QQ 子会话归属映射落盘失败：${errorMessage(error)}`);
+      });
+    },
+    (sid) => Boolean(this.findQqSuperSession(sid)),
+  );
   /**
    * QQ 主任务「自己那一轮」的汇报正文（taskId → 清洗后的子会话汇报）。
    *
@@ -1245,6 +1377,19 @@ export class QqHost {
         return;
       }
       await service.start();
+      // 恢复子会话 → QQ 主任务归属映射：重启后子会话的提问 / 汇报仍能回到原任务。
+      // 条目原样恢复（启动早期子会话可能还没载入）；目标子会话最终不存在时由
+      // get() 静默降级为无归属，绝不报错、绝不配给别的任务。恢复本身失败也只
+      // 记日志，不阻断 QQ 通道启动。
+      try {
+        const persisted = await loadQqSuperTaskMap(root);
+        const restored = restoreQqSuperTaskMap(this.qqTaskBySuperSession, persisted);
+        if (restored > 0) {
+          this.log.info(`QQ 子会话归属映射恢复：${restored} 条`);
+        }
+      } catch (error) {
+        this.log.warn(`QQ 子会话归属映射恢复失败：${errorMessage(error)}`);
+      }
     } catch (error) {
       if (this.qq === owner) this.qq = undefined;
       await this.disposeQqOwner(owner);
