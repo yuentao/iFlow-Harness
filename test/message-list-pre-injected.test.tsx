@@ -2,10 +2,11 @@
 /**
  * 空状态常驻「自动注入卡」：宿主在会话开始前预采集的真实数据
  * （preInjectedContext）应显示在欢迎屏底注下方，静态展示全部明细，
- * 按类别分组、两行结构（文件名 + 字符数 / 友好路径）。
+ * 按类别分组、单行结构（左侧可点击文件名 + 右侧字符数）。
+ * 不再渲染第二行具体路径；有 path 的文件名走 kit Button，点击经 openLocation
+ * 消息请宿主在编辑器打开；无 path 的条目渲染为不可点击文本。
  * 不得有展开/收起，也不得有与分组标题重复的头部类别 chips；
- * 第一行必须是 item.path 的 basename，不能再渲染宿主的「记忆（path）」；
- * 路径统一正斜杠：全局 `~/`、项目 `…/`，且不含反斜杠。
+ * 文件名必须是 item.path 的 basename，不能再渲染宿主的「记忆（path）」；
  * 字段为空时不渲染；有 block 时不渲染。
  */
 import { readFileSync } from "node:fs";
@@ -40,7 +41,8 @@ let root: Root;
 let container: HTMLDivElement;
 
 const CARD_TITLE = "会话开始前自动注入的内容概览";
-const NEW_KEYS = [CARD_TITLE, "会话开始前自动提供给模型的内容", "{0} · {1}", "≈ {0} tokens"];
+const OPEN_KEY = "打开自动注入文件：{0}";
+const NEW_KEYS = [CARD_TITLE, "会话开始前自动提供给模型的内容", "≈ {0} tokens", "{0} 字符", OPEN_KEY];
 
 function render(state: SessionState): void {
   store.current = {
@@ -62,6 +64,10 @@ function summaryCard(): HTMLElement | null {
   return container.querySelector<HTMLElement>(`[title="${CARD_TITLE}"]`);
 }
 
+function sentMessages() {
+  return (store.current.send as ReturnType<typeof vi.fn>).mock.calls.map((args) => args[0]);
+}
+
 /** 一个分组内的明细行（组容器的直接子节点）。 */
 function itemRows(card: HTMLElement): HTMLElement[] {
   const rows: HTMLElement[] = [];
@@ -72,19 +78,17 @@ function itemRows(card: HTMLElement): HTMLElement[] {
   return rows;
 }
 
+/** 行首控件：有 path 时是 kit Button（可点击），否则是 span。 */
+function rowControl(row: HTMLElement): HTMLElement {
+  return row.children[0] as HTMLElement;
+}
+
 function rowName(row: HTMLElement): string {
-  const nameLine = row.children[0] as HTMLElement;
-  const nameCluster = nameLine.children[0] as HTMLElement;
-  return nameCluster.lastElementChild?.textContent?.trim() ?? "";
+  return rowControl(row).textContent?.trim() ?? "";
 }
 
 function rowChars(row: HTMLElement): string {
-  const nameLine = row.children[0] as HTMLElement;
-  return (nameLine.children[1] as HTMLElement)?.textContent?.trim() ?? "";
-}
-
-function rowPath(row: HTMLElement): HTMLElement | null {
-  return (row.children[1] as HTMLElement) ?? null;
+  return (row.children[1] as HTMLElement)?.textContent?.trim() ?? "";
 }
 
 function preState(): SessionState {
@@ -185,8 +189,8 @@ describe("空状态自动注入卡", () => {
 
     const card = summaryCard();
     expect(card).toBeTruthy();
-    // 卡片本身不是按钮，也没有折叠容器 / aria-expanded。
-    expect(card!.querySelector("button")).toBeNull();
+    // 卡片本身不是折叠容器，没有 aria-expanded / collapse-wrap；文件名按钮
+    // （本例有 path）是唯一合法的 button，不再有折叠开关。
     expect(card!.querySelector(".collapse-wrap, .collapse-inner")).toBeNull();
     expect(card!.querySelector("[aria-expanded]")).toBeNull();
     const text = card!.textContent ?? "";
@@ -201,9 +205,8 @@ describe("空状态自动注入卡", () => {
     // 底注仍在卡片之前。
     expect(container.textContent).toContain("输入 / 查看命令 · @ 引用文件");
 
-    // 明细始终可见：无需点击即可读到每一项的 name / path / 字符数。
+    // 明细始终可见：无需点击即可读到每一项的 name / 字符数。
     expect(card!.textContent).toContain("AGENTS.md");
-    expect(card!.textContent).toContain("w/AGENTS.md");
     expect(card!.textContent).toContain(`${"# rules\nline two".length} 字符`);
   });
 
@@ -229,50 +232,76 @@ describe("空状态自动注入卡", () => {
     expect(desc.className).toContain("text-left");
   });
 
-  it("第一行是 basename，不是宿主的「记忆（path）」；字符数不被长名称挤压", () => {
+  it("每项单行：basename 可点击、字符数右对齐，不再有第二行路径", () => {
     render(screenshotState());
     const card = summaryCard()!;
     const rows = itemRows(card);
     expect(rows.map(rowName)).toEqual(["AGENTS.md", "memories.md", "AGENTS.md", "memories.md"]);
     for (const name of rows.map(rowName)) expect(name).not.toContain("记忆（");
 
-    const nameLine = rows[0]!.children[0] as HTMLElement;
-    expect(nameLine.className).toContain("justify-between");
-    const nameCluster = nameLine.children[0] as HTMLElement;
-    const nameSpan = nameCluster.lastElementChild as HTMLElement;
-    expect(nameSpan.textContent?.trim()).toBe("AGENTS.md");
-    expect(nameSpan.className).toContain("min-w-0");
-    expect(nameSpan.className).toContain("truncate");
-    const charSpan = [...nameLine.querySelectorAll("span")].find((el) =>
-      el.textContent?.includes("字符"),
-    )!;
-    expect(charSpan.className).toContain("font-mono");
-    expect(charSpan.className).toContain("tabular-nums");
-    expect(charSpan.className).toContain("shrink-0");
+    for (const row of rows) {
+      // 单行：行容器左右分栏，不再是 flex-col 两行结构。
+      expect(row.className).toContain("items-center");
+      expect(row.className).toContain("justify-between");
+      expect(row.className).not.toContain("flex-col");
+      expect(row.children.length).toBe(2);
+      const control = rowControl(row);
+      expect(control.tagName).toBe("BUTTON");
+      expect(control.className).toContain("min-w-0");
+      const charSpan = row.children[1] as HTMLElement;
+      expect(charSpan.className).toContain("font-mono");
+      expect(charSpan.className).toContain("tabular-nums");
+      expect(charSpan.className).toContain("shrink-0");
+      const nameSpan = control.lastElementChild as HTMLElement;
+      expect(nameSpan.className).toContain("truncate");
+    }
+    // 卡片全文里不再出现任何具体路径（用户明确要求删除第二行）。
+    const text = card.textContent ?? "";
+    expect(text).not.toContain("~/.iflow/AGENTS.md");
+    expect(text).not.toContain("~/.iflow/memories.md");
+    expect(text).not.toContain("…/iflow-harness/AGENTS.md");
+    expect(text).not.toContain("…/iflow-harness/.iflow/memories.md");
   });
 
-  it("路径统一正斜杠：全局压缩为 ~/，项目压缩为 …/，不含反斜杠", () => {
+  it("完整路径保留在按钮 title，aria-label 走 t()", () => {
     render(screenshotState());
     const card = summaryCard()!;
-    const paths = itemRows(card).map((row) => rowPath(row)!);
-    expect(paths.every(Boolean)).toBe(true);
-    expect(paths.map((el) => el.textContent)).toEqual([
-      "~/.iflow/AGENTS.md",
-      "~/.iflow/memories.md",
-      "…/iflow-harness/AGENTS.md",
-      "…/iflow-harness/.iflow/memories.md",
-    ]);
-    // title 仍保留宿主传来的完整路径（含原始反斜杠），不丢失信息。
-    expect(paths[2]!.title).toBe("j:\\git\\iflow-harness\\AGENTS.md");
-    for (const el of paths) {
-      expect(el.textContent).not.toContain("\\");
-      expect(el.className).toContain("truncate");
-      expect(el.className).toContain("font-mono");
-      expect(el.className).toContain("text-ui-micro");
-    }
+    const rows = itemRows(card);
+    const control = rowControl(rows[0]!) as HTMLButtonElement;
+    expect(control.title).toBe("C:\\Users\\me\\.iflow\\AGENTS.md");
+    expect(control.getAttribute("aria-label")).toBe("打开自动注入文件：AGENTS.md");
+    expect((rowControl(rows[2]!) as HTMLButtonElement).title).toBe("j:\\git\\iflow-harness\\AGENTS.md");
   });
 
-  it("字符数、分组与组间留白保持正确", () => {
+  it("点击文件名经 openLocation 消息请宿主打开对应文件", () => {
+    render(screenshotState());
+    const card = summaryCard()!;
+    const rows = itemRows(card);
+    act(() => (rowControl(rows[0]!) as HTMLButtonElement).click());
+    act(() => (rowControl(rows[2]!) as HTMLButtonElement).click());
+    expect(sentMessages()).toEqual([
+      { type: "openLocation", path: "C:\\Users\\me\\.iflow\\AGENTS.md" },
+      { type: "openLocation", path: "j:\\git\\iflow-harness\\AGENTS.md" },
+    ]);
+  });
+
+  it("无 path 的条目不可点击（含仅有 from 的知识条目）", () => {
+    render(preStateMulti());
+    const card = summaryCard()!;
+    const rows = itemRows(card);
+    // system / 两条 memory / knowledge（只有 from）都无 path → span；
+    // 只有 context-file（path=/w/AGENTS.md）是 button。
+    const tags = rows.map((row) => rowControl(row).tagName);
+    expect(tags).toEqual(["SPAN", "SPAN", "SPAN", "BUTTON", "SPAN"]);
+    // 点不可点击项不发任何消息。
+    act(() => (rowControl(rows[0]!) as HTMLElement).click());
+    expect(sentMessages()).toEqual([]);
+    // 有 path 的可点击项仍走 openLocation。
+    act(() => (rowControl(rows[3]!) as HTMLButtonElement).click());
+    expect(sentMessages()).toEqual([{ type: "openLocation", path: "/w/AGENTS.md" }]);
+  });
+
+  it("字符数、分组与组间留白保持正确，组头左右对齐", () => {
     render(screenshotState());
     const card = summaryCard()!;
     expect(itemRows(card).map(rowChars)).toEqual([
@@ -283,8 +312,12 @@ describe("空状态自动注入卡", () => {
     ]);
     const groups = [...card.querySelectorAll("[data-kind]")];
     expect(groups.map((g) => g.getAttribute("data-kind"))).toEqual(["memory", "context-file"]);
-    expect(groups[0]!.textContent).toContain("全局记忆 · 2");
-    expect(groups[1]!.textContent).toContain("项目记忆 · 2");
+    expect(groups[0]!.textContent).toContain("全局记忆");
+    expect(groups[0]!.textContent).toContain("2");
+    expect(groups[1]!.textContent).toContain("项目记忆");
+    // 组头左右分栏：类别名在左、数量在右。
+    const groupHeader = groups[0]!.firstElementChild as HTMLElement;
+    expect(groupHeader.className).toContain("justify-between");
     // 组间留白从 gap-2 提升到 gap-3。
     const list = card.querySelector("[data-kind]")!.parentElement!;
     expect(list.className).toContain("gap-3");
@@ -304,19 +337,17 @@ describe("空状态自动注入卡", () => {
       const list = group.lastElementChild as HTMLElement;
       for (const row of list.children) {
         const r = row as HTMLElement;
-        const p = rowPath(r)!;
-        lines.push(
-          `  ITEM  ${rowName(r)} | ${rowChars(r)} | ${p.textContent} (title=${p.title})`,
-        );
+        lines.push(`  ITEM  ${rowName(r)} | ${rowChars(r)} | ${rowControl(r).tagName}`);
       }
     }
     const skeleton = lines.join("\n");
     // 打印到测试输出：这是 jsdom 实际渲染后的 DOM，而不是源码片段。
     console.log(`\n--- 自动注入卡渲染骨架 ---\n${skeleton}\n--------------------------`);
     expect(skeleton).toContain("HEADER  自动注入≈ 11,889 tokens");
-    expect(skeleton).toContain("GROUP   memory | 全局记忆 · 2");
-    expect(skeleton).toContain("ITEM  AGENTS.md | 1108 字符 | ~/.iflow/AGENTS.md");
-    expect(skeleton).toContain("ITEM  AGENTS.md | 24516 字符 | …/iflow-harness/AGENTS.md");
+    expect(skeleton).toContain("GROUP   memory | 全局记忆2");
+    expect(skeleton).toContain("ITEM  AGENTS.md | 1108 字符 | BUTTON");
+    expect(skeleton).toContain("ITEM  AGENTS.md | 24516 字符 | BUTTON");
+    expect(skeleton).not.toContain("~/.iflow/");
   });
 
   it("按类别分组，组头显示类别名 + 数量，组内列出每一条", () => {
@@ -329,11 +360,11 @@ describe("空状态自动注入卡", () => {
       "context-file",
       "knowledge",
     ]);
-    expect(groups[0]!.textContent).toContain("系统提示词 · 1");
-    expect(groups[1]!.textContent).toContain("全局记忆 · 2");
-    expect(groups[2]!.textContent).toContain("项目记忆 · 1");
-    expect(groups[3]!.textContent).toContain("项目知识库 · 1");
-    // 两条 memory 都归在同一组里；无 path 时第一行回退到 label。
+    expect(groups[0]!.textContent).toContain("系统提示词");
+    expect(groups[1]!.textContent).toContain("全局记忆");
+    expect(groups[2]!.textContent).toContain("项目记忆");
+    expect(groups[3]!.textContent).toContain("项目知识库");
+    // 两条 memory 都归在同一组里；无 path 时文件名回退到 label。
     expect(groups[1]!.textContent).toContain("全局记忆 A");
     expect(groups[1]!.textContent).toContain("全局记忆 B");
   });
@@ -351,7 +382,7 @@ describe("空状态自动注入卡", () => {
     expect(summaryCard()).toBeNull();
   });
 
-  it("新增文案已登记在 l10n 单一源", () => {
+  it("新文案已登记在 l10n 单一源", () => {
     const source = JSON.parse(
       readFileSync(path.resolve(__dirname, "..", "l10n", "source.en.json"), "utf8"),
     ) as Record<string, string>;
